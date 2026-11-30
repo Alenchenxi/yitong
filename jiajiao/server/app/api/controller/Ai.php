@@ -260,6 +260,10 @@ class Ai extends Common {
 			$teaching_subject_list = json_decode(html_out($teaching_subject_json), true);
 		}
 
+		//同步是否显式提供了上课时间/授课课程：更新已有教师时未提供则保留原值
+		$sync_schooltime_provided = !empty($schooltime_json);
+		$sync_subject_provided = !empty($teaching_subject_json);
+
 		if($param['teaching_age']){
 			$param['career_year'] = date('Y') - $param['teaching_age'];
 		}
@@ -273,6 +277,12 @@ class Ai extends Common {
 			if ($has_teacher_info) {
 				//去掉老师是否上下线的值
 				unset($param['is_on_off']);
+				//已有教师：头像由本人维护，不被同步源随机头像覆盖
+				unset($param['head_img']);
+				//已有教师：同步源缺省(空值)字段不回写，防止清空线上已有资料
+				$param = array_filter($param, function ($v) {
+					return $v !== '' && $v !== null;
+				});
 				//状态 改为待审核
 				$param['status'] = 1;
 				db('teacher')->where('mid', $mid)->update($param);
@@ -294,7 +304,7 @@ class Ai extends Common {
 				db('member')->where('mid', $mid)->update(['groupid' => 2]);
 			}
 
-			if ($schooltime_list) {
+			if ($schooltime_list && (!$has_teacher_info || $sync_schooltime_provided)) {
 				//删除 该需求原来的上课 时间
 				db('schooltime')->where('teacher_id', $teacher_id)->delete();
 				//添加新的上课时间
@@ -308,7 +318,7 @@ class Ai extends Common {
 				}
 			}
 
-			if ($teaching_subject_list) {
+			if ($teaching_subject_list && (!$has_teacher_info || $sync_subject_provided)) {
 				//删除 该需求原来的 授课课程
 				db('teaching_subject')->where('teacher_id', $teacher_id)->delete();
 
