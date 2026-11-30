@@ -75,6 +75,7 @@ DON'T：
 - ❌ 新增任何硬编码密码/密钥/Secret 进 git（历史里已有卖家凭据，别再添）
 - ❌ `docker compose down`、删 volume、改写已推送历史（仓库红线，只能 `stop`）
 - ❌ 提交 `server/runtime/`、`server/untime/`、`server/vendor/`、`web/unpackage/`、`web/node_modules/`（.gitignore 已覆盖）
+- ❌ 部署时覆盖线上 `config/` 与 `.env`：线上 `database.php`/`my.php` 指向生产本机库与真实云密钥，本地副本指向卖家远程库/脱敏空值——整包覆盖会导致线上连库失败、密钥丢失。部署只发布 `app/` 代码改动（涉及 `extend/` 时逐文件核对），环境配置差异永久保留在线上（2026-11-30 线上/本地对比结论）
 - ❌ 在 `untime/` 里找代码或放代码（错名残留目录）
 
 ## 交付前自检清单
