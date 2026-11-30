@@ -399,4 +399,62 @@ class Demand extends Common
         $data = DemandViewRecordService::getDemandTeacherViewHistory($where, $pageNum, $pageSize);
         return json(['status' => 200, 'data' => $data]);
     }
+    /**
+     * 返回家教需求完整快照，供燚桐定时对账同步。
+     * 仅通过部署环境中的 TUTOR_SYNC_TOKEN 鉴权，不暴露家长个人信息。
+     */
+    public function syncTutorDemands()
+    {
+        $expectedToken = trim((string) (getenv('TUTOR_SYNC_TOKEN') ?: env('TUTOR_SYNC_TOKEN', '')));
+        $providedToken = trim((string) $this->request->header('X-Sync-Token', ''));
+
+        if ($expectedToken === '') {
+            return json(['status' => 503, 'msg' => '同步服务未配置'], 503);
+        }
+        if ($providedToken === '' || !hash_equals($expectedToken, $providedToken)) {
+            return json(['status' => 403, 'msg' => '同步鉴权失败'], 403);
+        }
+
+        $items = db('demand')->alias('a')
+            ->field([
+                'a.demand_id',
+                'a.province',
+                'a.city',
+                'a.area',
+                'a.address',
+                'a.gai_kuang',
+                'a.price as expense',
+                'a.trial_time as teach_time',
+                'a.teacher_gender',
+                'a.teacher_identity',
+                'a.teacher_require',
+                'a.teaching_way',
+                'a.school',
+                'a.longitude',
+                'a.latitude',
+                'a.status',
+                '0 as is_hide',
+                '0 as is_refund',
+                'a.create_time',
+                'b.name as subject_name',
+                'c.name as grade_name',
+            ])
+            ->join('subject b', 'a.subject_id=b.subject_id', 'left')
+            ->join('grade c', 'a.grade_id=c.grade_id', 'left')
+            ->order('a.demand_id asc')
+            ->select()
+            ->toArray();
+
+        return json([
+            'status' => 200,
+            'data' => [
+                'version' => 1,
+                'mode' => 'full',
+                'complete' => true,
+                'itemCount' => count($items),
+                'generatedAt' => date(DATE_ATOM),
+                'items' => $items,
+            ],
+        ]);
+    }
 }

@@ -65,4 +65,5 @@ Route::rule('demand/contactDemand', 'Demand/contactDemand')->middleware(['JwtAut
 Route::rule('demand/contactTeacher', 'Demand/contactTeacher')->middleware(['JwtAuth']);
 Route::rule('demand/applyRefundDemand', 'Demand/applyRefundDemand')->middleware(['JwtAuth']);
 Route::rule('order/teacherOrderRefund', 'order/teacherOrderRefund')->middleware(['JwtAuth']);
+Route::rule('internal/sync/tutor-demands', 'Demand/syncTutorDemands', 'GET');
 Route::rule('uploadImg', 'index/uploadImg');
