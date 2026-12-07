@@ -176,9 +176,6 @@ Page({
     getActivityPublishScope()
       .then((scope) => this.setData({ canPublish: scope.platform || scope.communities.length > 0 }))
       .catch(() => {});
-    // 活动上新弹窗：冷启动首次 onShow 触发（组件内含冷启动门闩与空列表守卫）
-    const arrivals = this.selectComponent('#activityArrivals') as unknown as { maybeShow: () => void } | null;
-    arrivals?.maybeShow?.();
     const anonymousContentEnabled = await app.getAnonymousContentVisibility();
     this.updateAnonymousContentVisibility(anonymousContentEnabled);
     const jobModuleEnabled = await app.getJobModuleVisibility();

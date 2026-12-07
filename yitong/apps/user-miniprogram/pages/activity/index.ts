@@ -57,6 +57,9 @@ Page({
       .then((scope) => this.setData({ canPublish: scope.platform || scope.communities.length > 0 }))
       .catch(() => {});
     await this.reload();
+    // 冷启动上新弹窗（组件自带冷启动门闩，前后台切换不重复）
+    const arrivals = this.selectComponent('#activityArrivals') as unknown as { maybeShow: () => void } | null;
+    arrivals?.maybeShow?.();
   },
 
   async onPullDownRefresh() {
