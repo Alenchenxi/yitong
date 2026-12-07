@@ -20,6 +20,7 @@ const GALLERY_DIR = path.join(MEDIA_DIR, 'gallery');
 const args = process.argv.slice(2);
 const DRY_RUN = args.includes('--dry-run');
 const daysBackArg = args.includes('--days-back') ? Number(args[args.indexOf('--days-back') + 1]) : 0;
+const jsonArg = args.includes('--json') ? args[args.indexOf('--json') + 1] : 'seed-content.json'; // 兼容 v2 日期键格式：seed-content-daily.json
 
 function readEnv(key) {
   if (process.env[key]) return process.env[key]; // 容器/compose 注入优先（生产 .env 文件无 MINIO 键）
@@ -55,12 +56,20 @@ const CONFESSION_USERS = [
   { openid: 'seed_content_u2', nickname: '今天也想吃糖' },
   { openid: 'seed_content_u3', nickname: 'Yzz_' },
   { openid: 'seed_content_u4', nickname: '暴走小圆' },
+  { openid: 'seed_content_u9', nickname: '晚风也温柔' },
+  { openid: 'seed_content_u10', nickname: '干饭第一名' },
+  { openid: 'seed_content_u11', nickname: '阿锂不锂' },
+  { openid: 'seed_content_u12', nickname: '篮球场上不低头' },
 ];
 const TREEHOLE_USERS = [
   { openid: 'seed_content_u5', anonNickname: '橘子汽水' },
   { openid: 'seed_content_u6', anonNickname: '一只咸鱼' },
   { openid: 'seed_content_u7', anonNickname: '睡前碎碎念' },
   { openid: 'seed_content_u8', anonNickname: '无名懒癌' },
+  { openid: 'seed_content_u13', anonNickname: '深海不蓝' },
+  { openid: 'seed_content_u14', anonNickname: '偷懒的猫' },
+  { openid: 'seed_content_u15', anonNickname: '不吃香菜' },
+  { openid: 'seed_content_u16', anonNickname: '戴月亮' },
 ];
 
 // tags → 表白墙分类（seed.ts 的 5 个 Circle）
@@ -81,10 +90,11 @@ function assertGap(times, label) {
   }
 }
 
-function buildTimes(entries, offset) {
+function buildTimes(entries, offset, dateKey) {
   // 北京时区锚定（容器可能是 UTC，setHours 按容器时区会漂 8 小时）：
   // 北京"今天" = Date.now()+8h 的 UTC 日期；北京 HH:MM:ss = Date.UTC(y, m, d, HH-8, MM, SS)（HH<8 自动回退前一天）
-  const bj = new Date(Date.now() + 8 * 3600 * 1000 - offset * 86400000);
+  // dateKey（v2 日期键 'YYYY-MM-DD'）非空时直接用该日期，忽略 offset
+  const bj = dateKey ? new Date(`${dateKey}T00:00:00Z`) : new Date(Date.now() + 8 * 3600 * 1000 - offset * 86400000);
   const y = bj.getUTCFullYear();
   const m = bj.getUTCMonth();
   const d = bj.getUTCDate();
@@ -98,7 +108,12 @@ function buildTimes(entries, offset) {
 }
 
 async function main() {
-  const content = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts', 'seed-content.json'), 'utf8'));
+  const jsonPath = path.isAbsolute(jsonArg) ? jsonArg : path.join(ROOT, 'scripts', jsonArg);
+  const content = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
+  const dated = /^\d{4}-\d{2}-\d{2}$/.test(Object.keys(content.confession)[0]); // v2：日期键模式
+  const confDays = Object.keys(content.confession);
+  const treeDays = Object.keys(content.treehole);
+  console.log(`[seed] 内容源=${path.basename(jsonPath)} 模式=${dated ? `日期键(${confDays[0]}~${confDays.at(-1)})` : 'd0/d1/d2 三天'}`);
   const { PrismaClient } = await import('@prisma/client');
   const prisma = new PrismaClient({ datasources: { db: { url: DB } } });
 
@@ -151,8 +166,15 @@ async function main() {
   const defaultCircleId = circles[0]?.id;
   console.log(`[seed] 夹具就绪：${Object.keys(userIds).length} 用户 / ${circles.length} 分类；dryRun=${DRY_RUN}`);
 
-  // ===== 媒体解析：gallery 真实图优先 → AI 图兜底 → 纯文字 =====
-  function mediaFiles(id) {
+  // ===== 媒体解析：v2 按条目 media 引用 daily-gallery 文件 → 旧模式 gallery 真实图优先 → AI 图兜底 → 纯文字 =====
+  const missingMedia = new Set();
+  function mediaFiles(id, entry) {
+    if (entry && Array.isArray(entry.media)) {
+      const files = entry.media
+        .map((n) => path.join(MEDIA_DIR, 'daily-gallery', `${n}.jpg`))
+        .filter((f) => (fs.existsSync(f) ? true : (missingMedia.add(path.basename(f)), false)));
+      return files;
+    }
     const files = [];
     for (let n = 1; n <= 3; n++) {
       const g = path.join(GALLERY_DIR, `${id}-${n}.jpg`);
@@ -165,24 +187,31 @@ async function main() {
     return files;
   }
   const mediaUrlCache = new Map();
-  async function mediaUrls(id) {
-    if (mediaUrlCache.has(id)) return mediaUrlCache.get(id);
-    const files = mediaFiles(id);
+  // v2：同一图片文件可能被多条帖子引用（跨天复用），按文件名缓存上传结果，不重复上传
+  async function uploadOne(file) {
+    const stem = path.basename(file);
+    if (mediaUrlCache.has(stem)) return mediaUrlCache.get(stem);
+    if (DRY_RUN) return `(dryrun)${stem}`;
+    if (!minio) return null;
+    const key = `posts/seed-content/${stem}`;
+    const url = `${publicUrl}/${bucket}/${key}`;
+    try {
+      const stat = fs.statSync(file);
+      await minio.putObject(bucket, key, fs.readFileSync(file), stat.size, { 'Content-Type': 'image/jpeg' });
+      mediaUrlCache.set(stem, url);
+      return url;
+    } catch (e) {
+      console.log(`  media upload fail ${stem}: ${e.message}`);
+      return null;
+    }
+  }
+  async function mediaUrls(id, entry) {
+    const files = mediaFiles(id, entry);
     const urls = [];
     for (const f of files) {
-      if (DRY_RUN) { urls.push(`(dryrun)${path.basename(f)}`); continue; }
-      if (!minio) break;
-      const key = `posts/seed-content/${path.basename(f)}`;
-      const url = `${publicUrl}/${bucket}/${key}`;
-      try {
-        const stat = fs.statSync(f);
-        await minio.putObject(bucket, key, fs.readFileSync(f), stat.size, { 'Content-Type': 'image/jpeg' });
-        urls.push(url);
-      } catch (e) {
-        console.log(`  media upload fail ${path.basename(f)}: ${e.message}`);
-      }
+      const u = await uploadOne(f);
+      if (u) urls.push(u);
     }
-    mediaUrlCache.set(id, urls);
     return urls;
   }
 
@@ -190,9 +219,9 @@ async function main() {
   let createdC = 0;
   let skippedC = 0;
   const confEntryIds = []; // confession 全局编号 1..50 → c01..c50
-  for (const [dayIdx, dayKey] of ['d0', 'd1', 'd2'].entries()) {
+  for (const [dayIdx, dayKey] of confDays.entries()) {
     const entries = content.confession[dayKey] ?? [];
-    const times = buildTimes(entries, baseDate(dayIdx));
+    const times = buildTimes(entries, baseDate(dayIdx), dated ? dayKey : undefined);
     for (const [i, e] of entries.entries()) {
       const seq = confEntryIds.length + 1;
       const id = `c${String(seq).padStart(2, '0')}`;
@@ -202,7 +231,7 @@ async function main() {
         skippedC += 1;
         // 幂等补媒体：纯文字入库的历史行，重跑时补挂图片
         if (!DRY_RUN) {
-          const images = await mediaUrls(id);
+          const images = await mediaUrls(id, e);
           if (images.length > 0) {
             const cur = await prisma.post.findUnique({ where: { id: exists.id }, select: { images: true } });
             if (cur && cur.images.length === 0) {
@@ -217,7 +246,7 @@ async function main() {
       }
       const author = CONFESSION_USERS[seq % CONFESSION_USERS.length];
       const circleId = circleByName.get(pickCircle(e.tags)) ?? defaultCircleId;
-      const images = await mediaUrls(id);
+      const images = await mediaUrls(id, e);
       if (DRY_RUN) { createdC += 1; continue; }
       await prisma.post.create({
         data: {
@@ -246,9 +275,9 @@ async function main() {
   let createdT = 0;
   let skippedT = 0;
   const treeEntryIds = [];
-  for (const [dayIdx, dayKey] of ['d0', 'd1', 'd2'].entries()) {
+  for (const [dayIdx, dayKey] of treeDays.entries()) {
     const entries = content.treehole[dayKey] ?? [];
-    const times = buildTimes(entries, baseDate(dayIdx));
+    const times = buildTimes(entries, baseDate(dayIdx), dated ? dayKey : undefined);
     for (const [i, e] of entries.entries()) {
       const seq = treeEntryIds.length + 1;
       const id = `t${String(seq).padStart(2, '0')}`;
@@ -271,7 +300,7 @@ async function main() {
         continue;
       }
       const author = TREEHOLE_USERS[seq % TREEHOLE_USERS.length];
-      const images = await mediaUrls(id);
+      const images = await mediaUrls(id, e);
       if (DRY_RUN) { createdT += 1; continue; }
       await prisma.anonymousPost.create({
         data: {
@@ -295,6 +324,7 @@ async function main() {
   }
 
   console.log(`\n[seed] 表白墙 created=${createdC} skipped=${skippedC}；树洞 created=${createdT} skipped=${skippedT}`);
+  if (missingMedia.size > 0) console.log(`[seed] 缺失媒体文件 ${missingMedia.size} 个（对应帖按纯文字/剩余图入库）：${[...missingMedia].join(', ')}`);
   if (DRY_RUN) console.log('[seed] dry-run：未写库');
   await prisma.$disconnect();
 }
