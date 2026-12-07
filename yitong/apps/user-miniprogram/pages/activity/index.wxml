@@ -54,6 +54,5 @@
     <text class="fab-plus">＋</text>
   </view>
 
-  <activity-arrivals id="activityArrivals" />
   <custom-tab-bar />
 </view>
