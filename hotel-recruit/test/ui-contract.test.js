@@ -60,14 +60,19 @@ test('报名成功后按酒店名加载群码，jpg 缺图回退 png 再隐藏',
   assert.match(html, /qrWrap\.hidden = true;\s*\n\s*\};/);
 });
 
-test('报名成功弹窗并排展示酒店群码与校园云小程序码，文案在前、长按提示在后', () => {
+test('报名成功弹窗并排展示酒店群码与校园云小程序码', () => {
   assert.match(html, /<div class="ok-qr-row">\s*<div class="ok-qr" id="okQrWrap" hidden>/); // 群码在左，缺失时不占位
   const campus = html.match(/<div class="ok-qr" id="okCampus">[\s\S]*?<\/div>/);
   assert.ok(campus, '未找到校园云区块');
   assert.match(campus[0], /<img src="campus-qr\.jpg" alt="燚桐校园云小程序码">/);
-  assert.match(campus[0], /找兼职、逛树洞、<br>上表白墙，<br>尽在燚桐校园云/);
-  assert.ok(campus[0].indexOf('尽在燚桐校园云') < campus[0].indexOf('长按识别小程序码'), '文案应排在长按提示之前');
+  assert.match(campus[0], /长按识别小程序码/);
   assert.match(html, /\.ok-qr-row\s*\{[^}]*display:\s*flex;[^}]*justify-content:\s*center/);
+});
+
+test('校园云文案在两码下方整行展示，不折行', () => {
+  assert.match(html, /<p class="ok-campus-line" id="okCampusLine">找兼职、逛树洞、上表白墙，尽在燚桐校园云<\/p>/);
+  assert.doesNotMatch(html, /okCampusLine[^>]*>[^<]*<br>/); // 一行展示，无换行符
+  assert.match(html, /\.ok-campus-line\s*\{[^}]*white-space:\s*nowrap/);
 });
 
 test('推广海报底部绘制校园云专区，小程序码未加载时整条不画', () => {

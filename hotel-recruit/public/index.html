@@ -92,6 +92,8 @@
   .ok-qr-row .ok-qr img { width: 100%; height: auto; aspect-ratio: 1 / 1; }
   .ok-qr-row .ok-qr-tip { font-size: 12px; color: var(--muted); line-height: 1.5; margin-top: 6px; }
   .ok-qr-row .ok-qr-tip b { color: var(--ink); font-weight: 600; }
+  /* 校园云宣传文案：横跨弹窗整行（手机窄栏放不下一行，放码下方会折行） */
+  .ok-campus-line { text-align: center; white-space: nowrap; font-size: 12px; font-weight: 600; color: var(--ink); margin-top: 10px; }
   /* 图片查看器 */
   .viewer { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.9); z-index: 99; align-items: center; justify-content: center; cursor: zoom-out; touch-action: none; }
   .viewer.show { display: flex; }
@@ -320,9 +322,10 @@
       </div>
       <div class="ok-qr" id="okCampus">
         <img src="campus-qr.jpg" alt="燚桐校园云小程序码">
-        <p class="ok-qr-tip"><b>找兼职、逛树洞、<br>上表白墙，<br>尽在燚桐校园云</b><br>长按识别小程序码</p>
+        <p class="ok-qr-tip">长按识别小程序码</p>
       </div>
     </div>
+    <p class="ok-campus-line" id="okCampusLine">找兼职、逛树洞、上表白墙，尽在燚桐校园云</p>
   </div>
 </div>
 
