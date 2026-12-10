@@ -38,6 +38,6 @@
 
     {"region": "平阳县", "name": "喜喜喜大酒店", "hours": "9小时", "pay": "120元/天", "newYearPay": "300元/天+100元红包", "rest": "月休2天", "accommodation": "包吃包住，提供床上用品，可拎包入住", "overtime": "超9小时补休", "transport": "车费50元以内报销", "bonus": "100元春节红包", "highlight": "平阳昆阳岗位", "address": "平阳县昆阳镇汉森世家3栋"},
 
-    {"region": "青田县", "name": "青田罗曼花园大酒店（高铁站店）", "hours": "9小时（含用餐）", "pay": "100元/天", "newYearPay": "除夕、初一、初二每天200元/天", "rest": "月休2天", "accommodation": "包吃包住，提供床上用品，可拎包入住", "overtime": "超9小时补休", "transport": "车费50元以内报销", "bonus": "100元开门红包", "highlight": "青田高铁站岗位", "address": "青田县石郭商贸区A区6幢"}
+    {"region": "青田县", "name": "青田罗曼花园大酒店（高铁站店）", "hours": "9小时（含用餐）", "pay": "100元/天", "newYearPay": "除夕、初一、初二每天200元外加100元开门红包", "rest": "月休2天", "accommodation": "包吃包住，提供床上用品，可拎包入住", "overtime": "超9小时补休", "transport": "车费50元以内报销", "bonus": "", "highlight": "青田高铁站岗位", "address": "青田县石郭商贸区A区6幢"}
   ]
 }
