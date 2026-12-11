@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # 种子内容一键导入线上库：SSH 隧道直连生产 Postgres / MinIO，无需 SFTP / docker cp。
 # 前置：本机 ~/.ssh/config 已配置 yitong-seed 别名（RSA key 免密，PubkeyAcceptedAlgorithms +ssh-rsa）。
-# 用法：bash scripts/seed-import-remote.sh [--dry-run] [--json <seed JSON 路径>]
+# 用法：bash scripts/seed-import-remote.sh [--dry-run] [--json <seed JSON 路径>] [--fix <pairs.json>]
+#   --fix：种子内容精确修数模式——pairs.json 为 [{"old":"库内旧内容","new":"JSON 新内容"}]，
+#     按 content 精确匹配 UPDATE（不删行；限种子夹具账号；前置校验不过全部中止零写入），
+#     修完自动跑幂等 dry-run + 9 项只读验证；追加 --dry-run 则修数本身也不写库。
 #   默认 JSON=scripts/seed-content-daily.json；--dry-run 只查重不写库。
 # 凭证：运行时从 yitong-server 容器 printenv 取生产环境变量（seed 脚本 readEnv 中 process.env 优先），
 #   仅经 SSH 传输、不落本地文件；DATABASE_URL 本地改写为隧道地址。
@@ -14,10 +17,12 @@ LDB=15432
 LMINIO=19000
 JSON=seed-content-daily.json
 DRY=()
+FIX_PAIRS=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run) DRY=(--dry-run) ;;
     --json) JSON=$2; shift ;;
+    --fix) FIX_PAIRS=$2; shift ;;
     *) echo "未知参数 $1"; exit 2 ;;
   esac
   shift
@@ -62,6 +67,23 @@ if (!m) { console.error("DATABASE_URL 解析失败"); process.exit(1); }
 console.log(m[1] + "@127.0.0.1:" + process.argv[2] + m[3]);
 ' "$PROD_DB" "$LDB")
 
+if [ -n "$FIX_PAIRS" ]; then
+  echo "[fix] 种子内容精确修数 pairs=$FIX_PAIRS ${DRY[*]:-}"
+  DATABASE_URL="$LOCAL_DB" \
+  node scripts/seed-fix-content.mjs "$FIX_PAIRS" --json "scripts/$JSON" ${DRY[@]:-} || exit 1
+  echo "[fix] 修后幂等 dry-run + 只读验证"
+  DATABASE_URL="$LOCAL_DB" \
+  MINIO_ENDPOINT="127.0.0.1:$LMINIO" \
+  MINIO_BUCKET="$PROD_BUCKET" \
+  MINIO_PUBLIC_URL="$PROD_PUBLIC" \
+  MINIO_USE_SSL="$PROD_SSL" \
+  MINIO_ACCESS_KEY="$PROD_AK" \
+  MINIO_SECRET_KEY="$PROD_SK" \
+  node scripts/seed-community-content.mjs --json "$JSON" --dry-run
+  DATABASE_URL="$LOCAL_DB" node scripts/seed-verify-remote.mjs "scripts/$JSON"
+  echo "[fix] 完成"
+  exit 0
+fi
 echo "[import] 运行种子脚本 json=$JSON ${DRY[*]:-}"
 DATABASE_URL="$LOCAL_DB" \
 MINIO_ENDPOINT="127.0.0.1:$LMINIO" \
