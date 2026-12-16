@@ -325,7 +325,7 @@
       '</div>';
     html += mediaSection(h.name);
     $('sheetBody').innerHTML = html;
-    bindMedia(h.name);
+    renderSlots(h.name);
     $('mask').classList.add('show');
     $('sheetBody').scrollTop = 0;
   }
@@ -385,30 +385,27 @@
       qimg.src = 'qr/' + encodeURIComponent(name) + '.jpg?v=' + Date.now();
     }
   }
-  function bindMedia(name) {
-    renderSlots(name);
-    var body = $('sheetBody');
-    body.querySelectorAll('button[data-mact]').forEach(function (btn) {
-      btn.onclick = function () {
-        if (busy) return;
-        var kind = btn.getAttribute('data-kind') || 'img';
-        var index = +btn.getAttribute('data-index');
-        if (btn.getAttribute('data-mact') === 'del') {
-          if (!confirm('删除这张' + (kind === 'qr' ? '群二维码' : '照片') + '？')) return;
-          return withBusy(btn, '删除中…', function () {
-            return api('api/admin/media/del', { name: name, kind: kind, index: index }).then(function (j) {
-              state.media[name] = j.media;
-              renderSlots(name);
-              toast('已删除' + (kind === 'qr' ? '群二维码' : '照片'));
-            });
-          }).catch(function (e) { if (e) toast(e.message); });
-        }
-        pendingMedia = { kind: kind, index: index, btn: btn };
-        $('filePick').value = '';
-        $('filePick').click();
-      };
-    });
-  }
+  // 事件委托：renderSlots 会重建按钮 DOM，绑在 sheetBody 上才不会在上传/删除后失效
+  $('sheetBody').addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-mact]');
+    if (!btn || busy || !editing || editing.index === null) return;
+    var name = state.hotels[editing.index].name;
+    var kind = btn.getAttribute('data-kind') || 'img';
+    var index = +btn.getAttribute('data-index');
+    if (btn.getAttribute('data-mact') === 'del') {
+      if (!confirm('删除这张' + (kind === 'qr' ? '群二维码' : '照片') + '？')) return;
+      return withBusy(btn, '删除中…', function () {
+        return api('api/admin/media/del', { name: name, kind: kind, index: index }).then(function (j) {
+          state.media[name] = j.media;
+          renderSlots(name);
+          toast('已删除' + (kind === 'qr' ? '群二维码' : '照片'));
+        });
+      }).catch(function (err) { if (err) toast(err.message); });
+    }
+    pendingMedia = { kind: kind, index: index, btn: btn };
+    $('filePick').value = '';
+    $('filePick').click();
+  });
   function closeEditor() { $('mask').classList.remove('show'); editing = null; }
   $('closeBtn').onclick = function () { if (!busy) closeEditor(); };
   $('mask').onclick = function (e) { if (!busy && e.target === $('mask')) closeEditor(); };

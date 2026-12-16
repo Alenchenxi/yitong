@@ -203,3 +203,9 @@ test('管理页用「报名提醒」文案并带防重复点击的忙碌态', ()
   assert.match(html, /function withBusy\(/);
   assert.match(html, /id="busyBar"/);
 });
+
+test('照片槽位用事件委托，重绘后按钮仍可点击', () => {
+  const html = fs.readFileSync(path.join(REPO, 'public', 'hotels.html'), 'utf8');
+  assert.match(html, /\$\('sheetBody'\)\.addEventListener\('click'/);
+  assert.doesNotMatch(html, /querySelectorAll\('button\[data-mact\]'\)/);
+});
