@@ -189,3 +189,9 @@ test('群码上传 png 后，.jpg 请求也能拿到（uploads 优先于 public�
   assert.equal(r.headers.get('content-type'), 'image/png');
   assert.deepEqual(Buffer.from(await r.arrayBuffer()), PNG);
 });
+test('管理页接口用相对路径，适配 /zhaopin/ 子路径部署', () => {
+  const html = fs.readFileSync(path.join(REPO, 'public', 'hotels.html'), 'utf8');
+  assert.doesNotMatch(html, /api\(['"]\/api\//, '不能使用站根绝对路径，否则会绕开 /zhaopin/ 反代');
+  assert.doesNotMatch(html, /(fetch|src|href)\s*[=(:]\s*['"]\/(api|img|qr)\//);
+  assert.match(html, /api\(['"]api\/admin\/hotels/);
+});

@@ -188,7 +188,7 @@
     return o;
   }
   function load() {
-    return api('/api/admin/hotels').then(function (j) {
+    return api('api/admin/hotels').then(function (j) {
       adopt(j);
       renderList();
       $('tcard').style.display = 'none';
@@ -212,7 +212,7 @@
       });
       payload = { hotels: state.hotels.map(clean), renames: renames };
     }
-    return api('/api/admin/hotels', payload).then(function (j) { adopt(j); return j; });
+    return api('api/admin/hotels', payload).then(function (j) { adopt(j); return j; });
   }
   function renderList() {
     var tb = $('tbody');
@@ -362,7 +362,7 @@
         var index = +btn.getAttribute('data-index');
         if (btn.getAttribute('data-mact') === 'del') {
           if (!confirm('删除这张' + (kind === 'qr' ? '群二维码' : '照片') + '？')) return;
-          return api('/api/admin/media/del', { name: name, kind: kind, index: index }).then(function (j) {
+          return api('api/admin/media/del', { name: name, kind: kind, index: index }).then(function (j) {
             state.media[name] = j.media;
             renderSlots(name);
             toast('已删除' + (kind === 'qr' ? '群二维码' : '照片'));
@@ -389,7 +389,7 @@
       var mm = dataUrl.match(/^data:image\/(jpeg|png);base64,(.+)$/);
       if (!mm) { $('fErr').textContent = '图片格式不正确'; return; }
       $('fErr').textContent = '正在上传…';
-      api('/api/admin/media', { name: name, kind: pm.kind, index: pm.index, ext: mm[1] === 'png' ? 'png' : 'jpg', data: mm[2] })
+      api('api/admin/media', { name: name, kind: pm.kind, index: pm.index, ext: mm[1] === 'png' ? 'png' : 'jpg', data: mm[2] })
         .then(function (j) {
           state.media[name] = j.media;
           $('fErr').textContent = '';
@@ -455,7 +455,7 @@
     next.forEach(function (h) { if (h._orig && h._orig !== h.name) renames.push({ from: h._orig, to: h.name }); });
     $('saveBtn').disabled = true;
     $('fErr').textContent = '';
-    api('/api/admin/hotels', { hotels: next.map(clean), renames: renames }).then(function (j) {
+    api('api/admin/hotels', { hotels: next.map(clean), renames: renames }).then(function (j) {
       adopt(j);
       renderList();
       $('saveBtn').disabled = false;
