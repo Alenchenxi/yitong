@@ -35,6 +35,7 @@
     {"region": "鹿城区", "name": "东山海鲜（新田园店、黄龙店）", "hours": "9小时", "pay": "120元/天", "newYearPay": "300元/天+100元红包", "rest": "月休2天", "accommodation": "包吃包住，提供床上用品，可拎包入住", "overtime": "超9小时补休", "transport": "车费50元以内报销", "bonus": "100元春节红包", "highlight": "两个门店可选", "address": "新田园5组团；双屿街道过境公路瓯浦垟康城对面"},
     {"region": "鹿城区", "name": "东方柏宴", "hours": "约9小时", "pay": "120元/天", "newYearPay": "300元/天+100元红包", "rest": "月休2天", "accommodation": "包吃包住，提供床上用品，可拎包入住", "overtime": "超时补休", "transport": "车费50元以内报销", "bonus": "瓶盖、加班费、果汁提成，预计每月数百元", "highlight": "额外提成预计每月数百元", "address": "广化街道鹿城路619号"},
     {"region": "鹿城区", "name": "溢香厅大酒店人民路店", "hours": "以酒店排班为准", "pay": "120元/天", "newYearPay": "300元/天+100元红包", "rest": "做满一个月月休2天", "accommodation": "包吃包住，床上用品员工自行准备，门店不提供", "overtime": "", "transport": "", "bonus": "100元春节红包", "highlight": "有酒店寒暑假工经验工资每天多5元", "note": "工作周期2027.1.22-2.20", "address": "鹿城区人民东路国信大厦2楼"},
+    {"region": "鹿城区", "name": "郑正亮海鲜（南塘店和望江店）", "hours": "8小时（不含用餐）", "pay": "140元/天", "newYearPay": "初一、初二、初三300元/天", "rest": "以酒店排班为准", "accommodation": "包吃包住，床上用品自带（每人补贴100元）", "overtime": "超8小时按15元/小时或补休", "transport": "", "bonus": "", "highlight": "做不到正月初八中途离开按70元/天结算", "warning": true, "address": "鹿城区南塘风貌街北段3号楼地下室、2号楼地下室F-1；鹿城区望江东路105号江润大楼1楼"},
 
     {"region": "平阳县", "name": "喜喜喜大酒店", "hours": "9小时", "pay": "120元/天", "newYearPay": "300元/天+100元红包", "rest": "月休2天", "accommodation": "包吃包住，提供床上用品，可拎包入住", "overtime": "超9小时补休", "transport": "车费50元以内报销", "bonus": "100元春节红包", "highlight": "平阳昆阳岗位", "address": "平阳县昆阳镇汉森世家3栋"},
 
