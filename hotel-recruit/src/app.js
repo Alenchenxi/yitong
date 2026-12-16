@@ -19,12 +19,115 @@ if (fs.existsSync(envFile)) {
 }
 
 const recruitment = require(path.join(ROOT, 'config', 'hotels.json'));
-const hotels = recruitment.hotels;
+const hotels = recruitment.hotels; // 引用不能换：handleApply 等直接持有这个数组
+const DEFAULT_HOTELS = JSON.parse(JSON.stringify(hotels)); // config 里的初始种子，供管理页「恢复默认」
 const inviters = require(path.join(ROOT, 'config', 'inviters.json')); // { 编码: 推广员姓名 }（手工配置）
 const { APP_ID, APP_SECRET, BASE_TOKEN, TABLE_ID, ADMIN_TOKEN } = process.env;
 const PORT = +(process.env.PORT || 8090);
 const FEISHU_BASE_URL = `https://www.feishu.cn/base/${BASE_TOKEN}?table=${TABLE_ID}`; // 报表页「去飞书查看」入口
 const NATURAL = '自然流量';
+
+// ---------- 酒店后台维护（管理页直接改数据，落 data/ 挂载卷，rebuild 不丢） ----------
+// data/hotels-admin.json 存在时覆盖 config/hotels.json 的 hotels 列表；顶层字段（标题/上岗日期等）仍以 config 为准。
+const HOTELS_FILE = path.join(DATA, 'hotels-admin.json');
+const UPLOADS = path.join(DATA, 'uploads'); // 页面上传的图片/群码：uploads/img|qr/，静态路由优先于 public/
+const HOTEL_TEXT_FIELDS = ['region', 'name', 'hours', 'pay', 'newYearPay', 'rest', 'accommodation', 'overtime', 'transport', 'bonus', 'highlight', 'note', 'address'];
+const MEDIA_MAGIC = { jpg: [0xFF, 0xD8, 0xFF], png: [0x89, 0x50, 0x4E, 0x47] };
+
+function readAdminHotels() {
+  try {
+    const j = JSON.parse(fs.readFileSync(HOTELS_FILE, 'utf8'));
+    if (Array.isArray(j.hotels) && j.hotels.length) return j.hotels;
+  } catch {}
+  return null;
+}
+(function initAdminHotels() {
+  const seed = readAdminHotels();
+  if (seed) { hotels.length = 0; hotels.push(...seed); }
+})();
+
+function normHotel(h) {
+  const o = {};
+  for (const k of HOTEL_TEXT_FIELDS) o[k] = String((h && h[k]) || '').trim().slice(0, 200);
+  if (h && h.paused) o.paused = true;
+  if (h && h.warning) o.warning = true;
+  return o;
+}
+
+function hotelsError(list) {
+  if (!Array.isArray(list) || !list.length) return '至少保留一家酒店';
+  if (list.length > 500) return '酒店数量过多';
+  const seen = new Set();
+  for (const h of list) {
+    if (!h || typeof h !== 'object') return '数据格式错误';
+    const name = String(h.name || '').trim();
+    if (!name) return '酒店名不能为空';
+    if (name.length > 40) return `酒店名过长（最多 40 字）：${name.slice(0, 10)}…`;
+    if (/[\/\\:*?"<>|\x00-\x1f]/.test(name) || name.startsWith('.')) return `酒店名不能包含 / \\ : * ? " < > | 等字符：${name}`;
+    if (seen.has(name)) return `酒店名重复：${name}`;
+    seen.add(name);
+    if (!String(h.region || '').trim()) return `「${name}」缺少区域`;
+  }
+  return '';
+}
+
+function mediaDir(kind) { return path.join(UPLOADS, kind === 'qr' ? 'qr' : 'img'); }
+function mediaFile(kind, name, index, ext) {
+  return path.join(mediaDir(kind), kind === 'img' ? `${name}-${index}.${ext}` : `${name}.${ext}`);
+}
+
+// 上传目录优先、public 兜底（新增酒店的照片/群码只存在于上传目录）
+function findMedia(kind, name, index) {
+  const cands = kind === 'img'
+    ? [mediaFile('img', name, index, 'jpg'), mediaFile('img', name, index, 'png'), path.join(PUBLIC, 'img', `${name}-${index}.jpg`), path.join(PUBLIC, 'img', `${name}-${index}.png`)]
+    : [mediaFile('qr', name, 0, 'jpg'), mediaFile('qr', name, 0, 'png'), path.join(PUBLIC, 'qr', `${name}.jpg`), path.join(PUBLIC, 'qr', `${name}.png`)];
+  for (const f of cands) {
+    try {
+      if (fs.statSync(f).isFile()) return { file: f, ext: path.extname(f).slice(1).toLowerCase(), source: f.startsWith(UPLOADS) ? 'upload' : 'public' };
+    } catch {}
+  }
+  return null;
+}
+
+// 改名时把页面上传的图片/群码一起迁移（public 里的静态图改不了，只能人工补）
+function migrateMedia(from, to) {
+  if (!from || !to || from === to) return;
+  const jobs = [
+    { kind: 'img', re: /^(.*)-(\d+)\.(jpg|png)$/, build: (m) => `${to}-${m[2]}.${m[3]}` },
+    { kind: 'qr', re: /^(.*)\.(jpg|png)$/, build: (m) => `${to}.${m[3]}` },
+  ];
+  for (const j of jobs) {
+    const dir = mediaDir(j.kind);
+    if (!fs.existsSync(dir)) continue;
+    for (const f of fs.readdirSync(dir)) {
+      const m = f.match(j.re);
+      if (!m || m[1] !== from) continue;
+      const dest = path.join(dir, j.build(m));
+      try {
+        if (fs.existsSync(dest)) fs.unlinkSync(dest);
+        fs.renameSync(path.join(dir, f), dest);
+      } catch (e) { console.error('[media] rename', e.message); }
+    }
+  }
+}
+
+function mediaSnapshot() {
+  const media = {};
+  for (const h of hotels) {
+    media[h.name] = {
+      img: [1, 2, 3].map(i => {
+        const f = findMedia('img', h.name, i);
+        return f ? { ext: f.ext, source: f.source } : null;
+      }),
+      qr: (() => { const f = findMedia('qr', h.name, 0); return f ? { ext: f.ext, source: f.source } : null; })(),
+    };
+  }
+  return media;
+}
+
+function hotelsSnapshot() {
+  return { ok: true, source: fs.existsSync(HOTELS_FILE) ? 'admin' : 'default', hotels, media: mediaSnapshot() };
+}
 
 // 火山引擎短信（可选）：5 个 SMS_* 全部配置后才启用验证码校验，未配置时报名流程不受影响
 const SMS_CONF = {
@@ -186,6 +289,78 @@ async function handlePromoter(req, res) {
   autoInviters[code] = { name, phone, ts: Date.now() };
   persistAutoInviters();
   sendJSON(res, 200, { ok: true, code });
+}
+
+// ---------- 酒店后台维护接口 ----------
+async function handleAdminHotels(req, res, url) {
+  if (url.searchParams.get('token') !== ADMIN_TOKEN) return sendJSON(res, 401, { ok: false, msg: '无权限' });
+  if (req.method === 'GET') return sendJSON(res, 200, hotelsSnapshot());
+
+  let b;
+  try { b = JSON.parse(await readBody(req, 1 << 20)); } catch { return sendJSON(res, 400, { ok: false, msg: '参数错误' }); }
+
+  // 恢复默认：删掉页面数据文件，重新用 config/hotels.json 种子覆盖内存
+  if (b && b.reset) {
+    try { fs.rmSync(HOTELS_FILE, { force: true }); } catch {}
+    hotels.length = 0;
+    hotels.push(...JSON.parse(JSON.stringify(DEFAULT_HOTELS)));
+    return sendJSON(res, 200, hotelsSnapshot());
+  }
+
+  const err = hotelsError(b && b.hotels);
+  if (err) return sendJSON(res, 400, { ok: false, msg: err });
+  const list = b.hotels.map(normHotel);
+  const prevNames = new Set(hotels.map(h => h.name));
+  const nextNames = new Set(list.map(h => h.name));
+  const renames = (Array.isArray(b.renames) ? b.renames : [])
+    .filter(r => r && typeof r.from === 'string' && typeof r.to === 'string' && r.from !== r.to && prevNames.has(r.from) && nextNames.has(r.to))
+    .slice(0, 100);
+
+  if (fs.existsSync(HOTELS_FILE)) { try { fs.copyFileSync(HOTELS_FILE, HOTELS_FILE + '.bak'); } catch {} }
+  const tmp = HOTELS_FILE + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify({ hotels: list }, null, 2));
+  fs.renameSync(tmp, HOTELS_FILE); // 先落盘再改内存：写失败不会出现页面已变、重启丢失
+  hotels.length = 0;
+  hotels.push(...list);
+  for (const r of renames) migrateMedia(r.from, r.to);
+  sendJSON(res, 200, hotelsSnapshot());
+}
+
+// 图片/群码上传：base64 JSON（零依赖），只允许已保存的酒店名，文件名由服务端拼
+async function handleAdminMedia(req, res, url) {
+  if (url.searchParams.get('token') !== ADMIN_TOKEN) return sendJSON(res, 401, { ok: false, msg: '无权限' });
+  let b;
+  try { b = JSON.parse(await readBody(req, 9 * 1024 * 1024)); } catch { return sendJSON(res, 413, { ok: false, msg: '图片太大，请压缩到 5MB 以内' }); }
+  const name = String(b.name || '').trim();
+  const kind = b.kind === 'qr' ? 'qr' : 'img';
+  const index = kind === 'img' ? (+b.index | 0) : 0;
+  if (kind === 'img' && ![1, 2, 3].includes(index)) return sendJSON(res, 400, { ok: false, msg: '图片序号无效' });
+  if (!hotels.some(h => h.name === name)) return sendJSON(res, 400, { ok: false, msg: '酒店不存在，请先保存酒店信息' });
+  const ext = String(b.ext || '').toLowerCase() === 'png' ? 'png' : 'jpg';
+  const buf = Buffer.from(String(b.data || ''), 'base64');
+  if (!buf.length) return sendJSON(res, 400, { ok: false, msg: '图片数据为空' });
+  if (buf.length > 5 * 1024 * 1024) return sendJSON(res, 413, { ok: false, msg: '图片太大，请压缩到 5MB 以内' });
+  if (!MEDIA_MAGIC[ext].every((v, i) => buf[i] === v)) return sendJSON(res, 400, { ok: false, msg: '图片格式不正确，只支持 JPG / PNG' });
+  const dir = mediaDir(kind);
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  const other = mediaFile(kind, name, index, ext === 'jpg' ? 'png' : 'jpg'); // 同名另一格式先清掉，避免回显取错
+  try { if (fs.existsSync(other)) fs.unlinkSync(other); } catch {}
+  fs.writeFileSync(mediaFile(kind, name, index, ext), buf);
+  sendJSON(res, 200, { ok: true, media: mediaSnapshot()[name] });
+}
+
+async function handleAdminMediaDel(req, res, url) {
+  if (url.searchParams.get('token') !== ADMIN_TOKEN) return sendJSON(res, 401, { ok: false, msg: '无权限' });
+  let b;
+  try { b = JSON.parse(await readBody(req)); } catch { return sendJSON(res, 400, { ok: false, msg: '参数错误' }); }
+  const name = String(b.name || '').trim();
+  const kind = b.kind === 'qr' ? 'qr' : 'img';
+  const index = kind === 'img' ? (+b.index | 0) : 0;
+  if (kind === 'img' && ![1, 2, 3].includes(index)) return sendJSON(res, 400, { ok: false, msg: '图片序号无效' });
+  for (const ext of ['jpg', 'png']) {
+    try { fs.unlinkSync(mediaFile(kind, name, index, ext)); } catch {}
+  }
+  sendJSON(res, 200, { ok: true, media: mediaSnapshot()[name] || {} });
 }
 
 async function createRecord(fields) {
@@ -494,6 +669,27 @@ async function handleCounts(req, res) {
 
 // ---------- 静态文件 ----------
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
+
+// 上传目录的图片走 ETag 协商缓存：同名文件被替换后刷新即拿到新图，没变则 304
+function sendFileCached(req, res, p) {
+  let st;
+  try { st = fs.statSync(p); } catch { return false; }
+  const etag = `"${st.size.toString(16)}-${Math.round(st.mtimeMs).toString(16)}"`;
+  if (req.headers['if-none-match'] === etag) { res.writeHead(304, { ETag: etag, 'Cache-Control': 'no-cache' }); res.end(); return true; }
+  res.writeHead(200, { 'Content-Type': MIME[path.extname(p).toLowerCase()] || 'application/octet-stream', ETag: etag, 'Cache-Control': 'no-cache' });
+  res.end(fs.readFileSync(p));
+  return true;
+}
+
+// /img/*、/qr/*：先查 data/uploads（页面上传），miss 时回退 public 常规静态文件
+function serveUpload(req, res, urlPath) {
+  const up = path.normalize(path.join(UPLOADS, urlPath.slice(1)));
+  if (!up.startsWith(UPLOADS + path.sep)) return false;
+  if (sendFileCached(req, res, up)) return true;
+  const alt = up.replace(/\.(jpg|png)$/i, (m) => (m.toLowerCase() === '.jpg' ? '.png' : '.jpg')); // 上传图另一种格式也认
+  return sendFileCached(req, res, alt);
+}
+
 function serveStatic(res, urlPath) {
   try { urlPath = decodeURIComponent(urlPath); } catch { return send(res, 400, 'bad path', 'text/plain'); } // 中文文件名
   let p = path.normalize(path.join(PUBLIC, urlPath === '/' ? 'index.html' : urlPath));
@@ -517,7 +713,17 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/promoter/del' && req.method === 'POST') return await handlePromoterDel(req, res, url);
     if (url.pathname === '/api/promoter/restore' && req.method === 'POST') return await handlePromoterRestore(req, res, url);
     if (url.pathname === '/api/promoter/purge' && req.method === 'POST') return await handlePromoterPurge(req, res, url);
-    if (req.method === 'GET') return serveStatic(res, url.pathname);
+    if (url.pathname === '/api/admin/hotels' && (req.method === 'GET' || req.method === 'POST')) return await handleAdminHotels(req, res, url);
+    if (url.pathname === '/api/admin/media' && req.method === 'POST') return await handleAdminMedia(req, res, url);
+    if (url.pathname === '/api/admin/media/del' && req.method === 'POST') return await handleAdminMediaDel(req, res, url);
+    if (req.method === 'GET') {
+      if (url.pathname.startsWith('/img/') || url.pathname.startsWith('/qr/')) {
+        let p = '';
+        try { p = decodeURIComponent(url.pathname); } catch {}
+        if (p && serveUpload(req, res, p)) return;
+      }
+      return serveStatic(res, url.pathname);
+    }
     send(res, 404, 'not found', 'text/plain');
   } catch (e) {
     console.error('[server]', e.message);
