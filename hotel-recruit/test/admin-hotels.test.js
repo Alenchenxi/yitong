@@ -195,3 +195,11 @@ test('管理页接口用相对路径，适配 /zhaopin/ 子路径部署', () => 
   assert.doesNotMatch(html, /(fetch|src|href)\s*[=(:]\s*['"]\/(api|img|qr)\//);
   assert.match(html, /api\(['"]api\/admin\/hotels/);
 });
+
+test('管理页用「报名提醒」文案并带防重复点击的忙碌态', () => {
+  const html = fs.readFileSync(path.join(REPO, 'public', 'hotels.html'), 'utf8');
+  assert.match(html, /报名提醒/);
+  assert.doesNotMatch(html, /风险提示/);
+  assert.match(html, /function withBusy\(/);
+  assert.match(html, /id="busyBar"/);
+});

@@ -25,6 +25,10 @@
   .mini.primary { background: #2c9678; border-color: #2c9678; color: #fff; }
   .mini.warn { color: #d95f76; border-color: #f0d3d8; }
   .mini.ghost { color: #888; border-color: #e3e3e3; }
+  .mini:disabled, .btn:disabled { opacity: .55; cursor: progress; }
+  .progress { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 100; background: #e3efea; overflow: hidden; }
+  .progress i { display: block; width: 38%; height: 100%; background: #2c9678; animation: slide 1s ease-in-out infinite; }
+  @keyframes slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(360%); } }
   a.mini { text-decoration: none; display: inline-block; }
   .src { margin-left: auto; font-size: 12px; color: #999; }
   .twrap { overflow-x: auto; background: #fff; border-radius: 12px; margin: 0 12px 20px; box-shadow: 0 1px 4px rgba(0,0,0,.05); }
@@ -91,6 +95,7 @@
 </style>
 </head>
 <body>
+<div class="progress" id="busyBar" hidden><i></i></div>
 <div class="hd"><h1>酒店信息管理</h1><p>增删改酒店信息 · 暂停报名 · 上传照片与群码 · 保存即生效</p></div>
 
 <div class="card" id="tcard">
@@ -158,6 +163,25 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2600);
   }
+  var busy = false;
+  // 请求期间锁住操作：按钮置灰改成「处理中」+ 顶部进度条，避免用户重复点击触发多次写盘
+  function withBusy(btn, label, task) {
+    if (busy) return Promise.resolve(null);
+    busy = true;
+    $('busyBar').hidden = false;
+    document.body.setAttribute('aria-busy', 'true');
+    var old = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = label; }
+    var end = function () {
+      busy = false;
+      $('busyBar').hidden = true;
+      document.body.removeAttribute('aria-busy');
+      if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = old; }
+    };
+    var p;
+    try { p = Promise.resolve(task()); } catch (e) { end(); return Promise.reject(e); }
+    return p.then(function (r) { end(); return r; }, function (e) { end(); throw e; });
+  }
   function api(path, body) {
     var url = path + (path.indexOf('?') >= 0 ? '&' : '?') + 'token=' + encodeURIComponent(token);
     var opt = body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
@@ -196,11 +220,13 @@
       $('panel').style.display = '';
       $('srcTag').textContent = state.source === 'admin' ? '当前数据来自页面编辑' : '当前数据来自 git 配置（尚未在页面保存过）';
       if (token) localStorage.setItem('adminToken', token);
+      return true;
     }).catch(function (e) {
       $('autoLoading').style.display = 'none';
       $('panel').style.display = 'none';
       $('tcard').style.display = '';
       $('tErr').textContent = e.message;
+      return false;
     });
   }
   function saveAll(body) {
@@ -221,7 +247,7 @@
       var tr = document.createElement('tr');
       if (h.paused) tr.className = 'off';
       var status = h.paused ? '<span class="tag pause">暂停报名</span>' : '<span class="tag on">在招</span>';
-      if (h.warning) status += '<span class="tag warn">风险提示</span>';
+      if (h.warning) status += '<span class="tag warn">报名提醒</span>';
       tr.innerHTML =
         '<td class="num">' + (i + 1) + '</td>' +
         '<td>' + esc(h.region) + '</td>' +
@@ -242,30 +268,36 @@
 
   $('tbody').onclick = function (e) {
     var btn = e.target.closest('button[data-act]');
-    if (!btn || btn.disabled) return;
+    if (!btn || btn.disabled || busy) return;
     var i = +btn.getAttribute('data-i');
     var act = btn.getAttribute('data-act');
     if (act === 'edit') return openEditor(i);
     if (act === 'toggle') {
       var wantPause = !state.hotels[i].paused;
-      state.hotels[i].paused = wantPause;
-      return saveAll().then(function () {
-        renderList();
-        toast(wantPause ? '已暂停该酒店报名' : '已恢复报名');
-      }).catch(function (err) { toast(err.message); load(); });
+      return withBusy(btn, '处理中…', function () {
+        state.hotels[i].paused = wantPause;
+        return saveAll().then(function () {
+          renderList();
+          toast(wantPause ? '已暂停该酒店报名' : '已恢复报名');
+        });
+      }).catch(function (err) { if (err) { toast(err.message); load(); } });
     }
     if (act === 'up' || act === 'down') {
       var j = act === 'up' ? i - 1 : i + 1;
       if (j < 0 || j >= state.hotels.length) return;
-      var tmp = state.hotels[i]; state.hotels[i] = state.hotels[j]; state.hotels[j] = tmp;
-      return saveAll().then(function () { renderList(); }).catch(function (err) { toast(err.message); load(); });
+      return withBusy(btn, '调整中…', function () {
+        var tmp = state.hotels[i]; state.hotels[i] = state.hotels[j]; state.hotels[j] = tmp;
+        return saveAll().then(renderList);
+      }).catch(function (err) { if (err) { toast(err.message); load(); } });
     }
     if (act === 'del') {
       var h = state.hotels[i];
       if (!confirm('删除「' + h.name + '」？\n\n删除后招聘页不再展示，飞书里已提交的报名记录不会删除；上传的照片和群码暂留在服务器，重新添加同名酒店会再次显示。')) return;
-      state.hotels.splice(i, 1);
-      if (!state.hotels.length) { state.hotels.push(h); return toast('至少保留一家酒店'); }
-      return saveAll().then(function () { renderList(); toast('已删除'); }).catch(function (err) { toast(err.message); load(); });
+      if (state.hotels.length === 1) return toast('至少保留一家酒店');
+      return withBusy(btn, '删除中…', function () {
+        state.hotels.splice(i, 1);
+        return saveAll().then(function () { renderList(); toast('已删除'); });
+      }).catch(function (err) { if (err) { toast(err.message); load(); } });
     }
   };
 
@@ -289,7 +321,7 @@
     html += '</div>';
     html += '<div class="switches">' +
       '<label class="sw"><input type="checkbox" id="fPaused"' + (h.paused ? ' checked' : '') + '><span>暂停报名</span><em>页面置灰、在招计数剔除、后端拒绝提交</em></label>' +
-      '<label class="sw"><input type="checkbox" id="fWarning"' + (h.warning ? ' checked' : '') + '><span>风险提示</span><em>亮点文案红色强调</em></label>' +
+      '<label class="sw"><input type="checkbox" id="fWarning"' + (h.warning ? ' checked' : '') + '><span>报名提醒</span><em>亮点文案红色强调</em></label>' +
       '</div>';
     html += mediaSection(h.name);
     $('sheetBody').innerHTML = html;
@@ -358,45 +390,53 @@
     var body = $('sheetBody');
     body.querySelectorAll('button[data-mact]').forEach(function (btn) {
       btn.onclick = function () {
+        if (busy) return;
         var kind = btn.getAttribute('data-kind') || 'img';
         var index = +btn.getAttribute('data-index');
         if (btn.getAttribute('data-mact') === 'del') {
           if (!confirm('删除这张' + (kind === 'qr' ? '群二维码' : '照片') + '？')) return;
-          return api('api/admin/media/del', { name: name, kind: kind, index: index }).then(function (j) {
-            state.media[name] = j.media;
-            renderSlots(name);
-            toast('已删除' + (kind === 'qr' ? '群二维码' : '照片'));
-          }).catch(function (e) { toast(e.message); });
+          return withBusy(btn, '删除中…', function () {
+            return api('api/admin/media/del', { name: name, kind: kind, index: index }).then(function (j) {
+              state.media[name] = j.media;
+              renderSlots(name);
+              toast('已删除' + (kind === 'qr' ? '群二维码' : '照片'));
+            });
+          }).catch(function (e) { if (e) toast(e.message); });
         }
-        pendingMedia = { kind: kind, index: index };
+        pendingMedia = { kind: kind, index: index, btn: btn };
         $('filePick').value = '';
         $('filePick').click();
       };
     });
   }
   function closeEditor() { $('mask').classList.remove('show'); editing = null; }
-  $('closeBtn').onclick = closeEditor;
-  $('mask').onclick = function (e) { if (e.target === $('mask')) closeEditor(); };
+  $('closeBtn').onclick = function () { if (!busy) closeEditor(); };
+  $('mask').onclick = function (e) { if (!busy && e.target === $('mask')) closeEditor(); };
 
   $('filePick').onchange = function () {
     var file = this.files && this.files[0];
-    if (!file || !pendingMedia || !editing) return;
+    if (!file || !pendingMedia || !editing || busy) return;
     var pm = pendingMedia;
     var name = state.hotels[editing.index].name;
     $('fErr').textContent = '正在处理图片…';
-    prepareImage(file, pm.kind, function (err, dataUrl) {
-      if (err) { $('fErr').textContent = err; return; }
-      var mm = dataUrl.match(/^data:image\/(jpeg|png);base64,(.+)$/);
-      if (!mm) { $('fErr').textContent = '图片格式不正确'; return; }
-      $('fErr').textContent = '正在上传…';
-      api('api/admin/media', { name: name, kind: pm.kind, index: pm.index, ext: mm[1] === 'png' ? 'png' : 'jpg', data: mm[2] })
-        .then(function (j) {
-          state.media[name] = j.media;
-          $('fErr').textContent = '';
-          renderSlots(name);
-          toast('图片已上传，招聘页刷新后可见');
-        }).catch(function (e) { $('fErr').textContent = e.message; });
-    });
+    withBusy(pm.btn, '上传中…', function () {
+      return new Promise(function (resolve, reject) {
+        prepareImage(file, pm.kind, function (err, dataUrl) {
+          if (err) return reject(new Error(err));
+          var mm = dataUrl.match(/^data:image\/(jpeg|png);base64,(.+)$/);
+          if (!mm) return reject(new Error('图片格式不正确'));
+          $('fErr').textContent = '正在上传…';
+          api('api/admin/media', { name: name, kind: pm.kind, index: pm.index, ext: mm[1] === 'png' ? 'png' : 'jpg', data: mm[2] })
+            .then(function (j) {
+              state.media[name] = j.media;
+              $('fErr').textContent = '';
+              renderSlots(name);
+              toast('图片已上传，招聘页刷新后可见');
+              resolve();
+            }, reject);
+        });
+      });
+    }).catch(function (e) { if (e) $('fErr').textContent = e.message; });
   };
   function prepareImage(file, kind, cb) {
     if (!/^image\/(jpeg|png)$/.test(file.type)) return cb('只支持 JPG / PNG 图片，请换一张');
@@ -453,29 +493,27 @@
     }
     var renames = [];
     next.forEach(function (h) { if (h._orig && h._orig !== h.name) renames.push({ from: h._orig, to: h.name }); });
-    $('saveBtn').disabled = true;
     $('fErr').textContent = '';
-    api('api/admin/hotels', { hotels: next.map(clean), renames: renames }).then(function (j) {
-      adopt(j);
-      renderList();
-      $('saveBtn').disabled = false;
-      if (isNew) {
-        editing = null;
-        $('mask').classList.remove('show');
-        var idx = state.hotels.findIndex(function (x) { return x.name === obj.name; });
-        if (idx >= 0) { openEditor(idx); toast('已新增酒店，可继续上传照片和群码'); }
-      } else {
-        closeEditor();
-        toast(origName && origName !== obj.name ? '已保存并迁移图片；飞书历史报名仍显示原酒店名' : '已保存，招聘页即时生效');
-      }
-    }).catch(function (e) {
-      $('saveBtn').disabled = false;
-      $('fErr').textContent = e.message;
-    });
+    withBusy($('saveBtn'), '保存中…', function () {
+      return api('api/admin/hotels', { hotels: next.map(clean), renames: renames }).then(function (j) {
+        adopt(j);
+        renderList();
+        if (isNew) {
+          editing = null;
+          $('mask').classList.remove('show');
+          var idx = state.hotels.findIndex(function (x) { return x.name === obj.name; });
+          if (idx >= 0) { openEditor(idx); toast('已新增酒店，可继续上传照片和群码'); }
+        } else {
+          closeEditor();
+          toast(origName && origName !== obj.name ? '已保存并迁移图片；飞书历史报名仍显示原酒店名' : '已保存，招聘页即时生效');
+        }
+      });
+    }).catch(function (e) { if (e) $('fErr').textContent = e.message; });
   };
 
   // ---------- 顶部操作 ----------
   $('addBtn').onclick = function () {
+    if (busy) return;
     var blank = { name: '', region: '', hours: '', pay: '', newYearPay: '', rest: '', accommodation: '', overtime: '', transport: '', bonus: '', highlight: '', note: '', address: '' };
     editing = { index: null, origName: '', draft: blank };
     $('sheetTitle').textContent = '新增酒店';
@@ -490,26 +528,34 @@
     });
     html += '</div><div class="switches">' +
       '<label class="sw"><input type="checkbox" id="fPaused"><span>暂停报名</span></label>' +
-      '<label class="sw"><input type="checkbox" id="fWarning"><span>风险提示</span></label>' +
+      '<label class="sw"><input type="checkbox" id="fWarning"><span>报名提醒</span></label>' +
       '</div><div class="sec"><div class="sec-note">新增酒店保存后会自动打开编辑，可继续上传照片和群二维码。</div></div>';
     $('sheetBody').innerHTML = html;
     $('mask').classList.add('show');
     $('sheetBody').scrollTop = 0;
   };
-  $('refreshBtn').onclick = function () { load().then(function () { toast('已刷新'); }); };
+  $('refreshBtn').onclick = function () {
+    if (busy) return;
+    withBusy(this, '刷新中…', load).then(function (ok) { if (ok) toast('已刷新'); });
+  };
   $('resetBtn').onclick = function () {
+    if (busy) return;
     if (!confirm('恢复默认种子？\n\n会用服务器 git 里 config/hotels.json 的内容覆盖当前页面上的所有酒店改动（新增、修改、删除都会丢失）。')) return;
     if (!confirm('再确认一次：这条操作不可撤销。')) return;
-    saveAll({ reset: true }).then(function () { renderList(); toast('已恢复为 git 配置的默认列表'); }).catch(function (e) { toast(e.message); });
+    var btn = this;
+    withBusy(btn, '恢复中…', function () {
+      return saveAll({ reset: true }).then(function () { renderList(); toast('已恢复为 git 配置的默认列表'); });
+    }).catch(function (e) { if (e) toast(e.message); });
   };
   $('previewLink').href = './';
 
   // ---------- 登录 ----------
   $('tBtn').onclick = function () {
+    if (busy) return;
     token = $('tToken').value.trim();
     if (!token) { $('tErr').textContent = '请填写管理令牌'; return; }
     $('tErr').textContent = '';
-    load();
+    withBusy($('tBtn'), '验证中…', load);
   };
   $('tToken').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('tBtn').click(); });
 
