@@ -26,6 +26,10 @@
   .mini.warn { color: #d95f76; border-color: #f0d3d8; }
   .mini.ghost { color: #888; border-color: #e3e3e3; }
   .mini:disabled, .btn:disabled { opacity: .55; cursor: progress; }
+  .filter-bar { display: flex; gap: 8px; margin: 0 12px 10px; max-width: 1080px; margin-left: auto; margin-right: auto; }
+  .filter-bar input { flex: 1; border: 1px solid #ddd; border-radius: 8px; padding: 9px 12px; font-size: 14px; background: #fff; }
+  .filter-bar input:focus { outline: none; border-color: #2c9678; }
+  .empty-filter { text-align: center; color: #999; font-size: 13px; padding: 22px 0; }
   .progress { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 100; background: #e3efea; overflow: hidden; }
   .progress i { display: block; width: 38%; height: 100%; background: #2c9678; animation: slide 1s ease-in-out infinite; }
   @keyframes slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(360%); } }
@@ -73,8 +77,8 @@
   .slot-media { position: relative; aspect-ratio: 4 / 3; background: #eef2f1; }
   .slot-media.square { aspect-ratio: 1 / 1; }
   .slot-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #bbb; font-size: 12px; }
-  .slot-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
-  .slot-media.square .slot-img { object-fit: contain; padding: 6px; background: #fff; }
+  .slot-empty img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .slot-media.square .slot-empty img { object-fit: contain; padding: 6px; background: #fff; }
   .slot-btns { display: flex; gap: 6px; padding: 6px 8px 8px; }
   .slot-btns .mini { flex: 1; padding: 4px 0; text-align: center; font-size: 12px; }
   .toast { position: fixed; left: 50%; bottom: 36px; transform: translate(-50%, 20px); background: rgba(20,30,28,.92); color: #fff; font-size: 14px; padding: 10px 20px; border-radius: 24px; opacity: 0; pointer-events: none; transition: .25s; z-index: 99; max-width: 86vw; text-align: center; }
@@ -108,7 +112,6 @@
     <button class="mini" id="refreshBtn">刷新</button>
     <a class="mini" id="previewLink" target="_blank" rel="noopener">打招聘页看效果</a>
     <a class="mini" href="stats.html">推广报表</a>
-    <button class="mini warn" id="resetBtn">恢复默认种子</button>
     <span class="src" id="srcTag"></span>
   </div>
   <div class="twrap">
@@ -116,10 +119,15 @@
       <thead><tr><th>#</th><th>区域</th><th>酒店名</th><th>日薪</th><th>状态</th><th>操作</th></tr></thead>
       <tbody id="tbody"></tbody>
     </table>
+    <div class="empty-filter" id="emptyFilter" hidden>没有匹配「<b id="filterWord"></b>」的酒店</div>
+  </div>
+  <div class="filter-bar">
+    <input id="filterInput" type="search" placeholder="按酒店名筛选，如：海鲜" autocomplete="off">
+    <button class="mini" id="filterClear" hidden>清除</button>
   </div>
   <div class="tip">
     数据保存在服务器 <b>data/hotels-admin.json</b>（挂载卷，重建不丢）<br>
-    保存后招聘页即时生效；「恢复默认种子」会用 git 里的 config/hotels.json 覆盖当前列表，请谨慎操作。
+    保存后招聘页即时生效。
   </div>
 </div>
 
@@ -240,7 +248,15 @@
   function renderList() {
     var tb = $('tbody');
     tb.innerHTML = '';
+    var kw = ($('filterInput').value || '').trim().toLowerCase();
+    $('filterClear').hidden = !kw;
+    var rows = [];
     state.hotels.forEach(function (h, i) {
+      if (kw && h.name.toLowerCase().indexOf(kw) < 0) return;
+      rows.push({ h: h, i: i });
+    });
+    rows.forEach(function (r) {
+      var h = r.h, i = r.i;
       var tr = document.createElement('tr');
       if (h.paused) tr.className = 'off';
       var status = h.paused ? '<span class="tag pause">暂停报名</span>' : '<span class="tag on">在招</span>';
@@ -260,7 +276,17 @@
         '</div></td>';
       tb.appendChild(tr);
     });
-    if (!state.hotels.length) tb.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#999">暂无酒店</td></tr>';
+    if (!rows.length) {
+      if (kw) { // 筛选无结果：显示专门提示，保留表头
+        $('emptyFilter').hidden = false;
+        $('filterWord').textContent = $('filterInput').value.trim();
+      } else {
+        tb.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#999">暂无酒店</td></tr>';
+        $('emptyFilter').hidden = true;
+      }
+    } else {
+      $('emptyFilter').hidden = true;
+    }
   }
 
   $('tbody').onclick = function (e) {
@@ -350,35 +376,40 @@
         var info = media.img[idx - 1];
         var slot = document.createElement('div');
         slot.className = 'slot';
-        slot.innerHTML = '<div class="slot-media"><span class="slot-empty">未上传</span><img class="slot-img" alt="照片' + idx + '"></div>' +
+        slot.innerHTML = '<div class="slot-media"><span class="slot-empty">未上传</span></div>' +
           '<div class="slot-btns">' +
           '<button class="mini" data-mact="pick" data-index="' + idx + '">' + (info ? '替换' : '选择图片') + '</button>' +
           (info && info.source === 'upload' ? '<button class="mini warn" data-mact="del" data-index="' + idx + '">删除</button>' : '') +
           '</div>';
         wrap.appendChild(slot);
-        var img = slot.querySelector('.slot-img'), empty = slot.querySelector('.slot-empty');
-        img.style.display = 'none'; // 上传后图片覆盖在「未上传」上层
+        var empty = slot.querySelector('.slot-empty');
         if (info) {
-          img.onload = function () { img.style.display = 'block'; empty.style.display = 'none'; };
-          img.onerror = function () { img.style.display = 'none'; empty.style.display = ''; empty.textContent = '加载失败'; };
+          var img = new Image();
+          img.alt = '照片' + idx;
+          img.onload = function () {
+            empty.textContent = '';
+            empty.appendChild(img); // 直接把图填进占位容器
+          };
+          img.onerror = function () { empty.textContent = '加载失败'; };
           img.src = 'img/' + encodeURIComponent(name) + '-' + idx + '.jpg?v=' + Date.now();
         }
       })(i);
     }
     var qr = $('qrSlot');
-    qr.innerHTML = '<div class="slot"><div class="slot-media square"><span class="slot-empty">未上传</span><img class="slot-img" alt="群二维码"></div>' +
+    qr.innerHTML = '<div class="slot"><div class="slot-media square"><span class="slot-empty">未上传</span></div>' +
       '<div class="slot-btns">' +
       '<button class="mini" data-mact="pick" data-index="0" data-kind="qr">' + (media.qr ? '替换' : '选择二维码') + '</button>' +
       (media.qr && media.qr.source === 'upload' ? '<button class="mini warn" data-mact="del" data-index="0" data-kind="qr">删除</button>' : '') +
       '</div></div>';
-    var qimg = qr.querySelector('.slot-img'), qempty = qr.querySelector('.slot-empty');
-    qimg.style.display = 'none';
+    var qempty = qr.querySelector('.slot-empty');
     if (media.qr) {
       var triedPng = false;
-      qimg.onload = function () { qimg.style.display = 'block'; qempty.style.display = 'none'; };
+      var qimg = new Image();
+      qimg.alt = '群二维码';
+      qimg.onload = function () { qempty.textContent = ''; qempty.appendChild(qimg); };
       qimg.onerror = function () {
         if (!triedPng) { triedPng = true; qimg.src = 'qr/' + encodeURIComponent(name) + '.png?v=' + Date.now(); return; }
-        qimg.style.display = 'none'; qempty.style.display = ''; qempty.textContent = '加载失败';
+        qempty.textContent = '加载失败';
       };
       qimg.src = 'qr/' + encodeURIComponent(name) + '.jpg?v=' + Date.now();
     }
@@ -535,18 +566,18 @@
     $('mask').classList.add('show');
     $('sheetBody').scrollTop = 0;
   };
+  $('filterInput').addEventListener('input', function () {
+    if (!busy) renderList();
+  });
+  $('filterClear').onclick = function () {
+    $('filterInput').value = '';
+    renderList();
+    $('filterInput').focus();
+  };
+
   $('refreshBtn').onclick = function () {
     if (busy) return;
     withBusy(this, '刷新中…', load).then(function (ok) { if (ok) toast('已刷新'); });
-  };
-  $('resetBtn').onclick = function () {
-    if (busy) return;
-    if (!confirm('恢复默认种子？\n\n会用服务器 git 里 config/hotels.json 的内容覆盖当前页面上的所有酒店改动（新增、修改、删除都会丢失）。')) return;
-    if (!confirm('再确认一次：这条操作不可撤销。')) return;
-    var btn = this;
-    withBusy(btn, '恢复中…', function () {
-      return saveAll({ reset: true }).then(function () { renderList(); toast('已恢复为 git 配置的默认列表'); });
-    }).catch(function (e) { if (e) toast(e.message); });
   };
   $('previewLink').href = './';
 
