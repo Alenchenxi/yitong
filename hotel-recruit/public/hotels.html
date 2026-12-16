@@ -114,16 +114,16 @@
     <a class="mini" href="stats.html">推广报表</a>
     <span class="src" id="srcTag"></span>
   </div>
+  <div class="filter-bar">
+    <input id="filterInput" type="search" placeholder="按酒店名筛选，如：海鲜" autocomplete="off">
+    <button class="mini" id="filterClear" hidden>清除</button>
+  </div>
   <div class="twrap">
     <table>
       <thead><tr><th>#</th><th>区域</th><th>酒店名</th><th>日薪</th><th>状态</th><th>操作</th></tr></thead>
       <tbody id="tbody"></tbody>
     </table>
     <div class="empty-filter" id="emptyFilter" hidden>没有匹配「<b id="filterWord"></b>」的酒店</div>
-  </div>
-  <div class="filter-bar">
-    <input id="filterInput" type="search" placeholder="按酒店名筛选，如：海鲜" autocomplete="off">
-    <button class="mini" id="filterClear" hidden>清除</button>
   </div>
   <div class="tip">
     数据保存在服务器 <b>data/hotels-admin.json</b>（挂载卷，重建不丢）<br>
@@ -376,7 +376,7 @@
         var info = media.img[idx - 1];
         var slot = document.createElement('div');
         slot.className = 'slot';
-        slot.innerHTML = '<div class="slot-media"><span class="slot-empty">未上传</span></div>' +
+        slot.innerHTML = '<div class="slot-media"><span class="slot-empty">' + (info ? '加载中…' : '未上传') + '</span></div>' +
           '<div class="slot-btns">' +
           '<button class="mini" data-mact="pick" data-index="' + idx + '">' + (info ? '替换' : '选择图片') + '</button>' +
           (info && info.source === 'upload' ? '<button class="mini warn" data-mact="del" data-index="' + idx + '">删除</button>' : '') +
@@ -396,7 +396,7 @@
       })(i);
     }
     var qr = $('qrSlot');
-    qr.innerHTML = '<div class="slot"><div class="slot-media square"><span class="slot-empty">未上传</span></div>' +
+    qr.innerHTML = '<div class="slot"><div class="slot-media square"><span class="slot-empty">' + (media.qr ? '加载中…' : '未上传') + '</span></div>' +
       '<div class="slot-btns">' +
       '<button class="mini" data-mact="pick" data-index="0" data-kind="qr">' + (media.qr ? '替换' : '选择二维码') + '</button>' +
       (media.qr && media.qr.source === 'upload' ? '<button class="mini warn" data-mact="del" data-index="0" data-kind="qr">删除</button>' : '') +
