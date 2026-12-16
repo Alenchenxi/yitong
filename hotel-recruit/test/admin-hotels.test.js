@@ -209,3 +209,20 @@ test('照片槽位用事件委托，重绘后按钮仍可点击', () => {
   assert.match(html, /\$\('sheetBody'\)\.addEventListener\('click'/);
   assert.doesNotMatch(html, /querySelectorAll\('button\[data-mact\]'\)/);
 });
+
+test('删除酒店会清理该酒店页面上传的照片和群码', async (t) => {
+  const s = await startServer(t);
+  const hotels = (await s.admin()).hotels.map(h => ({ ...h }));
+  hotels.push({ region: '瓯海区', name: '临时酒店', pay: '100元/天', hours: '8小时' });
+  assert.equal((await s.save({ hotels })).ok, true);
+  assert.equal((await s.upload({ name: '临时酒店', kind: 'img', index: 1, ext: 'jpg', data: JPEG.toString('base64') })).ok, true);
+  assert.equal((await s.upload({ name: '临时酒店', kind: 'qr', ext: 'png', data: PNG.toString('base64') })).ok, true);
+  const img = path.join(s.dir, 'data', 'uploads', 'img', '临时酒店-1.jpg');
+  const qr = path.join(s.dir, 'data', 'uploads', 'qr', '临时酒店.png');
+  assert.equal(fs.existsSync(img), true);
+  assert.equal(fs.existsSync(qr), true);
+  const rest = (await s.admin()).hotels.filter(h => h.name !== '临时酒店').map(h => ({ ...h }));
+  assert.equal((await s.save({ hotels: rest })).ok, true);
+  assert.equal(fs.existsSync(img), false);
+  assert.equal(fs.existsSync(qr), false);
+});

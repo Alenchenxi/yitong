@@ -111,6 +111,20 @@ function migrateMedia(from, to) {
   }
 }
 
+// 删除酒店时清掉页面上传的照片/群码；public/ 里的 git 静态图不属于页面数据，不动
+function removeMedia(name) {
+  for (const kind of ['img', 'qr']) {
+    const dir = mediaDir(kind);
+    if (!fs.existsSync(dir)) continue;
+    const files = kind === 'img'
+      ? [1, 2, 3].flatMap(i => [`${name}-${i}.jpg`, `${name}-${i}.png`])
+      : [`${name}.jpg`, `${name}.png`];
+    for (const f of files) {
+      try { fs.unlinkSync(path.join(dir, f)); } catch {}
+    }
+  }
+}
+
 function mediaSnapshot() {
   const media = {};
   for (const h of hotels) {
@@ -323,6 +337,10 @@ async function handleAdminHotels(req, res, url) {
   hotels.length = 0;
   hotels.push(...list);
   for (const r of renames) migrateMedia(r.from, r.to);
+  const renamedFrom = new Set(renames.map(r => r.from));
+  for (const n of prevNames) {
+    if (!nextNames.has(n) && !renamedFrom.has(n)) removeMedia(n); // 被删掉的酒店，上传的图/群码一起清理
+  }
   sendJSON(res, 200, hotelsSnapshot());
 }
 

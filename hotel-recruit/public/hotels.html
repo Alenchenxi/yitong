@@ -68,17 +68,15 @@
   .sec-title { font-size: 13px; font-weight: 600; color: #444; margin-bottom: 8px; }
   .sec-note { font-size: 12px; color: #999; margin-bottom: 10px; }
   .slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .qr-slots { grid-template-columns: minmax(120px, 168px); }
   .slot { border: 1px dashed #ddd; border-radius: 10px; background: #fafafa; overflow: hidden; display: flex; flex-direction: column; }
-  .slot-img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #eef2f1; }
-  .slot-empty { display: flex; align-items: center; justify-content: center; aspect-ratio: 4 / 3; color: #bbb; font-size: 12px; }
-  .slot-meta { padding: 5px 8px 0; font-size: 11px; color: #999; min-height: 20px; }
+  .slot-media { position: relative; aspect-ratio: 4 / 3; background: #eef2f1; }
+  .slot-media.square { aspect-ratio: 1 / 1; }
+  .slot-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #bbb; font-size: 12px; }
+  .slot-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+  .slot-media.square .slot-img { object-fit: contain; padding: 6px; background: #fff; }
   .slot-btns { display: flex; gap: 6px; padding: 6px 8px 8px; }
   .slot-btns .mini { flex: 1; padding: 4px 0; text-align: center; font-size: 12px; }
-  .qr-wrap { display: flex; gap: 14px; align-items: flex-start; }
-  .qr-box { width: 168px; flex: 0 0 168px; }
-  .qr-box .slot-img { aspect-ratio: 1 / 1; object-fit: contain; padding: 6px; }
-  .qr-box .slot-empty { aspect-ratio: 1 / 1; }
-  .hint { font-size: 12px; color: #999; line-height: 1.8; flex: 1; }
   .toast { position: fixed; left: 50%; bottom: 36px; transform: translate(-50%, 20px); background: rgba(20,30,28,.92); color: #fff; font-size: 14px; padding: 10px 20px; border-radius: 24px; opacity: 0; pointer-events: none; transition: .25s; z-index: 99; max-width: 86vw; text-align: center; }
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
   @media (min-width: 768px) {
@@ -89,7 +87,6 @@
   @media (max-width: 560px) {
     .grid { grid-template-columns: 1fr; }
     .slots { grid-template-columns: repeat(3, 1fr); }
-    .qr-wrap { flex-direction: column; }
     .sheet-body { padding: 14px; }
   }
 </style>
@@ -292,7 +289,7 @@
     }
     if (act === 'del') {
       var h = state.hotels[i];
-      if (!confirm('删除「' + h.name + '」？\n\n删除后招聘页不再展示，飞书里已提交的报名记录不会删除；上传的照片和群码暂留在服务器，重新添加同名酒店会再次显示。')) return;
+      if (!confirm('删除「' + h.name + '」？\n\n删除后招聘页不再展示，飞书里已提交的报名记录不会删除；页面上传的照片和群码会一并从服务器删除，git 里的静态图不受影响。')) return;
       if (state.hotels.length === 1) return toast('至少保留一家酒店');
       return withBusy(btn, '删除中…', function () {
         state.hotels.splice(i, 1);
@@ -323,20 +320,22 @@
       '<label class="sw"><input type="checkbox" id="fPaused"' + (h.paused ? ' checked' : '') + '><span>暂停报名</span><em>页面置灰、在招计数剔除、后端拒绝提交</em></label>' +
       '<label class="sw"><input type="checkbox" id="fWarning"' + (h.warning ? ' checked' : '') + '><span>报名提醒</span><em>亮点文案红色强调</em></label>' +
       '</div>';
-    html += mediaSection(h.name);
+    html += mediaSection();
     $('sheetBody').innerHTML = html;
     renderSlots(h.name);
     $('mask').classList.add('show');
     $('sheetBody').scrollTop = 0;
   }
-  function mediaSection(name) {
+  function emptySlot(square) {
+    return '<div class="slot"><div class="slot-media' + (square ? ' square' : '') + '"><span class="slot-empty">未上传</span></div></div>';
+  }
+  function mediaSection() {
     return '<div class="sec"><div class="sec-title">酒店照片</div>' +
-      '<div class="sec-note">1~3 张，第一张作为列表封面；建议竖版或 4:3。上传后立即替换原图。</div>' +
+      '<div class="sec-note">1~3 张，第一张作为列表封面；未上传时招聘页显示区域色占位块。</div>' +
       '<div class="slots" id="imgSlots"></div></div>' +
       '<div class="sec"><div class="sec-title">微信群二维码</div>' +
-      '<div class="sec-note">报名成功弹窗展示；放新图即生效，没有则弹窗隐藏二维码行。</div>' +
-      '<div class="qr-wrap"><div class="qr-box" id="qrSlot"></div>' +
-      '<div class="hint">群码建议使用清晰的正方形图片（JPG/PNG）。<br>页面展示的是 <b>qr/' + esc(name) + '.jpg</b>（.png 自动回退）。<br>上传大图会自动压缩后保存。</div></div></div>';
+      '<div class="sec-note">报名成功弹窗展示；未上传则弹窗隐藏二维码行，群码建议用清晰的正方形图片。</div>' +
+      '<div class="slots qr-slots" id="qrSlot"></div></div>';
   }
   function mediaOf(name) {
     return state.media[name] || { img: [null, null, null], qr: null };
@@ -351,36 +350,35 @@
         var info = media.img[idx - 1];
         var slot = document.createElement('div');
         slot.className = 'slot';
-        slot.innerHTML = '<img class="slot-img" alt="照片' + idx + '" hidden><div class="slot-empty">未上传</div>' +
-          '<div class="slot-meta"></div><div class="slot-btns">' +
+        slot.innerHTML = '<div class="slot-media"><span class="slot-empty">未上传</span><img class="slot-img" alt="照片' + idx + '"></div>' +
+          '<div class="slot-btns">' +
           '<button class="mini" data-mact="pick" data-index="' + idx + '">' + (info ? '替换' : '选择图片') + '</button>' +
-          (info ? '<button class="mini warn" data-mact="del" data-index="' + idx + '">删除</button>' : '') +
+          (info && info.source === 'upload' ? '<button class="mini warn" data-mact="del" data-index="' + idx + '">删除</button>' : '') +
           '</div>';
         wrap.appendChild(slot);
         var img = slot.querySelector('.slot-img'), empty = slot.querySelector('.slot-empty');
-        var meta = slot.querySelector('.slot-meta');
+        img.style.display = 'none'; // 上传后图片覆盖在「未上传」上层
         if (info) {
-          meta.textContent = (info.source === 'public' ? 'git 静态图 · ' : '页面上传 · ') + info.ext.toUpperCase();
-          img.onload = function () { img.hidden = false; empty.style.display = 'none'; };
-          img.onerror = function () { img.hidden = true; empty.style.display = ''; meta.textContent = '加载失败'; };
+          img.onload = function () { img.style.display = 'block'; empty.style.display = 'none'; };
+          img.onerror = function () { img.style.display = 'none'; empty.style.display = ''; empty.textContent = '加载失败'; };
           img.src = 'img/' + encodeURIComponent(name) + '-' + idx + '.jpg?v=' + Date.now();
         }
       })(i);
     }
     var qr = $('qrSlot');
-    qr.innerHTML = '<img class="slot-img" alt="群二维码" hidden><div class="slot-empty">未上传</div>' +
-      '<div class="slot-meta"></div><div class="slot-btns">' +
+    qr.innerHTML = '<div class="slot"><div class="slot-media square"><span class="slot-empty">未上传</span><img class="slot-img" alt="群二维码"></div>' +
+      '<div class="slot-btns">' +
       '<button class="mini" data-mact="pick" data-index="0" data-kind="qr">' + (media.qr ? '替换' : '选择二维码') + '</button>' +
-      (media.qr ? '<button class="mini warn" data-mact="del" data-index="0" data-kind="qr">删除</button>' : '') +
-      '</div>';
-    var qimg = qr.querySelector('.slot-img'), qempty = qr.querySelector('.slot-empty'), qmeta = qr.querySelector('.slot-meta');
+      (media.qr && media.qr.source === 'upload' ? '<button class="mini warn" data-mact="del" data-index="0" data-kind="qr">删除</button>' : '') +
+      '</div></div>';
+    var qimg = qr.querySelector('.slot-img'), qempty = qr.querySelector('.slot-empty');
+    qimg.style.display = 'none';
     if (media.qr) {
-      qmeta.textContent = (media.qr.source === 'public' ? 'git 静态图 · ' : '页面上传 · ') + media.qr.ext.toUpperCase();
       var triedPng = false;
-      qimg.onload = function () { qimg.hidden = false; qempty.style.display = 'none'; };
+      qimg.onload = function () { qimg.style.display = 'block'; qempty.style.display = 'none'; };
       qimg.onerror = function () {
         if (!triedPng) { triedPng = true; qimg.src = 'qr/' + encodeURIComponent(name) + '.png?v=' + Date.now(); return; }
-        qimg.hidden = true; qempty.style.display = ''; qmeta.textContent = '加载失败';
+        qimg.style.display = 'none'; qempty.style.display = ''; qempty.textContent = '加载失败';
       };
       qimg.src = 'qr/' + encodeURIComponent(name) + '.jpg?v=' + Date.now();
     }
@@ -526,7 +524,13 @@
     html += '</div><div class="switches">' +
       '<label class="sw"><input type="checkbox" id="fPaused"><span>暂停报名</span></label>' +
       '<label class="sw"><input type="checkbox" id="fWarning"><span>报名提醒</span></label>' +
-      '</div><div class="sec"><div class="sec-note">新增酒店保存后会自动打开编辑，可继续上传照片和群二维码。</div></div>';
+      '</div>' +
+      '<div class="sec"><div class="sec-title">酒店照片</div>' +
+      '<div class="sec-note">保存后可上传，未上传时招聘页显示区域色占位块。</div>' +
+      '<div class="slots">' + emptySlot() + emptySlot() + emptySlot() + '</div></div>' +
+      '<div class="sec"><div class="sec-title">微信群二维码</div>' +
+      '<div class="sec-note">保存后可上传，未上传则报名成功弹窗隐藏二维码行。</div>' +
+      '<div class="slots qr-slots">' + emptySlot(true) + '</div></div>';
     $('sheetBody').innerHTML = html;
     $('mask').classList.add('show');
     $('sheetBody').scrollTop = 0;
