@@ -20,6 +20,9 @@ model User {
   birthday                    String? // 生日：YYYY-MM-DD
   phone                       String?                  @db.VarChar(20)
   wechat                      String?                  @db.VarChar(50)
+  introduction                String? // P0-26 个人介绍/签名（≤200，DTO 校验）
+  photos                      Json?                    @default("[]") // P0-26 相册：COS/MinIO URL 字符串数组（≤9 张，服务端校验）
+  tags                        String[]                @default([]) // P0-26 个性标签（≤10 条，每条 ≤20 字，DTO 校验）
   createdAt                   DateTime                 @default(now()) @map("created_at")
   updatedAt                   DateTime                 @updatedAt @map("updated_at")
   banAuthority                ModerationAuthority?     @map("ban_authority")

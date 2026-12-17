@@ -13,6 +13,9 @@ export interface UserProfileVo {
   userId: string;
   nickname: string;
   avatarUrl: string | null;
+  introduction: string | null; // P0-26 个人介绍
+  photos: string[];            // P0-26 相册
+  tags: string[];              // P0-26 个性标签
   isSelf: boolean;
   following: boolean;
   followerCount: number;

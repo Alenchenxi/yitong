@@ -1,9 +1,10 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { MerchantStatus, Role, type User } from '@prisma/client';
+import { MerchantStatus, Role, type Prisma, type User } from '@prisma/client';
 import { BizException } from '../../common/exceptions/biz.exception';
 import { PrismaService } from '../../prisma/prisma.service';
+import { ModerationService } from '../moderation/moderation.service';
 import { ReferralService } from '../referral/referral.service';
 import type { JwtPayload, WxSessionResult } from './types';
 import type { WxLoginDto } from './dto/wx-login.dto';
@@ -30,6 +31,7 @@ export class AuthService {
     private readonly jwt: JwtService,
     private readonly config: ConfigService,
     private readonly referral: ReferralService,
+    private readonly moderation: ModerationService,
   ) {}
 
   async wxLogin(dto: WxLoginDto) {
@@ -152,18 +154,27 @@ export class AuthService {
     return this.toUserVo(user);
   }
 
-  // 账号资料：昵称 / 性别 / 生日 / 头像
+  // 账号资料：昵称 / 性别 / 生日 / 头像 + P0-26 介绍 / 相册 / 标签
   async getAccount(uid: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: uid },
-      select: { id: true, nickname: true, avatarUrl: true, gender: true, birthday: true, phone: true, wechat: true },
+      select: {
+        id: true, nickname: true, avatarUrl: true, gender: true, birthday: true, phone: true, wechat: true,
+        introduction: true, photos: true, tags: true,
+      },
     });
     if (!user) throw new BizException(10001, '用户不存在', HttpStatus.UNAUTHORIZED);
-    return user;
+    return { ...user, photos: this.toPhotoList(user.photos) };
   }
 
   async updateAccount(uid: string, dto: UpdateAccountDto) {
-    return this.prisma.user.update({
+    // P0-26 介绍/标签是公开展示的 UGC，落库前走内容安全（msgSecCheck v2 必传真实 openid）
+    if (dto.introduction !== undefined || dto.tags !== undefined) {
+      const me = await this.prisma.user.findUnique({ where: { id: uid }, select: { openid: true } });
+      const text = [dto.introduction ?? '', ...(dto.tags ?? [])].filter(Boolean).join('\n');
+      if (text) await this.moderation.checkText(text, me?.openid);
+    }
+    const data = await this.prisma.user.update({
       where: { id: uid },
       data: {
         ...(dto.nickname !== undefined ? { nickname: dto.nickname } : {}),
@@ -171,9 +182,22 @@ export class AuthService {
         ...(dto.birthday !== undefined ? { birthday: dto.birthday } : {}),
         ...(dto.phone !== undefined ? { phone: dto.phone.trim() || null } : {}),
         ...(dto.wechat !== undefined ? { wechat: dto.wechat.trim() || null } : {}),
+        ...(dto.avatarUrl !== undefined ? { avatarUrl: dto.avatarUrl.trim() || null } : {}),
+        ...(dto.introduction !== undefined ? { introduction: dto.introduction.trim() || null } : {}),
+        ...(dto.photos !== undefined ? { photos: dto.photos } : {}),
+        ...(dto.tags !== undefined ? { tags: dto.tags.map((t) => t.trim()).filter(Boolean) } : {}),
       },
-      select: { id: true, nickname: true, avatarUrl: true, gender: true, birthday: true, phone: true, wechat: true },
+      select: {
+        id: true, nickname: true, avatarUrl: true, gender: true, birthday: true, phone: true, wechat: true,
+        introduction: true, photos: true, tags: true,
+      },
     });
+    return { ...data, photos: this.toPhotoList(data.photos) };
+  }
+
+  // P0-26 Json 相册字段归一化：null/非数组 → []，过滤非字符串项（对外只吐 string[]）
+  private toPhotoList(photos: Prisma.JsonValue | null | undefined): string[] {
+    return Array.isArray(photos) ? photos.filter((p): p is string => typeof p === 'string') : [];
   }
 
   // 注销账号：soft delete（deletedAt），重新登录会被拒（10005）
@@ -263,6 +287,7 @@ export class AuthService {
       id: user.id,
       nickname: user.nickname,
       avatarUrl: user.avatarUrl,
+      introduction: user.introduction, // P0-26 我的 tab 介绍行直读 globalData.user
       roles,
       adminTypeName,
     };

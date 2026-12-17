@@ -109,6 +109,14 @@ Page({
     }
   },
 
+  // P0-26 相册预览：点任一图放大浏览整本相册
+  onPreviewPhoto(e: WechatMiniprogram.TouchEvent) {
+    const url = e.currentTarget.dataset.url as string;
+    const photos = this.data.profile?.photos ?? [];
+    if (!url || photos.length === 0) return;
+    wx.previewImage({ current: url, urls: photos });
+  },
+
   async onLike(e: WechatMiniprogram.CustomEvent) {
     const { id } = e.detail as { id: string };
     const index = this.data.posts.findIndex((post) => post.id === id);

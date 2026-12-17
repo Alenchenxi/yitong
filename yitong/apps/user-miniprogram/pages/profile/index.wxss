@@ -25,9 +25,31 @@
   font-weight: 600;
   color: var(--yt-text-main);
 }
-.info { flex: 1; }
+.info { flex: 1; min-width: 0; }
 .nickname { font-size: 36rpx; font-weight: 600; color: var(--yt-text-main); }
 .role-badge { margin-top: 12rpx; }
+/* P0-26 介绍行（无介绍占位「填写介绍」）：单行截断 */
+.intro-line {
+  margin-top: 10rpx;
+  font-size: 24rpx;
+  color: var(--yt-text-body);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+/* P0-26 编辑资料入口：身份卡右上小徽标 */
+.edit-entry {
+  flex-shrink: 0;
+  align-self: flex-start;
+  margin-left: 16rpx;
+  padding: 6rpx 16rpx;
+  border-radius: 999rpx;
+  background: rgba(255,255,255,0.72);
+  color: var(--yt-text-main);
+  font-size: 22rpx;
+  font-weight: 500;
+}
 
 /* 分区卡片 */
 .section { margin-bottom: 24rpx; }

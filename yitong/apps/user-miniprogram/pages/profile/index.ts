@@ -68,7 +68,7 @@ async function countVisibleUnreadNotifications(anonymousContentEnabled: boolean)
 
 Page({
   data: {
-    user: null as { nickname: string; avatarUrl: string | null; roles: string[] } | null,
+    user: null as { nickname: string; avatarUrl: string | null; introduction?: string | null; roles: string[] } | null,
     avatarChar: '?',
     currentRole: '',
     roleText: '',
@@ -188,6 +188,11 @@ Page({
 
   goMyPosts() {
     wx.navigateTo({ url: '/pages/my-posts/index' });
+  },
+
+  // P0-26 编辑资料（头像/昵称/介绍/标签/相册）
+  goEditProfile() {
+    wx.navigateTo({ url: '/pages/profile/edit/index' });
   },
 
   goFollowing() {

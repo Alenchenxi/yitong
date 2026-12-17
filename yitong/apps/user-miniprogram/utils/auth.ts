@@ -4,6 +4,7 @@ export interface UserInfo {
   id: string;
   nickname: string;
   avatarUrl: string | null;
+  introduction?: string | null; // P0-26 个人介绍/签名（/auth/me 返回；我的 tab 介绍行直读）
   roles: string[]; // 拥有的角色集合
   adminTypeName?: string | null; // 管理员类型名（平台管理员/圈子管理员等；无 ADMIN 角色或未绑定时为空）
 }
@@ -125,7 +126,7 @@ export function clearAuth(app: AppLike) {
 // 让「我的」页 / 各端 profile panel 等直接读缓存的展示点立即生效
 export function updateCachedUser(
   app: AppLike,
-  patch: Partial<Pick<UserInfo, 'nickname' | 'avatarUrl'>>,
+  patch: Partial<Pick<UserInfo, 'nickname' | 'avatarUrl' | 'introduction'>>,
 ): void {
   if (!app.globalData.user) return;
   app.globalData.user = { ...app.globalData.user, ...patch };

@@ -47,12 +47,13 @@ export function refreshRoles(): Promise<string[] | null> {
         Authorization: `Bearer ${app.globalData.token}`,
       },
       success: (r) => {
-        const b = r.data as ApiResult<{ roles: string[]; adminTypeName: string | null }>;
+        const b = r.data as ApiResult<{ roles: string[]; adminTypeName: string | null; introduction: string | null }>;
         if (b.code === 0 && b.data?.roles) {
-          // 更新内存
+          // 更新内存（P0-26：介绍随 /auth/me 一起刷新，我的 tab 介绍行保持最新）
           if (app.globalData.user) {
             app.globalData.user.roles = b.data.roles;
             app.globalData.user.adminTypeName = b.data.adminTypeName;
+            app.globalData.user.introduction = b.data.introduction;
           }
           // 同步 storage
           try {
@@ -60,6 +61,7 @@ export function refreshRoles(): Promise<string[] | null> {
             if (cached.user) {
               cached.user.roles = b.data.roles;
               cached.user.adminTypeName = b.data.adminTypeName;
+              cached.user.introduction = b.data.introduction;
             }
             wx.setStorageSync('yitong_auth', cached);
           } catch { /* storage 失败不影响 */ }

@@ -8,6 +8,7 @@
     "pages/job/post-create/index",
     "pages/job/publish/index",
     "pages/profile/index",
+    "pages/profile/edit/index",
     "pages/post-detail/index",
     "pages/post-create/index",
     "pages/confession-search/index",

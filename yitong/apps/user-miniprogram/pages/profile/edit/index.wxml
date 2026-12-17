@@ -1,0 +1,51 @@
+<!-- P0-26 资料编辑页（duoduo pages/user/userInfo 交互版式，配色用平台主色 #F9C801 体系）。
+     几何隔离骨架（AGENTS.md §8 强制，参考 pages/activity/publish）：.page 纵向 flex + 100vh，
+     内容区收进 scroll-view 内滚，底栏普通布局不 fixed——input/textarea 原生层级穿透被物理隔离。 -->
+<view class="page page-theme-root theme-{{theme}}">
+  <scroll-view class="page-body" scroll-y>
+    <view class="card">
+      <view class="section-title">基础资料</view>
+      <view class="row" bindtap="onChooseAvatar">
+        <text class="label">头像</text>
+        <view class="row-right">
+          <image wx:if="{{avatarUrl}}" class="avatar" src="{{avatarUrl}}" mode="aspectFill" />
+          <view wx:else class="avatar avatar-ph">{{avatarChar}}</view>
+          <text class="arrow">›</text>
+        </view>
+      </view>
+      <view class="row">
+        <text class="label">昵称</text>
+        <input class="input" value="{{nickname}}" bindinput="onNickname" maxlength="30" placeholder="输入昵称" />
+      </view>
+      <view class="row row-top">
+        <text class="label">介绍</text>
+        <view class="intro-wrap">
+          <textarea class="textarea" value="{{introduction}}" bindinput="onIntroduction" maxlength="200" placeholder="介绍一下自己（200 字内）" />
+          <view class="char-count">{{introduction.length}}/200</view>
+        </view>
+      </view>
+      <view class="row">
+        <text class="label">标签</text>
+        <input class="input" value="{{tagsText}}" bindinput="onTagsInput" maxlength="230" placeholder="用逗号分隔，如：摄影，篮球" />
+      </view>
+      <view class="row-hint">最多 10 个标签，每个不超过 20 字{{tagsCount ? '，当前 ' + tagsCount + ' 个' : ''}}</view>
+    </view>
+
+    <view class="card">
+      <view class="section-title">相册 {{photos.length}}/9</view>
+      <view class="photo-grid">
+        <view class="photo-cell" wx:for="{{photos}}" wx:key="*this" data-index="{{index}}" bindtap="onPhotoTap">
+          <image class="photo" src="{{item}}" mode="aspectFill" />
+          <view class="photo-del" data-index="{{index}}" catchtap="onPhotoRemove">×</view>
+        </view>
+        <view class="photo-add" wx:if="{{photos.length < 9}}" bindtap="onAddPhotos">{{uploadingPhotos ? '…' : '＋'}}</view>
+      </view>
+      <view class="row-hint">点照片预览，点 × 删除；单次最多添加 3 张</view>
+    </view>
+  </scroll-view>
+
+  <!-- 底栏：普通布局常驻底部（不 fixed），与内容区几何隔离 -->
+  <view class="footer">
+    <button class="save-btn {{saving ? 'op-disabled' : ''}}" bindtap="onSave" disabled="{{saving}}">{{saving ? '保存中…' : '保存'}}</button>
+  </view>
+</view>

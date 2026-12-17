@@ -65,7 +65,8 @@ export class FollowService {
   async getProfile(viewerId: string, targetId: string, page: number, pageSize: number) {
     const user = await this.prisma.user.findFirst({
       where: { id: targetId, deletedAt: null },
-      select: { id: true, nickname: true, avatarUrl: true },
+      // P0-26 他人主页展示介绍/相册/标签；phone/wechat 等隐私字段不选取、不返回
+      select: { id: true, nickname: true, avatarUrl: true, introduction: true, photos: true, tags: true },
     });
     if (!user) {
       throw new BizException(10001, '用户不存在', HttpStatus.NOT_FOUND);
@@ -94,6 +95,12 @@ export class FollowService {
       userId: user.id,
       nickname: user.nickname,
       avatarUrl: user.avatarUrl,
+      // P0-26 他人主页公开资料（photos Json 归一化为 string[]）
+      introduction: user.introduction,
+      photos: Array.isArray(user.photos)
+        ? user.photos.filter((p): p is string => typeof p === 'string')
+        : [],
+      tags: user.tags,
       isSelf: viewerId === targetId,
       following: !!following,
       followerCount,

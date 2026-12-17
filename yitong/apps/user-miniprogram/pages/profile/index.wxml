@@ -8,7 +8,10 @@
     <view class="info">
       <view class="nickname">{{user ? user.nickname : '未登录'}}</view>
       <view class="role-badge yt-tag-accent">{{roleText}}</view>
+      <!-- P0-26 介绍行：无介绍时占位「填写介绍」 -->
+      <view class="intro-line">{{user && user.introduction ? user.introduction : '填写介绍'}}</view>
     </view>
+    <view class="edit-entry" bindtap="goEditProfile">编辑资料</view>
   </view>
 
   <!-- 切换角色（P2-72 实时权限渲染：ADMIN 未拥有不渲染，MERCHANT 未入驻显示「去入驻」引导） -->

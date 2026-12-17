@@ -30,6 +30,28 @@
       <view class="stat"><text class="stat-value">{{profile.followingCount}}</text><text class="stat-label">关注</text></view>
     </view>
 
+    <!-- P0-26 他人主页资料扩展：介绍 / 标签 chips / 相册（点图预览） -->
+    <view class="intro-block" wx:if="{{profile.introduction}}">
+      <view class="intro-text">{{profile.introduction}}</view>
+    </view>
+    <view class="tag-row" wx:if="{{profile.tags.length > 0}}">
+      <view class="tag-chip" wx:for="{{profile.tags}}" wx:key="*this">{{item}}</view>
+    </view>
+    <view wx:if="{{profile.photos.length > 0}}">
+      <view class="section-title">相册</view>
+      <view class="photo-grid">
+        <image
+          wx:for="{{profile.photos}}"
+          wx:key="*this"
+          class="photo"
+          src="{{item}}"
+          mode="aspectFill"
+          data-url="{{item}}"
+          bindtap="onPreviewPhoto"
+        />
+      </view>
+    </view>
+
     <view class="section-title">公开动态</view>
     <view class="post-list" wx:if="{{posts.length > 0}}">
       <post-card wx:for="{{posts}}" wx:key="id" post="{{item}}" bind:like="onLike"></post-card>

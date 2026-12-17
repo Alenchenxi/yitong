@@ -49,6 +49,47 @@
 .stat { display: flex; align-items: baseline; gap: 8rpx; }
 .stat-value { color: #1D2129; font-size: 32rpx; font-weight: 700; }
 .stat-label { color: #86909C; font-size: 23rpx; }
+
+/* P0-26 他人主页资料扩展：介绍 / 标签 chips / 相册 */
+.intro-block {
+  margin-top: 24rpx;
+  padding: 20rpx 24rpx;
+  background: #FFFBEA;
+  border-radius: 12rpx;
+}
+.intro-text {
+  color: #4E5969;
+  font-size: 26rpx;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  margin-top: 20rpx;
+}
+.tag-chip {
+  padding: 8rpx 20rpx;
+  border-radius: 999rpx;
+  background: #F2F3F5;
+  color: #4E5969;
+  font-size: 24rpx;
+}
+.photo-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14rpx;
+  margin-top: 8rpx;
+}
+.photo {
+  width: 210rpx;
+  height: 210rpx;
+  border-radius: 12rpx;
+  background: #F2F3F5;
+}
+
 .section-title { margin: 38rpx 0 18rpx; color: #1D2129; font-size: 30rpx; font-weight: 700; }
 .post-list { display: flex; flex-direction: column; gap: 18rpx; }
 .loading-state, .error-state, .empty-posts, .list-tip {
