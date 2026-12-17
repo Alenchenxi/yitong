@@ -1,5 +1,6 @@
 import type { AppInstance } from '../../app';
-import { listCircles, createPost, editPost, type Circle, type PostVo } from '../../services/confession';
+import { listCircles, createPost, editPost, type Circle, type PostVo, type PeizhenInfo } from '../../services/confession';
+import { listBoardGroups, getBoardGroupBoards, type BoardVo, type SubBoardVo } from '../../services/board';
 import { uploadImages, uploadImage, uploadVideo } from '../../services/upload';
 import {
   bindAnonymousContentVisibility,
@@ -12,6 +13,23 @@ const CAMERA_MAX_DURATION = 60; // 微信 chooseMedia 拍摄时长 API 上限 60
 interface TagItem {
   name: string;
   selected: boolean;
+}
+
+/** P0-30 版块选择器数据：分区 → 顶级版块（含子版块） */
+interface BoardSection {
+  id: string;
+  name: string;
+  intro: string | null;
+  boards: BoardVo[];
+}
+
+/** P0-30 陪诊结构化表单（编辑草稿回填 / 提交归一都用这个形状） */
+interface PeizhenForm {
+  hospital: string;
+  visitDate: string;
+  visitTime: string;
+  department: string;
+  reward: string;
 }
 
 interface PageData {
@@ -39,6 +57,20 @@ interface PageData {
   visibility: 'PUBLIC' | 'PRIVATE' | 'DRAFT'; // P1-11 可见性选择
   scheduleEnabled: boolean; // P2-06 定时发布开关
   publishAt: string; // P2-06 定时发布时间（显示用，YYYY-MM-DD HH:mm）
+  // ===== P0-30 版块选择器 =====
+  boardSections: BoardSection[]; // 分区+版块树（进入时拉取；失败容错为空数组=选择器不可用）
+  boardsLoaded: boolean; // 版块数据加载完成（空态文案区分）
+  selectedBoardId: string; // 选中版块（空=不选，发「全部」流）
+  selectedBoardName: string; // 选中版块名（显示用）
+  selectedGroupId: string; // 选中版块所属分区（发帖自查判断闲置交易分区用）
+  showBoardPicker: boolean; // 版块选择弹层
+  activeGroupId: string; // 弹层当前分区 tab
+  pickerStage: 'boards' | 'sub'; // 弹层阶段：选版块 / 选子版块
+  subParent: BoardVo | null; // 子版块阶段的父版块
+  isPeizhen: boolean; // 选中版块为陪诊（展示结构化表单）
+  // ===== P0-30 陪诊结构化表单 =====
+  peizhen: PeizhenForm;
+  peizhenServices: TagItem[]; // 需要的服务（多选 chips，数据驱动选中态）
 }
 
 const MAX_IMAGES = 9;
@@ -51,6 +83,24 @@ const EMOJIS = [
   '😴', '😭', '😡', '🥺', '😎', '🤩', '🥳', '😔', '❤️', '💔',
   '💕', '🌹', '👍', '👎', '🙏', '💪', '🎉', '🎂', '🎁', '✨',
 ];
+
+// ===== P0-30 常量（duoduo createPost 形态）=====
+// 陪诊版块固定 ID（服务端 seed-boards 基线；前后端同 id）
+const PEIZHEN_BOARD_ID = 'bd_qz_peizhen';
+// 闲置交易分区固定 ID（发帖自查引导目标分区；服务端 seed 基线）
+const XIANZHI_GROUP_ID = 'bg_xianzhi';
+// 陪诊「需要的服务」可选项（与服务端 PEIZHEN_SERVICES 对齐）
+const PEIZHEN_SERVICE_OPTIONS = ['挂号', '取药', '陪同问诊', '取报告', '接送'];
+// 发帖自查关键词（duoduo 核心交互）：命中交易类词但未选闲置交易分区 → 提交前弹自查弹窗引导切换
+const TRADE_KEYWORDS = ['闲置', '转让', '出', '拼单', '拼车', '求购', '二手', '转卖', '出售'];
+// 上次所选版块记忆（Storage）：发帖人高频重复发同版块（陪诊/闲置），记忆省两次点击；首次用户默认不选
+const BOARD_MEMORY_KEY = 'yitong_post_board_memory';
+// 版块未选默认文案
+const BOARD_UNSELECTED_NAME = '不选（进全部流）';
+
+// 就诊日期/时间格式（与服务端 DTO 同口径；picker 产出即此格式，提交前再校验）
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_RE = /^\d{2}:\d{2}$/;
 
 Page({
   data: {
@@ -78,11 +128,23 @@ Page({
     visibility: 'PUBLIC',
     scheduleEnabled: false,
     publishAt: '',
+    boardSections: [],
+    boardsLoaded: false,
+    selectedBoardId: '',
+    selectedBoardName: BOARD_UNSELECTED_NAME,
+    selectedGroupId: '',
+    showBoardPicker: false,
+    activeGroupId: '',
+    pickerStage: 'boards',
+    subParent: null,
+    isPeizhen: false,
+    peizhen: { hospital: '', visitDate: '', visitTime: '', department: '', reward: '' },
+    peizhenServices: PEIZHEN_SERVICE_OPTIONS.map((name) => ({ name, selected: false })),
   } as PageData,
 
   cursor: 0,
 
-  async onLoad(options: { circleId?: string; editId?: string }) {
+  async onLoad(options: { circleId?: string; editId?: string; boardId?: string; boardName?: string }) {
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
     bindAnonymousContentVisibility(this, (enabled) => {
@@ -135,15 +197,206 @@ Page({
         initial.tags = tags;
         initial.tagCount = tags.filter((t) => t.selected).length;
         initial.editId = draft.id;
+        // P0-30 编辑模式回填版块与陪诊信息（版块树加载完成后校验有效性）
+        if (draft.boardId) {
+          initial.selectedBoardId = draft.boardId;
+          initial.selectedBoardName = draft.boardName || draft.boardId;
+          initial.isPeizhen = draft.boardId === PEIZHEN_BOARD_ID;
+        }
+        if (draft.peizhenInfo) {
+          initial.peizhen = {
+            hospital: draft.peizhenInfo.hospital ?? '',
+            visitDate: draft.peizhenInfo.visitDate ?? '',
+            visitTime: draft.peizhenInfo.visitTime ?? '',
+            department: draft.peizhenInfo.department ?? '',
+            reward: draft.peizhenInfo.reward ?? '',
+          };
+          initial.peizhenServices = PEIZHEN_SERVICE_OPTIONS.map((name) => ({
+            name,
+            selected: (draft.peizhenInfo?.services ?? []).includes(name),
+          }));
+        }
         wx.removeStorageSync('yitong_edit_post_draft');
       }
     }
 
     this.setData(initial as PageData);
+    // P0-30 版块选择器：进入时拉分区+版块；入口带入 boardId > 编辑草稿 boardId > 上次记忆 > 默认不选
+    void this.loadBoardSections(options.boardId);
   },
 
   onUnload() {
     unbindAnonymousContentVisibility(this);
+  },
+
+  // ===== P0-30 版块选择器 =====
+
+  /** 拉分区 + 各分区版块树（单分区失败跳过不阻塞；全失败容错为空=选择器仅显示空态） */
+  async loadBoardSections(presetBoardId?: string) {
+    let sections: BoardSection[] = [];
+    try {
+      const groups = await listBoardGroups();
+      for (const g of groups) {
+        try {
+          const r = await getBoardGroupBoards(g.id);
+          sections.push({ id: g.id, name: g.name, intro: g.intro, boards: r.boards });
+        } catch {
+          // 单分区失败跳过（选择器仍可用，缺的分区不显示）
+        }
+      }
+    } catch {
+      // 全量失败：选择器空态，不阻塞发帖（可不选版块发「全部」流）
+    }
+
+    const patch: Partial<PageData> = {
+      boardSections: sections,
+      boardsLoaded: true,
+      activeGroupId: sections.length > 0 ? sections[0]!.id : '',
+    };
+
+    // 选择优先级：入口带入 boardId > 编辑草稿 boardId（已在 data）> 上次记忆 > 不选
+    const memory = wx.getStorageSync<{ id: string; name: string } | null>(BOARD_MEMORY_KEY);
+    const target = presetBoardId || this.data.selectedBoardId || memory?.id || '';
+    if (target) {
+      const found = this.findBoard(sections, target);
+      if (found) {
+        patch.selectedBoardId = found.board.id;
+        patch.selectedBoardName = found.board.name;
+        patch.selectedGroupId = found.groupId;
+        patch.isPeizhen = found.board.id === PEIZHEN_BOARD_ID;
+        patch.activeGroupId = found.groupId;
+      } else if (this.data.editId && this.data.selectedBoardId === target) {
+        // 编辑草稿的版块已失效（停用/删除）：回退不选，避免提交时被服务端 40021 拒
+        patch.selectedBoardId = '';
+        patch.selectedBoardName = BOARD_UNSELECTED_NAME;
+        patch.selectedGroupId = '';
+        patch.isPeizhen = false;
+      }
+      // 记忆的版块失效：静默忽略（保持不选）
+    }
+    this.setData(patch as PageData);
+  },
+
+  /** 在分区树中找版块（含子版块），返回 { board, groupId } */
+  findBoard(sections: BoardSection[], boardId: string): { board: BoardVo | SubBoardVo; groupId: string } | null {
+    for (const s of sections) {
+      for (const b of s.boards) {
+        if (b.id === boardId) return { board: b, groupId: s.id };
+        const child = b.children.find((c) => c.id === boardId);
+        if (child) return { board: child, groupId: s.id };
+      }
+    }
+    return null;
+  },
+
+  openBoardPicker() {
+    this.setData({
+      showBoardPicker: true,
+      pickerStage: 'boards',
+      subParent: null,
+      // 默认定位到已选版块所在分区（未选则保持当前/第一个分区）
+      activeGroupId: this.data.selectedGroupId || this.data.activeGroupId || this.data.boardSections[0]?.id || '',
+    });
+  },
+  closeBoardPicker() {
+    this.setData({ showBoardPicker: false, pickerStage: 'boards', subParent: null });
+  },
+
+  /** 弹层分区 tab 切换（duoduo picker-tabs 形态） */
+  onSwitchGroup(e: WechatMiniprogram.TouchEvent) {
+    const id = e.currentTarget.dataset.id as string;
+    if (!id) return;
+    this.setData({ activeGroupId: id, pickerStage: 'boards', subParent: null });
+  },
+
+  /** 点顶级版块：有子版块 → 进子版块选择；无 → 直接选中 */
+  onTapBoard(e: WechatMiniprogram.TouchEvent) {
+    const { board, group } = e.currentTarget.dataset as { board: BoardVo; group: string };
+    if (!board?.id) return;
+    if (board.children && board.children.length > 0) {
+      this.setData({ pickerStage: 'sub', subParent: board });
+      return;
+    }
+    this.applyBoard(board.id, board.name, group);
+  },
+
+  /** 子版块阶段：选子版块 */
+  onPickSubBoard(e: WechatMiniprogram.TouchEvent) {
+    const { id, name } = e.currentTarget.dataset as { id: string; name: string };
+    if (!id) return;
+    this.applyBoard(id, name, this.data.activeGroupId);
+  },
+
+  /** 子版块阶段：不选子版块，直接选父版块本身（父版块帖流含子版块聚合） */
+  onPickParentDirect() {
+    const parent = this.data.subParent;
+    if (!parent) return;
+    this.applyBoard(parent.id, parent.name, this.data.activeGroupId);
+  },
+
+  /** 子版块阶段：返回版块列表 */
+  backToBoards() {
+    this.setData({ pickerStage: 'boards', subParent: null });
+  },
+
+  /** 应用选中版块：更新选择态 + 记忆 + 离开陪诊版块时清空陪诊表单（防陈旧数据随帖提交） */
+  applyBoard(boardId: string, boardName: string, groupId: string) {
+    const isPeizhen = boardId === PEIZHEN_BOARD_ID;
+    const patch: Partial<PageData> = {
+      selectedBoardId: boardId,
+      selectedBoardName: boardName,
+      selectedGroupId: groupId,
+      showBoardPicker: false,
+      pickerStage: 'boards',
+      subParent: null,
+      isPeizhen,
+    };
+    if (!isPeizhen) {
+      // 切到非陪诊版块：清空陪诊表单（服务端同样会拒绝非陪诊帖携带陪诊信息）
+      patch.peizhen = { hospital: '', visitDate: '', visitTime: '', department: '', reward: '' };
+      patch.peizhenServices = PEIZHEN_SERVICE_OPTIONS.map((name) => ({ name, selected: false }));
+    }
+    wx.setStorageSync(BOARD_MEMORY_KEY, { id: boardId, name: boardName });
+    this.setData(patch as PageData);
+  },
+
+  /** 清空版块选择（回到「不选」，进全部流） */
+  clearBoard() {
+    this.setData({
+      selectedBoardId: '',
+      selectedBoardName: BOARD_UNSELECTED_NAME,
+      selectedGroupId: '',
+      isPeizhen: false,
+      peizhen: { hospital: '', visitDate: '', visitTime: '', department: '', reward: '' },
+      peizhenServices: PEIZHEN_SERVICE_OPTIONS.map((name) => ({ name, selected: false })),
+    });
+    wx.removeStorageSync(BOARD_MEMORY_KEY);
+  },
+
+  // ===== P0-30 陪诊结构化表单 =====
+
+  onPeizhenInput(e: WechatMiniprogram.Input) {
+    const field = e.currentTarget.dataset.field as keyof PeizhenForm;
+    if (!field) return;
+    this.setData({ [`peizhen.${field}`]: e.detail.value } as Partial<PageData>);
+  },
+
+  onPeizhenDateChange(e: WechatMiniprogram.PickerChange) {
+    this.setData({ 'peizhen.visitDate': e.detail.value as string } as Partial<PageData>);
+  },
+
+  onPeizhenTimeChange(e: WechatMiniprogram.PickerChange) {
+    this.setData({ 'peizhen.visitTime': e.detail.value as string } as Partial<PageData>);
+  },
+
+  /** 需要的服务多选 chips（数据驱动选中态，WXML 无表达式） */
+  togglePeizhenService(e: WechatMiniprogram.TouchEvent) {
+    const name = e.currentTarget.dataset.name as string;
+    const items = this.data.peizhenServices.map((s) => ({ ...s }));
+    const target = items.find((s) => s.name === name);
+    if (!target) return;
+    target.selected = !target.selected;
+    this.setData({ peizhenServices: items });
   },
 
   updateAnonymousContentVisibility(enabled: boolean) {
@@ -305,7 +558,11 @@ Page({
     this.setData({ video: null, keptVideoUrl: '', keptVideoCover: '', showDelete: false });
   },
 
-  async submit() {
+  /**
+   * 提交入口：同步校验（内容/分类/陪诊格式）→ 发帖自查（duoduo 核心交互）→ doSubmit
+   * 自查：内容命中交易类关键词但未选闲置交易分区 → 弹窗引导一键切到闲置交易分区（取消=坚持发布）
+   */
+  submit() {
     if (this.data.submitting || this.data.uploading) return;
     const content = this.data.content.trim();
     if (!content) {
@@ -320,7 +577,65 @@ Page({
       wx.showToast({ title: '请选择分类', icon: 'none' });
       return;
     }
+    // 陪诊结构化字段格式校验（选填，但填了必须合规；日期/时间来自 picker 天然合规，此处兜底）
+    if (this.data.isPeizhen) {
+      const p = this.data.peizhen;
+      if (p.visitDate && !DATE_RE.test(p.visitDate)) {
+        wx.showToast({ title: '就诊日期须为 YYYY-MM-DD', icon: 'none' });
+        return;
+      }
+      if (p.visitTime && !TIME_RE.test(p.visitTime)) {
+        wx.showToast({ title: '就诊时间须为 HH:MM', icon: 'none' });
+        return;
+      }
+    }
 
+    // P0-30 发帖自查：交易关键词 + 未选闲置交易分区 → 引导切换
+    if (this.data.selectedGroupId !== XIANZHI_GROUP_ID) {
+      const hit = TRADE_KEYWORDS.find((k) => content.includes(k));
+      if (hit) {
+        wx.showModal({
+          title: '发帖自查',
+          content: '这条内容像闲置交易（命中「' + hit + '」）。要切换到闲置交易分区发布吗？',
+          confirmText: '切换分区',
+          cancelText: '坚持发布',
+          success: (r) => {
+            if (r.confirm) {
+              // 一键切到闲置交易分区继续编辑（弹层定位到该分区，具体版块由用户选）
+              this.setData({
+                showBoardPicker: true,
+                pickerStage: 'boards',
+                subParent: null,
+                activeGroupId: XIANZHI_GROUP_ID,
+              });
+            } else {
+              void this.doSubmit();
+            }
+          },
+        });
+        return;
+      }
+    }
+    void this.doSubmit();
+  },
+
+  /** 归一化陪诊表单 → 提交载荷（全空返回 null=不携带） */
+  buildPeizhenPayload(): PeizhenInfo | null {
+    if (!this.data.isPeizhen) return null;
+    const p = this.data.peizhen;
+    const services = this.data.peizhenServices.filter((s) => s.selected).map((s) => s.name);
+    const hospital = p.hospital.trim() || null;
+    const visitDate = p.visitDate || null;
+    const visitTime = p.visitTime || null;
+    const department = p.department.trim() || null;
+    const reward = p.reward.trim() || null;
+    if (!hospital && !visitDate && !visitTime && !department && !reward && services.length === 0) {
+      return null;
+    }
+    return { hospital, visitDate, visitTime, department, services, reward };
+  },
+
+  async doSubmit() {
     this.setData({ submitting: true });
     wx.showLoading({ title: '发布中...', mask: true });
     // P2-06 定时发布：校验时间且须为未来
@@ -341,6 +656,9 @@ Page({
       }
       publishAtIso = t.toISOString();
     }
+    // P0-30 版块 + 陪诊信息载荷
+    const boardId = this.data.selectedBoardId || null;
+    const peizhenInfo = this.buildPeizhenPayload();
     let successToast = '';
     let failedMessage = '';
     try {
@@ -381,19 +699,21 @@ Page({
       const selectedTagNames = this.data.tags.filter((t) => t.selected).map((t) => t.name);
       if (this.data.editId) {
         await editPost(this.data.editId, {
-          content,
+          content: this.data.content.trim(),
           images: finalImageUrls,
           tags: selectedTagNames,
           isAnonymous: this.data.showAnonymousPublish && this.data.isAnonymous,
           videoUrl,
           videoCover,
           visibility: this.data.visibility,
+          boardId, // P0-30：null=清空版块（编辑可撤回版块选择）
+          peizhenInfo, // P0-30：非陪诊版块服务端恒清（防残留）
         });
         const t = this.data.visibility === 'DRAFT' ? '已存为草稿' : this.data.visibility === 'PRIVATE' ? '已存为私密' : '已保存';
         successToast = t;
       } else {
         await createPost(this.data.selectedCircleId, {
-          content,
+          content: this.data.content.trim(),
           images: finalImageUrls,
           tags: selectedTagNames,
           isAnonymous: this.data.showAnonymousPublish && this.data.isAnonymous,
@@ -401,6 +721,8 @@ Page({
           videoCover,
           visibility: this.data.visibility,
           publishAt: publishAtIso,
+          boardId, // P0-30：null=不进版块（进「全部」流）
+          peizhenInfo, // P0-30：仅陪诊版块携带（服务端强校验）
         });
         const t = publishAtIso
           ? '已设置定时发布'

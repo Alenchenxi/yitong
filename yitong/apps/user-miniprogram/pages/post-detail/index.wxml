@@ -25,6 +25,14 @@
       <view class="follow-btn {{post.following ? 'followed' : ''}}" wx:if="{{!post.isAnonymous}}" catchtap="onFollow">{{post.following ? '已关注' : '关注'}}</view>
     </view>
     <view class="content">{{post.content}}</view>
+    <!-- P0-30 版块名标签 + 陪诊信息小卡（陪诊版块帖） -->
+    <view class="tags" wx:if="{{post.boardName}}">
+      <text class="tag tag-board">{{post.boardName}}</text>
+    </view>
+    <view class="peizhen-card" wx:if="{{post.peizhenLines.length}}">
+      <view class="peizhen-card-title">陪诊信息</view>
+      <view class="peizhen-card-line" wx:for="{{post.peizhenLines}}" wx:key="*this">{{item}}</view>
+    </view>
     <view class="tags" wx:if="{{post.tags.length}}">
       <text class="tag" wx:for="{{post.tags}}" wx:key="*this">#{{item}}</text>
     </view>

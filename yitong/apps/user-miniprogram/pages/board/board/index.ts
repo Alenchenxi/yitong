@@ -145,6 +145,14 @@ Page({
     });
   },
 
+  /** P0-30 版块页发布入口：带 boardId 进发帖页（预选本版块） */
+  onPublish() {
+    if (!this.data.boardId) return;
+    wx.navigateTo({
+      url: `/pages/post-create/index?boardId=${this.data.boardId}&boardName=${encodeURIComponent(this.data.boardName)}`,
+    });
+  },
+
   /** 子版块 chip：本页内原位切换（replace 语义用 redirectTo 重进本页） */
   goSubBoard(e: WechatMiniprogram.TouchEvent) {
     const { id, name } = e.currentTarget.dataset as { id: string; name: string };

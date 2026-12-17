@@ -38,6 +38,9 @@ Component({
     hasAvatar: false,
     // 图片九宫格布局：1 张大图 / 2-4 张 2 列 / 5-9 张 3 列
     imgLayout: '' as '' | 'one' | 'two' | 'three',
+    // P0-30 陪诊信息小卡：TS 预计算展示行（WXML 无表达式，标签+值拼好整行透出）
+    peizhenLines: [] as string[],
+    hasPeizhen: false,
   },
   observers: {
     'post, anonymous': function (p: {
@@ -47,16 +50,39 @@ Component({
       authorNickname?: string;
       authorAvatarUrl?: string | null;
       mood?: string | null; // CR-001 树洞 mood
+      boardName?: string | null; // P0-30 版块名标签
+      peizhenInfo?: {
+        hospital?: string | null;
+        visitDate?: string | null;
+        visitTime?: string | null;
+        department?: string | null;
+        services?: string[];
+        reward?: string | null;
+      } | null; // P0-30 陪诊结构化信息
     } | null) {
       if (!p) return;
       const isAnon = this.data.anonymous;
       const isUpdated = !!p.updatedAt && !!p.createdAt && p.updatedAt !== p.createdAt;
+      // P0-30 陪诊信息小卡行（标签+值在 TS 拼好；字段可空，只显示已填项）
+      const lines: string[] = [];
+      const info = p.peizhenInfo;
+      if (info) {
+        if (info.hospital) lines.push(`就诊医院：${info.hospital}`);
+        if (info.visitDate || info.visitTime) {
+          lines.push(`就诊时间：${info.visitDate ?? ''}${info.visitDate && info.visitTime ? ' ' : ''}${info.visitTime ?? ''}`);
+        }
+        if (info.department) lines.push(`科室：${info.department}`);
+        if (info.services && info.services.length > 0) lines.push(`需要的服务：${info.services.join('、')}`);
+        if (info.reward) lines.push(`报酬：${info.reward}`);
+      }
       this.setData({
         timeText: formatTime(isUpdated && p.updatedAt ? p.updatedAt : p.createdAt ?? ''),
         isUpdated,
         avatarChar: isAnon ? '?' : ((p.authorNickname ?? '?').slice(0, 1)),
         hasAvatar: !isAnon && !!p.authorAvatarUrl,
         imgLayout: this.calcLayout(p.images?.length ?? 0),
+        peizhenLines: lines,
+        hasPeizhen: lines.length > 0,
       });
     },
   },

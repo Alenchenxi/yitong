@@ -1,19 +1,66 @@
+import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
   IsDateString,
   IsEnum,
+  IsIn,
   IsOptional,
   IsString,
+  Matches,
   MaxLength,
   MinLength,
+  ValidateNested,
 } from 'class-validator';
+import { PEIZHEN_SERVICES } from '../peizhen';
 
 // 发帖：文字必填（1-2000），图片可选（最多 9 张，传已上传的 COS URL）
 // P0-09 增强：标签（最多 5 个，每个 1-12 字）、匿名/实名、视频（URL+封面）
 // P1-11：visibility=PUBLIC/PRIVATE/DRAFT；草稿（DRAFT）和私密（PRIVATE）跳过内容审核+限仅作者可见
 // P2-06：publishAt 定时发布（未来时间），到点 DRAFT->PUBLIC + 审核
+// P0-30：boardId 版块归属（可空；null=不进版块，只进「全部」流；编辑时传 null 清空版块）；
+//        peizhenInfo 陪诊版块结构化信息（仅 boardId=陪诊版块时允许携带，全字段可空）
+
+export class PeizhenInfoDto {
+  // 就诊医院（≤50）
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  hospital?: string | null;
+
+  // 就诊日期（YYYY-MM-DD；服务端另做真实日历校验）
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: '就诊日期须为 YYYY-MM-DD' })
+  visitDate?: string | null;
+
+  // 就诊时间（HH:MM；服务端另做时分范围校验）
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{2}:\d{2}$/, { message: '就诊时间须为 HH:MM' })
+  visitTime?: string | null;
+
+  // 科室（≤30）
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  department?: string | null;
+
+  // 需要的服务（多选；仅允许固定枚举值）
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(PEIZHEN_SERVICES.length)
+  @IsIn(PEIZHEN_SERVICES as unknown as string[], { each: true })
+  services?: string[] | null;
+
+  // 报酬（≤30，如「面议」「100元/半天」；纯文本描述，不涉及支付）
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  reward?: string | null;
+}
+
 export class CreatePostDto {
   @IsString()
   @MinLength(1)
@@ -57,4 +104,15 @@ export class CreatePostDto {
   @IsOptional()
   @IsDateString()
   publishAt?: string;
+
+  // P0-30 版块归属：可空；不传/null=不选版块（进「全部」流）。版块存在/启用/分区启用由服务校验
+  @IsOptional()
+  @IsString()
+  boardId?: string | null;
+
+  // P0-30 陪诊结构化信息：仅所选版块为陪诊（bd_qz_peizhen）时允许携带，服务端强校验
+  @IsOptional()
+  @Type(() => PeizhenInfoDto)
+  @ValidateNested()
+  peizhenInfo?: PeizhenInfoDto | null;
 }

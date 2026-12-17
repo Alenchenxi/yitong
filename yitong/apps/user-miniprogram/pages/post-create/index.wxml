@@ -8,6 +8,19 @@
     </view>
   </view>
 
+  <!-- P0-30 版块选择（duoduo createPost 形态：可空，不选=进「全部」流） -->
+  <view class="row" bindtap="openBoardPicker">
+    <text class="label">版块</text>
+    <view class="value">
+      <text class="{{selectedBoardId ? '' : 'placeholder'}}">{{selectedBoardName}}</text>
+      <text class="arrow">›</text>
+    </view>
+  </view>
+  <view class="row board-clear-row" wx:if="{{selectedBoardId}}" catchtap="clearBoard">
+    <text class="board-clear-tip">已选版块：{{selectedBoardName}}</text>
+    <text class="board-clear-btn">不选版块，发到全部</text>
+  </view>
+
   <!-- 正文 + 表情入口 -->
   <view class="textarea-wrap">
     <textarea
@@ -67,6 +80,48 @@
         bindtap="toggleTag"
       >{{item.name}}</view>
     </view>
+  </view>
+
+  <!-- P0-30 陪诊结构化表单（仅陪诊版块；全字段选填） -->
+  <view class="section" wx:if="{{isPeizhen}}">
+    <view class="section-title">陪诊信息 <text class="section-tip">选填，帮助同学快速了解需求</text></view>
+    <view class="pz-row">
+      <text class="pz-label">就诊医院</text>
+      <input class="pz-input" value="{{peizhen.hospital}}" data-field="hospital" bindinput="onPeizhenInput" maxlength="50" placeholder="如 温州医科大学附属第一医院" placeholder-class="pz-placeholder" />
+    </view>
+    <view class="pz-row">
+      <text class="pz-label">就诊日期</text>
+      <picker mode="date" value="{{peizhen.visitDate}}" bindchange="onPeizhenDateChange">
+        <view class="pz-value {{peizhen.visitDate ? '' : 'pz-placeholder'}}">{{peizhen.visitDate || '选择日期'}}</view>
+      </picker>
+    </view>
+    <view class="pz-row">
+      <text class="pz-label">就诊时间</text>
+      <picker mode="time" value="{{peizhen.visitTime}}" bindchange="onPeizhenTimeChange">
+        <view class="pz-value {{peizhen.visitTime ? '' : 'pz-placeholder'}}">{{peizhen.visitTime || '选择时间'}}</view>
+      </picker>
+    </view>
+    <view class="pz-row">
+      <text class="pz-label">科室</text>
+      <input class="pz-input" value="{{peizhen.department}}" data-field="department" bindinput="onPeizhenInput" maxlength="30" placeholder="如 心血管内科" placeholder-class="pz-placeholder" />
+    </view>
+    <view class="pz-block">
+      <text class="pz-label">需要的服务</text>
+      <view class="tags">
+        <view
+          class="tag {{item.selected ? 'tag-on' : ''}}"
+          wx:for="{{peizhenServices}}"
+          wx:key="name"
+          data-name="{{item.name}}"
+          bindtap="togglePeizhenService"
+        >{{item.name}}</view>
+      </view>
+    </view>
+    <view class="pz-row">
+      <text class="pz-label">报酬</text>
+      <input class="pz-input" value="{{peizhen.reward}}" data-field="reward" bindinput="onPeizhenInput" maxlength="30" placeholder="如 面议 / 100元/半天" placeholder-class="pz-placeholder" />
+    </view>
+    <view class="section-tip pz-safety">陪诊为信息发布版块：见面和付款前请先核实对方身份，平台不介入接单与付款</view>
   </view>
 
   <!-- 匿名 -->
@@ -130,6 +185,78 @@
         bindtap="pickCircle"
       >{{item.icon ? item.icon + ' ' : ''}}{{item.name}}</view>
     </scroll-view>
+  </view>
+</view>
+
+<!-- P0-30 版块选择弹层（duoduo createPost 形态：分区 tab → 版块（带介绍）→ 子版块） -->
+<view class="mask" wx:if="{{showBoardPicker}}" bindtap="closeBoardPicker">
+  <view class="picker board-picker" catchtap="">
+    <view class="picker-title">选择版块</view>
+    <!-- 版块树加载失败/为空：空态提示（不阻塞发帖） -->
+    <view class="board-empty" wx:if="{{boardsLoaded && boardSections.length === 0}}">
+      <view class="board-empty-text">版块加载失败，可先不选版块发布</view>
+    </view>
+    <!-- 分区 tabs -->
+    <scroll-view scroll-x class="board-tabs" show-scrollbar="{{false}}" wx:if="{{boardSections.length > 0}}">
+      <view class="board-tab-row">
+        <view
+          wx:for="{{boardSections}}"
+          wx:key="id"
+          class="board-tab {{activeGroupId === item.id ? 'active' : ''}}"
+          data-id="{{item.id}}"
+          bindtap="onSwitchGroup"
+        >{{item.name}}</view>
+      </view>
+    </scroll-view>
+    <!-- 版块列表（带介绍；当前分区） -->
+    <scroll-view scroll-y class="board-body" wx:if="{{boardSections.length > 0}}">
+      <block wx:if="{{pickerStage === 'boards'}}">
+        <block wx:for="{{boardSections}}" wx:key="id">
+          <view class="board-list" wx:if="{{activeGroupId === item.id}}">
+            <view
+              wx:for="{{item.boards}}"
+              wx:for-item="board"
+              wx:key="id"
+              class="board-cell {{selectedBoardId === board.id ? 'board-cell-on' : ''}}"
+              data-board="{{board}}"
+              data-group="{{item.id}}"
+              bindtap="onTapBoard"
+            >
+              <view class="board-cell-name">
+                {{board.name}}
+                <text class="board-cell-sub" wx:if="{{board.children.length > 0}}">{{board.children.length}} 个子版块</text>
+              </view>
+              <view class="board-cell-intro" wx:if="{{board.intro}}">{{board.intro}}</view>
+            </view>
+          </view>
+        </block>
+      </block>
+      <!-- 子版块阶段（免费赠送类：先父版块再子版块） -->
+      <block wx:else>
+        <view class="sub-head">
+          <view class="sub-back" bindtap="backToBoards">‹ 返回版块</view>
+          <view class="sub-title">{{subParent.name}}</view>
+        </view>
+        <view class="board-list">
+          <view
+            wx:for="{{subParent.children}}"
+            wx:key="id"
+            class="board-cell {{selectedBoardId === item.id ? 'board-cell-on' : ''}}"
+            data-id="{{item.id}}"
+            data-name="{{item.name}}"
+            bindtap="onPickSubBoard"
+          >
+            <view class="board-cell-name">{{item.name}}</view>
+            <view class="board-cell-intro" wx:if="{{item.intro}}">{{item.intro}}</view>
+          </view>
+          <view class="board-cell board-cell-direct" bindtap="onPickParentDirect">
+            <view class="board-cell-name">不发子版块</view>
+            <view class="board-cell-intro">直接发到「{{subParent.name}}」（帖流含全部子版块）</view>
+          </view>
+        </view>
+      </block>
+    </scroll-view>
+    <view class="board-cancel" bindtap="closeBoardPicker">取消</view>
   </view>
 </view>
 

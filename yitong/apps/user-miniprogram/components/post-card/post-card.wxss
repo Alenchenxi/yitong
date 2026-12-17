@@ -123,6 +123,33 @@
   font-weight: 500;
 }
 
+/* P0-30 版块名标签（品牌色浅底，弱于 mood） */
+.tag-board {
+  background: var(--yt-primary-lighter);
+  color: var(--yt-primary-dark);
+  font-weight: 500;
+}
+
+/* P0-30 陪诊信息小卡 */
+.peizhen-card {
+  margin-top: 16rpx;
+  padding: 16rpx 20rpx;
+  background: var(--yt-disabled-bg);
+  border-left: 6rpx solid var(--yt-primary);
+  border-radius: 8rpx;
+}
+.peizhen-card-title {
+  font-size: 22rpx;
+  font-weight: 600;
+  color: var(--yt-primary-dark);
+  margin-bottom: 8rpx;
+}
+.peizhen-card-line {
+  font-size: 22rpx;
+  line-height: 1.7;
+  color: var(--yt-text-sub);
+}
+
 /* CR-006 发布地：市·区（灰阶，弱于 mood 品牌色） */
 .tag-loc {
   background: var(--yt-disabled-bg);

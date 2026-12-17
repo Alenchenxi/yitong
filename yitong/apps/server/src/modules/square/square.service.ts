@@ -5,6 +5,7 @@ import { TreeholeService } from '../treehole/treehole.service';
 import { CommunityService } from '../community/community.service';
 import { PublicationPolicyService } from '../publication/publication-policy.service';
 import { JobService } from '../job/job.service';
+import { toPeizhenInfoVo } from '../confession/peizhen';
 import type { PostVo } from '../confession/types';
 import type { AnonPostVo } from '../treehole/types';
 import type { FeedItemVo, SquareFeedResult, SquareTodayHitResult, TodayHitItem } from './types';
@@ -140,6 +141,7 @@ export class SquareService {
         author: { select: { id: true, nickname: true, avatarUrl: true } },
         _count: { select: { comments: true } },
         postLikes: { where: { userId: uid }, select: { id: true }, take: 1 },
+        board: { select: { id: true, name: true } },
       },
     });
     const hasMore = posts.length > limit;
@@ -217,6 +219,7 @@ export class SquareService {
         author: { select: { id: true, nickname: true, avatarUrl: true } },
         _count: { select: { comments: true } },
         postLikes: { where: { userId: uid }, select: { id: true }, take: 1 },
+        board: { select: { id: true, name: true } },
       },
     });
   }
@@ -237,6 +240,7 @@ export class SquareService {
         author: { select: { id: true, nickname: true, avatarUrl: true } },
         _count: { select: { comments: true } },
         postLikes: { where: { userId: uid }, select: { id: true }, take: 1 },
+        board: { select: { id: true, name: true } },
       },
     });
   }
@@ -334,6 +338,7 @@ export class SquareService {
               author: { select: { id: true, nickname: true, avatarUrl: true } },
               _count: { select: { comments: true } },
               postLikes: { where: { userId: uid }, select: { id: true }, take: 1 },
+        board: { select: { id: true, name: true } },
             },
           })
         : Promise.resolve([]),
@@ -369,6 +374,7 @@ export class SquareService {
 
   // ===== VO 映射 =====
   // 复用 confession.service.toPostVo 逻辑（避免改 confession 模块，回归风险）
+  // P0-30：加 boardId/boardName/peizhenInfo 透出（陪诊映射器复用 confession/peizhen.ts，纯函数无 DI）
   private toPostVo(post: {
     id: string;
     circleId: string;
@@ -394,6 +400,9 @@ export class SquareService {
     author: { nickname: string; avatarUrl: string | null };
     _count: { comments: number };
     postLikes: { id: string }[];
+    boardId?: string | null; // P0-30（存量调用方可能未带字段，可选入参）
+    board?: { id: string; name: string } | null;
+    peizhenInfo?: unknown;
   }): PostVo {
     const isAnonymous = post.isAnonymous;
     // 表白墙推广在广场 tab 生效（Post 已含 boostUntil，直接映射）
@@ -424,6 +433,9 @@ export class SquareService {
       createdAt: post.createdAt.toISOString(),
       editedAt: post.editedAt ? post.editedAt.toISOString() : null,
       updatedAt: (post.updatedAt ?? post.createdAt).toISOString(), // CR-008 排序键透出
+      boardId: post.boardId ?? null, // P0-30
+      boardName: post.board?.name ?? null, // P0-30
+      peizhenInfo: toPeizhenInfoVo(post.peizhenInfo), // P0-30
     };
   }
 

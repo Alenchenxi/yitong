@@ -18,7 +18,15 @@ import { toggleFollow } from '../../services/follow';
 import { formatTime } from '../../utils/auth';
 import { isSinglePageMode } from '../../utils/single-page';
 
-type PostVoView = PostVo & { timeText: string; updatedText: string; imgLayout: '' | 'one' | 'two' | 'three'; favorited?: boolean; following?: boolean };
+// P0-30 陪诊信息小卡：TS 预计算展示行（WXML 无表达式，标签+值拼好整行透出）
+type PostVoView = PostVo & {
+  timeText: string;
+  updatedText: string;
+  imgLayout: '' | 'one' | 'two' | 'three';
+  favorited?: boolean;
+  following?: boolean;
+  peizhenLines: string[];
+};
 
 // P1-01 回复分页：replyPage=下一个待加载页（1=尚未展开，先拉第 1 页替换预览）；replyLoading=展开加载中
 interface CommentView {
@@ -73,12 +81,25 @@ function calcImgLayout(n: number): '' | 'one' | 'two' | 'three' {
 
 function toPostView(p: PostVo, favorited?: boolean): PostVoView {
   const isUpdated = !!p.updatedAt && p.updatedAt !== p.createdAt;
+  // P0-30 陪诊信息小卡行（标签+值拼好；字段可空，只显示已填项）
+  const info = p.peizhenInfo;
+  const peizhenLines: string[] = [];
+  if (info) {
+    if (info.hospital) peizhenLines.push(`就诊医院：${info.hospital}`);
+    if (info.visitDate || info.visitTime) {
+      peizhenLines.push(`就诊时间：${info.visitDate ?? ''}${info.visitDate && info.visitTime ? ' ' : ''}${info.visitTime ?? ''}`);
+    }
+    if (info.department) peizhenLines.push(`科室：${info.department}`);
+    if (info.services && info.services.length > 0) peizhenLines.push(`需要的服务：${info.services.join('、')}`);
+    if (info.reward) peizhenLines.push(`报酬：${info.reward}`);
+  }
   return {
     ...p,
     favorited,
     timeText: formatTime(p.createdAt),
     updatedText: isUpdated && p.updatedAt ? formatTime(p.updatedAt) : '', // CR-008 编辑过的帖子所有人可见更新时间
     imgLayout: calcImgLayout(p.images.length),
+    peizhenLines,
   };
 }
 

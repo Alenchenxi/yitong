@@ -3,6 +3,7 @@ import { BoardStatus, PostStatus, PostVisibility, Prisma, PublicationScope } fro
 import { BizException } from '../../common/exceptions/biz.exception';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CommunityService } from '../community/community.service';
+import { toPeizhenInfoVo } from '../confession/peizhen';
 import type { PostVo } from '../confession/types';
 import type { BoardDetailVo, BoardGroupBoardsVo, BoardGroupVo, SubBoardVo, BoardVo, BoardPostsResult } from './types';
 import type { BoardPostsQueryDto } from './dto';
@@ -217,6 +218,7 @@ export class BoardService {
         author: { select: { id: true, nickname: true, avatarUrl: true } },
         _count: { select: { comments: true } },
         postLikes: { where: { userId: uid }, select: { id: true }, take: 1 },
+        board: { select: { id: true, name: true } }, // P0-30 帖子卡版块名标签
       },
     });
     const hasMore = posts.length > limit;
@@ -230,6 +232,7 @@ export class BoardService {
 
   // ===== VO 映射 =====
   // 复用 confession.service.toPostVo 逻辑（与 square.service 同一复制模式，避免改 confession 模块）
+  // P0-30：加 boardId/boardName/peizhenInfo 透出（陪诊映射器复用 confession/peizhen.ts，纯函数无 DI）
   private toPostVo(post: {
     id: string;
     circleId: string;
@@ -255,6 +258,9 @@ export class BoardService {
     author: { nickname: string; avatarUrl: string | null };
     _count: { comments: number };
     postLikes: { id: string }[];
+    boardId?: string | null; // P0-30
+    board?: { id: string; name: string } | null;
+    peizhenInfo?: unknown;
   }): PostVo {
     const isAnonymous = post.isAnonymous;
     const boostActive = post.boostUntil != null && post.boostUntil.getTime() > Date.now();
@@ -284,6 +290,9 @@ export class BoardService {
       createdAt: post.createdAt.toISOString(),
       editedAt: post.editedAt ? post.editedAt.toISOString() : null,
       updatedAt: (post.updatedAt ?? post.createdAt).toISOString(),
+      boardId: post.boardId ?? null, // P0-30
+      boardName: post.board?.name ?? null, // P0-30
+      peizhenInfo: toPeizhenInfoVo(post.peizhenInfo), // P0-30
     };
   }
 

@@ -76,6 +76,33 @@
   border-radius: 999rpx;
 }
 
+/* P0-30 版块名标签（主色浅底） */
+.tag-board {
+  background: #FFF7D1;
+  color: #735700;
+  font-weight: 500;
+}
+
+/* P0-30 陪诊信息小卡 */
+.peizhen-card {
+  margin-top: 16rpx;
+  padding: 16rpx 20rpx;
+  background: #FFFBEA;
+  border-left: 6rpx solid #F9C801;
+  border-radius: 8rpx;
+}
+.peizhen-card-title {
+  font-size: 22rpx;
+  font-weight: 600;
+  color: #735700;
+  margin-bottom: 8rpx;
+}
+.peizhen-card-line {
+  font-size: 22rpx;
+  line-height: 1.7;
+  color: #4E5969;
+}
+
 .video {
   width: 100%;
   height: 380rpx;

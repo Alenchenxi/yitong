@@ -308,6 +308,7 @@ model Post {
   boostUntil          DateTime?              @map("boost_until") // 内容推广：付费置顶曝光到期（null=未推广；>now 即推广中）
   topicId             String?                @map("topic_id") // P2-04 校园话题
   boardId             String?                @map("board_id") // P0-28 版块归属；null=旧频道时代存量帖（未回填/无对应版块）
+  peizhenInfo         Json?                  @map("peizhen_info") // P0-30 陪诊版块结构化信息（仅 boardId=陪诊版块的帖子携带；纯信息发布，无接单/支付）
   publishAt           DateTime?              @map("publish_at") // P2-06 定时发布时间（到点 DRAFT->PUBLIC + 审核）
   createdAt           DateTime               @default(now()) @map("created_at")
   updatedAt           DateTime               @default(now()) @map("updated_at") // CR-008 排序用更新时间（仅编辑时刷新，非自动 @updatedAt；迁移回填=created_at）

@@ -131,6 +131,9 @@ Page({
             createdAt: fav.createdAt,
             editedAt: null,
             platformPublished: false,
+            boardId: null, // P0-30 收藏占位卡无版块
+            boardName: null,
+            peizhenInfo: null,
             timeText: formatTime(fav.createdAt),
           })),
           loading: false,

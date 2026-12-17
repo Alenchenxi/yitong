@@ -1,5 +1,6 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import {
+  BoardStatus,
   ContentVisibilityScope,
   Prisma,
   PublicationScope,
@@ -12,8 +13,15 @@ import { NotificationService, NotificationType } from '../notification/notificat
 import { CommunityService } from '../community/community.service';
 import { PublicationPolicyService } from '../publication/publication-policy.service';
 import { CreateCommentDto } from './dto/create-comment.dto';
-import { CreatePostDto } from './dto/create-post.dto';
+import { CreatePostDto, PeizhenInfoDto } from './dto/create-post.dto';
 import { FeedQueryDto } from './dto/feed-query.dto';
+import {
+  PEIZHEN_BOARD_ID,
+  isValidVisitDate,
+  isValidVisitTime,
+  toPeizhenInfoVo,
+  type PeizhenInfoVo,
+} from './peizhen';
 import type {
   ActivityTopicVo,
   CommentVo,
@@ -25,12 +33,13 @@ import type {
   TopicVo,
 } from './types';
 
-// 帖子查询的关联加载：作者信息 + 评论数 + 当前用户是否已赞
+// 帖子查询的关联加载：作者信息 + 评论数 + 当前用户是否已赞 + 版块名（P0-30 帖子卡标签）
 function postInclude(uid: string) {
   return {
     author: { select: { id: true, nickname: true, avatarUrl: true } },
     _count: { select: { comments: true } },
     postLikes: { where: { userId: uid }, select: { id: true }, take: 1 },
+    board: { select: { id: true, name: true } },
   } as const;
 }
 type PostWithAuthor = Prisma.PostGetPayload<{
@@ -145,6 +154,19 @@ export class ConfessionService {
     const circle = await this.prisma.circle.findUnique({ where: { id: circleId } });
     if (!circle) throw new BizException(20001, '圈子不存在');
 
+    // P0-30 版块归属：可空（null=不选版块，只进「全部」流）；
+    // 校验版块存在 + 启用 + 所属分区启用（子版块同样可选，分区停用则其下版块一律不可选）
+    const boardId = dto.boardId ?? null;
+    if (boardId) {
+      const board = await this.prisma.board.findFirst({
+        where: { id: boardId, status: BoardStatus.ENABLED, group: { status: BoardStatus.ENABLED } },
+        select: { id: true },
+      });
+      if (!board) throw new BizException(40021, '版块不存在或已停用', HttpStatus.BAD_REQUEST);
+    }
+    // P0-30 陪诊结构化信息：仅陪诊版块允许携带；归一化（trim/空串置 null/去重/真实日期时间校验），全空落 null
+    const peizhenInfo = this.resolveCreatePeizhenInfo(boardId, dto.peizhenInfo);
+
     // P1-11 草稿和私密投稿不进入公开审核流：跳过内容安全 + 直接 APPROVED；前台/feed 仅作者可见
     let visibility = dto.visibility ?? 'PUBLIC';
     // P2-06 定时发布：publishAt 未来时间 -> 暂存为 DRAFT，到点由 cron 转 PUBLIC + 审核
@@ -212,6 +234,9 @@ export class ConfessionService {
           visibilityScope: ContentVisibilityScope.ALL_COMMUNITIES,
           visibility,
           publishAt,
+          boardId, // P0-30 版块归属（null=不进版块）
+          // P0-30 陪诊结构化信息（Json；全空落 undefined → DB null）
+          ...(peizhenInfo ? { peizhenInfo: peizhenInfo as unknown as Prisma.InputJsonValue } : {}),
         },
         include: postInclude(uid),
       });
@@ -373,6 +398,8 @@ export class ConfessionService {
   }
 
   // P1-10 帖子编辑（仅作者；过内容安全；status 保持 APPROVED；UPDATE editedAt）
+  // P0-30：boardId/peizhenInfo 可编辑——boardId 不传=保持、传 null=清空、传值=校验后切换；
+  //        切到非陪诊版块时联动清空 peizhenInfo（防残留）
   async editPost(uid: string, postId: string, openid: string, dto: CreatePostDto): Promise<PostVo> {
     const post = await this.prisma.post.findFirst({
       where: { id: postId, deletedAt: null },
@@ -383,12 +410,39 @@ export class ConfessionService {
         anonName: true,
         publisherScope: true,
         communityId: true,
+        boardId: true, // P0-30 编辑时判断「未传 boardId」的保持语义
       },
     });
     if (!post) throw new BizException(20003, '帖子不存在', HttpStatus.NOT_FOUND);
     if (post.authorId !== uid) throw new BizException(10003, '只有作者可编辑', HttpStatus.FORBIDDEN);
     await this.publicationPolicy.assertOwnerCanManage(uid, post.publisherScope);
     await this.publicationPolicy.assertCommunityInteractionAllowed(uid, post.communityId);
+
+    // P0-30 版块归属编辑：undefined=保持现值；null=清空；字符串=校验（存在+启用+分区启用）后切换
+    let boardIdForUpdate: string | null | undefined;
+    if (dto.boardId === null) {
+      boardIdForUpdate = null;
+    } else if (dto.boardId) {
+      const board = await this.prisma.board.findFirst({
+        where: { id: dto.boardId, status: BoardStatus.ENABLED, group: { status: BoardStatus.ENABLED } },
+        select: { id: true },
+      });
+      if (!board) throw new BizException(40021, '版块不存在或已停用', HttpStatus.BAD_REQUEST);
+      boardIdForUpdate = board.id;
+    }
+    const finalBoardId = boardIdForUpdate !== undefined ? boardIdForUpdate : post.boardId;
+    // P0-30 陪诊信息编辑：显式携带但最终版块非陪诊 → 与 createPost 同口径抛 20003；
+    // 非陪诊（未携带）→ 恒清空（含切走陪诊的残留清理）；陪诊 → 传了就归一化覆盖、没传保持
+    let peizhenForUpdate: Prisma.InputJsonValue | typeof Prisma.JsonNull | undefined;
+    if (dto.peizhenInfo && finalBoardId !== PEIZHEN_BOARD_ID) {
+      throw new BizException(20003, '陪诊信息仅陪诊版块支持', HttpStatus.BAD_REQUEST);
+    }
+    if (finalBoardId !== PEIZHEN_BOARD_ID) {
+      peizhenForUpdate = Prisma.JsonNull;
+    } else if (dto.peizhenInfo) {
+      const vo = this.normalizePeizhenInfo(dto.peizhenInfo);
+      peizhenForUpdate = vo ? (vo as unknown as Prisma.InputJsonValue) : Prisma.JsonNull;
+    }
 
     // P1-10 编辑仍走内容安全 + 图片/视频审核
     // P2-83 图片与视频互斥：服务端强校验（与 createPost 同口径），有视频时忽略 images
@@ -412,6 +466,8 @@ export class ConfessionService {
         ...(dto.visibility ? { visibility: dto.visibility } : {}),
         editedAt: new Date(),
         updatedAt: new Date(), // CR-008 编辑刷新更新时间（最新流排序键）
+        boardId: boardIdForUpdate, // P0-30 undefined=保持
+        peizhenInfo: peizhenForUpdate, // P0-30 undefined=保持
       },
       include: postInclude(uid),
     });
@@ -1046,6 +1102,39 @@ export class ConfessionService {
     return { list: posts.map((p) => this.toPostVo(p)), nextCursor: null, hasMore: false };
   }
 
+  // ===== P0-30 陪诊结构化信息归一化 =====
+  /** createPost 口径：仅陪诊版块允许携带；归一化后全空返回 null（落库 null，不存空对象） */
+  private resolveCreatePeizhenInfo(
+    boardId: string | null,
+    input: PeizhenInfoDto | null | undefined,
+  ): PeizhenInfoVo | null {
+    if (!input) return null;
+    if (boardId !== PEIZHEN_BOARD_ID) {
+      throw new BizException(20003, '陪诊信息仅陪诊版块支持', HttpStatus.BAD_REQUEST);
+    }
+    return this.normalizePeizhenInfo(input);
+  }
+
+  /** 归一化：trim / 空串置 null / services 去重保序 / 日期时间真实校验；全空返回 null */
+  private normalizePeizhenInfo(input: PeizhenInfoDto): PeizhenInfoVo | null {
+    const hospital = input.hospital?.trim() || null;
+    const visitDate = input.visitDate?.trim() || null;
+    const visitTime = input.visitTime?.trim() || null;
+    const department = input.department?.trim() || null;
+    const reward = input.reward?.trim() || null;
+    const services = [...new Set(input.services ?? [])];
+    if (visitDate && !isValidVisitDate(visitDate)) {
+      throw new BizException(20003, '就诊日期格式无效', HttpStatus.BAD_REQUEST);
+    }
+    if (visitTime && !isValidVisitTime(visitTime)) {
+      throw new BizException(20003, '就诊时间格式无效', HttpStatus.BAD_REQUEST);
+    }
+    const empty =
+      !hospital && !visitDate && !visitTime && !department && !reward && services.length === 0;
+    if (empty) return null;
+    return { hospital, visitDate, visitTime, department, services, reward };
+  }
+
   private toPostVo(post: PostWithAuthor): PostVo {
     const isAnonymous = post.isAnonymous;
     return {
@@ -1074,6 +1163,9 @@ export class ConfessionService {
       createdAt: post.createdAt.toISOString(),
       updatedAt: (post.updatedAt ?? post.createdAt).toISOString(), // CR-008 排序键透出
       editedAt: post.editedAt ? post.editedAt.toISOString() : null,
+      boardId: post.boardId ?? null, // P0-30
+      boardName: post.board?.name ?? null, // P0-30 帖子卡版块名标签（版块删除 SetNull 后为 null）
+      peizhenInfo: toPeizhenInfoVo(post.peizhenInfo), // P0-30 陪诊信息小卡
     };
   }
 

@@ -35,6 +35,15 @@
     </block>
   </view>
   <view class="content">{{post.content}}</view>
+  <!-- P0-30 版块名标签（仅表白墙帖有 boardName；树洞匿名卡不渲染） -->
+  <view class="tags" wx:if="{{!anonymous && post.boardName}}">
+    <text class="tag tag-board">{{post.boardName}}</text>
+  </view>
+  <!-- P0-30 陪诊信息小卡（陪诊版块帖；展示行由 observer 预计算） -->
+  <view class="peizhen-card" wx:if="{{hasPeizhen}}">
+    <view class="peizhen-card-title">陪诊信息</view>
+    <view class="peizhen-card-line" wx:for="{{peizhenLines}}" wx:key="*this">{{item}}</view>
+  </view>
   <!-- CR-001 树洞 mood 标签 -->
   <view class="tags" wx:if="{{post.mood}}">
     <text class="tag tag-mood">{{post.mood}}</text>

@@ -9,6 +9,16 @@ export interface Circle {
 
 export type PostVisibility = 'PUBLIC' | 'PRIVATE' | 'DRAFT';
 
+// P0-30 陪诊版块结构化信息（纯信息发布，无接单/支付；仅 boardId=陪诊版块的帖子携带）
+export interface PeizhenInfo {
+  hospital: string | null; // 就诊医院 ≤50
+  visitDate: string | null; // 就诊日期 YYYY-MM-DD
+  visitTime: string | null; // 就诊时间 HH:MM
+  department: string | null; // 科室 ≤30
+  services: string[]; // 需要的服务（挂号/取药/陪同问诊/取报告/接送）
+  reward: string | null; // 报酬 ≤30（如「面议」「100元/半天」）
+}
+
 export interface PostVo {
   id: string;
   circleId: string;
@@ -35,6 +45,9 @@ export interface PostVo {
   updatedAt?: string; // CR-008 排序用更新时间（编辑时刷新；列表排序键）
   editedAt: string | null; // P1-10
   platformPublished: boolean;
+  boardId: string | null; // P0-30 版块归属；null=未选版块（进「全部」流）
+  boardName: string | null; // P0-30 版块名标签
+  peizhenInfo: PeizhenInfo | null; // P0-30 陪诊结构化信息（非陪诊帖恒 null）
 }
 
 export interface CreatePostPayload {
@@ -46,6 +59,8 @@ export interface CreatePostPayload {
   videoCover?: string;
   visibility?: PostVisibility; // P1-11
   publishAt?: string; // P2-06 定时发布（ISO）
+  boardId?: string | null; // P0-30 版块归属（null=清空版块，进「全部」流）
+  peizhenInfo?: PeizhenInfo | null; // P0-30 陪诊结构化信息（仅陪诊版块；null=清空）
 }
 
 export interface CommentVo {
@@ -127,6 +142,8 @@ export function createPost(circleId: string, payload: CreatePostPayload) {
       videoCover: payload.videoCover,
       visibility: payload.visibility,
       publishAt: payload.publishAt,
+      boardId: payload.boardId, // P0-30 版块归属
+      peizhenInfo: payload.peizhenInfo, // P0-30 陪诊结构化信息
     },
   });
 }
@@ -254,6 +271,8 @@ export function editPost(postId: string, payload: CreatePostPayload) {
       videoUrl: payload.videoUrl,
       videoCover: payload.videoCover,
       visibility: payload.visibility,
+      boardId: payload.boardId, // P0-30 版块归属（null=清空，undefined=不变）
+      peizhenInfo: payload.peizhenInfo, // P0-30 陪诊结构化信息
     },
   });
 }

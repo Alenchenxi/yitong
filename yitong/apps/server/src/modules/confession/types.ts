@@ -2,6 +2,16 @@
 // 匿名帖：authorId 置空、authorNickname=anonName、authorAvatarUrl=null（真实 uid 仅后台可追溯）
 export type PostVisibility = 'PUBLIC' | 'PRIVATE' | 'DRAFT';
 
+// P0-30 陪诊版块结构化信息（纯信息发布，无接单/支付；映射器见 peizhen.ts）
+export type PeizhenInfoVo = {
+  hospital: string | null;
+  visitDate: string | null;
+  visitTime: string | null;
+  department: string | null;
+  services: string[];
+  reward: string | null;
+};
+
 export interface PostVo {
   id: string;
   circleId: string;
@@ -28,6 +38,9 @@ export interface PostVo {
   createdAt: string;
   updatedAt?: string; // CR-008 排序用更新时间（编辑时刷新；列表排序键）
   editedAt: string | null; // P1-10 最后编辑时间
+  boardId: string | null; // P0-30 版块归属；null=未选版块（旧帖/发「全部」流）
+  boardName: string | null; // P0-30 版块名（帖子卡标签；版块被删 SetNull 后为 null）
+  peizhenInfo: PeizhenInfoVo | null; // P0-30 陪诊结构化信息（非陪诊帖恒 null）
 }
 
 export interface CommentVo {
