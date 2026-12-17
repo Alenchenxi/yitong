@@ -10,9 +10,15 @@ const appConfig = JSON.parse(read('app.json'));
 assert.equal(appConfig.tabBar.custom, true, '底部导航必须启用 custom tabBar');
 assert.ok(appConfig.pages.includes('pages/treehole/index'), '树洞首页必须重新注册');
 assert.ok(appConfig.pages.includes('pages/my-anon-posts/index'), '我的树洞必须重新注册');
+// 4 tab 骨架：树洞从 tab 降级为广场二级快捷入口（navigateTo 进入），显隐仍由匿名内容开关控制
 assert.ok(
-  appConfig.tabBar.list.some((item) => item.pagePath === 'pages/treehole/index'),
-  '树洞必须保留为可切换 tab 页面',
+  appConfig.tabBar.list.some((item) => item.pagePath === 'pages/treehole/index') === false,
+  '树洞不再作为 tab 页',
+);
+assert.match(
+  read('pages/square/index.wxml'),
+  /wx:if="\{\{anonymousContentEnabled\}\}"[^>]*data-path="\/pages\/treehole\/index"/,
+  '树洞入口必须降级为广场二级快捷入口并由匿名内容开关控制显隐',
 );
 
 const appSource = read('app.ts');
@@ -46,8 +52,9 @@ assert.match(appConfigSource, /data:\s*\{ cacheBust:\s*Date\.now\(\) \}/);
 assert.match(appConfigSource, /'Cache-Control':\s*'no-cache'/);
 
 const customTabBar = read('custom-tab-bar/index.ts');
-assert.match(customTabBar, /anonymousOnly:\s*true/);
-assert.match(customTabBar, /subscribeAnonymousContentVisibility/);
+// 4 tab 骨架：custom tabBar 不再挂匿名/兼职入口（树洞入口降级到广场 quick-entries）
+assert.doesNotMatch(customTabBar, /anonymousOnly/);
+assert.doesNotMatch(customTabBar, /subscribeAnonymousContentVisibility/);
 
 const postCreate = read('pages/post-create/index.ts');
 assert.match(postCreate, /showAnonymousPublish = await app\.getAnonymousContentVisibility\(\)/);

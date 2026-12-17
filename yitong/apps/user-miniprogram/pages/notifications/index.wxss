@@ -1,1 +1,2 @@
-/* 消息页薄壳：样式在 notifications-view 组件内 */
+/* 消息页薄壳：样式在 notifications-view 组件内；升为 tab 页后为固定自定义 tabbar 预留底部避让 */
+.page-shell { padding-bottom: calc(120rpx + env(safe-area-inset-bottom)); }

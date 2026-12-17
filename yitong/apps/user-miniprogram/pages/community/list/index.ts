@@ -1,5 +1,6 @@
 import type { AppInstance } from '../../../app';
 import {
+  filterFeaturedCommunities,
   listMyCommunities,
   getCommunity,
   switchCommunity,
@@ -44,8 +45,10 @@ Page({
     this.setData({ loading: true });
     try {
       const mine = await listMyCommunities();
-      const active = mine.list.find((c) => c.id === mine.activeId) ?? null;
-      this.setData({ activeId: mine.activeId ?? '', active, myCommunities: mine.list });
+      // 圈子收敛：我的圈子也只展示默认圈子（其他已加入圈子数据保留在库，仅不展示）
+      const list = filterFeaturedCommunities(mine.list);
+      const active = list.find((c) => c.id === mine.activeId) ?? null;
+      this.setData({ activeId: mine.activeId ?? '', active, myCommunities: list });
       const app = getApp<AppInstance>();
       if (active) app.globalData.activeCommunityId = active.id;
     } catch {

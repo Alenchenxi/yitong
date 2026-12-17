@@ -59,7 +59,7 @@ Page({
 
   async createInvitePoster(community: CommunityVo, codePath: string): Promise<string> {
     const logoPath = community.logo ? await this.resolveImagePath(community.logo) : '';
-    const title = `燚桐-${community.name}`;
+    const title = `温州大学校园墙-${community.name}`;
     const canvasId = 'invitePoster';
     const width = 375;
     const height = 530;
@@ -110,7 +110,7 @@ Page({
     ctx.fillText('微信扫一扫，加入这个圈子', 187.5, 475);
     ctx.setFillStyle('#86909C');
     ctx.setFontSize(12);
-    ctx.fillText('燚桐校园生活', 187.5, 500);
+    ctx.fillText('温州大学校园墙', 187.5, 500);
 
     return new Promise((resolve, reject) => {
       ctx.draw(false, () => {

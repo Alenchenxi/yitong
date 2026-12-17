@@ -1,4 +1,4 @@
-.page { padding: 20rpx 24rpx 40rpx; }
+.page { padding: 20rpx 24rpx calc(120rpx + env(safe-area-inset-bottom)); } /* 升为 tab 页：底部避让自定义 tabbar */
 
 .search-bar { display: flex; align-items: center; gap: 16rpx; margin-bottom: 20rpx; }
 .input {

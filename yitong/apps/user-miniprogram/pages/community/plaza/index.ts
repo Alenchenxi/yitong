@@ -1,5 +1,6 @@
 import type { AppInstance } from '../../../app';
 import {
+  filterFeaturedCommunities,
   listCommunities,
   switchCommunity,
   joinCommunity,
@@ -28,7 +29,7 @@ Page({
     this.setData({ loading: true });
     try {
       const cat = this.data.activeCategory === '全部' ? undefined : this.data.activeCategory;
-      const circles = await listCommunities(cat);
+      const circles = filterFeaturedCommunities(await listCommunities(cat));
       this.setData({ circles });
     } catch {
       /* toast 已在 request 内 */

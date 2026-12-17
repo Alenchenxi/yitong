@@ -34,6 +34,17 @@ export interface BannerVo {
   linkUrl: string | null;
 }
 
+/**
+ * 圈子收敛（品牌化）：前端默认只展示「温州大学校园墙」一个圈子。
+ * 现有其他圈子数据保留在库里不动，仅前端各圈子列表（加入页/圈子广场/圈子搜索/切换页）过滤不展示；
+ * 后端接口与 schema 不动。
+ */
+export const FEATURED_COMMUNITY_NAME = '温州大学校园墙';
+
+export function filterFeaturedCommunities(list: CommunityVo[]): CommunityVo[] {
+  return list.filter((c) => c.name === FEATURED_COMMUNITY_NAME);
+}
+
 /** 全部 ACTIVE 圈子 + 当前用户 isMember/myRole；可选按 category 过滤（广场左侧分类） */
 export function listCommunities(category?: string): Promise<CommunityVo[]> {
   const query = category ? `?category=${encodeURIComponent(category)}` : '';

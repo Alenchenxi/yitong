@@ -104,6 +104,6 @@ Page({
   },
 
   goPlaza() {
-    wx.switchTab({ url: '/pages/community/plaza/index' });
+    wx.navigateTo({ url: '/pages/community/plaza/index' });
   },
 });

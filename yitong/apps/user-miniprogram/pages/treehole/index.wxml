@@ -1,4 +1,4 @@
-<tab-page-header title="树洞" />
+<tab-page-header title="树洞" back="{{true}}" />
 
 <view class="page">
   <!-- 匿名身份卡 -->

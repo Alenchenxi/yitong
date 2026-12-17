@@ -11,7 +11,8 @@ assert.doesNotMatch(
   /<cover-(?:view|image)\b/,
   'custom tabBar 不得使用动态切换时易出现异常图像节点的 cover-view/cover-image',
 );
-assert.match(template, /<view class="tabbar">/);
+// 4 tab 骨架：根节点 class="tabbar {{theme...}}"（theme-dark 跟随全局主题）
+assert.match(template, /<view[^>]*class="tabbar[^"]*"/);
 assert.match(template, /wx:for="{{items}}"/);
 assert.match(template, /wx:key="pagePath"/);
 assert.match(template, /<image\s+[\s\S]*class="tabbar-icon"[\s\S]*mode="aspectFit"/);

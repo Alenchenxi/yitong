@@ -13,7 +13,7 @@
       <view wx:else class="avatar avatar-ph">{{profile.nickname[0]}}</view>
       <view class="identity">
         <view class="nickname">{{profile.nickname}}</view>
-        <view class="identity-label">燚桐用户</view>
+        <view class="identity-label">温州大学校园墙用户</view>
       </view>
       <button
         wx:if="{{!profile.isSelf}}"

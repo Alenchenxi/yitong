@@ -9,9 +9,16 @@ const read = (path) => readFileSync(resolve(root, path), 'utf8');
 
 const appConfig = JSON.parse(read('app.json'));
 assert.equal(appConfig.tabBar.custom, true, '底部导航必须启用 custom tabBar');
+// 4 tab 骨架：兼职从 tab 降级为广场二级快捷入口，显隐仍由兼职板块开关控制
 assert.ok(
-  appConfig.tabBar.list.some((item) => item.pagePath === 'pages/job/index'),
-  '兼职必须保留为可切换 tab 页面（显隐交给 custom tabBar 过滤）',
+  appConfig.tabBar.list.some((item) => item.pagePath === 'pages/job/index') === false,
+  '兼职不再作为 tab 页',
+);
+assert.ok(appConfig.pages.includes('pages/job/index'), '兼职首页必须保持注册');
+assert.match(
+  read('pages/square/index.wxml'),
+  /wx:if="\{\{jobModuleEnabled\}\}"[^>]*data-path="\/pages\/job\/index"/,
+  '兼职入口必须降级为广场二级快捷入口并由兼职板块开关控制显隐',
 );
 
 const appSource = read('app.ts');
@@ -45,9 +52,9 @@ assert.match(appConfigService, /url: '\/app-config\/job'/);
 assert.match(appConfigService, /response\.jobEnabled === true/);
 
 const customTabBar = read('custom-tab-bar/index.ts');
-assert.match(customTabBar, /jobOnly:\s*true/);
-assert.match(customTabBar, /subscribeJobModuleVisibility/);
-assert.match(customTabBar, /jobModuleEnabled \|\| !item\.jobOnly/);
+// 4 tab 骨架：custom tabBar 不再过滤兼职/匿名 tab 项（无 jobOnly/anonymousOnly 入口）
+assert.doesNotMatch(customTabBar, /jobOnly/);
+assert.doesNotMatch(customTabBar, /anonymousOnly/);
 
 // 兼职入口消费方：必须订阅开关显隐
 const jobVisibilityConsumers = [

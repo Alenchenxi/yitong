@@ -1,0 +1,62 @@
+.tip {
+  font-size: 24rpx;
+  color: var(--color-text-desc);
+  padding: 10rpx 6rpx 20rpx;
+}
+
+.theme-list {
+  overflow: hidden;
+}
+
+.theme-item {
+  display: flex;
+  align-items: center;
+  padding: 28rpx;
+  border-bottom: 1rpx solid var(--color-border);
+}
+
+.theme-item:last-child {
+  border-bottom: none;
+}
+
+.theme-preview {
+  width: 88rpx;
+  height: 88rpx;
+  border-radius: 16rpx;
+  border: 1rpx solid var(--color-border);
+  box-sizing: border-box;
+}
+
+.theme-info {
+  flex: 1;
+  margin-left: 24rpx;
+}
+
+.theme-name {
+  font-size: 28rpx;
+  color: var(--color-text-base);
+}
+
+.theme-desc {
+  font-size: 22rpx;
+  color: var(--color-text-disabled);
+  margin-top: 6rpx;
+}
+
+.theme-check {
+  width: 44rpx;
+  height: 44rpx;
+  border-radius: 50%;
+  border: 2rpx solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  font-size: 26rpx;
+  box-sizing: border-box;
+}
+
+.theme-check.active {
+  background: var(--color-theme);
+  border-color: var(--color-theme);
+}

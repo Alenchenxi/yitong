@@ -76,13 +76,14 @@
     "pages/help/apply-rules/index",
     "pages/help/faq/index",
     "pages/settings/index",
+    "pages/settings/theme/index",
     "pages/agreement/index"
   ],
   "usingComponents": {
     "update-modal": "/components/update-modal/index"
   },
   "window": {
-    "navigationBarTitleText": "燚桐",
+    "navigationBarTitleText": "温州大学校园墙",
     "navigationBarBackgroundColor": "#ffffff",
     "navigationBarTextStyle": "black",
     "backgroundColor": "#f5f6f8"
@@ -94,9 +95,8 @@
     "backgroundColor": "#ffffff",
     "list": [
       { "pagePath": "pages/square/index", "text": "广场", "iconPath": "assets/tabbar/square.png", "selectedIconPath": "assets/tabbar/square-active.png" },
-      { "pagePath": "pages/confession/index", "text": "表白墙", "iconPath": "assets/tabbar/confession.png", "selectedIconPath": "assets/tabbar/confession-active.png" },
-      { "pagePath": "pages/treehole/index", "text": "树洞", "iconPath": "assets/tabbar/treehole.png", "selectedIconPath": "assets/tabbar/treehole-active.png" },
-      { "pagePath": "pages/job/index", "text": "兼职", "iconPath": "assets/tabbar/job.png", "selectedIconPath": "assets/tabbar/job-active.png" },
+      { "pagePath": "pages/content-search/index", "text": "搜索" },
+      { "pagePath": "pages/notifications/index", "text": "消息" },
       { "pagePath": "pages/profile/index", "text": "我的", "iconPath": "assets/tabbar/profile.png", "selectedIconPath": "assets/tabbar/profile-active.png" }
     ]
   },

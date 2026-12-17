@@ -9,6 +9,11 @@ Page({
     wx.navigateTo({ url: '/pages/account-security/index' });
   },
 
+  // 主题骨架入口：light/dark 双主题切换页
+  goTheme() {
+    wx.navigateTo({ url: '/pages/settings/theme/index' });
+  },
+
   logout() {
     wx.showModal({
       title: '退出登录',

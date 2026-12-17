@@ -1,4 +1,10 @@
+/* 主题变量自持（组件样式隔离，不依赖 app.wxss 的 .theme-dark 类级联） */
 .tabbar {
+  --tb-bg: #ffffff;
+  --tb-border: #e5e6eb;
+  --tb-text: #86909c;
+  --tb-text-selected: #1d2129;
+
   position: fixed;
   right: 0;
   bottom: 0;
@@ -7,9 +13,16 @@
   display: flex;
   height: var(--yt-tabbar-height, 104rpx);
   padding-bottom: env(safe-area-inset-bottom);
-  background: #ffffff;
-  border-top: 1rpx solid #e5e6eb;
+  background: var(--tb-bg);
+  border-top: 1rpx solid var(--tb-border);
   box-sizing: content-box;
+}
+
+.tabbar.theme-dark {
+  --tb-bg: #1a1a2a;
+  --tb-border: #2e2e40;
+  --tb-text: #9a9aa8;
+  --tb-text-selected: #e8e8f0;
 }
 
 .tabbar-item {
@@ -29,11 +42,11 @@
 
 .tabbar-text {
   margin-top: 4rpx;
-  color: #86909c;
+  color: var(--tb-text);
   font-size: 20rpx;
   line-height: 28rpx;
 }
 
 .tabbar-text.selected {
-  color: #1d2129;
+  color: var(--tb-text-selected);
 }

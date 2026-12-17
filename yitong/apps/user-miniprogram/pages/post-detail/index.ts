@@ -184,7 +184,7 @@ Page({
       const anonymousContentEnabled = await getApp<AppInstance>().getAnonymousContentVisibility();
       if (post.isAnonymous && !anonymousContentEnabled) {
         wx.showToast({ title: '匿名内容暂未开放', icon: 'none' });
-        wx.switchTab({ url: '/pages/confession/index' });
+        wx.navigateTo({ url: '/pages/confession/index' });
         return;
       }
       const commentsResp = await listComments(this.postId, 1, this.data.pageSize);
@@ -288,7 +288,7 @@ Page({
       const p = await getPost(this.postId);
       const anonymousContentEnabled = await getApp<AppInstance>().getAnonymousContentVisibility();
       if (p.isAnonymous && !anonymousContentEnabled) {
-        wx.switchTab({ url: '/pages/confession/index' });
+        wx.navigateTo({ url: '/pages/confession/index' });
         return;
       }
       const favorite = await checkFavorite('post', this.postId).catch(() => null);

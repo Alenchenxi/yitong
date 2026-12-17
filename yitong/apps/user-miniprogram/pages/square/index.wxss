@@ -20,6 +20,27 @@
 }
 .community-header-content { position: relative; z-index: 2; padding-bottom: 28rpx; }
 
+/* 二级快捷入口（表白墙/树洞/兼职/活动，从 tab 降级）：图标+文字宫格（duoduo quick-entries 形态） */
+.quick-entries {
+  display: flex;
+  background: var(--yt-card);
+  border-radius: 16rpx;
+  padding: 24rpx 10rpx 20rpx;
+  margin-top: 20rpx;
+}
+.quick-item { flex: 1; display: flex; flex-direction: column; align-items: center; }
+.quick-icon {
+  width: 84rpx;
+  height: 84rpx;
+  border-radius: 24rpx;
+  background: var(--yt-disabled-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.quick-icon-img { width: 48rpx; height: 48rpx; }
+.quick-text { font-size: 24rpx; color: var(--yt-text-main); margin-top: 10rpx; }
+
 /* 自定义导航：操作入口直接占用原标题区域，右侧为微信胶囊保留空间 */
 .topbar {
   position: relative;

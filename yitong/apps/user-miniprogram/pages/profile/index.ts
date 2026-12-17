@@ -213,7 +213,7 @@ Page({
   },
 
   goNotifications() {
-    wx.navigateTo({ url: '/pages/notifications/index' });
+    wx.switchTab({ url: '/pages/notifications/index' });
   },
 
   goFavorites() {

@@ -1,5 +1,8 @@
 <view class="tab-page-header" style="padding-top: {{navTop}}px;">
   <view class="tab-page-header__navigation" style="height: {{navHeight}}px; padding-left: {{navRight}}px; padding-right: {{navRight}}px;">
+    <view wx:if="{{back}}" class="tab-page-header__back" bindtap="onBack" aria-role="button" aria-label="返回">
+      <text class="tab-page-header__back-icon">‹</text>
+    </view>
     <text class="tab-page-header__title">{{title}}</text>
   </view>
   <slot name="actions"></slot>

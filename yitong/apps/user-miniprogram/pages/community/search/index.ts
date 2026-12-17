@@ -1,5 +1,6 @@
 import type { AppInstance } from '../../../app';
 import {
+  filterFeaturedCommunities,
   searchCommunities,
   switchCommunity,
   joinCommunity,
@@ -49,7 +50,7 @@ Page({
     addHistory(q);
     this.setData({ history: getHistory() });
     try {
-      const results = await searchCommunities(q);
+      const results = filterFeaturedCommunities(await searchCommunities(q));
       this.setData({ results });
     } catch {
       wx.showToast({ title: '搜索失败', icon: 'none' });

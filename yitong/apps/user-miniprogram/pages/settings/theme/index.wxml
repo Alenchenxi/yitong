@@ -1,0 +1,24 @@
+<view class="page-theme-root theme-{{theme}}">
+  <view class="yt-page">
+    <view class="tip">选择外观主题，选择后全应用立即生效并保存</view>
+
+    <view class="theme-list yt-card">
+      <view
+        wx:for="{{themes}}"
+        wx:key="key"
+        class="theme-item"
+        data-key="{{item.key}}"
+        bindtap="onSelect"
+      >
+        <view class="theme-preview" style="background: {{item.color}};" />
+        <view class="theme-info">
+          <view class="theme-name">{{item.name}}</view>
+          <view class="theme-desc">{{item.desc}}</view>
+        </view>
+        <view class="theme-check {{selected === item.key ? 'active' : ''}}">
+          {{selected === item.key ? '✓' : ''}}
+        </view>
+      </view>
+    </view>
+  </view>
+</view>

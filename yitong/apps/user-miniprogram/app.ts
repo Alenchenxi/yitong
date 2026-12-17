@@ -35,6 +35,9 @@ const cachedJobModuleEnabled = readJobModuleVisibilityCache();
 const ANONYMOUS_CONTENT_RETRY_DELAYS_MS = [250, 750] as const;
 const ADMIN_ACCESS_STORAGE_KEY = 'yitong_admin_access';
 const cachedAdminAccess = wx.getStorageSync(ADMIN_ACCESS_STORAGE_KEY) as AdminAccessVo | '';
+// 主题（duoduo 式 light/dark 双主题骨架）：Storage 持久化，全局 globalData + 订阅广播
+const THEME_STORAGE_KEY = 'yt_theme';
+const cachedTheme = (wx.getStorageSync(THEME_STORAGE_KEY) as 'light' | 'dark' | '') || 'light';
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -96,6 +99,7 @@ App({
     pendingCommunityInviteId: '', // 分享邀请：冷/热启动先暂存，登录后由广场幂等消费
     communityInviteRouting: false, // 分享邀请：角色切换/重进广场期间防止 onLaunch、onShow 重复路由
     activityArrivalsShown: false, // 活动上新弹窗：冷启动门闩（内存态，冷启动自动复位）
+    theme: cachedTheme, // 主题骨架：'light' | 'dark'，Storage 持久化，主题页切换
   },
 
   onLaunch(options) {
@@ -366,6 +370,22 @@ App({
     wx.reLaunch({ url: '/pages/role-select/index' });
   },
 
+  // 主题骨架：切换 light/dark；写 globalData + Storage，广播订阅者（自定义 tabbar 等）
+  setTheme(theme: 'light' | 'dark') {
+    this.globalData.theme = theme;
+    wx.setStorageSync(THEME_STORAGE_KEY, theme);
+    for (const listener of this._themeListeners) listener(theme);
+  },
+
+  subscribeTheme(listener: (theme: 'light' | 'dark') => void) {
+    this._themeListeners.push(listener);
+    listener(this.globalData.theme);
+    return () => {
+      this._themeListeners = this._themeListeners
+        .filter((candidate) => candidate !== listener);
+    };
+  },
+
   // 页面调用：若无 token 跳角色选择页，返回 false
   requireAuth(): boolean {
     if (this.globalData.token) return true;
@@ -380,6 +400,7 @@ App({
   _jobModuleRefreshVersion: 0,
   _jobModuleListeners: [] as Array<(enabled: boolean) => void>,
   _adminAccessRefreshPromise: null as Promise<AdminAccessVo | null> | null,
+  _themeListeners: [] as Array<(theme: 'light' | 'dark') => void>,
 });
 
 export type AppInstance = WechatMiniprogram.App.Instance<{
@@ -400,6 +421,7 @@ export type AppInstance = WechatMiniprogram.App.Instance<{
     jobModuleEnabled: boolean;
     adminAccess: AdminAccessVo | null;
     activityArrivalsShown: boolean; // 活动上新弹窗：每次冷启动最多展示一次
+    theme: 'light' | 'dark'; // 主题骨架：Storage 持久化
   };
   loginWithRole: (role: 'user' | 'merchant' | 'admin', referralCode?: string) => Promise<void>;
   switchRole: (role: 'user' | 'merchant' | 'admin') => Promise<void>;
@@ -407,6 +429,8 @@ export type AppInstance = WechatMiniprogram.App.Instance<{
   requireAuth: () => boolean;
   routeToRoleHome: (role: string) => void;
   routeCommunityInviteToSquare: () => Promise<void>;
+  setTheme: (theme: 'light' | 'dark') => void;
+  subscribeTheme: (listener: (theme: 'light' | 'dark') => void) => () => void;
   setAnonymousContentVisibility: (enabled: boolean) => void;
   refreshAnonymousContentVisibility: () => Promise<boolean>;
   getAnonymousContentVisibility: () => Promise<boolean>;

@@ -333,7 +333,7 @@ Page({
       ctx.setTextAlign('center');
       ctx.setTextBaseline('middle');
       ctx.setFontSize(21);
-      const title = '燚桐-' + community.name;
+      const title = '温州大学校园墙-' + community.name;
       ctx.fillText(title.length > 18 ? title.slice(0, 18) + '…' : title, width / 2, 62);
       ctx.setFillStyle('#F5F6F8');
       ctx.fillRect(94, 90, 187, 187);
@@ -343,7 +343,7 @@ Page({
       ctx.fillText('扫码加入这个圈子', width / 2, 315);
       ctx.setFillStyle('#86909C');
       ctx.setFontSize(11);
-      ctx.fillText('燚桐校园生活', width / 2, 340);
+      ctx.fillText('温州大学校园墙', width / 2, 340);
       const posterPath = await new Promise<string>((resolve, reject) => {
         ctx.draw(false, () => {
           wx.canvasToTempFilePath({
@@ -504,9 +504,15 @@ Page({
     wx.navigateTo({ url: '/pages/community/list/index' });
   },
 
-  // 广场搜索栏 → 内容搜索页（树洞分类由全局开关控制）
+  // 广场搜索栏 → 搜索 tab（内容搜索页升为 tab，navigateTo 无法跳 tab 页，须 switchTab）
   goSearch() {
-    wx.navigateTo({ url: '/pages/content-search/index' });
+    wx.switchTab({ url: '/pages/content-search/index' });
+  },
+
+  // 二级快捷入口：表白墙/树洞/兼职/活动（从 tab 降级为宫格入口）
+  goQuickEntry(e: WechatMiniprogram.TouchEvent) {
+    const path = e.currentTarget.dataset.path as string;
+    if (path) wx.navigateTo({ url: path });
   },
 
   async showCommunityMenu() {
@@ -581,7 +587,7 @@ Page({
   onShareAppMessage() {
     const community = this.data.community;
     if (!community) {
-      return { title: '来燚桐发现校园生活', path: '/pages/square/index' };
+      return { title: '来温州大学校园墙发现校园生活', path: '/pages/square/index' };
     }
     return {
       title: `邀请你加入「${community.name}」圈子`,
@@ -593,7 +599,7 @@ Page({
   onShareTimeline() {
     const community = this.data.community;
     if (!community) {
-      return { title: '来燚桐发现校园生活', query: '' };
+      return { title: '来温州大学校园墙发现校园生活', query: '' };
     }
     return {
       title: '邀请你加入「' + community.name + '」圈子',

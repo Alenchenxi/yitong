@@ -49,7 +49,7 @@ Page({
   onShareAppMessage() {
     const code = this.data.code;
     return {
-      title: '来燚桐找家教/兼职吧！输入我的邀请码 ' + code + ' 一起玩',
+      title: '来温州大学校园墙找家教/兼职吧！输入我的邀请码 ' + code + ' 一起玩',
       path: `/pages/role-select/index?referralCode=${code}`,
     };
   },
@@ -57,7 +57,7 @@ Page({
   onShareTimeline() {
     const code = this.data.code;
     return {
-      title: '来燚桐找家教/兼职吧！邀请码 ' + code,
+      title: '来温州大学校园墙找家教/兼职吧！邀请码 ' + code,
       query: `referralCode=${code}`,
     };
   },

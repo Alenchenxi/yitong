@@ -51,6 +51,26 @@
         </view>
       </view>
 
+      <!-- 二级快捷入口（duoduo quick-entries 形态）：表白墙/树洞/兼职/活动从 tab 降级为宫格入口 -->
+      <view class="quick-entries">
+        <view class="quick-item" data-path="/pages/confession/index" bindtap="goQuickEntry">
+          <view class="quick-icon"><image class="quick-icon-img" src="/assets/tabbar/confession.png" mode="aspectFit" /></view>
+          <text class="quick-text">表白墙</text>
+        </view>
+        <view wx:if="{{anonymousContentEnabled}}" class="quick-item" data-path="/pages/treehole/index" bindtap="goQuickEntry">
+          <view class="quick-icon"><image class="quick-icon-img" src="/assets/tabbar/treehole.png" mode="aspectFit" /></view>
+          <text class="quick-text">树洞</text>
+        </view>
+        <view wx:if="{{jobModuleEnabled}}" class="quick-item" data-path="/pages/job/index" bindtap="goQuickEntry">
+          <view class="quick-icon"><image class="quick-icon-img" src="/assets/tabbar/job.png" mode="aspectFit" /></view>
+          <text class="quick-text">兼职</text>
+        </view>
+        <view class="quick-item" data-path="/pages/activity/index" bindtap="goQuickEntry">
+          <view class="quick-icon"><image class="quick-icon-img" src="/assets/tabbar/activity.png" mode="aspectFit" /></view>
+          <text class="quick-text">活动</text>
+        </view>
+      </view>
+
       <!-- 公告、Banner、今日上头均在同一大容器内，不再使用独立纯色卡片 -->
       <view class="announce-bar" wx:if="{{announcements.length > 0}}">
         <swiper class="announce-swiper" autoplay circular interval="4000" vertical>

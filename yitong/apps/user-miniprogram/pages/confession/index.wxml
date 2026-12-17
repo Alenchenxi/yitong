@@ -1,4 +1,4 @@
-<tab-page-header title="表白墙">
+<tab-page-header title="表白墙" back="{{true}}">
   <view slot="actions" class="topbar">
     <view class="search-box" bindtap="goSearch">
       <text class="search-icon">🔍</text>

@@ -35,6 +35,47 @@ page {
   font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
 }
 
+/* ===== 主题体系骨架（duoduo 式 light/dark 双主题）：--color-* 变量 + .theme-dark 覆盖 =====
+ * --color-theme 固定燚桐品牌黄 #F9C801（不用 duoduo 珊瑚红）；
+ * 与上方 --yt-* 体系并存互不影响；各业务页面从 --yt-* 迁移到 --color-* 由后续主题化任务逐步处理。
+ * 页面接入方式：根节点 class="page theme-{{theme}}"（app.globalData.theme 提供）。 */
+page {
+  --color-theme: #F9C801;
+  --color-bg: #F6F7FB;
+  --color-bg-1: #FFFFFF;
+  --color-bg-2: #F2F3F5;
+  --color-bg-3: #E9EBEF;
+  --color-text-base: #1D2129;
+  --color-text-desc: #86909C;
+  --color-text-disabled: #C9CDD4;
+  --color-text-link: #2F80ED;
+  --color-text-like: #F53F3F;
+  --color-text-warning: #FFB020;
+  --color-border: #E5E6EB;
+  --color-mask: rgba(0, 0, 0, 0.45);
+}
+
+.theme-dark {
+  --color-bg: #10101C;
+  --color-bg-1: #1A1A2A;
+  --color-bg-2: #222233;
+  --color-bg-3: #2B2B3D;
+  --color-text-base: #E8E8F0;
+  --color-text-desc: #9A9AA8;
+  --color-text-disabled: #5A5A6A;
+  --color-text-link: #7A9CFF;
+  --color-text-like: #F08A86;
+  --color-border: #2E2E40;
+}
+
+/* 主题化页面容器（页面根节点挂 theme-{{theme}} 后铺满遮盖 page 底色） */
+.page-theme-root {
+  min-height: 100vh;
+  box-sizing: border-box;
+  background: var(--color-bg);
+  color: var(--color-text-base);
+}
+
 /* 去按钮默认边框 */
 button::after { border: none; }
 

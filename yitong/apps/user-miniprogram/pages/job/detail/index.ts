@@ -221,7 +221,7 @@ Page({
   onShareAppMessage() {
     const post = this.data.post;
     return {
-      title: post ? `${post.title} · ${post.salary}` : '燚桐兼职',
+      title: post ? `${post.title} · ${post.salary}` : '温州大学校园墙兼职',
       path: `/pages/job/detail/index?id=${this.postId}`,
     };
   },
@@ -230,7 +230,7 @@ Page({
   onShareTimeline() {
     const post = this.data.post;
     return {
-      title: post ? `${post.title} · ${post.salary}` : '燚桐兼职',
+      title: post ? `${post.title} · ${post.salary}` : '温州大学校园墙兼职',
       query: `id=${this.postId}`,
     };
   },

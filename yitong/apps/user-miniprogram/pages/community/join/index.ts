@@ -1,5 +1,5 @@
 import type { AppInstance } from '../../../app';
-import { listCommunities, joinCommunity, type CommunityVo } from '../../../services/community';
+import { filterFeaturedCommunities, listCommunities, joinCommunity, type CommunityVo } from '../../../services/community';
 
 // 加入圈子页：未加入圈子的用户进广场时引导进入；点圈子直接加入并置为当前；顶部可创建圈子
 Page({
@@ -17,7 +17,7 @@ Page({
   async load() {
     this.setData({ loading: true });
     try {
-      const circles = await listCommunities();
+      const circles = filterFeaturedCommunities(await listCommunities());
       this.setData({ circles });
     } catch {
       /* toast 已在 request 内 */
