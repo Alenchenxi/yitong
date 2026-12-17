@@ -51,7 +51,7 @@
         </view>
       </view>
 
-      <!-- 二级快捷入口（duoduo quick-entries 形态）：表白墙/树洞/兼职/活动从 tab 降级为宫格入口 -->
+      <!-- 二级快捷入口（duoduo quick-entries 形态）：表白墙/树洞/兼职/活动/版块从 tab 降级为宫格入口 -->
       <view class="quick-entries">
         <view class="quick-item" data-path="/pages/confession/index" bindtap="goQuickEntry">
           <view class="quick-icon"><image class="quick-icon-img" src="/assets/tabbar/confession.png" mode="aspectFit" /></view>
@@ -68,6 +68,10 @@
         <view class="quick-item" data-path="/pages/activity/index" bindtap="goQuickEntry">
           <view class="quick-icon"><image class="quick-icon-img" src="/assets/tabbar/activity.png" mode="aspectFit" /></view>
           <text class="quick-text">活动</text>
+        </view>
+        <view class="quick-item" data-path="/pages/board/classify/index" bindtap="goQuickEntry">
+          <view class="quick-icon quick-icon-board"><text class="quick-icon-glyph">▦</text></view>
+          <text class="quick-text">版块</text>
         </view>
       </view>
 

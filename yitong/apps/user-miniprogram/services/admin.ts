@@ -591,3 +591,57 @@ export function updateAppSetting(key: string, value: unknown): Promise<AppConfig
     data: { value },
   });
 }
+
+// ===== P0-28 版块体系管理（分区 BoardGroup + 版块 Board 树，全局配置） =====
+export interface AdminBoardNodeVo {
+  id: string;
+  name: string;
+  intro: string | null;
+  parentId: string | null;
+  sortOrder: number;
+  status: 'ENABLED' | 'DISABLED';
+  createdAt: string;
+  children: AdminBoardNodeVo[];
+}
+export interface AdminBoardGroupVo {
+  id: string;
+  name: string;
+  intro: string | null;
+  sortOrder: number;
+  status: 'ENABLED' | 'DISABLED';
+  createdAt: string;
+  boards: AdminBoardNodeVo[];
+}
+export function listBoardsAdmin(): Promise<AdminBoardGroupVo[]> {
+  return request<AdminBoardGroupVo[]>({ url: '/admin/boards' });
+}
+export function createBoardGroupAdmin(data: { name: string; intro?: string | null; sortOrder?: number }) {
+  return request<AdminBoardGroupVo>({ url: '/admin/board-groups', method: 'POST', data });
+}
+export function updateBoardGroupAdmin(
+  id: string,
+  data: Partial<{ name: string; intro: string | null; sortOrder: number; status: string }>,
+) {
+  return request<AdminBoardGroupVo>({ url: `/admin/board-groups/${id}`, method: 'PUT', data });
+}
+export function toggleBoardGroupAdmin(id: string, enabled: boolean) {
+  return request<AdminBoardGroupVo>({ url: `/admin/board-groups/${id}/toggle`, method: 'POST', data: { enabled } });
+}
+export function createBoardAdmin(data: {
+  groupId: string;
+  parentId?: string | null;
+  name: string;
+  intro?: string | null;
+  sortOrder?: number;
+}) {
+  return request<AdminBoardNodeVo>({ url: '/admin/boards', method: 'POST', data });
+}
+export function updateBoardAdmin(
+  id: string,
+  data: Partial<{ groupId: string; parentId: string | null; name: string; intro: string | null; sortOrder: number; status: string }>,
+) {
+  return request<AdminBoardNodeVo>({ url: `/admin/boards/${id}`, method: 'PUT', data });
+}
+export function toggleBoardAdmin(id: string, enabled: boolean) {
+  return request<AdminBoardNodeVo>({ url: `/admin/boards/${id}/toggle`, method: 'POST', data: { enabled } });
+}

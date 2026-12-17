@@ -1,0 +1,72 @@
+<view class="page theme-{{theme}}">
+  <!-- 顶部分区切换（duoduo sec-scroll 形态） -->
+  <view class="group-bar">
+    <scroll-view class="group-scroll" scroll-x enhanced show-scrollbar="{{false}}">
+      <view class="group-row">
+        <view
+          wx:for="{{groups}}"
+          wx:key="id"
+          class="group-item {{activeGroupId === item.id ? 'active' : ''}}"
+          data-id="{{item.id}}"
+          bindtap="onSwitchGroup"
+        >{{item.name}}</view>
+      </view>
+    </scroll-view>
+    <view class="group-intro" wx:if="{{groupIntro}}">{{groupIntro}}</view>
+  </view>
+
+  <!-- 版块宫格（名称 + 介绍 + 帖子数 + 介绍入口；含子版块 chips） -->
+  <view class="board-grid" wx:if="{{boards.length > 0}}">
+    <view
+      wx:for="{{boards}}"
+      wx:key="id"
+      class="board-cell"
+      data-id="{{item.id}}"
+      data-name="{{item.name}}"
+      bindtap="onTapBoard"
+    >
+      <view class="board-head">
+        <view class="board-name">{{item.name}}</view>
+        <view class="board-info-btn" data-board="{{item}}" catchtap="showBoardIntro" aria-role="button" aria-label="查看版块介绍">ⓘ</view>
+      </view>
+      <view class="board-count">{{item.postCount}} 条帖子</view>
+      <view class="board-intro" wx:if="{{item.intro}}">{{item.intro}}</view>
+      <view class="board-subs" wx:if="{{item.children.length > 0}}">
+        <view
+          wx:for="{{item.children}}"
+          wx:for-item="sub"
+          wx:key="id"
+          class="board-sub-chip"
+          data-id="{{sub.id}}"
+          data-name="{{sub.name}}"
+          catchtap="onTapSubBoard"
+        >{{sub.name}}</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 空态 / 加载中 / 失败重试 -->
+  <view class="yt-empty" wx:if="{{!loading && boards.length === 0 && activeGroupId}}">
+    <view class="yt-empty-emoji">🗂</view>
+    <view class="yt-empty-text">该分区暂无版块</view>
+  </view>
+  <view class="yt-empty" wx:if="{{!loading && groups.length === 0 && !loadFailed}}">
+    <view class="yt-empty-emoji">🗂</view>
+    <view class="yt-empty-text">暂无版块数据</view>
+  </view>
+  <view class="load-tip" wx:if="{{loading}}">加载中...</view>
+  <view class="retry-btn" wx:if="{{loadFailed && !loading}}" bindtap="loadGroups">加载失败，点击重试</view>
+
+  <!-- 版块介绍弹窗（duoduo 无此弹窗；点 ⓘ 弹出：介绍 + 帖子数 + 进入版块） -->
+  <view wx:if="{{introVisible}}" class="intro-mask" bindtap="hideBoardIntro">
+    <view class="intro-sheet" catchtap="noop">
+      <view class="intro-title">{{introBoard.name}}</view>
+      <view class="intro-meta">{{introBoard.postCount}} 条帖子<block wx:if="{{introBoard.hasChildren}}"> · 子版块：{{introBoard.childrenText}}</block></view>
+      <view class="intro-content">{{introBoard.intro}}</view>
+      <view class="intro-actions">
+        <button class="yt-btn-secondary" bindtap="hideBoardIntro">关闭</button>
+        <button class="yt-btn-primary" bindtap="goIntroBoard">进入版块</button>
+      </view>
+    </view>
+  </view>
+</view>

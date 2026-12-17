@@ -24,6 +24,15 @@ import {
   updateBannerAdmin,
   deleteBannerAdmin,
   toggleBannerAdmin,
+  listBoardsAdmin,
+  createBoardGroupAdmin,
+  updateBoardGroupAdmin,
+  toggleBoardGroupAdmin,
+  createBoardAdmin,
+  updateBoardAdmin,
+  toggleBoardAdmin,
+  type AdminBoardGroupVo,
+  type AdminBoardNodeVo,
   listCommunitiesAdmin,
   disableCommunityAdmin,
   enableCommunityAdmin,
@@ -60,6 +69,7 @@ type Sub =
   | 'pricing'
   | 'boost'
   | 'banner'
+  | 'board'
   | 'community'
   | 'settings';
 const SUBS: Sub[] = [
@@ -71,6 +81,7 @@ const SUBS: Sub[] = [
   'pricing',
   'boost',
   'banner',
+  'board',
   'community',
   'settings',
 ];
@@ -83,6 +94,7 @@ const SUB_LABELS: Record<Sub, string> = {
   pricing: '岗位单价',
   boost: '推广价',
   banner: '广告位',
+  board: '版块',
   community: '圈子',
   settings: '系统设置',
 };
@@ -155,6 +167,32 @@ Component({
     editingBannerId: '',
     editingBannerSort: '',
     editingBannerLink: '',
+    // P0-28 版块体系
+    boardGroups: [] as AdminBoardGroupVo[],
+    // 新建分区
+    bgName: '',
+    bgSortOrder: '',
+    // 新建版块（分区 picker + 父版块 picker + 名称/介绍/排序）
+    bdGroupIndex: 0,
+    bdGroupId: '',
+    bdParentOptions: [] as { id: string; name: string }[], // 首项为「分区直属（无父版块）」占位
+    bdParentIndex: 0,
+    bdName: '',
+    bdIntro: '',
+    bdSortOrder: '',
+    // 编辑分区
+    editingGroupId: '',
+    editingGroupName: '',
+    editingGroupIntro: '',
+    editingGroupSort: '',
+    // 编辑版块（名称/介绍/排序 + 父版块切换）
+    editingBoardId: '',
+    editingBoardName: '',
+    editingBoardIntro: '',
+    editingBoardSort: '',
+    editingBoardParentOptions: [] as { id: string; name: string }[],
+    editingBoardParentIndex: 0,
+    editingBoardParentId: '' as string, // '' = 分区直属
     // 圈子
     communities: [] as AdminCommunityVo[],
     cmKeyword: '',
@@ -208,6 +246,7 @@ Component({
         if (sub === 'community') {
           return can('community.view') || can('community.edit') || can('community.review');
         }
+        // 版块为全局数据（P0-28）：与公告/专题等全局运营配置同权限 operations.global
         return can('operations.global');
       });
       const sub = allowedSubs.includes(this.data.sub) ? this.data.sub : allowedSubs[0];
@@ -302,6 +341,16 @@ Component({
             bannerPlatform,
           });
           this.refreshBannerTargetChips();
+        } else if (sub === 'board') {
+          // P0-28 版块树：分区 + 版块两级树 + 新建表单的分区/父版块 picker 数据
+          const boardGroups = await listBoardsAdmin();
+          const bdGroupId = this.data.bdGroupId || boardGroups[0]?.id || '';
+          const bdGroupIndex = Math.max(
+            0,
+            boardGroups.findIndex((g) => g.id === bdGroupId),
+          );
+          commit({ boardGroups, bdGroupId, bdGroupIndex });
+          this.refreshBoardParentOptions();
         } else if (sub === 'community') {
           const list = await listCommunitiesAdmin(
             this.data.cmStatus || undefined,
@@ -708,6 +757,175 @@ Component({
       await deleteBannerAdmin(id);
       wx.showToast({ title: '已删除', icon: 'success' });
       this.load();
+    },
+
+    // ===== P0-28 版块体系管理（分区 + 版块树；交互参照 Banner 段） =====
+
+    /** 新建版块的父版块可选项：当前选中分区下的顶级版块（首项「分区直属」= 无父版块） */
+    refreshBoardParentOptions() {
+      const group = this.data.boardGroups.find((g) => g.id === this.data.bdGroupId);
+      const tops = (group?.boards ?? []).filter((b) => !b.parentId);
+      const options = [
+        { id: '', name: '分区直属（无父版块）' },
+        ...tops.map((b) => ({ id: b.id, name: b.name })),
+      ];
+      this.setData({ bdParentOptions: options, bdParentIndex: 0 });
+    },
+
+    onBoardGroupInput(e: WechatMiniprogram.Input) {
+      const field = e.currentTarget.dataset.field as 'bgName' | 'bgSortOrder' | 'bdName' | 'bdIntro' | 'bdSortOrder';
+      this.setData({ [field]: e.detail.value } as Record<string, string>);
+    },
+
+    async createBoardGroup() {
+      if (!this.data.bgName.trim()) {
+        wx.showToast({ title: '请填分区名', icon: 'none' });
+        return;
+      }
+      await createBoardGroupAdmin({
+        name: this.data.bgName.trim(),
+        sortOrder: Number(this.data.bgSortOrder) || 0,
+      });
+      wx.showToast({ title: '已创建', icon: 'success' });
+      this.setData({ bgName: '', bgSortOrder: '' });
+      this.load();
+    },
+
+    async toggleBoardGroup(e: WechatMiniprogram.TouchEvent) {
+      const { id, enabled } = e.currentTarget.dataset as { id: string; enabled: boolean };
+      await toggleBoardGroupAdmin(id, !enabled);
+      wx.showToast({ title: !enabled ? '已启用' : '已停用', icon: 'success' });
+      this.load();
+    },
+
+    startEditBoardGroup(e: WechatMiniprogram.TouchEvent) {
+      const item = e.currentTarget.dataset.group as AdminBoardGroupVo;
+      this.setData({
+        editingGroupId: item.id,
+        editingGroupName: item.name,
+        editingGroupIntro: item.intro ?? '',
+        editingGroupSort: String(item.sortOrder),
+      });
+    },
+
+    onEditBoardGroupInput(e: WechatMiniprogram.Input) {
+      const field = e.currentTarget.dataset.field as 'editingGroupName' | 'editingGroupIntro' | 'editingGroupSort';
+      this.setData({ [field]: e.detail.value } as Record<string, string>);
+    },
+
+    async saveBoardGroup() {
+      if (!this.data.editingGroupId || !this.data.editingGroupName.trim()) return;
+      await updateBoardGroupAdmin(this.data.editingGroupId, {
+        name: this.data.editingGroupName.trim(),
+        intro: this.data.editingGroupIntro.trim() || null,
+        sortOrder: Number(this.data.editingGroupSort) || 0,
+      });
+      wx.showToast({ title: '已保存', icon: 'success' });
+      this.cancelEditBoardGroup();
+      this.load();
+    },
+
+    cancelEditBoardGroup() {
+      this.setData({ editingGroupId: '', editingGroupName: '', editingGroupIntro: '', editingGroupSort: '' });
+    },
+
+    /** 新建版块：切换目标分区（联动父版块 picker） */
+    onBdGroupChange(e: WechatMiniprogram.PickerChange) {
+      const bdGroupIndex = Number(e.detail.value) || 0;
+      const bdGroupId = this.data.boardGroups[bdGroupIndex]?.id ?? '';
+      this.setData({ bdGroupIndex, bdGroupId });
+      this.refreshBoardParentOptions();
+    },
+
+    onBdParentChange(e: WechatMiniprogram.PickerChange) {
+      this.setData({ bdParentIndex: Number(e.detail.value) || 0 });
+    },
+
+    async createBoard() {
+      if (!this.data.bdName.trim()) {
+        wx.showToast({ title: '请填版块名', icon: 'none' });
+        return;
+      }
+      if (!this.data.bdGroupId) {
+        wx.showToast({ title: '请先创建分区', icon: 'none' });
+        return;
+      }
+      const parentOption = this.data.bdParentOptions[this.data.bdParentIndex];
+      await createBoardAdmin({
+        groupId: this.data.bdGroupId,
+        parentId: parentOption && parentOption.id ? parentOption.id : null,
+        name: this.data.bdName.trim(),
+        intro: this.data.bdIntro.trim() || null,
+        sortOrder: Number(this.data.bdSortOrder) || 0,
+      });
+      wx.showToast({ title: '已创建', icon: 'success' });
+      this.setData({ bdName: '', bdIntro: '', bdSortOrder: '', bdParentIndex: 0 });
+      this.refreshBoardParentOptions();
+      this.load();
+    },
+
+    async toggleBoard(e: WechatMiniprogram.TouchEvent) {
+      const { id, enabled } = e.currentTarget.dataset as { id: string; enabled: boolean };
+      await toggleBoardAdmin(id, !enabled);
+      wx.showToast({ title: !enabled ? '已启用' : '已停用', icon: 'success' });
+      this.load();
+    },
+
+    startEditBoard(e: WechatMiniprogram.TouchEvent) {
+      const { board, groupid } = e.currentTarget.dataset as { board: AdminBoardNodeVo; groupid: string };
+      if (!board) return;
+      // 父版块可选项：同分区顶级版块（排除自己；有子版块的版块后端会拒绝挂父，前端先提示）
+      const group = this.data.boardGroups.find((g) => g.id === groupid);
+      const tops = (group?.boards ?? []).filter((b) => !b.parentId && b.id !== board.id);
+      const options = [{ id: '', name: '分区直属（无父版块）' }, ...tops.map((b) => ({ id: b.id, name: b.name }))];
+      const currentIndex = board.parentId
+        ? options.findIndex((o) => o.id === board.parentId)
+        : 0;
+      this.setData({
+        editingBoardId: board.id,
+        editingBoardName: board.name,
+        editingBoardIntro: board.intro ?? '',
+        editingBoardSort: String(board.sortOrder),
+        editingBoardParentOptions: options,
+        editingBoardParentIndex: Math.max(0, currentIndex),
+        editingBoardParentId: board.parentId ?? '',
+      });
+    },
+
+    onEditBoardInput(e: WechatMiniprogram.Input) {
+      const field = e.currentTarget.dataset.field as 'editingBoardName' | 'editingBoardIntro' | 'editingBoardSort';
+      this.setData({ [field]: e.detail.value } as Record<string, string>);
+    },
+
+    onEditBoardParentChange(e: WechatMiniprogram.PickerChange) {
+      const editingBoardParentIndex = Number(e.detail.value) || 0;
+      const option = this.data.editingBoardParentOptions[editingBoardParentIndex];
+      this.setData({ editingBoardParentIndex, editingBoardParentId: option?.id ?? '' });
+    },
+
+    async saveBoard() {
+      if (!this.data.editingBoardId || !this.data.editingBoardName.trim()) return;
+      await updateBoardAdmin(this.data.editingBoardId, {
+        name: this.data.editingBoardName.trim(),
+        intro: this.data.editingBoardIntro.trim() || null,
+        sortOrder: Number(this.data.editingBoardSort) || 0,
+        parentId: this.data.editingBoardParentId || null,
+      });
+      wx.showToast({ title: '已保存', icon: 'success' });
+      this.cancelEditBoard();
+      this.load();
+    },
+
+    cancelEditBoard() {
+      this.setData({
+        editingBoardId: '',
+        editingBoardName: '',
+        editingBoardIntro: '',
+        editingBoardSort: '',
+        editingBoardParentOptions: [],
+        editingBoardParentIndex: 0,
+        editingBoardParentId: '',
+      });
     },
 
     // ===== 圈子（Community）管理 =====

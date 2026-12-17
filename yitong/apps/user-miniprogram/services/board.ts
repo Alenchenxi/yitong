@@ -1,0 +1,63 @@
+import { request } from './request';
+
+// P0-28 版块体系（duoduo classify/board 数据源）：
+// 分区/版块由服务端下发，前端不写死；帖子计数为当前圈子作用域。
+
+/** 分区列表项（GET /board/groups） */
+export interface BoardGroupVo {
+  id: string;
+  name: string;
+  intro: string | null;
+  sortOrder: number;
+}
+
+/** 子版块项（第三级） */
+export interface SubBoardVo {
+  id: string;
+  name: string;
+  intro: string | null;
+  postCount: number;
+}
+
+/** 版块项（第二级；postCount 已含子版块） */
+export interface BoardVo {
+  id: string;
+  name: string;
+  intro: string | null;
+  postCount: number;
+  children: SubBoardVo[];
+}
+
+/** 某分区下的版块列表（对应 duoduo getTopicsInGroup） */
+export interface BoardGroupBoardsVo {
+  group: BoardGroupVo;
+  boards: BoardVo[];
+}
+
+/** 单个版块详情（介绍弹窗用） */
+export interface BoardDetailVo extends BoardVo {
+  groupId: string;
+  groupName: string;
+  parentId: string | null;
+  parentName: string | null;
+}
+
+/** 分区列表（顶部分区切换条） */
+export function listBoardGroups(): Promise<BoardGroupVo[]> {
+  return request<BoardGroupVo[]>({ url: '/board/groups' });
+}
+
+/**
+ * 某分区下的版块列表（duoduo getTopicsInGroup 语义：分区信息 + 版块 + 介绍 + 子版块 + 当前圈子帖子数）
+ * @param communityId 圈子作用域（缺省服务端取当前圈子）
+ */
+export function getBoardGroupBoards(groupId: string, communityId?: string): Promise<BoardGroupBoardsVo> {
+  const qs = communityId ? `?communityId=${encodeURIComponent(communityId)}` : '';
+  return request<BoardGroupBoardsVo>({ url: `/board/groups/${encodeURIComponent(groupId)}/boards${qs}` });
+}
+
+/** 单个版块详情（版块介绍弹窗 / 版块页头部） */
+export function getBoardDetail(boardId: string, communityId?: string): Promise<BoardDetailVo> {
+  const qs = communityId ? `?communityId=${encodeURIComponent(communityId)}` : '';
+  return request<BoardDetailVo>({ url: `/board/${encodeURIComponent(boardId)}${qs}` });
+}

@@ -18,3 +18,27 @@
 .adm-sync-limit { width: 152rpx; flex: 0 0 152rpx; text-align: center; margin-bottom: 0; }
 
 .adm-community-list { max-height: 720rpx; box-sizing: border-box; }
+
+/* P0-28 版块树：分区卡片内的版块/子版块层级缩进 */
+.adm-board-tree { margin-top: 12rpx; border-top: 1rpx solid var(--yt-border); padding-top: 4rpx; }
+.adm-board-node {
+  padding: 12rpx 0 4rpx 16rpx;
+  border-bottom: 1rpx solid var(--yt-border);
+  display: flex;
+  align-items: flex-start;
+  gap: 12rpx;
+  flex-wrap: wrap;
+}
+.adm-board-node .adm-item-main { flex: 1; min-width: 0; }
+.adm-board-subnode {
+  width: 100%;
+  padding: 12rpx 0 4rpx 48rpx;
+  background: var(--yt-bg);
+  border-radius: 8rpx;
+  display: flex;
+  align-items: flex-start;
+  gap: 12rpx;
+  flex-wrap: wrap;
+  box-sizing: border-box;
+}
+.adm-board-subnode .adm-item-main { flex: 1; min-width: 0; }

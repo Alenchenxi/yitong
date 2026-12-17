@@ -5,6 +5,7 @@ import type { AuthenticatedRequest } from '../auth/types';
 import { AdminGuard } from '../auth/admin.guard';
 import { DashboardService } from './dashboard.service';
 import { AdminService } from './admin.service';
+import { BoardAdminService } from './board-admin.service';
 import { BatchMerchantDto } from './dto/batch-merchant.dto';
 import { UpdateBoostPlanPriceDto } from './dto/update-boost-plan-price.dto';
 import { UpdatePricingDto } from './dto/update-pricing.dto';
@@ -40,6 +41,7 @@ export class AdminController {
   constructor(
     private readonly admin: AdminService,
     private readonly dashboard: DashboardService,
+    private readonly boardAdmin: BoardAdminService,
   ) {}
 
   @Get('access/me')
@@ -486,6 +488,57 @@ export class AdminController {
   @RequireAdminPermission(ADMIN_PERMISSIONS.BANNER_MANAGE)
   async toggleBanner(@Param('id') id: string, @Body() body: { enabled: boolean }, @Req() req: Request) {
     return ok(await this.admin.toggleBanner(id, body.enabled, (req as AuthenticatedRequest).adminAccess!));
+  }
+
+  // ===== P0-28 版块体系管理（分区 BoardGroup + 版块 Board，全局数据走 GLOBAL_OPERATIONS） =====
+  @Get('boards')
+  @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
+  async listBoardTree() {
+    return ok(await this.boardAdmin.listBoardTree());
+  }
+  @Post('board-groups')
+  @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
+  async createBoardGroup(
+    @Body() body: { name: string; intro?: string | null; sortOrder?: number },
+    @Req() req: Request,
+  ) {
+    return ok(await this.boardAdmin.createBoardGroup(body, (req as AuthenticatedRequest).adminAccess!));
+  }
+  @Put('board-groups/:id')
+  @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
+  async updateBoardGroup(
+    @Param('id') id: string,
+    @Body() body: { name?: string; intro?: string | null; sortOrder?: number; status?: string },
+    @Req() req: Request,
+  ) {
+    return ok(await this.boardAdmin.updateBoardGroup(id, body, (req as AuthenticatedRequest).adminAccess!));
+  }
+  @Post('board-groups/:id/toggle')
+  @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
+  async toggleBoardGroup(@Param('id') id: string, @Body() body: { enabled: boolean }, @Req() req: Request) {
+    return ok(await this.boardAdmin.toggleBoardGroup(id, body.enabled, (req as AuthenticatedRequest).adminAccess!));
+  }
+  @Post('boards')
+  @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
+  async createBoard(
+    @Body() body: { groupId: string; parentId?: string | null; name: string; intro?: string | null; sortOrder?: number },
+    @Req() req: Request,
+  ) {
+    return ok(await this.boardAdmin.createBoard(body, (req as AuthenticatedRequest).adminAccess!));
+  }
+  @Put('boards/:id')
+  @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
+  async updateBoard(
+    @Param('id') id: string,
+    @Body() body: { groupId?: string; parentId?: string | null; name?: string; intro?: string | null; sortOrder?: number; status?: string },
+    @Req() req: Request,
+  ) {
+    return ok(await this.boardAdmin.updateBoard(id, body, (req as AuthenticatedRequest).adminAccess!));
+  }
+  @Post('boards/:id/toggle')
+  @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
+  async toggleBoard(@Param('id') id: string, @Body() body: { enabled: boolean }, @Req() req: Request) {
+    return ok(await this.boardAdmin.toggleBoard(id, body.enabled, (req as AuthenticatedRequest).adminAccess!));
   }
 
   // ===== 圈子（Community）管理 =====

@@ -239,6 +239,50 @@ model Circle {
   @@map("circles")
 }
 
+// ===== 版块体系（P0-28 duoduo 式动态版块树：分区 → 版块 → 子版块，最多三级）=====
+// 版块由服务端下发、管理端可维护（全局数据，首版只有一个圈子，不挂 communityId）；
+// 帖子按圈计数用 Post.communityId 过滤；旧频道 Circle 保留兼容，新增 Post.boardId 为新版块归属。
+enum BoardStatus {
+  ENABLED
+  DISABLED
+}
+
+// 分区（第一级）：投稿 / 求助 / 招聘 / 闲置交易
+model BoardGroup {
+  id        String      @id @default(cuid())
+  name      String
+  intro     String? // 分区介绍（任务字段清单未列，但种子要求分区也写一句介绍，故加可空列）
+  sortOrder Int         @default(0) @map("sort_order")
+  status    BoardStatus @default(ENABLED)
+  createdAt DateTime    @default(now()) @map("created_at")
+  updatedAt DateTime    @updatedAt @map("updated_at")
+  boards    Board[]
+
+  @@index([status, sortOrder])
+  @@map("board_groups")
+}
+
+// 版块（第二级）/ 子版块（第三级，parentId 非空）：层级与成环校验在服务端 BoardAdminService 做
+model Board {
+  id        String      @id @default(cuid())
+  groupId   String      @map("group_id")
+  parentId  String?     @map("parent_id") // 父版块 id；null = 分区直属版块（第二级）
+  name      String
+  intro     String? // 版块介绍（介绍弹窗用）
+  sortOrder Int         @default(0) @map("sort_order")
+  status    BoardStatus @default(ENABLED)
+  createdAt DateTime    @default(now()) @map("created_at")
+  updatedAt DateTime    @updatedAt @map("updated_at")
+  group     BoardGroup  @relation(fields: [groupId], references: [id])
+  parent    Board?      @relation("BoardTree", fields: [parentId], references: [id])
+  children  Board[]     @relation("BoardTree")
+  posts     Post[]
+
+  @@index([groupId, status, sortOrder])
+  @@index([parentId, status, sortOrder])
+  @@map("boards")
+}
+
 model Post {
   id                  String                 @id @default(cuid())
   circleId            String                 @map("circle_id")
@@ -263,12 +307,15 @@ model Post {
   featured            Boolean                @default(false) // P2-05 加精
   boostUntil          DateTime?              @map("boost_until") // 内容推广：付费置顶曝光到期（null=未推广；>now 即推广中）
   topicId             String?                @map("topic_id") // P2-04 校园话题
+  boardId             String?                @map("board_id") // P0-28 版块归属；null=旧频道时代存量帖（未回填/无对应版块）
   publishAt           DateTime?              @map("publish_at") // P2-06 定时发布时间（到点 DRAFT->PUBLIC + 审核）
   createdAt           DateTime               @default(now()) @map("created_at")
   updatedAt           DateTime               @default(now()) @map("updated_at") // CR-008 排序用更新时间（仅编辑时刷新，非自动 @updatedAt；迁移回填=created_at）
   editedAt            DateTime?              @map("edited_at") // P1-10 最后编辑时间
   deletedAt           DateTime?              @map("deleted_at") // P1-10 作者软删
   circle              Circle                 @relation(fields: [circleId], references: [id])
+  // P0-28：删版块置空帖子 boardId（SetNull），绝不连带删除已审核帖子
+  board               Board?                 @relation(fields: [boardId], references: [id], onDelete: SetNull)
   community           Community              @relation(fields: [communityId], references: [id], onDelete: Restrict)
   author              User                   @relation(fields: [authorId], references: [id])
   topic               Topic?                 @relation(fields: [topicId], references: [id])
@@ -286,6 +333,7 @@ model Post {
   @@index([authorId, visibility, createdAt])
   @@index([publishAt])
   @@index([topicId])
+  @@index([boardId]) // P0-28 版块帖子列表/计数
   @@index([boostUntil])
   @@map("posts")
 }

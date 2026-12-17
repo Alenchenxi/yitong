@@ -4,12 +4,13 @@ import { TutorSyncModule } from '../tutor-sync/tutor-sync.module';
 import { PaymentModule } from '../payment/payment.module';
 import { AdminController } from './admin.controller';
 import { AdminService } from './admin.service';
+import { BoardAdminService } from './board-admin.service';
 import { DashboardService } from './dashboard.service';
 
 @Module({
   imports: [ConfessionModule, TutorSyncModule, PaymentModule],
   controllers: [AdminController],
-  providers: [AdminService, DashboardService],
+  providers: [AdminService, DashboardService, BoardAdminService],
   exports: [AdminService],
 })
 export class AdminModule {}

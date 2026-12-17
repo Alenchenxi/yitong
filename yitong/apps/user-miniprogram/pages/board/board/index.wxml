@@ -1,0 +1,41 @@
+<view class="page theme-{{theme}}">
+  <!-- 版块头部：名称 + 介绍 + 帖子数 + 返回按钮（duoduo board-intro-bar 形态） -->
+  <view class="board-header">
+    <view class="board-header-row">
+      <view class="back-btn" bindtap="goBack" aria-role="button" aria-label="返回">‹</view>
+      <view class="board-title">{{boardName}}</view>
+    </view>
+    <block wx:if="{{board}}">
+      <view class="board-meta">
+        <text class="board-meta-group">{{board.groupName}}</text>
+        <block wx:if="{{board.parentName}}">
+          <text class="board-meta-dot"> · </text>
+          <text class="board-meta-group">{{board.parentName}}</text>
+        </block>
+        <text class="board-meta-count"> · {{board.postCount}} 条帖子</text>
+      </view>
+      <view class="board-intro-bar" wx:if="{{board.intro}}">{{board.intro}}</view>
+      <view class="board-subs" wx:if="{{board.children.length > 0}}">
+        <view
+          wx:for="{{board.children}}"
+          wx:key="id"
+          class="board-sub-chip"
+          data-id="{{item.id}}"
+          data-name="{{item.name}}"
+          bindtap="goSubBoard"
+        >{{item.name}}</view>
+      </view>
+    </block>
+  </view>
+
+  <!-- 加载 / 失败重试 -->
+  <view class="load-tip" wx:if="{{loading}}">加载中...</view>
+  <view class="retry-btn" wx:if="{{loadFailed && !loading}}" bindtap="retryLoad">加载失败，点击重试</view>
+
+  <!-- 帖子列表占位区（P0-28 骨架：帖子流由后续任务实现，本页不另造列表接口） -->
+  <view class="post-placeholder" wx:if="{{!loading && !loadFailed}}">
+    <view class="placeholder-icon">📋</view>
+    <view class="placeholder-title">帖子列表开发中</view>
+    <view class="placeholder-desc">版块帖子流将在后续任务接入，敬请期待</view>
+  </view>
+</view>

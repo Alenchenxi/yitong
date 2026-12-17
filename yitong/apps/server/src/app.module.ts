@@ -33,6 +33,7 @@ import { TutorSyncModule } from './modules/tutor-sync/tutor-sync.module';
 import { AppConfigModule } from './modules/app-config/app-config.module';
 import { PublicationModule } from './modules/publication/publication.module';
 import { ActivityModule } from './modules/activity/activity.module';
+import { BoardModule } from './modules/board/board.module';
 
 @Module({
   imports: [
@@ -66,6 +67,7 @@ import { ActivityModule } from './modules/activity/activity.module';
     ConfessionModule,
     SupportModule,
     ActivityModule,
+    BoardModule, // P0-28 动态版块体系
     LicenseModule,
   ],
   providers: [
