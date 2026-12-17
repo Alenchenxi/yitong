@@ -132,22 +132,33 @@ Page({
     }
   },
 
+  // P1-34 作者直聊入口（P0-27 握手收敛后的三态处理）：
+  // chat/passed → 进入会话；pending → 提示已申请等待对方同意，不跳转；
+  // 服务端业务错误（30016 被拒冷却等）由 anonRequest 统一 toast 服务端文案，此处不再覆盖。
   async startChat() {
     if (this.data.chatting || this.data.author?.isSelf) return;
     this.setData({ chatting: true });
     wx.showLoading({ title: '正在进入聊天...', mask: true });
     try {
       const result = await startAnonAuthorChat(this.data.anonId);
-      if (result.waiting || !result.matchId || !result.peerAnonId) {
-        throw new Error('直接聊天会话无效');
+      if (result.status === 'pending') {
+        wx.hideLoading();
+        wx.showToast({ title: '已发送私聊申请，等待对方同意', icon: 'none' });
+        return;
       }
+      if (!result.matchId || !result.peerAnonId) {
+        wx.hideLoading();
+        wx.showToast({ title: '暂时无法发起聊天', icon: 'none' });
+        return;
+      }
+      wx.hideLoading();
       wx.navigateTo({
         url: `/pages/treehole/chat/index?matchId=${encodeURIComponent(result.matchId)}&peerAnonId=${encodeURIComponent(result.peerAnonId)}`,
       });
     } catch {
-      wx.showToast({ title: '暂时无法发起聊天', icon: 'none' });
-    } finally {
+      // 30016 冷却文案 / 30005 屏蔽等已由 anonRequest toast，这里静默
       wx.hideLoading();
+    } finally {
       this.setData({ chatting: false });
     }
   },

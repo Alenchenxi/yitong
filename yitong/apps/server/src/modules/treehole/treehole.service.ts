@@ -762,7 +762,12 @@ export class TreeholeService {
     };
   }
 
-  // P1-34 从作者主页发起直聊：复用同一匿名身份对的有效 DIRECT 会话，不占用随机匹配。
+  // P1-34 从作者主页发起直聊（P0-27 二次返工：入口收敛到握手协议，行为变更）。
+  // 原实现直接 upsert DIRECT 匹配（可立即互发），会绕过握手/冷却——现统一走 chat.initiateDirectChat：
+  // - 已有 ACTIVE 匹配（此前握手成功/随机匹配）→ status='chat' 照旧复用，可直接进入会话
+  // - 无匹配 → 落 APPLY 申请，status='pending'（等待对方同意；重复申请幂等不重投，duplicated=true）
+  // - 对端此前也向我申请过 → status='passed' 互相同意，可直接进入会话
+  // - 双向屏蔽 30005 / 被拒 24h 冷却 30016 按握手协议抛错（前端展示服务端文案）
   async directChat(anonId: string, targetAnonId: string) {
     if (!targetAnonId) {
       throw new BizException(30004, '匿名用户无效', HttpStatus.BAD_REQUEST);
@@ -771,26 +776,17 @@ export class TreeholeService {
       throw new BizException(30004, '不能和自己聊天', HttpStatus.BAD_REQUEST);
     }
     await this.getVisibleAnonProfile(anonId, targetAnonId);
-    const directKey = [anonId, targetAnonId].sort().join(':');
-    const match = await this.prisma.chatMatch.upsert({
-      where: { directKey },
-      update: { status: MatchStatus.ACTIVE },
-      create: {
-        anonIdA: anonId,
-        anonIdB: targetAnonId,
-        kind: MatchKind.DIRECT,
-        directKey,
-        status: MatchStatus.ACTIVE,
-        matchedTags: [],
-        expireAt: null,
-      },
-    });
+    const init = await this.chat.initiateDirectChat(anonId, targetAnonId);
     const [imCredential, peerTags] = await Promise.all([
       this.im.getImCredential(anonId),
       this.getDisplayTags(targetAnonId),
     ]);
     return {
-      matchId: match.id,
+      // P0-27：'chat'=可直聊（matchId 必有）；'pending'=已申请待对方同意（matchId null，不跳转）；
+      // 'passed'=本次触发互同意（matchId 必有，可直聊）
+      status: init.status,
+      duplicated: init.duplicated,
+      matchId: init.matchId,
       peerAnonId: targetAnonId,
       imCredential,
       waiting: false,
@@ -1108,8 +1104,9 @@ export class TreeholeService {
   }
 
   // 进入 1v1 聊天时调，清零对方会话未读（前端 fire-and-forget）
+  // P0-27 起同时落已读回执（对端会话 peerReadAt + WS 'read-update' 推送），复用 chat.markRead
   async readAnonChat(anonId: string, peerAnonId: string): Promise<void> {
-    await this.chat.resetUnread(anonId, peerAnonId);
+    await this.chat.markRead(anonId, peerAnonId);
   }
 
   // ===== P2-12 加入申请 =====

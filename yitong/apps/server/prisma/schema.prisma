@@ -581,12 +581,15 @@ model ChatMessage {
 
 // 会话列表（每用户每对端一行；ownerId/peerId 同 ChatMessage 标识约定）
 model ChatSession {
-  id          String   @id @default(cuid())
-  ownerId     String   @map("owner_id")
-  peerId      String   @map("peer_id")
-  lastMessage String   @map("last_message")
-  lastAt      DateTime @default(now()) @map("last_at")
-  unreadCount Int      @default(0) @map("unread_count") // 未读消息数（接收方按 lastAt 累计；进入聊天清零）
+  id          String    @id @default(cuid())
+  ownerId     String    @map("owner_id")
+  peerId      String    @map("peer_id")
+  lastMessage String    @map("last_message")
+  lastAt      DateTime  @default(now()) @map("last_at")
+  unreadCount Int       @default(0) @map("unread_count") // 未读消息数（接收方按 lastAt 累计；进入聊天清零）
+  // P0-27 已读回执（会话级）：owner 的对端（peer）读到 owner 消息的时间；owner 据此给自己的消息标「已读」。
+  // 会话级而非逐消息 readAt：单行更新无逐条写放大，「已读」可由 createdAt <= peerReadAt 推导。
+  peerReadAt  DateTime? @map("peer_read_at")
 
   @@unique([ownerId, peerId])
   @@index([ownerId, lastAt])

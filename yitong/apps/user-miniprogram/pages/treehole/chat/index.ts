@@ -11,6 +11,9 @@ import {
   revokeAnonChatMessage,
   readAnonChat,
   blockAnon,
+  passAnonChatApply,
+  rejectAnonChatApply,
+  getAnonChatPrologue,
   type MatchResp,
 } from '../../../services/treehole';
 import { connectIm, onMessage, type WsMessage } from '../../../services/im';
@@ -21,19 +24,49 @@ import {
   unbindAnonymousContentVisibility,
 } from '../../../utils/anonymous-content';
 
+// P0-27 私聊握手动作（后端 ChatMessage type='system' 的 content JSON action 字段）
+type SystemAction = 'APPLY' | 'PASS_APPLY' | 'REJECT';
+
 interface Msg {
   fromId: string;
   content: string;
   mine: boolean;
-  type: 'text' | 'image' | 'voice';
+  type: 'text' | 'image' | 'voice' | 'system';
   duration?: number; // P1-18 语音时长（秒）
   voiceWidth?: number; // P2-36 语音气泡宽度（vw，18-50）
   displayTime: string; // P2-36 服务端消息时间
   id?: string; // 服务端消息 id（撤回匹配用，含 HTTP 返回值；远端 WS 推送的消息会带 id）
   deleted?: boolean; // 撤回标记
+  createdAt?: string; // P0-27 原始 ISO 时间（已读判断用）
+  systemAction?: SystemAction | null; // P0-27 system 消息动作（APPLY/PASS_APPLY/REJECT）
+  systemText?: string; // P0-27 system 消息展示文案
+  handled?: boolean; // P0-27 APPLY 卡片已处理（同意/拒绝按钮消失）
+  read?: boolean; // P0-27 自己这条消息已被对方读
+  showReadTip?: boolean; // P0-27 仅最后一条自己的可读消息显示「已读」
 }
 
 const MAX_VOICE_SECONDS = 60;
+
+// P0-27 解析 system 消息 content（后端 JSON.stringify({action})）
+function parseSystemAction(content: string): SystemAction | null {
+  try {
+    const parsed = JSON.parse(content) as { action?: unknown };
+    if (parsed.action === 'APPLY' || parsed.action === 'PASS_APPLY' || parsed.action === 'REJECT') {
+      return parsed.action as SystemAction;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+// P0-27 system 卡片文案（duoduo chatDetail 语义：APPLY 对方视角带操作，PASS_APPLY 双方一致）
+function systemDisplayText(action: SystemAction | null, mine: boolean): string {
+  if (action === 'APPLY') return mine ? '已发送私聊申请，等待对方处理' : '对方申请与你私聊';
+  if (action === 'PASS_APPLY') return '已同意私聊，可以开始聊天了';
+  if (action === 'REJECT') return mine ? '你已拒绝对方的私聊申请' : '对方拒绝了你的私聊申请';
+  return '系统消息';
+}
 
 function formatMessageTime(value?: string | number) {
   if (value === undefined || value === '') return '';
@@ -66,6 +99,7 @@ function getVoiceWidth(duration?: number) {
 
 Page({
   data: {
+    theme: 'light' as 'light' | 'dark', // P0-25 主题骨架：根节点 theme-{{theme}} 驱动 --color-* 变量
     pageReady: false,
     matching: false,
     restoring: false,
@@ -86,6 +120,11 @@ Page({
     voiceMode: false,
     recording: false,
     playingIdx: -1,
+    // P0-27 私聊握手 / 已读回执 / 开场白
+    prologue: '', // 开场白展示条（消息列表顶部）
+    peerReadAtMs: 0, // 对端读到自己的时间（ms；0=未读）
+    applyHandling: false, // APPLY 卡片 同意/拒绝 处理中
+    scrollAnchor: '', // 几何隔离骨架：scroll-view 滚动锚点（新消息落底）
   },
 
   countdownTimer: null as ReturnType<typeof setInterval> | null,
@@ -96,6 +135,7 @@ Page({
   recordShouldCancel: false,
   recordResultConsumed: false,
   audioCtx: null as WechatMiniprogram.InnerAudioContext | null,
+  themeUnsubscribe: null as (() => void) | null,
 
   async onLoad(options: { matchId?: string; peerAnonId?: string }) {
     const hasResumeParams = Boolean(options.matchId || options.peerAnonId);
@@ -104,6 +144,8 @@ Page({
 
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
+    // P0-25 主题骨架：跟随全局主题（切主题广播实时刷新）
+    this.themeUnsubscribe = app.subscribeTheme((theme) => this.setData({ theme }));
     if (!await requireAnonymousContentVisibility()) return;
     bindAnonymousContentPageGuard(this);
     if (!hasAnonToken()) {
@@ -207,30 +249,63 @@ Page({
       expireAt: r.expireAt ?? '',
       expired: false,
       messages: [],
+      peerReadAtMs: 0,
+      prologue: '',
     });
     this.startCountdown(r.expireAt ?? '');
     // 进入 1v1 聊天：清零对方会话未读（fire-and-forget，失败不阻塞）
+    // P0-27 起后端同时落已读回执（对端 peerReadAt + WS 'read-update'）
     readAnonChat(r.peerAnonId).catch(() => {});
+    // P0-27 开场白展示条（对端匿名画像兜底文案；拉取失败不展示，不阻塞聊天）
+    getAnonChatPrologue(r.peerAnonId)
+      .then((p) => this.setData({ prologue: p.prologue }))
+      .catch(() => {});
     onMessage((m: WsMessage) => {
       if (m.type === 'msg' && m.fromId === this.data.peerAnonId) {
-        this.setData({
-          messages: [
+        if (m.msgType === 'system') {
+          // P0-27 握手系统消息（APPLY / PASS_APPLY / REJECT）：居中系统卡片
+          const action = parseSystemAction(m.content ?? '');
+          const createdAt = new Date(typeof m.ts === 'number' ? m.ts : Date.now()).toISOString();
+          const messages = [
+            ...this.data.messages,
+            {
+              fromId: m.fromId!,
+              content: m.content ?? '',
+              mine: false,
+              type: 'system' as const,
+              systemAction: action,
+              systemText: systemDisplayText(action, false),
+              displayTime: formatMessageTime(createdAt),
+              createdAt,
+              id: typeof m.id === 'string' ? m.id : undefined,
+            },
+          ];
+          this.setData({ messages, scrollAnchor: `msg-${messages.length - 1}` });
+        } else {
+          const messages = [
             ...this.data.messages,
             {
               fromId: m.fromId!,
               content: m.content!,
               mine: false,
-              type: m.msgType === 'image' ? 'image' : m.msgType === 'voice' ? 'voice' : 'text',
+              type: m.msgType === 'image' ? ('image' as const) : m.msgType === 'voice' ? ('voice' as const) : ('text' as const),
               duration: m.msgType === 'voice' ? m.duration : undefined,
               voiceWidth: m.msgType === 'voice' ? getVoiceWidth(m.duration) : undefined,
               displayTime:
                 typeof m.ts === 'number' && Number.isFinite(m.ts)
                   ? formatMessageTime(m.ts)
                   : '',
+              createdAt:
+                typeof m.ts === 'number' && Number.isFinite(m.ts)
+                  ? new Date(m.ts).toISOString()
+                  : undefined,
               id: typeof m.id === 'string' ? m.id : undefined,
             },
-          ],
-        });
+          ];
+          this.setData({ messages, scrollAnchor: `msg-${messages.length - 1}` });
+        }
+        // P0-27 会话在前台即视为已读：收到消息即上报已读回执（fire-and-forget）
+        readAnonChat(this.data.peerAnonId).catch(() => {});
       } else if (m.type === 'msg-revoke' && m.fromId === this.data.peerAnonId && m.messageId) {
         // 1v1 撤回实时同步：对方撤回消息时按 messageId 标记本地消息为已撤回
         const mid = m.messageId;
@@ -239,6 +314,13 @@ Page({
             msg.id === mid ? { ...msg, deleted: true, content: '[已撤回]' } : msg,
           ),
         });
+      } else if (m.type === 'read-update' && m.peerId === this.data.peerAnonId && m.readAt) {
+        // P0-27 已读回执：对端读到我的消息，刷新「已读」标记
+        const readMs = new Date(m.readAt).getTime();
+        if (Number.isFinite(readMs) && readMs > this.data.peerReadAtMs) {
+          this.setData({ peerReadAtMs: readMs });
+          this.applyReadState();
+        }
       }
     });
     await connectIm(r.imCredential);
@@ -278,6 +360,9 @@ Page({
   onUnload() {
     unbindAnonymousContentVisibility(this);
     this.clearCountdown();
+    // P0-25 主题订阅解绑
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
     // P1-18 停止录音/播放，释放资源
     if (this.activeRecordingId !== null) {
       this.recordShouldCancel = true;
@@ -305,7 +390,7 @@ Page({
       }
       if (r.waiting) {
         // 无新对象，回到未匹配状态
-        this.setData({ matched: false, matchId: '', peerAnonId: '', matchKind: 'RANDOM', messages: [] });
+        this.setData({ matched: false, matchId: '', peerAnonId: '', matchKind: 'RANDOM', messages: [], peerReadAtMs: 0, prologue: '' });
         wx.showToast({ title: '暂无更多对象', icon: 'none' });
       } else {
         await this.applyMatch(r);
@@ -319,26 +404,76 @@ Page({
     }
   },
 
-  // P0-14 历史拉取（含图片类型；P1-18 含语音类型+时长）
+  // P0-14 历史拉取（含图片类型；P1-18 含语音类型+时长；P0-27 含 system 握手消息与已读回执）
   async loadHistory() {
     try {
       const resp = await listAnonMessages(this.data.peerAnonId);
       const me = getAnonId();
-      const history: Msg[] = resp.list.map((m) => ({
-        id: m.id,
-        fromId: m.fromId,
-        content: m.deleted ? '[已撤回]' : m.content,
-        mine: m.fromId === me,
-        type: m.type === 'image' ? 'image' : m.type === 'voice' ? 'voice' : 'text',
-        duration: m.type === 'voice' ? (m.duration ?? undefined) : undefined,
-        voiceWidth: m.type === 'voice' ? getVoiceWidth(m.duration ?? undefined) : undefined,
-        displayTime: formatMessageTime(m.createdAt),
-        deleted: m.deleted,
-      }));
-      this.setData({ messages: [...history, ...this.data.messages] });
+      const history: Msg[] = resp.list.map((m) => {
+        if (m.type === 'system') {
+          // P0-27 握手/系统消息卡片（content 为 {action} JSON）
+          const action = parseSystemAction(m.content);
+          return {
+            id: m.id,
+            fromId: m.fromId,
+            content: m.content,
+            mine: m.fromId === me,
+            type: 'system' as const,
+            systemAction: action,
+            systemText: systemDisplayText(action, m.fromId === me),
+            displayTime: formatMessageTime(m.createdAt),
+            createdAt: m.createdAt,
+          };
+        }
+        return {
+          id: m.id,
+          fromId: m.fromId,
+          content: m.deleted ? '[已撤回]' : m.content,
+          mine: m.fromId === me,
+          type: m.type === 'image' ? ('image' as const) : m.type === 'voice' ? ('voice' as const) : ('text' as const),
+          duration: m.type === 'voice' ? (m.duration ?? undefined) : undefined,
+          voiceWidth: m.type === 'voice' ? getVoiceWidth(m.duration ?? undefined) : undefined,
+          displayTime: formatMessageTime(m.createdAt),
+          deleted: m.deleted,
+          createdAt: m.createdAt,
+        };
+      });
+      // P0-27 已读回执：历史响应带对端读到的最新时间
+      const peerReadAtMs = resp.peerReadAt ? new Date(resp.peerReadAt).getTime() : 0;
+      this.setData({
+        messages: [...history, ...this.data.messages],
+        peerReadAtMs: Number.isFinite(peerReadAtMs) ? peerReadAtMs : 0,
+      });
+      this.applyReadState();
+      if (this.data.messages.length > 0) {
+        this.setData({ scrollAnchor: `msg-${this.data.messages.length - 1}` });
+      }
     } catch {
       /* ignore */
     }
+  },
+
+  // P0-27 依据 peerReadAtMs 重算各消息已读态：「已读」只标在自己最后一条可读消息上
+  applyReadState() {
+    const peerReadAtMs = this.data.peerReadAtMs;
+    const messages = this.data.messages.map((m) => {
+      const read =
+        peerReadAtMs > 0 &&
+        m.mine &&
+        !m.deleted &&
+        m.type !== 'system' &&
+        !!m.createdAt &&
+        new Date(m.createdAt).getTime() <= peerReadAtMs;
+      return { ...m, read, showReadTip: false };
+    });
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      const m = messages[i];
+      if (m && m.mine && !m.deleted && m.type !== 'system') {
+        if (m.read) m.showReadTip = true;
+        break;
+      }
+    }
+    this.setData({ messages });
   },
 
   onInput(e: WechatMiniprogram.Input) {
@@ -352,20 +487,19 @@ Page({
     this.setData({ sending: true });
     try {
       const m = await sendAnonMessage(peerAnonId, c);
-      this.setData({
-        messages: [
-          ...this.data.messages,
-          {
-            fromId: getAnonId(),
-            content: c,
-            mine: true,
-            type: 'text',
-            id: m.id,
-            displayTime: formatMessageTime(m.createdAt),
-          },
-        ],
-        input: '',
-      });
+      const messages = [
+        ...this.data.messages,
+        {
+          fromId: getAnonId(),
+          content: c,
+          mine: true,
+          type: 'text' as const,
+          id: m.id,
+          displayTime: formatMessageTime(m.createdAt),
+          createdAt: m.createdAt,
+        },
+      ];
+      this.setData({ messages, input: '', scrollAnchor: `msg-${messages.length - 1}` });
     } catch {
       wx.showToast({ title: '发送失败', icon: 'none' });
     } finally {
@@ -390,19 +524,19 @@ Page({
         try {
           const url = await uploadImage(f.tempFilePath, 'anon');
           const m = await sendAnonMessage(peerAnonId, url, 'image');
-          this.setData({
-            messages: [
-              ...this.data.messages,
-              {
-                fromId: getAnonId(),
-                content: url,
-                mine: true,
-                type: 'image',
-                id: m.id,
-                displayTime: formatMessageTime(m.createdAt),
-              },
-            ],
-          });
+          const messages = [
+            ...this.data.messages,
+            {
+              fromId: getAnonId(),
+              content: url,
+              mine: true,
+              type: 'image' as const,
+              id: m.id,
+              displayTime: formatMessageTime(m.createdAt),
+              createdAt: m.createdAt,
+            },
+          ];
+          this.setData({ messages, scrollAnchor: `msg-${messages.length - 1}` });
         } catch {
           wx.showToast({ title: '发送失败', icon: 'none' });
         } finally {
@@ -515,21 +649,21 @@ Page({
     try {
       const url = await uploadVoice(tempFilePath);
       const m = await sendAnonMessage(peerAnonId, url, 'voice', duration);
-      this.setData({
-        messages: [
-          ...this.data.messages,
-          {
-            fromId: getAnonId(),
-            content: url,
-            mine: true,
-            type: 'voice',
-            duration,
-            voiceWidth: getVoiceWidth(duration),
-            id: m.id,
-            displayTime: formatMessageTime(m.createdAt),
-          },
-        ],
-      });
+      const messages = [
+        ...this.data.messages,
+        {
+          fromId: getAnonId(),
+          content: url,
+          mine: true,
+          type: 'voice' as const,
+          duration,
+          voiceWidth: getVoiceWidth(duration),
+          id: m.id,
+          displayTime: formatMessageTime(m.createdAt),
+          createdAt: m.createdAt,
+        },
+      ];
+      this.setData({ messages, scrollAnchor: `msg-${messages.length - 1}` });
     } catch {
       wx.showToast({ title: '发送失败', icon: 'none' });
     } finally {
@@ -618,5 +752,69 @@ Page({
         }
       },
     });
+  },
+
+  // ===== P0-27 私聊握手（APPLY 卡片操作）=====
+
+  // 同意对方的私聊申请：后端落 PASS_APPLY + 建 DIRECT 匹配（双方会话解锁）
+  async onAcceptApply() {
+    const peerAnonId = this.data.peerAnonId;
+    if (!peerAnonId || this.data.applyHandling) return;
+    this.setData({ applyHandling: true });
+    try {
+      await passAnonChatApply(peerAnonId);
+      this.markApplyHandled();
+      this.appendLocalSystem('PASS_APPLY', true);
+      wx.showToast({ title: '已同意私聊', icon: 'success' });
+    } catch (err) {
+      wx.showToast({ title: (err as { message?: string })?.message ?? '操作失败', icon: 'none' });
+    } finally {
+      this.setData({ applyHandling: false });
+    }
+  },
+
+  // 拒绝对方的私聊申请：后端落 REJECT（不建匹配，对方发送仍被拦）
+  async onRejectApply() {
+    const peerAnonId = this.data.peerAnonId;
+    if (!peerAnonId || this.data.applyHandling) return;
+    this.setData({ applyHandling: true });
+    try {
+      await rejectAnonChatApply(peerAnonId);
+      this.markApplyHandled();
+      this.appendLocalSystem('REJECT', true);
+      wx.showToast({ title: '已拒绝私聊申请', icon: 'none' });
+    } catch (err) {
+      wx.showToast({ title: (err as { message?: string })?.message ?? '操作失败', icon: 'none' });
+    } finally {
+      this.setData({ applyHandling: false });
+    }
+  },
+
+  // APPLY 卡片处理完（同意/拒绝）：按钮消失
+  markApplyHandled() {
+    this.setData({
+      messages: this.data.messages.map((m) =>
+        m.type === 'system' && m.systemAction === 'APPLY' && !m.mine ? { ...m, handled: true } : m,
+      ),
+    });
+  },
+
+  // 本地追加握手结果卡片（后端只把系统消息推给对端，自己这边补一条保持视图一致）
+  appendLocalSystem(action: SystemAction, mine: boolean) {
+    const createdAt = new Date().toISOString();
+    const messages = [
+      ...this.data.messages,
+      {
+        fromId: mine ? getAnonId() : this.data.peerAnonId,
+        content: JSON.stringify({ action }),
+        mine,
+        type: 'system' as const,
+        systemAction: action,
+        systemText: systemDisplayText(action, mine),
+        displayTime: formatMessageTime(createdAt),
+        createdAt,
+      },
+    ];
+    this.setData({ messages, scrollAnchor: `msg-${messages.length - 1}` });
   },
 });

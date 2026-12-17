@@ -1,5 +1,5 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { MatchStatus, Prisma, type ChatMessage } from '@prisma/client';
+import { MatchKind, MatchStatus, Prisma, type ChatMessage } from '@prisma/client';
 import { BizException } from '../../common/exceptions/biz.exception';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ModerationService } from '../moderation/moderation.service';
@@ -10,7 +10,7 @@ export interface MessageVo {
   fromId: string;
   toId: string | null; // P2-11 群消息时为 null
   content: string;
-  type: string; // text / image / voice
+  type: string; // text / image / voice / system
   duration: number | null; // 语音时长（秒），仅 type=voice
   groupId: string | null; // P2-11 群消息时为群 id
   deleted: boolean; // P2-11 已撤回
@@ -21,7 +21,22 @@ export interface MessageListResult {
   list: MessageVo[];
   nextCursor: string | null;
   hasMore: boolean;
+  peerReadAt: string | null; // P0-27 已读回执：对端读到自己消息的时间（无会话/未读过为 null）
 }
+
+// P0-27 私聊握手动作（duoduo APPLY/PASS_APPLY 协议语义，匿名身份间）
+export type HandshakeAction = 'APPLY' | 'PASS_APPLY' | 'REJECT';
+
+export interface ApplyResult {
+  status: 'pending' | 'passed'; // passed：对端此前也向我发过申请，本次申请即视为互相同意
+}
+
+export interface HandshakeResult {
+  status: 'passed' | 'rejected';
+}
+
+// P0-27 发起 1v1 会话三态：chat=已有 ACTIVE 匹配可直聊；pending=已发出申请待对端处理；passed=本次触发互同意
+export type DirectChatInitStatus = 'chat' | 'pending' | 'passed';
 
 export interface SessionVo {
   peerId: string;
@@ -34,6 +49,16 @@ export interface SessionVo {
 // fromId/toId 为标识符（实名 uid 或树洞 anonId），不假设与 User 表关联，匿名隔离由调用方保证。
 // 撤回时效：仅 N 分钟内的消息可撤回（覆盖 1v1 + 群消息；超过返 40004）
 const REVOKE_WINDOW_MS = 2 * 60 * 1000;
+
+// P0-27 返工：被拒后重新申请冷却（防骚扰——REJECT 后立即无限重投 APPLY 会持续打扰对端）。
+// 只限制「被拒的一方」：REJECT 是拒绝方发给申请方的，故被拒方再申请时最近一条握手是
+// fromId=对端的 REJECT；拒绝方自己发起申请（fromId=自己的 REJECT）不受限，走正常流程。
+export const REJECT_REAPPLY_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+
+// 纯函数（now 可注入，便于测试时间旅行）：距 REJECT 不足冷却期返回 true
+export function isWithinRejectCooldown(rejectCreatedAt: Date, now = Date.now()): boolean {
+  return now - rejectCreatedAt.getTime() < REJECT_REAPPLY_COOLDOWN_MS;
+}
 
 @Injectable()
 export class ChatService {
@@ -68,7 +93,11 @@ export class ChatService {
     duration?: number,
   ): Promise<MessageVo> {
     if (!(await this.canSendDirectMessage(fromId, toId))) {
-      throw new BizException(30003, '匿名会话未匹配，不能发送消息', HttpStatus.FORBIDDEN);
+      // P0-27 握手协议（duoduo 语义）：对端曾向自己发起私聊申请（APPLY 待处理）时，
+      // 直接回复即视为同意——自动落 PASS_APPLY 解锁并建 DIRECT 匹配，无需先显式点同意。
+      if (!(await this.autoConsentIfPendingApply(fromId, toId))) {
+        throw new BizException(30003, '匿名会话未匹配，不能发送消息', HttpStatus.FORBIDDEN);
+      }
     }
     const msgType = type === 'image' || type === 'voice' ? type : 'text';
     let msgDuration: number | null = null;
@@ -155,7 +184,12 @@ export class ChatService {
     const nextCursor = hasMore && last ? last.createdAt.toISOString() : null;
     // 反转为时间正序（旧->新）便于展示
     const list = slice.map((m) => this.toMsgVo(m)).reverse();
-    return { list, nextCursor, hasMore };
+    // P0-27 已读回执：带上对端读到自己的时间（发「已读」标记用）
+    const session = await this.prisma.chatSession.findUnique({
+      where: { ownerId_peerId: { ownerId, peerId } },
+      select: { peerReadAt: true },
+    });
+    return { list, nextCursor, hasMore, peerReadAt: session?.peerReadAt?.toISOString() ?? null };
   }
 
   async listSessions(ownerId: string): Promise<SessionVo[]> {
@@ -171,12 +205,281 @@ export class ChatService {
     }));
   }
 
-  // 未读清零（进入聊天页面时调，会话不存在则 updateMany 静默返回 count=0 不报错）
-  async resetUnread(ownerId: string, peerId: string): Promise<void> {
+  // P0-27 已读回执：进入会话时上报（原 resetUnread 升级）。
+  // - owner 会话 unread 清零（会话不存在则 updateMany 静默返回 count=0 不报错）
+  // - 对端（peer）会话记 peerReadAt=now：对端据此给自己的消息展示「已读」
+  // - WS 推 'read-update' 给对端（在线实时刷新已读标记；离线靠下次拉历史带 peerReadAt）
+  // P0-27 二次返工：入参加 validateHandshakePeer 收紧（非匿名标识/空值/自己均 30004 拒绝，
+  // 与其他握手接口一致——此前任意字符串 peerId 会静默返回成功）。调用方（/chat/read 与
+  // treehole readAnonChat）均经 AnonGuard，ownerId 恒为 anonId，无真实 uid 旧路径受影响。
+  async markRead(ownerId: string, peerId: string): Promise<{ readAt: string }> {
+    this.validateHandshakePeer(ownerId, peerId);
+    const readAt = new Date();
     await this.prisma.chatSession.updateMany({
       where: { ownerId, peerId },
       data: { unreadCount: 0 },
     });
+    await this.prisma.chatSession.updateMany({
+      where: { ownerId: peerId, peerId: ownerId },
+      data: { peerReadAt: readAt },
+    });
+    try {
+      this.gateway.sendToUser(peerId, {
+        type: 'read-update',
+        peerId: ownerId,
+        readAt: readAt.toISOString(),
+        ts: Date.now(),
+      });
+    } catch {
+      /* 推送失败不影响回执落库 */
+    }
+    return { readAt: readAt.toISOString() };
+  }
+
+  // ===== P0-27 私聊握手协议（APPLY / PASS_APPLY / REJECT，匿名身份 1v1）=====
+
+  // 主动与陌生匿名身份发起 1v1 会话的统一入口（P0-27 二次返工：所有入口收敛到握手协议）。
+  // 供 /chat/apply 与 treehole authors/:anonId/chat（P1-34）共用，杜绝旧接口绕过握手/冷却。
+  // 幂等：自己的 APPLY 已在待处理时不重投（duplicated=true）；对端 APPLY 待处理时视为互同意。
+  // 抛错语义：30004 非匿名/无效对象；30005 双向屏蔽；30016 被拒 24h 冷却（仅被拒方受限）。
+  async initiateDirectChat(
+    fromId: string,
+    peerId: string,
+  ): Promise<{ status: DirectChatInitStatus; matchId: string | null; duplicated: boolean }> {
+    this.validateHandshakePeer(fromId, peerId);
+    if (await this.isBlockedEither(fromId, peerId)) {
+      throw new BizException(30005, '你已屏蔽对方或被对方屏蔽', HttpStatus.FORBIDDEN);
+    }
+    const active = await this.prisma.chatMatch.findFirst({
+      where: {
+        status: MatchStatus.ACTIVE,
+        OR: [
+          { anonIdA: fromId, anonIdB: peerId },
+          { anonIdA: peerId, anonIdB: fromId },
+        ],
+      },
+      select: { id: true },
+    });
+    if (active) return { status: 'chat', matchId: active.id, duplicated: false };
+    const latest = await this.latestHandshake(fromId, peerId);
+    const latestAction = this.parseHandshakeAction(latest);
+    if (latestAction === 'APPLY') {
+      if (latest!.fromId === peerId) {
+        // 对端此前已向我发起申请：本次发起即视为互同意（双向意愿明确，直接握手成功）
+        await this.consentHandshake(fromId, peerId);
+        const m = await this.prisma.chatMatch.findFirst({
+          where: {
+            status: MatchStatus.ACTIVE,
+            OR: [
+              { anonIdA: fromId, anonIdB: peerId },
+              { anonIdA: peerId, anonIdB: fromId },
+            ],
+          },
+          select: { id: true },
+        });
+        return { status: 'passed', matchId: m?.id ?? null, duplicated: false };
+      }
+      // 自己的 APPLY 待处理：幂等不重投（防重复打扰对端）
+      return { status: 'pending', matchId: null, duplicated: true };
+    }
+    // P0-27 返工：被对端拒绝后 24h 冷却（REJECT 由对端发出=fromId 为对端时，自己是被拒方）。
+    // 拒绝方自己发起申请（latest.fromId===fromId）不受冷却限制；冷却期内若对端反过来向自己
+    // 发起，对端走上面 APPLY 分支或冷却判定（latest 是自己发的 REJECT，放行），
+    // 互相同意与「回复触发同意」均不经此分支，不受影响。
+    if (
+      latestAction === 'REJECT' &&
+      latest!.fromId === peerId &&
+      isWithinRejectCooldown(latest!.createdAt)
+    ) {
+      throw new BizException(
+        30016,
+        `对方已拒绝你的申请，请 ${REJECT_REAPPLY_COOLDOWN_MS / 60 / 60 / 1000} 小时后再试`,
+        HttpStatus.FORBIDDEN,
+      );
+    }
+    // 无待处理申请（或最近一次是已过冷却的 REJECT / 已完成的 PASS_APPLY）：投递新 APPLY
+    await this.sendHandshakeMessage(fromId, peerId, 'APPLY');
+    return { status: 'pending', matchId: null, duplicated: false };
+  }
+
+  // 发起私聊申请（POST /chat/apply 显式申请语义）：投一条 type='system' 的 APPLY 消息给对端。
+  // 匿名红线：消息 fromId/toId 均为 anonId，content 仅含 action，无真实 uid 信息。
+  async applyDirectChat(fromId: string, peerId: string): Promise<ApplyResult> {
+    const init = await this.initiateDirectChat(fromId, peerId);
+    if (init.status === 'chat') {
+      throw new BizException(30013, '你们已经可以互发私信，无需申请', HttpStatus.BAD_REQUEST);
+    }
+    if (init.duplicated) {
+      throw new BizException(30014, '已发送过私聊申请，等待对方处理', HttpStatus.BAD_REQUEST);
+    }
+    return { status: init.status === 'passed' ? 'passed' : 'pending' };
+  }
+
+  // 同意私聊申请：校验对端确有 APPLY 待处理，落 PASS_APPLY 系统消息 + DIRECT 匹配（双方会话解锁）
+  async passApply(operatorId: string, peerId: string): Promise<HandshakeResult> {
+    this.validateHandshakePeer(operatorId, peerId);
+    if (await this.isBlockedEither(operatorId, peerId)) {
+      throw new BizException(30005, '你已屏蔽对方或被对方屏蔽', HttpStatus.FORBIDDEN);
+    }
+    if (await this.canSendDirectMessage(operatorId, peerId)) {
+      throw new BizException(30013, '你们已经可以互发私信', HttpStatus.BAD_REQUEST);
+    }
+    const latest = await this.latestHandshake(operatorId, peerId);
+    if (this.parseHandshakeAction(latest) !== 'APPLY' || latest!.fromId !== peerId) {
+      throw new BizException(30015, '没有待处理的私聊申请', HttpStatus.BAD_REQUEST);
+    }
+    await this.consentHandshake(operatorId, peerId);
+    return { status: 'passed' };
+  }
+
+  // 拒绝私聊申请：落 REJECT 系统消息，不建匹配（申请方后续发消息仍被 30003 拦）
+  async rejectApply(operatorId: string, peerId: string): Promise<HandshakeResult> {
+    this.validateHandshakePeer(operatorId, peerId);
+    if (await this.isBlockedEither(operatorId, peerId)) {
+      throw new BizException(30005, '你已屏蔽对方或被对方屏蔽', HttpStatus.FORBIDDEN);
+    }
+    const latest = await this.latestHandshake(operatorId, peerId);
+    if (this.parseHandshakeAction(latest) !== 'APPLY' || latest!.fromId !== peerId) {
+      throw new BizException(30015, '没有待处理的私聊申请', HttpStatus.BAD_REQUEST);
+    }
+    await this.sendHandshakeMessage(operatorId, peerId, 'REJECT');
+    return { status: 'rejected' };
+  }
+
+  // 开场白（duoduo getChatPrologue 语义）：取对端匿名画像兜底文案。
+  // 保持匿名画像兜底，不改读 User.introduction（避免把实名公开资料带进匿名会话，去匿名化风险）。
+  // P0-27 二次返工：入参收紧（复用 validateHandshakePeer，非匿名标识 30004 拒绝而非返回兜底文案）。
+  async getPrologue(selfId: string, peerId: string): Promise<{ prologue: string }> {
+    this.validateHandshakePeer(selfId, peerId);
+    const profile = await this.prisma.anonymousProfile.findUnique({
+      where: { anonId: peerId },
+      select: { nickname: true, moodState: true },
+    });
+    const mood = profile?.moodState?.trim();
+    const prologue = mood
+      ? `对方最近的心情是「${mood}」，去聊聊吧`
+      : profile
+        ? `「${profile.nickname}」还没有留下开场白，先和 TA 打个招呼吧`
+        : '先和对方打个招呼，开启你们的对话吧';
+    return { prologue };
+  }
+
+  // 握手双方基础校验：对端存在、非自己、双方均为匿名身份（握手只管匿名 1v1 场景）
+  private validateHandshakePeer(selfId: string, peerId: string): void {
+    if (!peerId || peerId === selfId) {
+      throw new BizException(30004, '私聊对象无效', HttpStatus.BAD_REQUEST);
+    }
+    if (!this.isAnonIdentifier(selfId) || !this.isAnonIdentifier(peerId)) {
+      throw new BizException(30004, '私聊握手仅支持匿名身份', HttpStatus.BAD_REQUEST);
+    }
+  }
+
+  // 同意动作（passApply / 互相同意 / 回复触发同意共用）：建 DIRECT 匹配 + 投 PASS_APPLY 系统消息
+  private async consentHandshake(consenterId: string, peerId: string): Promise<void> {
+    await this.ensureDirectMatch(consenterId, peerId);
+    await this.sendHandshakeMessage(consenterId, peerId, 'PASS_APPLY');
+  }
+
+  // 建或恢复 DIRECT 匹配（与 treehole.directChat 同一 directKey 约定，保证会话解锁一致）
+  private async ensureDirectMatch(a: string, b: string): Promise<void> {
+    const directKey = [a, b].sort().join(':');
+    await this.prisma.chatMatch.upsert({
+      where: { directKey },
+      update: { status: MatchStatus.ACTIVE },
+      create: {
+        anonIdA: a,
+        anonIdB: b,
+        kind: MatchKind.DIRECT,
+        directKey,
+        status: MatchStatus.ACTIVE,
+        matchedTags: [],
+        expireAt: null,
+      },
+    });
+  }
+
+  // 自动同意判定（sendMessage 拦截后调用）：sender 为 APPLY 的被申请方时自动落 PASS_APPLY。
+  // 屏蔽中不算（isBlockedEither 优先），返回 false 则维持原 30003 拦截。
+  private async autoConsentIfPendingApply(senderId: string, peerId: string): Promise<boolean> {
+    if (await this.isBlockedEither(senderId, peerId)) return false;
+    const latest = await this.latestHandshake(senderId, peerId);
+    if (this.parseHandshakeAction(latest) !== 'APPLY') return false;
+    const m = latest!;
+    if (m.fromId !== peerId || m.toId !== senderId) return false; // 只认「对端向我申请」的待处理项
+    await this.consentHandshake(senderId, peerId);
+    return true;
+  }
+
+  // 最近一次 1v1 握手系统消息（groupId 为空的 system 消息只可能来自握手协议）
+  private async latestHandshake(a: string, b: string): Promise<ChatMessage | null> {
+    return this.prisma.chatMessage.findFirst({
+      where: {
+        type: 'system',
+        groupId: null,
+        OR: [
+          { fromId: a, toId: b },
+          { fromId: b, toId: a },
+        ],
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  private parseHandshakeAction(m: ChatMessage | null): HandshakeAction | null {
+    if (!m || !m.toId || m.groupId) return null;
+    try {
+      const parsed = JSON.parse(m.content) as { action?: unknown };
+      return parsed.action === 'APPLY' || parsed.action === 'PASS_APPLY' || parsed.action === 'REJECT'
+        ? (parsed.action as HandshakeAction)
+        : null;
+    } catch {
+      return null;
+    }
+  }
+
+  // 投握手系统消息：落库 type='system'（content 为 {action} JSON）+ 双向会话 lastMessage 更新 +
+  // 对端未读 +1 + WS 推送（对端在线即见 APPLY 卡片 / 解锁提示；离线靠会话列表与历史拉取）
+  private async sendHandshakeMessage(fromId: string, toId: string, action: HandshakeAction): Promise<MessageVo> {
+    const lastMessage =
+      action === 'APPLY' ? '[私聊申请]'
+        : action === 'PASS_APPLY' ? '[已同意私聊]'
+          : '[已拒绝私聊申请]';
+    const content = JSON.stringify({ action });
+    const m = await this.prisma.chatMessage.create({
+      data: { fromId, toId, content, type: 'system' },
+    });
+    const toUnread = await this.prisma.$transaction(async (tx) => {
+      await tx.chatSession.upsert({
+        where: { ownerId_peerId: { ownerId: fromId, peerId: toId } },
+        update: { lastMessage, lastAt: m.createdAt },
+        create: { ownerId: fromId, peerId: toId, lastMessage, lastAt: m.createdAt, unreadCount: 0 },
+      });
+      const toSession = await tx.chatSession.upsert({
+        where: { ownerId_peerId: { ownerId: toId, peerId: fromId } },
+        update: { lastMessage, lastAt: m.createdAt, unreadCount: { increment: 1 } },
+        create: { ownerId: toId, peerId: fromId, lastMessage, lastAt: m.createdAt, unreadCount: 1 },
+      });
+      return toSession.unreadCount;
+    });
+    try {
+      this.gateway.sendToUser(toId, {
+        type: 'msg',
+        fromId,
+        content,
+        msgType: 'system',
+        id: m.id,
+        ts: m.createdAt.getTime(),
+      });
+      this.gateway.sendToUser(toId, {
+        type: 'unread-update',
+        peerId: fromId,
+        unreadCount: toUnread,
+        ts: Date.now(),
+      });
+    } catch {
+      /* 推送失败不影响落库 */
+    }
+    return this.toMsgVo(m);
   }
 
   // ===== P2-11 群聊消息 =====
@@ -389,16 +692,21 @@ export class ChatService {
     });
     if (!match) return false;
     // P0-16 屏蔽双向隔离（防御纵深，覆盖直调 chat 路径与 WS 网关同源检查）
+    return !(await this.isBlockedEither(from, to));
+  }
+
+  // P0-16 / P0-27 共用：双向屏蔽判定（任一方向存在 AnonBlock 即隔离）
+  private async isBlockedEither(a: string, b: string): Promise<boolean> {
     const blocked = await this.prisma.anonBlock.findFirst({
       where: {
         OR: [
-          { blockerAnonId: from, blockedAnonId: to },
-          { blockerAnonId: to, blockedAnonId: from },
+          { blockerAnonId: a, blockedAnonId: b },
+          { blockerAnonId: b, blockedAnonId: a },
         ],
       },
       select: { id: true },
     });
-    return !blocked;
+    return !!blocked;
   }
 
   private isAnonIdentifier(id: string): boolean {

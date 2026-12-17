@@ -37,6 +37,7 @@ export interface WsMessage {
   messageId?: string; // P2-11 撤回广播带
   peerId?: string; // 未读推送带：会话对方
   unreadCount?: number; // 未读推送带：当前未读数（前端可显示红点）
+  readAt?: string; // P0-27 已读回执推送带：对方（peerId）读到的时间（展示「已读」标记）
   [k: string]: unknown;
 }
 
@@ -154,6 +155,7 @@ function handleMessage(m: WsMessage) {
     case 'msg':
     case 'msg-revoke':
     case 'unread-update':
+    case 'read-update': // P0-27 已读回执：对方读到我的消息，聊天页据此显示「已读」
     case 'job-message':
     case 'job-interview-updated':
     case 'job-interview-cancelled':

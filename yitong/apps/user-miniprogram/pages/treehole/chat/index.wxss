@@ -1,26 +1,43 @@
-.page { min-height: 100vh; display: flex; flex-direction: column; }
+/* P0-27 几何隔离骨架（AGENTS.md §8 强制）：页面纵向 flex + height:100vh，
+   消息区收 scroll-view（flex:1）内滚，底部输入栏普通布局常驻底部、非 fixed——
+   原生输入控件滚动经过底栏后方也不会穿透（内容与底栏几何上永不重叠）。 */
+.page {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-bg);
+  color: var(--color-text-base);
+  box-sizing: border-box;
+  overflow: hidden;
+}
 .center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.top-bar { display: flex; align-items: center; gap: 16rpx; padding: 16rpx 24rpx; background: #fff; border-bottom: 1rpx solid #f0f0f0; }
-.session-label { flex: 1; font-size: 26rpx; color: #4E5969; font-weight: 600; }
+.top-bar {
+  display: flex; align-items: center; gap: 16rpx; padding: 16rpx 24rpx;
+  background: var(--color-bg-1); border-bottom: 1rpx solid var(--color-border);
+}
+.session-label { flex: 1; font-size: 26rpx; color: var(--color-text-base); font-weight: 600; }
 .countdown { flex: 1; font-size: 24rpx; color: #B45309; }
 .countdown.expired { color: #E63946; }
 .block-btn { font-size: 26rpx; color: #E63946; padding: 6rpx 20rpx; border: 1rpx solid #E63946; border-radius: 28rpx; }
-.skip-btn { font-size: 26rpx; color: #86909C; padding: 6rpx 20rpx; border: 1rpx solid #C9CDD4; border-radius: 28rpx; }
+.skip-btn { font-size: 26rpx; color: var(--color-text-desc); padding: 6rpx 20rpx; border: 1rpx solid var(--color-text-disabled); border-radius: 28rpx; }
 
 /* P1-15 匹配度卡片 */
 .match-card { background: linear-gradient(135deg, #FFF7D1, #FFE89A); padding: 20rpx 24rpx; border-radius: 0; }
 .mc-score { font-size: 30rpx; font-weight: 700; color: #B45309; margin-bottom: 8rpx; }
 .mc-tags { display: flex; flex-wrap: wrap; gap: 10rpx; margin-bottom: 8rpx; }
-.mc-tag { padding: 4rpx 16rpx; background: #fff; color: #B45309; border-radius: 999rpx; font-size: 22rpx; font-weight: 500; }
+.mc-tag { padding: 4rpx 16rpx; background: var(--color-bg-1); color: #B45309; border-radius: 999rpx; font-size: 22rpx; font-weight: 500; }
 .mc-peer-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 8rpx; }
-.mc-peer-label { font-size: 22rpx; color: #86909C; }
-.mc-peer-tag { font-size: 22rpx; color: #4E5969; background: rgba(255,255,255,0.6); padding: 2rpx 12rpx; border-radius: 999rpx; }
+.mc-peer-label { font-size: 22rpx; color: var(--color-text-desc); }
+.mc-peer-tag { font-size: 22rpx; color: var(--color-text-base); background: var(--color-bg-2); padding: 2rpx 12rpx; border-radius: 999rpx; }
 
 .emoji { font-size: 96rpx; margin-bottom: 24rpx; }
-.hint { font-size: 28rpx; color: #999; margin-bottom: 48rpx; }
+.hint { font-size: 28rpx; color: var(--color-text-desc); margin-bottom: 48rpx; }
 .match-btn { background: #F9C801 !important; color: #1D2129 !important; border-radius: 48rpx !important; font-size: 30rpx !important; font-weight: 600; }
-.match-btn[disabled] { background: #FFF7D1 !important; color: #C9CDD4 !important; }
-.msgs { flex: 1; padding: 24rpx; overflow-y: auto; }
+.match-btn[disabled] { background: #FFF7D1 !important; color: var(--color-text-disabled) !important; }
+
+/* 消息滚动区（几何隔离骨架的内滚容器） */
+.msgs { flex: 1; min-height: 0; padding: 24rpx; box-sizing: border-box; }
+.msgs-bottom-space { height: 24rpx; }
 .message-row { display: flex; flex-direction: column; align-items: flex-start; width: 100%; margin-bottom: 20rpx; }
 .message-row.mine { align-items: flex-end; }
 .message-bubble {
@@ -28,18 +45,18 @@
   display: inline-flex;
   max-width: 50vw;
   padding: 16rpx 22rpx;
-  background: #FFFEFA;
-  border: 2rpx solid #C9CDD4;
+  background: var(--color-bg-1);
+  border: 2rpx solid var(--color-text-disabled);
   border-radius: 26rpx 26rpx 26rpx 6rpx;
-  color: #333;
+  color: var(--color-text-base);
   font-size: 28rpx;
   line-height: 1.5;
 }
 .message-row.mine .message-bubble {
-  background: #FFFEFA;
+  background: var(--color-bg-1);
   border-color: #F59E0B;
   border-radius: 26rpx 26rpx 6rpx 26rpx;
-  color: #1D2129;
+  color: var(--color-text-base);
 }
 .message-bubble.voice-bubble { min-width: 18vw; }
 .msg-text {
@@ -49,18 +66,62 @@
   overflow-wrap: anywhere;
   word-break: break-all;
 }
-.message-time { margin-top: 8rpx; padding: 0 6rpx; color: #86909C; font-size: 20rpx; line-height: 1.3; }
+.message-time { margin-top: 8rpx; padding: 0 6rpx; color: var(--color-text-desc); font-size: 20rpx; line-height: 1.3; }
+.read-tip { margin-top: 4rpx; padding: 0 6rpx; color: var(--color-text-desc); font-size: 20rpx; line-height: 1.3; }
 .msg-img { width: 42vw; max-width: 100%; border-radius: 12rpx; display: block; }
 /* P2-36 语音消息 */
 .msg-voice { display: flex; align-items: center; justify-content: space-between; width: 100%; min-width: 0; }
 .voice-icon { font-size: 26rpx; }
 .voice-len { font-size: 26rpx; color: inherit; opacity: 0.75; }
 .msg-voice.playing .voice-icon { color: #B45309; font-weight: 700; }
-.record-btn { flex: 1; background: #f5f6f8; border-radius: 32rpx; padding: 14rpx 24rpx; font-size: 28rpx; text-align: center; color: #4E5969; user-select: none; }
+.record-btn { flex: 1; background: var(--color-bg-2); border-radius: 32rpx; padding: 14rpx 24rpx; font-size: 28rpx; text-align: center; color: var(--color-text-base); user-select: none; }
 .record-btn.recording { background: #F9C801; color: #1D2129; font-weight: 600; }
-.empty-tip { text-align: center; color: #999; font-size: 26rpx; padding: 48rpx 0; }
-.bar { display: flex; align-items: center; gap: 16rpx; padding: 16rpx 24rpx; background: #fff; border-top: 1rpx solid #eee; padding-bottom: calc(16rpx + env(safe-area-inset-bottom)); }
-.img-btn { width: 64rpx; height: 64rpx; line-height: 64rpx; text-align: center; font-size: 40rpx; color: #86909C; flex-shrink: 0; }
-.input { flex: 1; background: #f5f6f8; border-radius: 32rpx; padding: 14rpx 24rpx; font-size: 28rpx; }
+.empty-tip { text-align: center; color: var(--color-text-desc); font-size: 26rpx; padding: 48rpx 0; }
+
+/* 底部输入栏（普通布局常驻底部，非 fixed——几何隔离骨架） */
+.bar {
+  display: flex; align-items: center; gap: 16rpx; padding: 16rpx 24rpx;
+  background: var(--color-bg-1); border-top: 1rpx solid var(--color-border);
+  padding-bottom: calc(16rpx + env(safe-area-inset-bottom));
+}
+.img-btn { width: 64rpx; height: 64rpx; line-height: 64rpx; text-align: center; font-size: 40rpx; color: var(--color-text-desc); flex-shrink: 0; }
+.input { flex: 1; background: var(--color-bg-2); border-radius: 32rpx; padding: 14rpx 24rpx; font-size: 28rpx; color: var(--color-text-base); }
 .send-btn { background: #F9C801 !important; color: #1D2129 !important; border-radius: 32rpx !important; font-size: 26rpx !important; font-weight: 600; }
-.send-btn[disabled] { background: #FFF7D1 !important; color: #C9CDD4 !important; }
+.send-btn[disabled] { background: #FFF7D1 !important; color: var(--color-text-disabled) !important; }
+
+/* ===== P0-27 私聊握手系统卡片 + 开场白条 ===== */
+
+/* 开场白展示条（duoduo system-tip 语义）：消息列表顶部一行浅底提示 */
+.prologue-bar {
+  margin-bottom: 20rpx;
+  padding: 14rpx 24rpx;
+  background: var(--color-bg-2);
+  border-radius: 12rpx;
+  color: var(--color-text-desc);
+  font-size: 24rpx;
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* 握手系统消息卡片（APPLY / PASS_APPLY / REJECT）：居中灰字小卡（duoduo chatDetail sys-msg 样式） */
+.message-row.system-row { align-items: center; }
+.sys-msg {
+  max-width: 80vw;
+  padding: 14rpx 28rpx;
+  background: var(--color-bg-2);
+  border-radius: 12rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12rpx;
+}
+.sys-msg-text { color: var(--color-text-desc); font-size: 24rpx; line-height: 1.5; text-align: center; }
+.sys-msg-actions { display: flex; gap: 16rpx; align-items: center; }
+.sys-btn {
+  padding: 8rpx 36rpx;
+  border-radius: 28rpx;
+  font-size: 24rpx;
+  color: var(--color-text-base);
+  background: var(--color-bg-3);
+}
+.sys-btn.ok { background: #F9C801; color: #1D2129; font-weight: 600; }

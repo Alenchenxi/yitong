@@ -69,6 +69,10 @@ export interface MatchResp {
   matchedTags?: string[]; // P1-15 命中标签
   peerTags?: string[];    // P1-15 peer 展示标签
   expireAt?: string | null; // P1-17 过期时间 ISO
+  // P0-27 握手收敛（仅树洞作者直聊 startAnonAuthorChat 返回）：
+  // 'chat'=已有会话可直聊；'pending'=已发申请待对方同意；'passed'=本次触发互同意可直聊
+  status?: 'chat' | 'pending' | 'passed';
+  duplicated?: boolean; // pending 时是否此前已申请过（幂等重入，不重投）
 }
 
 export interface AnonAuthorVo {
@@ -109,7 +113,7 @@ export interface AnonMessageVo {
   fromId: string;
   toId: string;
   content: string;
-  type: string; // P0-14 text / image；P1-18 + voice
+  type: string; // P0-14 text / image；P1-18 + voice；P0-27 + system（私聊握手/系统消息）
   duration: number | null; // P1-18 语音时长（秒），仅 type=voice
   deleted: boolean; // 是否已撤回（服务端 deletedAt 标记）
   createdAt: string;
@@ -489,9 +493,31 @@ export function sendAnonMessage(
 export function listAnonMessages(
   peerAnonId: string,
   cursor?: string,
-): Promise<{ list: AnonMessageVo[]; nextCursor: string | null; hasMore: boolean }> {
+): Promise<{ list: AnonMessageVo[]; nextCursor: string | null; hasMore: boolean; peerReadAt: string | null }> {
   const qs = `?peerAnonId=${encodeURIComponent(peerAnonId)}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
   return anonRequest({ url: `/treehole/messages${qs}`, method: 'GET' });
+}
+
+// ===== P0-27 私聊握手协议（APPLY / PASS_APPLY / REJECT，树洞匿名身份） =====
+
+// 发起私聊申请：status=pending 待对方处理；passed=对端此前也向我申请过，本次即互相同意
+export function applyAnonDirectChat(peerAnonId: string): Promise<{ status: 'pending' | 'passed' }> {
+  return anonRequest({ url: '/chat/apply', method: 'POST', data: { peerId: peerAnonId } });
+}
+
+// 同意对方的私聊申请（APPLY 卡片「同意」按钮）
+export function passAnonChatApply(peerAnonId: string): Promise<{ status: 'passed' }> {
+  return anonRequest({ url: '/chat/pass-apply', method: 'POST', data: { peerId: peerAnonId } });
+}
+
+// 拒绝对方的私聊申请（APPLY 卡片「拒绝」按钮）
+export function rejectAnonChatApply(peerAnonId: string): Promise<{ status: 'rejected' }> {
+  return anonRequest({ url: '/chat/reject-apply', method: 'POST', data: { peerId: peerAnonId } });
+}
+
+// 开场白（duoduo getChatPrologue 语义）：消息列表顶部展示条
+export function getAnonChatPrologue(peerAnonId: string): Promise<{ prologue: string }> {
+  return anonRequest({ url: `/chat/prologue?peerId=${encodeURIComponent(peerAnonId)}`, method: 'GET' });
 }
 
 // P0-16 黑名单/屏蔽（anonToken 鉴权）：屏蔽 / 取消屏蔽 / 我的屏蔽列表

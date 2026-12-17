@@ -1,4 +1,4 @@
-<view class="page">
+<view class="page theme-{{theme}}">
   <block wx:if="{{!pageReady}}">
     <view class="center">
       <view class="hint">正在加载...</view>
@@ -38,40 +38,67 @@
       <view class="skip-btn" wx:if="{{matchKind === 'RANDOM'}}" bindtap="skipPeer">跳过</view>
       <view class="block-btn" bindtap="blockPeer">屏蔽</view>
     </view>
-    <view class="msgs">
-      <view class="message-row {{item.mine ? 'mine' : 'peer'}}" wx:for="{{messages}}" wx:key="index">
-        <view
-          class="message-bubble {{item.type === 'voice' && !item.deleted ? 'voice-bubble' : ''}} {{item.deleted ? 'deleted' : ''}}"
-          style="{{item.type === 'voice' && !item.deleted ? 'width:' + item.voiceWidth + 'vw;' : ''}}"
-          bindlongpress="onMsgLongPress"
-          data-idx="{{index}}"
-        >
-          <image
-            wx:if="{{item.type === 'image' && !item.deleted}}"
-            class="msg-img"
-            src="{{item.content}}"
-            mode="widthFix"
-            data-url="{{item.content}}"
-            bindtap="previewImage"
-          ></image>
-          <!-- P2-36 语音气泡：1-60 秒按时长增长，最大不超过页面一半 -->
-          <view
-            wx:elif="{{item.type === 'voice' && !item.deleted}}"
-            class="msg-voice {{playingIdx === index ? 'playing' : ''}}"
-            data-url="{{item.content}}"
-            data-idx="{{index}}"
-            bindtap="playVoice"
-          >
-            <text class="voice-icon">{{item.mine ? '◀' : '▶'}}</text>
-            <text class="voice-len">{{item.duration || 1}}″</text>
+    <!-- P0-27 几何隔离骨架（AGENTS.md §8 强制）：内容区收 scroll-view 内滚，底栏普通布局常驻底部，
+         原生输入控件与底栏几何上永不重叠；滚动控制走 scroll-into-view 锚点。 -->
+    <scroll-view class="msgs" scroll-y scroll-into-view="{{scrollAnchor}}" show-scrollbar="{{false}}">
+      <!-- P0-27 开场白展示条（对端匿名画像兜底文案） -->
+      <view class="prologue-bar" wx:if="{{prologue}}">{{prologue}}</view>
+
+      <view
+        wx:for="{{messages}}"
+        wx:key="index"
+        id="msg-{{index}}"
+        class="message-row {{item.mine ? 'mine' : 'peer'}} {{item.type === 'system' ? 'system-row' : ''}}"
+      >
+        <!-- P0-27 私聊握手系统消息（APPLY / PASS_APPLY / REJECT）：居中小卡（duoduo chatDetail 语义） -->
+        <block wx:if="{{item.type === 'system'}}">
+          <view class="sys-msg">
+            <view class="sys-msg-text">{{item.systemText}}</view>
+            <view class="sys-msg-actions" wx:if="{{item.systemAction === 'APPLY' && !item.mine && !item.handled}}">
+              <view class="sys-btn ok" catchtap="onAcceptApply">同意</view>
+              <view class="sys-btn" catchtap="onRejectApply">拒绝</view>
+            </view>
           </view>
-          <text class="msg-text" wx:elif="{{item.deleted}}">[已撤回]</text>
-          <text class="msg-text" wx:else>{{item.content}}</text>
-        </view>
-        <text class="message-time" wx:if="{{item.displayTime}}">{{item.displayTime}}</text>
+        </block>
+
+        <block wx:else>
+          <view
+            class="message-bubble {{item.type === 'voice' && !item.deleted ? 'voice-bubble' : ''}} {{item.deleted ? 'deleted' : ''}}"
+            style="{{item.type === 'voice' && !item.deleted ? 'width:' + item.voiceWidth + 'vw;' : ''}}"
+            bindlongpress="onMsgLongPress"
+            data-idx="{{index}}"
+          >
+            <image
+              wx:if="{{item.type === 'image' && !item.deleted}}"
+              class="msg-img"
+              src="{{item.content}}"
+              mode="widthFix"
+              data-url="{{item.content}}"
+              bindtap="previewImage"
+            ></image>
+            <!-- P2-36 语音气泡：1-60 秒按时长增长，最大不超过页面一半 -->
+            <view
+              wx:elif="{{item.type === 'voice' && !item.deleted}}"
+              class="msg-voice {{playingIdx === index ? 'playing' : ''}}"
+              data-url="{{item.content}}"
+              data-idx="{{index}}"
+              bindtap="playVoice"
+            >
+              <text class="voice-icon">{{item.mine ? '◀' : '▶'}}</text>
+              <text class="voice-len">{{item.duration || 1}}″</text>
+            </view>
+            <text class="msg-text" wx:elif="{{item.deleted}}">[已撤回]</text>
+            <text class="msg-text" wx:else>{{item.content}}</text>
+          </view>
+          <!-- P0-27 已读标记：自己最后一条被对方读到的消息显示「已读」 -->
+          <text class="message-time" wx:if="{{item.displayTime}}">{{item.displayTime}}</text>
+          <text class="read-tip" wx:if="{{item.showReadTip}}">已读</text>
+        </block>
       </view>
       <view class="empty-tip" wx:if="{{messages.length === 0}}">对方已连接，打个招呼吧</view>
-    </view>
+      <view class="msgs-bottom-space" />
+    </scroll-view>
+
     <view class="bar">
       <view class="img-btn" bindtap="toggleVoiceMode">{{voiceMode ? '⌨️' : '🎤'}}</view>
       <view class="img-btn" wx:if="{{!voiceMode}}" bindtap="sendImage">📷</view>
