@@ -1,5 +1,5 @@
 import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
-import { BannerStatus, CommunityStatus, JobPostStatus, MerchantStatus, ModerationAuthority, ModerationStatus, PayScene, PayStatus, PostStatus, Prisma, PublicationScope, Role } from '@prisma/client';
+import { BannerStatus, BannerTargetType, CommunityStatus, JobPostStatus, MerchantStatus, ModerationAuthority, ModerationStatus, PayScene, PayStatus, PostStatus, Prisma, PublicationScope, Role } from '@prisma/client';
 import { BizException } from '../../common/exceptions/biz.exception';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ConfessionService } from '../confession/confession.service';
@@ -2036,6 +2036,22 @@ export class AdminService {
   }
 
   // ===== Banner 广告位管理 =====
+  // P0-29 跳转类型归一：缺省 PAGE（兼容存量）；非法值 40025。
+  // appId 归一（P0-29 返工定稿）：最终类型为 PAGE / H5 时一律 null（appId 对这两类无意义，
+  // 残留是脏数据，无论传不传都清空）；MINI_PROGRAM 时 appId 取「本次传入的值，没传则用现值」，
+  // 两者都没有 → 40025。
+  private normalizeBannerTargetType(raw: unknown): BannerTargetType {
+    if (raw === undefined || raw === null || raw === '') return BannerTargetType.PAGE;
+    if (raw === 'PAGE' || raw === 'MINI_PROGRAM' || raw === 'H5') return raw;
+    throw new BizException(40025, 'Banner 跳转类型非法', HttpStatus.BAD_REQUEST);
+  }
+  private normalizeBannerAppId(targetType: BannerTargetType, raw: unknown): string | null {
+    // PAGE / H5：appId 无意义，落库一律 null（防旧小程序 appId 残留成脏数据）
+    if (targetType !== BannerTargetType.MINI_PROGRAM) return null;
+    const appId = typeof raw === 'string' ? raw.trim() : '';
+    if (!appId) throw new BizException(40025, '小程序跳转必须填写 appId', HttpStatus.BAD_REQUEST);
+    return appId;
+  }
   // 投放范围归一：communityIds 优先，兼容旧 communityId 单圈字段；去重去空
   private normalizeBannerTargetIds(dto: { communityId?: string; communityIds?: string[] }): string[] {
     const raw = dto.communityIds ?? (dto.communityId ? [dto.communityId] : []);
@@ -2070,12 +2086,17 @@ export class AdminService {
     title: string;
     imageUrl: string;
     linkUrl?: string | null;
+    targetType?: string;
+    appId?: string | null;
     communityId?: string;
     communityIds?: string[];
     allCommunities?: boolean;
     sortOrder?: number;
   }, access: AdminAccessContext) {
     const allCommunities = dto.allCommunities === true;
+    // P0-29 跳转类型与 appId 归一（PAGE/H5 落库 appId 一律 null；MINI_PROGRAM 必须带 appId）
+    const targetType = this.normalizeBannerTargetType(dto.targetType);
+    const appId = this.normalizeBannerAppId(targetType, dto.appId);
     let targetIds: string[] = [];
     if (allCommunities) {
       // 全圈投放是平台级能力，仅平台管理员可用
@@ -2103,6 +2124,8 @@ export class AdminService {
         title: dto.title,
         imageUrl: dto.imageUrl,
         linkUrl: dto.linkUrl ?? null,
+        targetType,
+        appId,
         communityId,
         allCommunities,
         sortOrder: dto.sortOrder ?? 0,
@@ -2115,6 +2138,8 @@ export class AdminService {
       communityId: created.communityId,
       allCommunities,
       communityIds: targetIds,
+      targetType,
+      appId,
     });
     return created;
   }
@@ -2124,6 +2149,8 @@ export class AdminService {
       title: string;
       imageUrl: string;
       linkUrl: string | null;
+      targetType: string;
+      appId: string | null;
       communityId: string;
       communityIds: string[];
       allCommunities: boolean;
@@ -2146,6 +2173,16 @@ export class AdminService {
     if (dto.title !== undefined) data.title = dto.title;
     if (dto.imageUrl !== undefined) data.imageUrl = dto.imageUrl;
     if (dto.linkUrl !== undefined) data.linkUrl = dto.linkUrl;
+    // P0-29 跳转类型 / appId：显式传入才更新。归一语义（返工定稿）：
+    // 切到 PAGE / H5 → appId 落库一律 null（清掉旧小程序 appId）；切到 / 维持 MINI_PROGRAM →
+    // appId 取「本次传入的值，没传则用现值」，两者都没有 → 40025。
+    let targetType: BannerTargetType | null = null;
+    if (dto.targetType !== undefined || dto.appId !== undefined) {
+      targetType = this.normalizeBannerTargetType(dto.targetType ?? existing.targetType);
+      data.targetType = targetType;
+      const appIdSource = dto.appId !== undefined ? dto.appId : existing.appId;
+      data.appId = this.normalizeBannerAppId(targetType, appIdSource);
+    }
     if (dto.sortOrder !== undefined) data.sortOrder = dto.sortOrder;
     if (dto.status !== undefined) data.status = dto.status === 'DISABLED' ? BannerStatus.DISABLED : BannerStatus.ENABLED;
     // 投放范围变更：仅平台管理员；全圈 / 指定圈子列表二选一

@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma, PostStatus, PostVisibility, PublicationScope } from '@prisma/client';
+import { BoardStatus, Prisma, PostStatus, PostVisibility, PublicationScope } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { TreeholeService } from '../treehole/treehole.service';
 import { CommunityService } from '../community/community.service';
 import { PublicationPolicyService } from '../publication/publication-policy.service';
+import { JobService } from '../job/job.service';
 import type { PostVo } from '../confession/types';
 import type { AnonPostVo } from '../treehole/types';
 import type { FeedItemVo, SquareFeedResult, SquareTodayHitResult, TodayHitItem } from './types';
@@ -12,6 +13,8 @@ import type { SquareFeedQueryDto, SquareFeedSort, SquareTodayHitQueryDto } from 
 // CR-001 广场 union feed（扩展为圈子广场数据模块）：
 // 合并表白墙公开帖 + 树洞个人匿名动态，按圈子（communityId）作用域过滤。
 // 曝光度 = 付费推广（boostUntil>now）前置。
+// P0-29 分区筛选（duoduo chips）：group=tougao/qiuzhu/xianzhi → 该分区下表白墙 Post（含子版块，
+// 映射种子分区固定 id bg_<group>）；group=zhaopin → JobService.listPosts 复用兼职列表可见性口径。
 // 红线：anon_post kind 的 data 严禁回填 authorId/authorNickname/authorAvatarUrl 等真实身份字段
 @Injectable()
 export class SquareService {
@@ -20,6 +23,7 @@ export class SquareService {
     private readonly treehole: TreeholeService,
     private readonly community: CommunityService,
     private readonly publication: PublicationPolicyService,
+    private readonly job: JobService,
   ) {}
 
   /**
@@ -37,6 +41,8 @@ export class SquareService {
    * 红线：anon_post kind 的 AnonPostVo 严禁回填真实身份字段
    */
   async feed(uid: string, anonId: string | null, q: SquareFeedQueryDto): Promise<SquareFeedResult> {
+    // P0-29 分区筛选：单独走 group 数据口径，不复用 union 双源合并
+    if (q.group) return this.feedByGroup(uid, q);
     const limit = q.limit ?? 20;
     const sort: SquareFeedSort = q.sort ?? 'recommend';
     const fetchSize = limit * 2;
@@ -73,6 +79,80 @@ export class SquareService {
       return byTime !== 0 ? byTime : b.data.id.localeCompare(a.data.id);
     });
     return { list: [...boostedItems, ...normal.list], nextCursor: normal.nextCursor, hasMore: normal.hasMore };
+  }
+
+  /**
+   * P0-29 分区筛选 feed（duoduo playground 版式）：
+   * - zhaopin：JobService.listPosts 复用兼职列表可见性口径（PUBLISHED+未过期+当前圈可见，updatedAt desc），
+   *   游标格式与兼职列表一致（前端原样回传）；
+   * - tougao / qiuzhu / xianzhi：boardId 落在种子分区 bg_<group> 下已启用版块（含子版块聚合到分区）的
+   *   表白墙 Post（APPROVED + PUBLIC + 未删除 + 圈子可见性过滤），updatedAt desc + id desc，
+   *   沿用 union feed 的 base64url JSON 游标 {t, id}；分区不存在/停用返回空页。
+   * 表白墙匿名帖（isAnonymous）按 PostVo 原口径透出，匿名开关过滤在前端（与全部流一致）。
+   */
+  private async feedByGroup(uid: string, q: SquareFeedQueryDto): Promise<SquareFeedResult> {
+    if (!q.group) return { list: [], nextCursor: null, hasMore: false }; // 类型守卫（调用方已判空）
+    const limit = q.limit ?? 20;
+    const communityId = await this.community.resolveFeedCommunityId(uid, q.communityId);
+
+    if (q.group === 'zhaopin') {
+      // 招聘分区：复用兼职列表（可见性/排序/游标全同口径）
+      const r = await this.job.listPosts(uid, { cursor: q.cursor, limit, communityId: q.communityId });
+      return {
+        list: r.list.map((data) => ({ kind: 'job_post' as const, data })),
+        nextCursor: r.nextCursor,
+        hasMore: r.hasMore,
+      };
+    }
+
+    // 投稿 / 求助 / 闲置交易分区：种子分区固定 id bg_<group>；不存在或停用 → 空页
+    const groupId = `bg_${q.group}`;
+    const group = await this.prisma.boardGroup.findFirst({
+      where: { id: groupId, status: BoardStatus.ENABLED },
+      select: { id: true },
+    });
+    if (!group) return { list: [], nextCursor: null, hasMore: false };
+
+    const cur = q.cursor ? this.decodeCursor(q.cursor) : null;
+    const where: Prisma.PostWhereInput = {
+      status: PostStatus.APPROVED,
+      visibility: PostVisibility.PUBLIC,
+      deletedAt: null,
+      // 版块归属：分区下已启用版块（任意层级，子版块聚合到分区；停用版块不出现）
+      board: { groupId, status: BoardStatus.ENABLED },
+      AND: [
+        this.publication.postVisibilityFilter(communityId),
+        ...(cur
+          ? [{
+              OR: [
+                { updatedAt: { lt: cur.createdAt } },
+                { updatedAt: { equals: cur.createdAt }, id: { lt: cur.id } },
+              ],
+            }]
+          : []),
+      ],
+    };
+    const posts = await this.prisma.post.findMany({
+      where,
+      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
+      include: {
+        author: { select: { id: true, nickname: true, avatarUrl: true } },
+        _count: { select: { comments: true } },
+        postLikes: { where: { userId: uid }, select: { id: true }, take: 1 },
+      },
+    });
+    const hasMore = posts.length > limit;
+    const slice = hasMore ? posts.slice(0, limit) : posts;
+    const last = slice[slice.length - 1];
+    const nextCursor = hasMore && last
+      ? this.encodeCursor((last.updatedAt ?? last.createdAt).toISOString(), last.id) // CR-008 排序键 = updatedAt
+      : null;
+    return {
+      list: slice.map((p) => ({ kind: 'post' as const, data: this.toPostVo(p) })),
+      nextCursor,
+      hasMore,
+    };
   }
 
   /**

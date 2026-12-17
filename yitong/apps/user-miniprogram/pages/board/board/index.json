@@ -1,4 +1,7 @@
 {
   "navigationBarTitleText": "版块",
-  "usingComponents": {}
+  "enablePullDownRefresh": true,
+  "usingComponents": {
+    "post-card": "/components/post-card/post-card"
+  }
 }

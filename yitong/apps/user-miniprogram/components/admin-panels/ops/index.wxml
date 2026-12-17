@@ -191,7 +191,18 @@
         <image wx:if="{{bnImageUrl}}" class="adm-banner-preview" src="{{bnImageUrl}}" mode="aspectFill" />
         <button size="mini" bindtap="chooseBannerImage">{{bnUploading ? '上传中…' : (bnImageUrl ? '更换图片' : '上传图片')}}</button>
       </view>
-      <input class="adm-input" placeholder="跳转链接（选填）" value="{{bnLinkUrl}}" data-field="bnLinkUrl" bindinput="onBannerInput" />
+      <!-- P0-29 跳转类型：站内页面 / 外部小程序 / 网页链接 -->
+      <picker mode="selector" range="{{bnTargetTypeOptions}}" range-key="label" value="{{bnTargetTypeIndex}}" bindchange="onBannerTargetTypeChange">
+        <view class="adm-input">跳转类型：{{bnTargetTypeOptions[bnTargetTypeIndex].label}}</view>
+      </picker>
+      <input wx:if="{{bnTargetType === 'MINI_PROGRAM'}}" class="adm-input" placeholder="小程序 appId（必填，如 wx1234567890abcd）" value="{{bnAppId}}" data-field="bnAppId" bindinput="onBannerInput" />
+      <input
+        class="adm-input"
+        placeholder="{{bnTargetType === 'H5' ? '网页链接（https:// 开头，选填）' : (bnTargetType === 'MINI_PROGRAM' ? '小程序页面路径（选填，如 pages/index/index）' : '站内页面路径（选填，如 /pages/job/index）')}}"
+        value="{{bnLinkUrl}}"
+        data-field="bnLinkUrl"
+        bindinput="onBannerInput"
+      />
       <input class="adm-input" placeholder="排序（数字，越小越靠前）" type="number" value="{{bnSortOrder}}" data-field="bnSortOrder" bindinput="onBannerInput" />
       <button class="yt-btn-primary" bindtap="createBanner">发布</button>
     </view>
@@ -199,12 +210,12 @@
     <view class="adm-item" wx:for="{{banners}}" wx:key="id">
       <view class="adm-item-main">
         <text class="adm-item-title">{{item.title}}</text>
-        <text class="adm-item-sub">{{item.targetDesc}} · <text class="adm-status {{item.status === 'ENABLED' ? 'adm-status--approved' : 'adm-status--neutral'}}">{{item.status === 'ENABLED' ? '启用' : '停用'}}</text> · 排序 {{item.sortOrder}}</text>
+        <text class="adm-item-sub">{{item.targetDesc}} · <text class="adm-status {{item.status === 'ENABLED' ? 'adm-status--approved' : 'adm-status--neutral'}}">{{item.status === 'ENABLED' ? '启用' : '停用'}}</text> · 排序 {{item.sortOrder}} · 跳转 {{item.targetTypeLabel}}</text>
         <image wx:if="{{item.imageUrl}}" class="adm-banner-thumb" src="{{item.imageUrl}}" mode="aspectFill" />
       </view>
       <view class="adm-item-actions">
         <button size="mini" data-id="{{item.id}}" data-enabled="{{item.status === 'ENABLED'}}" bindtap="toggleBanner">{{item.status === 'ENABLED' ? '停用' : '启用'}}</button>
-        <button wx:if="{{editingBannerId !== item.id}}" size="mini" data-id="{{item.id}}" data-sort="{{item.sortOrder}}" data-link="{{item.linkUrl}}" bindtap="startEditBanner">编辑</button>
+        <button wx:if="{{editingBannerId !== item.id}}" size="mini" data-id="{{item.id}}" data-sort="{{item.sortOrder}}" data-link="{{item.linkUrl}}" data-target="{{item.targetType}}" data-appid="{{item.appId}}" bindtap="startEditBanner">编辑</button>
         <button size="mini" type="warn" data-id="{{item.id}}" bindtap="deleteBanner">删除</button>
       </view>
     </view>
@@ -213,6 +224,10 @@
       <input class="adm-price-input" type="number" value="{{editingBannerSort}}" data-field="editingBannerSort" bindinput="onEditBannerInput" />
       <text>链接</text>
       <input class="adm-input" value="{{editingBannerLink}}" data-field="editingBannerLink" bindinput="onEditBannerInput" placeholder="跳转链接" />
+      <picker mode="selector" range="{{bnTargetTypeOptions}}" range-key="label" value="{{editingBannerTargetTypeIndex}}" bindchange="onEditBannerTargetTypeChange">
+        <view class="adm-input">类型：{{bnTargetTypeOptions[editingBannerTargetTypeIndex].label}}</view>
+      </picker>
+      <input wx:if="{{editingBannerTargetType === 'MINI_PROGRAM'}}" class="adm-input" value="{{editingBannerAppId}}" data-field="editingBannerAppId" bindinput="onEditBannerInput" placeholder="小程序 appId（必填）" />
       <button size="mini" bindtap="saveBanner">保存</button>
       <button size="mini" bindtap="cancelEditBanner">取消</button>
     </view>

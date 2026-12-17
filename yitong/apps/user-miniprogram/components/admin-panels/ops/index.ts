@@ -99,6 +99,14 @@ const SUB_LABELS: Record<Sub, string> = {
   settings: '系统设置',
 };
 
+// P0-29 Banner 跳转类型（服务端 BannerTargetType 同构）：PAGE=站内路径 / MINI_PROGRAM=外部小程序 / H5=网页链接
+type BannerTargetTypeValue = 'PAGE' | 'MINI_PROGRAM' | 'H5';
+const BANNER_TARGET_TYPE_OPTIONS: Array<{ value: BannerTargetTypeValue; label: string }> = [
+  { value: 'PAGE', label: '站内页面' },
+  { value: 'MINI_PROGRAM', label: '外部小程序' },
+  { value: 'H5', label: '网页链接' },
+];
+
 Component({
   options: {
     addGlobalClass: true,
@@ -152,11 +160,16 @@ Component({
     editingBoostCode: '',
     editingBoostPrice: '',
     // 广告位 Banner
-    banners: [] as (AdminBannerVo & { targetDesc: string })[],
+    banners: [] as (AdminBannerVo & { targetDesc: string; targetTypeLabel: string })[],
     bnTitle: '',
     bnImageUrl: '',
     bnLinkUrl: '',
     bnSortOrder: '',
+    // P0-29 跳转类型（PAGE / MINI_PROGRAM / H5）+ 小程序 appId
+    bnTargetType: 'PAGE' as BannerTargetTypeValue,
+    bnTargetTypeIndex: 0,
+    bnTargetTypeOptions: BANNER_TARGET_TYPE_OPTIONS,
+    bnAppId: '',
     bnUploading: false,
     bnCommunityId: '',
     bnCommunityIndex: 0,
@@ -167,6 +180,9 @@ Component({
     editingBannerId: '',
     editingBannerSort: '',
     editingBannerLink: '',
+    editingBannerTargetType: 'PAGE' as BannerTargetTypeValue,
+    editingBannerTargetTypeIndex: 0,
+    editingBannerAppId: '',
     // P0-28 版块体系
     boardGroups: [] as AdminBoardGroupVo[],
     // 新建分区
@@ -328,6 +344,10 @@ Component({
               : item.targets.length > 0
                 ? item.targets.map((t) => t.community.name).join('、')
                 : item.community.name,
+            // P0-29 跳转类型标签（列表展示）
+            targetTypeLabel:
+              BANNER_TARGET_TYPE_OPTIONS.find((o) => o.value === item.targetType)?.label
+              ?? item.targetType,
           }));
           const bnCommunityIndex = Math.max(
             0,
@@ -634,8 +654,14 @@ Component({
 
     // ===== 广告位 Banner =====
     onBannerInput(e: WechatMiniprogram.Input) {
-      const field = e.currentTarget.dataset.field as 'bnTitle' | 'bnLinkUrl' | 'bnSortOrder';
+      const field = e.currentTarget.dataset.field as 'bnTitle' | 'bnLinkUrl' | 'bnSortOrder' | 'bnAppId';
       this.setData({ [field]: e.detail.value } as Record<string, string>);
+    },
+    /** P0-29 跳转类型切换（picker）：PAGE / MINI_PROGRAM / H5 */
+    onBannerTargetTypeChange(e: WechatMiniprogram.PickerChange) {
+      const index = Number(e.detail.value) || 0;
+      const option = BANNER_TARGET_TYPE_OPTIONS[index] ?? BANNER_TARGET_TYPE_OPTIONS[0]!;
+      this.setData({ bnTargetType: option.value, bnTargetTypeIndex: index });
     },
     onBannerCommunityChange(e: WechatMiniprogram.PickerChange) {
       const bnCommunityIndex = Number(e.detail.value) || 0;
@@ -687,12 +713,19 @@ Component({
         wx.showToast({ title: '请填标题并上传图片', icon: 'none' });
         return;
       }
+      // P0-29 小程序类型必须带 appId（服务端同口径 40025）
+      if (this.data.bnTargetType === 'MINI_PROGRAM' && !this.data.bnAppId.trim()) {
+        wx.showToast({ title: '小程序跳转必须填写 appId', icon: 'none' });
+        return;
+      }
       const access = getApp<AppInstance>().globalData.adminAccess;
       const platform = access?.isPlatform === true;
       const base = {
         title: this.data.bnTitle.trim(),
         imageUrl: this.data.bnImageUrl,
         linkUrl: this.data.bnLinkUrl.trim() || null,
+        targetType: this.data.bnTargetType,
+        appId: this.data.bnTargetType === 'MINI_PROGRAM' ? this.data.bnAppId.trim() : null,
         sortOrder: Number(this.data.bnSortOrder) || 0,
       };
       if (platform && this.data.bnScope === 'all') {
@@ -714,7 +747,16 @@ Component({
         await createBannerAdmin({ ...base, communityId: this.data.bnCommunityId });
       }
       wx.showToast({ title: '已创建', icon: 'success' });
-      this.setData({ bnTitle: '', bnImageUrl: '', bnLinkUrl: '', bnSortOrder: '', bnTargetIds: [] });
+      this.setData({
+        bnTitle: '',
+        bnImageUrl: '',
+        bnLinkUrl: '',
+        bnSortOrder: '',
+        bnAppId: '',
+        bnTargetType: 'PAGE',
+        bnTargetTypeIndex: 0,
+        bnTargetIds: [],
+      });
       this.refreshBannerTargetChips();
       this.load();
     },
@@ -724,33 +766,67 @@ Component({
       this.load();
     },
     startEditBanner(e: WechatMiniprogram.TouchEvent) {
-      const { id, sort, link } = e.currentTarget.dataset as {
+      const { id, sort, link, target, appid } = e.currentTarget.dataset as {
         id: string;
         sort: number;
         link?: string | null;
+        target?: string;
+        appid?: string | null;
       };
+      const targetType = (['PAGE', 'MINI_PROGRAM', 'H5'] as const).includes(target as BannerTargetTypeValue)
+        ? (target as BannerTargetTypeValue)
+        : 'PAGE';
       this.setData({
         editingBannerId: id,
         editingBannerSort: String(sort),
         editingBannerLink: link ?? '',
+        editingBannerTargetType: targetType,
+        editingBannerTargetTypeIndex: Math.max(0, BANNER_TARGET_TYPE_OPTIONS.findIndex((o) => o.value === targetType)),
+        editingBannerAppId: appid ?? '',
       });
     },
     onEditBannerInput(e: WechatMiniprogram.Input) {
-      const field = e.currentTarget.dataset.field as 'editingBannerSort' | 'editingBannerLink';
+      const field = e.currentTarget.dataset.field as 'editingBannerSort' | 'editingBannerLink' | 'editingBannerAppId';
       this.setData({ [field]: e.detail.value } as Record<string, string>);
+    },
+    /** P0-29 编辑区跳转类型切换 */
+    onEditBannerTargetTypeChange(e: WechatMiniprogram.PickerChange) {
+      const index = Number(e.detail.value) || 0;
+      const option = BANNER_TARGET_TYPE_OPTIONS[index] ?? BANNER_TARGET_TYPE_OPTIONS[0]!;
+      this.setData({ editingBannerTargetType: option.value, editingBannerTargetTypeIndex: index });
     },
     async saveBanner() {
       if (!this.data.editingBannerId) return;
+      if (this.data.editingBannerTargetType === 'MINI_PROGRAM' && !this.data.editingBannerAppId.trim()) {
+        wx.showToast({ title: '小程序跳转必须填写 appId', icon: 'none' });
+        return;
+      }
       await updateBannerAdmin(this.data.editingBannerId, {
         sortOrder: Number(this.data.editingBannerSort) || 0,
         linkUrl: this.data.editingBannerLink || null,
+        targetType: this.data.editingBannerTargetType,
+        appId: this.data.editingBannerTargetType === 'MINI_PROGRAM' ? this.data.editingBannerAppId.trim() : null,
       });
       wx.showToast({ title: '已保存', icon: 'success' });
-      this.setData({ editingBannerId: '', editingBannerSort: '', editingBannerLink: '' });
+      this.setData({
+        editingBannerId: '',
+        editingBannerSort: '',
+        editingBannerLink: '',
+        editingBannerTargetType: 'PAGE',
+        editingBannerTargetTypeIndex: 0,
+        editingBannerAppId: '',
+      });
       this.load();
     },
     cancelEditBanner() {
-      this.setData({ editingBannerId: '', editingBannerSort: '', editingBannerLink: '' });
+      this.setData({
+        editingBannerId: '',
+        editingBannerSort: '',
+        editingBannerLink: '',
+        editingBannerTargetType: 'PAGE',
+        editingBannerTargetTypeIndex: 0,
+        editingBannerAppId: '',
+      });
     },
     async deleteBanner(e: WechatMiniprogram.TouchEvent) {
       const id = e.currentTarget.dataset.id as string;

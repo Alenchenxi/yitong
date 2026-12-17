@@ -1,7 +1,9 @@
 import { request } from './request';
+import type { PostVo } from './confession';
 
 // P0-28 版块体系（duoduo classify/board 数据源）：
 // 分区/版块由服务端下发，前端不写死；帖子计数为当前圈子作用域。
+// P0-29 版块帖子流：GET /board/:id/posts（含子版块聚合，游标分页）。
 
 /** 分区列表项（GET /board/groups） */
 export interface BoardGroupVo {
@@ -60,4 +62,29 @@ export function getBoardGroupBoards(groupId: string, communityId?: string): Prom
 export function getBoardDetail(boardId: string, communityId?: string): Promise<BoardDetailVo> {
   const qs = communityId ? `?communityId=${encodeURIComponent(communityId)}` : '';
   return request<BoardDetailVo>({ url: `/board/${encodeURIComponent(boardId)}${qs}` });
+}
+
+/** 版块帖子流（P0-29：含子版块聚合，游标分页） */
+export interface BoardPostsResult {
+  list: PostVo[];
+  nextCursor: string | null;
+  hasMore: boolean;
+}
+
+/**
+ * 版块帖子流：该版块 + 启用子版块的表白墙帖（APPROVED/PUBLIC/未删除/当前圈作用域），
+ * updatedAt desc 游标分页（base64url JSON，与广场/表白墙同构）。
+ * @param cursor 上一页 nextCursor（首页不传）
+ * @param limit 每页条数（服务端 clamp 1-50）
+ */
+export function listBoardPosts(
+  boardId: string,
+  cursor?: string,
+  limit = 20,
+  communityId?: string,
+): Promise<BoardPostsResult> {
+  const qs = `?limit=${limit}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}${
+    communityId ? `&communityId=${encodeURIComponent(communityId)}` : ''
+  }`;
+  return request<BoardPostsResult>({ url: `/board/${encodeURIComponent(boardId)}/posts${qs}` });
 }

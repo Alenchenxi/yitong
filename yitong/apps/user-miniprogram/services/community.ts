@@ -27,11 +27,14 @@ export interface CreateCommunityResult extends CommunityVo {
   pending: boolean;
 }
 
+// P0-29 targetType：PAGE=站内页面路径（linkUrl）；MINI_PROGRAM=外部小程序（appId + linkUrl 为其页面路径，可空）；H5=网页链接（linkUrl）
 export interface BannerVo {
   id: string;
   title: string;
   imageUrl: string;
   linkUrl: string | null;
+  targetType: 'PAGE' | 'MINI_PROGRAM' | 'H5';
+  appId: string | null;
 }
 
 /**

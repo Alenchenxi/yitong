@@ -32,10 +32,19 @@
   <view class="load-tip" wx:if="{{loading}}">加载中...</view>
   <view class="retry-btn" wx:if="{{loadFailed && !loading}}" bindtap="retryLoad">加载失败，点击重试</view>
 
-  <!-- 帖子列表占位区（P0-28 骨架：帖子流由后续任务实现，本页不另造列表接口） -->
-  <view class="post-placeholder" wx:if="{{!loading && !loadFailed}}">
-    <view class="placeholder-icon">📋</view>
-    <view class="placeholder-title">帖子列表开发中</view>
-    <view class="placeholder-desc">版块帖子流将在后续任务接入，敬请期待</view>
+  <!-- P0-29 版块帖子流：与广场同款 post-card（内部 onTap 跳表白墙详情） -->
+  <view class="post-list" wx:if="{{posts.length > 0}}">
+    <view class="post-item" wx:for="{{posts}}" wx:key="id">
+      <post-card post="{{item}}" bind:like="onLike"></post-card>
+    </view>
+    <view class="load-tip" wx:if="{{postsLoading}}">加载中...</view>
+    <view class="load-tip" wx:elif="{{!hasMore}}">没有更多了</view>
+  </view>
+
+  <!-- 帖子空态（首屏加载完成且无帖） -->
+  <view class="post-empty" wx:if="{{!loading && !loadFailed && posts.length === 0 && !postsLoading}}">
+    <view class="post-empty-emoji">📭</view>
+    <view class="post-empty-text">{{postsFailed ? '加载失败，下拉重试' : '这个版块还没有帖子'}}</view>
+    <view class="post-empty-desc">{{postsFailed ? '网络异常或版块已下线' : '去广场发一条，做第一个发帖的人'}}</view>
   </view>
 </view>

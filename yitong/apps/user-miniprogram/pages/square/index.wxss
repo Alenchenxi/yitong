@@ -235,35 +235,29 @@
 }
 .hot-views { margin-top: 8rpx; font-size: 22rpx; color: var(--yt-text-sub); }
 
-/* 主 tab */
-.main-tabs {
-  display: flex;
-  gap: 32rpx;
-  padding: 20rpx 24rpx;
+/* P0-29 分区筛选 chips（duoduo playground filter 形态）：横向滑动圆角 chips，选中态主色 */
+.filter-bar {
   background: var(--yt-card);
   position: sticky;
   top: 0;
   z-index: 9;
   margin-top: 8rpx;
 }
-.main-tab {
-  font-size: 28rpx;
+.filter-scroll { white-space: nowrap; }
+.filter-row { display: inline-flex; padding: 18rpx 20rpx; }
+.filter-item {
+  padding: 10rpx 26rpx;
+  border-radius: 999rpx;
+  font-size: 26rpx;
   color: var(--yt-text-sub);
-  padding: 8rpx 0;
-  position: relative;
+  margin-right: 12rpx;
+  background: var(--yt-disabled-bg);
   flex-shrink: 0;
 }
-.main-tab.active { color: var(--yt-text-main); font-weight: 600; }
-.main-tab.active::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  bottom: 0;
-  width: 32rpx;
-  height: 4rpx;
+.filter-item.active {
   background: var(--yt-primary);
-  border-radius: 2rpx;
+  color: var(--yt-text-main);
+  font-weight: 600;
 }
 
 /* 圈子底部菜单 */
@@ -366,55 +360,4 @@
   height: 375px;
   opacity: 0;
   pointer-events: none;
-}
-
-/* 广场活动分类卡（specs/features/活动模块.md AC-002） */
-.sq-activity {
-  display: flex;
-  gap: 20rpx;
-  background: #ffffff;
-  border-radius: 16rpx;
-  padding: 24rpx;
-}
-
-.sq-act-cover {
-  width: 200rpx;
-  height: 150rpx;
-  border-radius: 12rpx;
-  flex-shrink: 0;
-  background: #f5f6f8;
-}
-
-.sq-act-body {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-}
-
-.sq-act-title {
-  font-size: 30rpx;
-  font-weight: 600;
-  color: #1d2129;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.sq-act-meta {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 24rpx;
-  color: #86909c;
-}
-
-.sq-act-scope {
-  color: #c59a00;
-  font-size: 22rpx;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 220rpx;
 }

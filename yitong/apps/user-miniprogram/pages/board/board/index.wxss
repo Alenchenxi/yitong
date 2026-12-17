@@ -68,14 +68,18 @@
   font-size: 26rpx;
 }
 
-/* ===== 帖子列表占位区（骨架：帖子流由后续任务实现） ===== */
-.post-placeholder {
-  margin: 32rpx 24rpx;
+/* ===== P0-29 版块帖子流（与广场同款 post-card） ===== */
+.post-list { padding: 16rpx 24rpx; }
+.post-item { margin-bottom: 20rpx; }
+
+/* 帖子空态 */
+.post-empty {
+  margin: 48rpx 24rpx;
   padding: 80rpx 32rpx;
   background: var(--color-bg-1);
   border-radius: 16rpx;
   text-align: center;
 }
-.placeholder-icon { font-size: 72rpx; }
-.placeholder-title { font-size: 30rpx; font-weight: 600; color: var(--color-text-base); margin-top: 24rpx; }
-.placeholder-desc { font-size: 24rpx; color: var(--color-text-desc); margin-top: 12rpx; }
+.post-empty-emoji { font-size: 72rpx; }
+.post-empty-text { font-size: 30rpx; font-weight: 600; color: var(--color-text-base); margin-top: 24rpx; }
+.post-empty-desc { font-size: 24rpx; color: var(--color-text-desc); margin-top: 12rpx; }

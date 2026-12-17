@@ -60,6 +60,7 @@
     "pages/admin/index",
     "pages/board/classify/index",
     "pages/board/board/index",
+    "pages/common/webview/index",
     "pages/community/list/index",
     "pages/community/join/index",
     "pages/community/plaza/index",

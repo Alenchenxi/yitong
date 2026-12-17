@@ -1,14 +1,19 @@
 import type { AppInstance } from '../../app';
-import { squareFeed, squareTodayHit, type FeedItemVo, type TodayHitItem } from '../../services/square';
-import { feed, toggleLike } from '../../services/confession';
 import {
-  listPosts as listTreeholePosts,
+  squareFeed,
+  squareTodayHit,
+  type FeedItemVo,
+  type SquareFeedGroup,
+  type TodayHitItem,
+} from '../../services/square';
+import { toggleLike } from '../../services/confession';
+import {
   toggleAnonPostLike,
   hasAnonToken,
   getAnonymousToken,
 } from '../../services/treehole';
-import { isJobListCursorExpired, listJobPosts, type JobPostVo } from '../../services/job';
-import { getActivityPublishScope, listActivities } from '../../services/activity';
+import { isJobListCursorExpired } from '../../services/job';
+import { getActivityPublishScope } from '../../services/activity';
 import {
   acceptCommunityInvite,
   getActiveCommunity,
@@ -31,12 +36,23 @@ import {
   unbindJobModuleVisibility,
 } from '../../utils/job-module';
 
-// 广场（圈子首页）：树洞能力由全局匿名内容开关控制，兼职 tab 由兼职板块开关控制。
-type PlazaTab = 'dynamic' | 'confession' | 'treehole' | 'job' | 'activity';
-type RawPageFeedItemVo = FeedItemVo | { kind: 'job_post'; data: JobPostVo } | { kind: 'activity'; data: { id: string; title: string; coverImage: string; approvedCount: number; scope: string; communityName: string | null } };
+// 广场（圈子首页）：树洞能力由全局匿名内容开关控制，兼职分区由兼职板块开关控制。
+// P0-29 duoduo playground 形态：主区由 5 内部 tab 改为分区筛选 chips（全部/投稿/求助/招聘/闲置交易）；
+// 表白墙/树洞/兼职/活动完整页保留各自入口（快捷宫格）。
+type PlazaGroup = 'all' | SquareFeedGroup;
+type RawPageFeedItemVo = FeedItemVo;
 type WithFeedKey<T> = T & { feedKey: string };
 type PageFeedItemVo = WithFeedKey<RawPageFeedItemVo>;
 type PageTodayHitItem = WithFeedKey<TodayHitItem>;
+
+// 分区筛选 chips（duoduo FILTERS 同构）：招聘项由兼职开关控制显隐（buildFilters 重建）
+const GROUP_FILTERS: Array<{ id: PlazaGroup; name: string }> = [
+  { id: 'all', name: '全部' },
+  { id: 'tougao', name: '投稿' },
+  { id: 'qiuzhu', name: '求助' },
+  { id: 'zhaopin', name: '招聘' },
+  { id: 'xianzhi', name: '闲置交易' },
+];
 
 function withFeedKey<T extends { kind: string; data: { id: string } }>(item: T): WithFeedKey<T> {
   return { ...item, feedKey: `${item.kind}:${item.data.id}` };
@@ -65,7 +81,8 @@ interface PageData {
   hasMore: boolean;
   loading: boolean;
   cursorResetAttempted: boolean;
-  activeTab: PlazaTab;
+  activeGroup: PlazaGroup;
+  filters: Array<{ id: PlazaGroup; name: string }>;
   announcements: AnnouncementVo[];
   anonymousContentEnabled: boolean;
   jobModuleEnabled: boolean;
@@ -88,7 +105,8 @@ Page({
     hasMore: true,
     loading: false,
     cursorResetAttempted: false,
-    activeTab: 'dynamic' as PlazaTab,
+    activeGroup: 'all' as PlazaGroup,
+    filters: GROUP_FILTERS,
     announcements: [],
     anonymousContentEnabled: false,
     jobModuleEnabled: false,
@@ -136,12 +154,8 @@ Page({
   },
 
   updateAnonymousContentVisibility(enabled: boolean) {
-    const activeTab = !enabled && this.data.activeTab === 'treehole'
-      ? 'dynamic'
-      : this.data.activeTab;
     this.setData({
       anonymousContentEnabled: enabled,
-      activeTab,
       ...(!enabled
         ? {
             anonTokenReady: false,
@@ -155,12 +169,14 @@ Page({
   },
 
   updateJobModuleVisibility(enabled: boolean) {
-    const activeTab = !enabled && this.data.activeTab === 'job'
-      ? 'dynamic'
-      : this.data.activeTab;
+    const activeGroup = !enabled && this.data.activeGroup === 'zhaopin'
+      ? 'all'
+      : this.data.activeGroup;
     this.setData({
       jobModuleEnabled: enabled,
-      activeTab,
+      activeGroup,
+      // 兼职关闭时 chips 去掉「招聘」项；重开恢复（duoduo chips 为静态 5 项，本项目受兼职开关约束）
+      filters: enabled ? GROUP_FILTERS : GROUP_FILTERS.filter((f) => f.id !== 'zhaopin'),
       ...(!enabled
         ? { items: this.data.items.filter((item) => item.kind !== 'job_post') }
         : {}),
@@ -402,60 +418,33 @@ Page({
     this.setData({ loading: true });
     let resetExpiredJobCursor = false;
     try {
-      const tab = this.data.activeTab;
-      let resp: { list: RawPageFeedItemVo[]; nextCursor: string | null; hasMore: boolean };
-      if (tab === 'dynamic') {
-        resp = await squareFeed(this.data.nextCursor ?? undefined, 20, 'recommend', communityId);
-        if (!this.data.anonymousContentEnabled) {
-          resp = {
-            ...resp,
-            list: resp.list.filter((item) =>
-              item.kind !== 'anon_post' && !(item.kind === 'post' && item.data.isAnonymous)),
-          };
-        }
-      } else if (tab === 'confession') {
-        const r = await feed(this.data.nextCursor ?? undefined, 20, 'latest', communityId);
-        resp = {
-          list: r.list
-            .filter((post) => this.data.anonymousContentEnabled || !post.isAnonymous)
-            .map((p) => ({ kind: 'post' as const, data: p })),
-          nextCursor: r.nextCursor,
-          hasMore: r.hasMore,
-        };
-      } else if (tab === 'treehole' && this.data.anonymousContentEnabled) {
-        const r = await listTreeholePosts(this.data.nextCursor ?? undefined, 'latest', undefined, communityId);
-        resp = {
-          list: r.list.map((p) => ({ kind: 'anon_post' as const, data: p })),
-          nextCursor: r.nextCursor,
-          hasMore: r.hasMore,
-        };
-      } else if (tab === 'job' && this.data.jobModuleEnabled) {
-        const r = await listJobPosts({ cursor: this.data.nextCursor ?? undefined, communityId });
-        resp = {
-          list: r.list.map((p) => ({ kind: 'job_post' as const, data: p })),
-          nextCursor: r.nextCursor,
-          hasMore: r.hasMore,
-        };
-      } else if (tab === 'activity') {
-        // 活动分类：当前可见范围内的可报名活动（后端一次性返回，本地不分页）
-        const r = await listActivities();
-        resp = {
-          list: r.list.map((a) => ({ kind: 'activity' as const, data: a })),
-          nextCursor: null,
-          hasMore: false,
-        };
-      } else {
-        // 开关关闭或未知 tab：返回空页，不发请求
-        resp = { list: [], nextCursor: null, hasMore: false };
+      const group = this.data.activeGroup;
+      // P0-29 统一走 GET /square/feed：group=all 维持 union 行为；投稿/求助/闲置/招聘走分区口径
+      const resp = await squareFeed(
+        this.data.nextCursor ?? undefined,
+        20,
+        'recommend',
+        communityId,
+        group === 'all' ? undefined : group,
+      );
+      // 匿名开关关闭：过滤树洞匿名卡与表白墙匿名帖（与原「圈子动态」tab 同口径）
+      let list: RawPageFeedItemVo[] = this.data.anonymousContentEnabled
+        ? resp.list
+        : resp.list.filter((item) =>
+          item.kind !== 'anon_post' && !(item.kind === 'post' && item.data.isAnonymous));
+      // 兼职开关关闭：兜底过滤岗位卡（正常不会请求到，防御性保留）
+      if (!this.data.jobModuleEnabled) {
+        list = list.filter((item) => item.kind !== 'job_post');
       }
       this.setData({
-        items: [...this.data.items, ...resp.list.map(withFeedKey)],
+        items: [...this.data.items, ...list.map(withFeedKey)],
         nextCursor: resp.nextCursor,
         hasMore: resp.hasMore,
       });
     } catch (error) {
+      // 招聘分区沿用兼职列表游标（岗位编辑/过期后游标失效 40007 → 复位重拉一次）
       if (
-        this.data.activeTab === 'job'
+        this.data.activeGroup === 'zhaopin'
         && this.data.nextCursor
         && !this.data.cursorResetAttempted
         && isJobListCursorExpired(error)
@@ -486,10 +475,11 @@ Page({
     this.loadMore();
   },
 
-  switchTab(e: WechatMiniprogram.TouchEvent) {
-    const tab = (e.currentTarget.dataset.tab as PlazaTab) ?? 'dynamic';
-    if (tab === this.data.activeTab) return;
-    this.setData({ activeTab: tab });
+  // P0-29 分区筛选 chips（duoduo onSwitchFilter）：切换分区复位重拉
+  switchGroup(e: WechatMiniprogram.TouchEvent) {
+    const group = (e.currentTarget.dataset.id as PlazaGroup) ?? 'all';
+    if (group === this.data.activeGroup) return;
+    this.setData({ activeGroup: group, cursorResetAttempted: false });
     this.reloadFeed();
   },
 
@@ -513,6 +503,47 @@ Page({
   goQuickEntry(e: WechatMiniprogram.TouchEvent) {
     const path = e.currentTarget.dataset.path as string;
     if (path) wx.navigateTo({ url: path });
+  },
+
+  // P0-29 Banner 三类跳转：PAGE=站内路径；MINI_PROGRAM=外部小程序（appId + path 可空）；H5=webview 承载页（url 编码传递）
+  onBannerTap(e: WechatMiniprogram.TouchEvent) {
+    const banner = e.currentTarget.dataset.banner as BannerVo | undefined;
+    if (!banner || !banner.linkUrl) {
+      if (banner && banner.targetType === 'MINI_PROGRAM') {
+        // 小程序类型允许 linkUrl 为空（仅拉起小程序首页），无 appId 才视为不可跳
+        if (!banner.appId) {
+          wx.showToast({ title: '广告配置缺失，暂无法跳转', icon: 'none' });
+          return;
+        }
+      } else {
+        return;
+      }
+    }
+    const linkUrl = banner.linkUrl ?? '';
+    if (banner.targetType === 'MINI_PROGRAM') {
+      wx.navigateToMiniProgram({
+        appId: banner.appId ?? '',
+        path: linkUrl || undefined,
+        fail: () => wx.showToast({ title: '小程序跳转失败', icon: 'none' }),
+      });
+      return;
+    }
+    if (banner.targetType === 'H5') {
+      if (/^https?:\/\//i.test(linkUrl)) {
+        wx.navigateTo({
+          url: `/pages/common/webview/index?url=${encodeURIComponent(linkUrl)}`,
+        });
+      } else {
+        wx.showToast({ title: '链接格式不正确', icon: 'none' });
+      }
+      return;
+    }
+    // PAGE（默认，含存量数据）：站内页面路径（tab 页须 switchTab）
+    if (linkUrl.startsWith('/pages/')) {
+      const tabPages = ['/pages/square/index', '/pages/content-search/index', '/pages/notifications/index', '/pages/profile/index'];
+      if (tabPages.includes(linkUrl)) wx.switchTab({ url: linkUrl });
+      else wx.navigateTo({ url: linkUrl });
+    }
   },
 
   async showCommunityMenu() {
@@ -630,11 +661,6 @@ Page({
     if (id) wx.navigateTo({ url: `/pages/treehole/detail/index?id=${id}` });
   },
 
-  goActivityDetail(e: WechatMiniprogram.TouchEvent) {
-    const id = e.currentTarget.dataset.id as string;
-    if (id) wx.navigateTo({ url: `/pages/activity/detail/index?id=${id}` });
-  },
-
   goAnonAuthor(e: WechatMiniprogram.CustomEvent) {
     const anonId = (e.detail as { anonId?: string }).anonId;
     if (anonId) {
@@ -660,7 +686,7 @@ Page({
     const idx = this.data.items.findIndex((item) => item.data.id === id);
     if (idx < 0) return;
     const item = this.data.items[idx];
-    if (item.kind === 'job_post' || item.kind === 'activity') return;
+    if (item.kind === 'job_post') return; // 岗位卡无点赞
     if (item.kind === 'anon_post' && !hasAnonToken()) return;
 
     const p = item.data;

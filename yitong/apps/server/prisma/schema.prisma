@@ -1413,12 +1413,21 @@ enum BannerStatus {
   DISABLED
 }
 
+// P0-29 Banner 跳转类型：PAGE=站内页面路径（linkUrl）；MINI_PROGRAM=外部小程序（appId + linkUrl 为其页面路径，可空）；H5=网页链接（linkUrl）
+enum BannerTargetType {
+  PAGE
+  MINI_PROGRAM
+  H5
+}
+
 model Banner {
-  id              String       @id @default(cuid())
+  id              String           @id @default(cuid())
   title           String
-  imageUrl        String       @map("image_url")
-  linkUrl         String?      @map("link_url") // 可空：广告跳转链接
-  communityId     String       @map("community_id") // 兜底归属圈子（多圈/全圈投放时为首个目标圈，兼容存量单圈数据）
+  imageUrl        String           @map("image_url")
+  linkUrl         String?          @map("link_url") // 可空：广告跳转链接（PAGE=站内路径 / H5=网页链接 / MINI_PROGRAM=外部小程序页面路径）
+  targetType      BannerTargetType @default(PAGE) @map("target_type") // P0-29 跳转类型
+  appId           String?          @map("app_id") // P0-29 仅 MINI_PROGRAM 用：外部小程序 appId
+  communityId     String           @map("community_id") // 兜底归属圈子（多圈/全圈投放时为首个目标圈，兼容存量单圈数据）
   allCommunities  Boolean      @default(false) @map("all_communities") // true = 投放全部圈子（含后续新建圈子）
   sortOrder       Int          @default(0) @map("sort_order")
   status          BannerStatus @default(ENABLED)

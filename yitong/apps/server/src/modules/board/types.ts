@@ -1,4 +1,5 @@
 // P0-28 版块体系 VO（duoduo getTopicsInGroup 语义）
+import type { PostVo } from '../confession/types';
 
 /** 分区列表项（GET /board/groups） */
 export interface BoardGroupVo {
@@ -37,4 +38,11 @@ export interface BoardDetailVo extends BoardVo {
   groupName: string;
   parentId: string | null;
   parentName: string | null;
+}
+
+/** 版块帖子流（GET /board/:id/posts，P0-29）：含子版块聚合，游标分页（与广场/表白墙同构） */
+export interface BoardPostsResult {
+  list: PostVo[];
+  nextCursor: string | null;
+  hasMore: boolean;
 }

@@ -546,7 +546,15 @@ export class CommunityService {
       },
       orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
     });
-    return rows.map((b) => ({ id: b.id, title: b.title, imageUrl: b.imageUrl, linkUrl: b.linkUrl }));
+    // P0-29 透出 targetType/appId（存量行 targetType 落默认 PAGE）
+    return rows.map((b) => ({
+      id: b.id,
+      title: b.title,
+      imageUrl: b.imageUrl,
+      linkUrl: b.linkUrl,
+      targetType: b.targetType,
+      appId: b.appId,
+    }));
   }
 
   /** 广场动态数按表白墙和树洞两源可见口径实时计算。 */

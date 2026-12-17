@@ -479,6 +479,10 @@ export interface AdminBannerVo {
   title: string;
   imageUrl: string;
   linkUrl: string | null;
+  /** P0-29 跳转类型：PAGE=站内路径 / MINI_PROGRAM=外部小程序 / H5=网页链接 */
+  targetType: 'PAGE' | 'MINI_PROGRAM' | 'H5';
+  /** P0-29 仅 MINI_PROGRAM 用：外部小程序 appId */
+  appId: string | null;
   communityId: string;
   community: { name: string };
   allCommunities: boolean;
@@ -497,6 +501,8 @@ export function createBannerAdmin(data: {
   title: string;
   imageUrl: string;
   linkUrl?: string | null;
+  targetType?: 'PAGE' | 'MINI_PROGRAM' | 'H5';
+  appId?: string | null;
   communityId?: string;
   communityIds?: string[];
   allCommunities?: boolean;
@@ -506,7 +512,7 @@ export function createBannerAdmin(data: {
 }
 export function updateBannerAdmin(
   id: string,
-  data: Partial<{ title: string; imageUrl: string; linkUrl: string | null; communityId: string; communityIds: string[]; allCommunities: boolean; sortOrder: number; status: string }>,
+  data: Partial<{ title: string; imageUrl: string; linkUrl: string | null; targetType: 'PAGE' | 'MINI_PROGRAM' | 'H5'; appId: string | null; communityId: string; communityIds: string[]; allCommunities: boolean; sortOrder: number; status: string }>,
 ) {
   return request<AdminBannerVo>({ url: `/admin/banners/${id}`, method: 'PUT', data });
 }

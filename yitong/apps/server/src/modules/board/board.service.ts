@@ -1,14 +1,18 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { BoardStatus, PostStatus, PostVisibility } from '@prisma/client';
+import { BoardStatus, PostStatus, PostVisibility, Prisma, PublicationScope } from '@prisma/client';
 import { BizException } from '../../common/exceptions/biz.exception';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CommunityService } from '../community/community.service';
-import type { BoardDetailVo, BoardGroupBoardsVo, BoardGroupVo, SubBoardVo, BoardVo } from './types';
+import type { PostVo } from '../confession/types';
+import type { BoardDetailVo, BoardGroupBoardsVo, BoardGroupVo, SubBoardVo, BoardVo, BoardPostsResult } from './types';
+import type { BoardPostsQueryDto } from './dto';
 
 // P0-28 版块体系用户侧读服务：
 // - 分区/版块为全局数据（首版只有一个圈子），帖子计数按 Post.communityId 过滤；
 // - 计数只统计已审核通过（APPROVED）、公开（PUBLIC）、未删除（deletedAt null）的帖子；
 // - 父版块计数包含其子版块（duoduo 语义）。
+// P0-29 版块帖子流：口径与计数一致（APPROVED+PUBLIC+未删除+当前圈 communityId），
+// updatedAt desc + id desc，base64url JSON 游标 {t, id}（与广场/表白墙同构）。
 // 错误码：40020 分区不存在 / 40021 版块不存在
 @Injectable()
 export class BoardService {
@@ -163,5 +167,142 @@ export class BoardService {
   /** 圈子作用域：显式传入即校验，否则用户当前圈子，兜底默认圈（读路径语义，与广场一致） */
   private async resolveScope(uid: string, communityId?: string): Promise<string> {
     return this.community.resolveFeedCommunityId(uid, communityId ?? null);
+  }
+
+  /**
+   * P0-29 版块帖子流（GET /board/:id/posts）：
+   * 该版块 + 其启用子版块的表白墙 Post（口径与版块计数一致：APPROVED + PUBLIC + 未删除 +
+   * 当前圈 communityId），updatedAt desc + id desc（CR-008 排序键 = updatedAt，与广场一致），
+   * base64url JSON 游标 {t, id}。禁用版块按不存在处理（40021）。
+   * 表白墙匿名帖（isAnonymous）沿用广场口径：PostVo 原样透出 isAnonymous/anonName，
+   * 匿名开关过滤在前端做（与广场「全部」流一致）。
+   */
+  async listBoardPosts(id: string, uid: string, q: BoardPostsQueryDto): Promise<BoardPostsResult> {
+    const limit = Math.min(50, Math.max(1, q.limit ?? 20));
+    const board = await this.prisma.board.findFirst({
+      where: { id, status: BoardStatus.ENABLED },
+      select: { id: true },
+    });
+    if (!board) throw new BizException(40021, '版块不存在', HttpStatus.NOT_FOUND);
+
+    // 子版块聚合：该版块下启用子版块一并计入帖子流（父版块计数含子版块的 duoduo 语义）
+    const children = await this.prisma.board.findMany({
+      where: { parentId: id, status: BoardStatus.ENABLED },
+      select: { id: true },
+    });
+    const boardIds = [board.id, ...children.map((c) => c.id)];
+
+    const scope = await this.resolveScope(uid, q.communityId);
+    const cur = q.cursor ? this.decodeCursor(q.cursor) : null;
+    const where: Prisma.PostWhereInput = {
+      boardId: { in: boardIds },
+      communityId: scope,
+      status: PostStatus.APPROVED,
+      visibility: PostVisibility.PUBLIC,
+      deletedAt: null,
+      AND: cur
+        ? [{
+            OR: [
+              { updatedAt: { lt: cur.createdAt } },
+              { updatedAt: { equals: cur.createdAt }, id: { lt: cur.id } },
+            ],
+          }]
+        : [],
+    };
+    const posts = await this.prisma.post.findMany({
+      where,
+      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
+      include: {
+        author: { select: { id: true, nickname: true, avatarUrl: true } },
+        _count: { select: { comments: true } },
+        postLikes: { where: { userId: uid }, select: { id: true }, take: 1 },
+      },
+    });
+    const hasMore = posts.length > limit;
+    const slice = hasMore ? posts.slice(0, limit) : posts;
+    const last = slice[slice.length - 1];
+    const nextCursor = hasMore && last
+      ? this.encodeCursor((last.updatedAt ?? last.createdAt).toISOString(), last.id) // CR-008 排序键 = updatedAt
+      : null;
+    return { list: slice.map((p) => this.toPostVo(p)), nextCursor, hasMore };
+  }
+
+  // ===== VO 映射 =====
+  // 复用 confession.service.toPostVo 逻辑（与 square.service 同一复制模式，避免改 confession 模块）
+  private toPostVo(post: {
+    id: string;
+    circleId: string;
+    authorId: string;
+    content: string;
+    images: string[];
+    tags: string[];
+    isAnonymous: boolean;
+    anonName: string | null;
+    videoUrl: string | null;
+    videoCover: string | null;
+    likeCount: number;
+    viewCount: number;
+    publisherScope: PublicationScope;
+    visibility: PostVisibility;
+    pinned: boolean;
+    featured: boolean;
+    boostUntil: Date | null;
+    publishAt: Date | null;
+    createdAt: Date;
+    updatedAt?: Date;
+    editedAt: Date | null;
+    author: { nickname: string; avatarUrl: string | null };
+    _count: { comments: number };
+    postLikes: { id: string }[];
+  }): PostVo {
+    const isAnonymous = post.isAnonymous;
+    const boostActive = post.boostUntil != null && post.boostUntil.getTime() > Date.now();
+    return {
+      id: post.id,
+      circleId: post.circleId,
+      authorId: isAnonymous ? '' : post.authorId,
+      authorNickname: isAnonymous ? (post.anonName ?? '匿名用户') : post.author.nickname,
+      authorAvatarUrl: isAnonymous ? null : post.author.avatarUrl,
+      content: post.content,
+      images: post.images,
+      tags: post.tags,
+      isAnonymous,
+      videoUrl: post.videoUrl,
+      videoCover: post.videoCover,
+      likeCount: post.likeCount,
+      liked: post.postLikes.length > 0,
+      commentCount: post._count.comments,
+      viewCount: post.viewCount,
+      platformPublished: post.publisherScope === PublicationScope.PLATFORM,
+      visibility: post.visibility,
+      pinned: post.pinned,
+      featured: post.featured,
+      boosted: boostActive,
+      boostUntil: post.boostUntil ? post.boostUntil.toISOString() : null,
+      publishAt: post.publishAt ? post.publishAt.toISOString() : null,
+      createdAt: post.createdAt.toISOString(),
+      editedAt: post.editedAt ? post.editedAt.toISOString() : null,
+      updatedAt: (post.updatedAt ?? post.createdAt).toISOString(),
+    };
+  }
+
+  // ===== cursor 编解码（base64url JSON {t, id}，与广场/表白墙模式一致）=====
+  private encodeCursor(createdAt: string, id: string): string {
+    const payload = JSON.stringify({ t: createdAt, id });
+    return Buffer.from(payload, 'utf8').toString('base64url');
+  }
+
+  private decodeCursor(cursor: string): { createdAt: Date; id: string } | null {
+    try {
+      const raw = Buffer.from(cursor, 'base64url').toString('utf8');
+      const parsed = JSON.parse(raw) as { t?: string; id?: string };
+      if (!parsed.t || !parsed.id) return null;
+      const createdAt = new Date(parsed.t);
+      if (Number.isNaN(createdAt.getTime())) return null;
+      return { createdAt, id: parsed.id };
+    } catch {
+      return null;
+    }
   }
 }
