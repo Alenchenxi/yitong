@@ -44,6 +44,9 @@ export interface PostVo {
   hasVote: boolean; // P0-31 是否带投票（帖子卡小标识用；列表恒有）
   vote?: PostVoteVo | null; // P0-31 投票详情（仅详情接口返回完整数据；列表恒 null）
   recentLikers?: RecentLikerVo[]; // P0-31 点赞墙：最近 8 个点赞者头像（仅详情接口返回）
+  rewardCount?: number; // P0-32 赞赏人数（详情接口返回；square/board 列表副本可不带）
+  rewardAmount?: string; // P0-32 累计赞赏金额（元，字符串避免精度问题；详情接口返回）
+  recentRewarders?: RecentRewarderVo[]; // P0-32 赞赏墙：最近 8 个赞赏者头像（仅详情接口返回）
 }
 
 // P0-31 点赞者公开信息（实名帖点赞者展示公开资料；不返回 phone/wechat 等私密字段）
@@ -58,6 +61,22 @@ export interface RecentLikerVo {
 export interface PostLikersResult {
   list: RecentLikerVo[];
   total: number; // 帖子点赞总数（与 Post.likeCount 同源）
+  nextCursor: string | null;
+  hasMore: boolean;
+}
+
+// P0-32 赞赏者公开信息（实名/匿名帖均返回赞赏者公开头像昵称：打赏对象是帖子、收款方是平台，不构成作者去匿名化——已确认设计）
+export interface RecentRewarderVo {
+  userId: string;
+  nickname: string;
+  avatarUrl: string | null;
+  isMe: boolean; // 当前请求用户已赞赏标识（头像墙高亮用）
+}
+
+// P0-32 赞赏用户列表分页结果（游标 = 赞赏时间倒序；形态与点赞墙一致）
+export interface PostRewardersResult {
+  list: RecentRewarderVo[];
+  total: number; // 帖子赞赏总人数（与 Post.rewardCount 同源）
   nextCursor: string | null;
   hasMore: boolean;
 }

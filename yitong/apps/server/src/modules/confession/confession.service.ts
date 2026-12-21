@@ -30,9 +30,11 @@ import type {
   LocateResult,
   PageResult,
   PostLikersResult,
+  PostRewardersResult,
   PostVo,
   PostVoteVo,
   RecentLikerVo,
+  RecentRewarderVo,
   TopicVo,
 } from './types';
 
@@ -132,6 +134,8 @@ const VOTE_MAX_OPTIONS = 6;
 const VOTE_OPTION_MAX_LEN = 20;
 const VOTE_DEFAULT_TTL_MS = 7 * 24 * 3600 * 1000;
 const RECENT_LIKERS_SIZE = 8;
+// P0-32 赞赏墙最近头像 8 个（与点赞墙同规格）
+const RECENT_REWARDERS_SIZE = 8;
 
 @Injectable()
 export class ConfessionService {
@@ -412,13 +416,15 @@ export class ConfessionService {
     });
     if (!post) throw new BizException(20003, '帖子不存在');
     // P0-31 详情附完整投票数据（选项/票数/百分比/我的选择/过期态）+ 点赞墙最近 8 个头像
-    const [voteVo, recentLikers] = await Promise.all([
+    // P0-32 详情附赞赏墙最近 8 个赞赏者头像（计数 rewardCount/rewardAmount 在 toPostVo 透出）
+    const [voteVo, recentLikers, recentRewarders] = await Promise.all([
       post.vote ? this.buildVoteVo(id, uid) : Promise.resolve(null),
       this.buildRecentLikers(id, uid),
+      this.buildRecentRewarders(id, uid),
     ]);
     // 圈子：浏览量埋点（ContentView 去重，fire-and-forget；今日上头 = 近24h 聚合）
     this.community.recordContentView('post', id, uid).catch(() => undefined);
-    return { ...this.toPostVo(post), vote: voteVo, recentLikers };
+    return { ...this.toPostVo(post), vote: voteVo, recentLikers, recentRewarders };
   }
 
   // 累计浏览数自增（fire-and-forget；updateMany 避免并发删帖 P2025）
@@ -1220,6 +1226,9 @@ export class ConfessionService {
       hasVote: !!post.vote, // P0-31 帖子卡投票小标识（列表接口仅透出存在性）
       vote: null, // P0-31 完整投票数据仅详情接口填充（getPost 覆盖）
       recentLikers: [], // P0-31 点赞墙最近头像仅详情接口填充（getPost 覆盖）
+      rewardCount: post.rewardCount, // P0-32 赞赏人数（帖子行冗余计数）
+      rewardAmount: post.rewardAmount.toString(), // P0-32 累计赞赏金额（元，字符串透出）
+      recentRewarders: [], // P0-32 赞赏墙最近头像仅详情接口填充（getPost 覆盖）
     };
   }
 
@@ -1370,6 +1379,84 @@ export class ConfessionService {
         isMe: l.user.id === uid,
       })),
       total: post.likeCount,
+      nextCursor: hasMore && last ? encodeCursor(last.createdAt, last.id) : null,
+      hasMore,
+    };
+  }
+
+  // ===== P0-32 帖子赞赏 =====
+
+  // 赞赏墙最近 N 个赞赏者公开信息（实名/匿名帖均返回公开头像昵称 + isMe；不含 phone/wechat）
+  // 设计口径（已确认）：打赏对象是帖子、收款方是平台，赞赏者公开资料不构成作者去匿名化。
+  private async buildRecentRewarders(postId: string, uid: string): Promise<RecentRewarderVo[]> {
+    const rewards = await this.prisma.postReward.findMany({
+      where: { postId },
+      orderBy: [{ createdAt: 'desc' }],
+      take: RECENT_REWARDERS_SIZE,
+      select: { user: { select: { id: true, nickname: true, avatarUrl: true } } },
+    });
+    return rewards.map((r) => ({
+      userId: r.user.id,
+      nickname: r.user.nickname,
+      avatarUrl: r.user.avatarUrl,
+      isMe: r.user.id === uid,
+    }));
+  }
+
+  // 赞赏用户列表（游标分页，赞赏时间倒序；形态与点赞墙 listLikers 一致）
+  async listRewarders(
+    uid: string,
+    postId: string,
+    cursor: string | undefined,
+    limit = 20,
+  ): Promise<PostRewardersResult> {
+    const clampedLimit = Math.min(Math.max(limit, 1), 50);
+    const communityId = await this.community.getActiveCommunityId(uid);
+    const post = await this.prisma.post.findFirst({
+      where: {
+        id: postId,
+        status: PostStatus.APPROVED,
+        deletedAt: null,
+        visibility: 'PUBLIC',
+        AND: [this.publicationPolicy.postVisibilityFilter(communityId)],
+      },
+      select: { id: true, rewardCount: true },
+    });
+    if (!post) throw new BizException(20003, '帖子不存在');
+
+    const decoded = cursor ? decodeCursor(cursor) : null;
+    const where: Prisma.PostRewardWhereInput = {
+      postId,
+      ...(decoded
+        ? {
+            OR: [
+              { createdAt: { lt: decoded.createdAt } },
+              { createdAt: { equals: decoded.createdAt }, id: { lt: decoded.id } },
+            ],
+          }
+        : {}),
+    };
+    const rewards = await this.prisma.postReward.findMany({
+      where,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: clampedLimit + 1,
+      select: {
+        id: true,
+        createdAt: true,
+        user: { select: { id: true, nickname: true, avatarUrl: true } },
+      },
+    });
+    const hasMore = rewards.length > clampedLimit;
+    const slice = hasMore ? rewards.slice(0, clampedLimit) : rewards;
+    const last = slice[slice.length - 1];
+    return {
+      list: slice.map((r) => ({
+        userId: r.user.id,
+        nickname: r.user.nickname,
+        avatarUrl: r.user.avatarUrl,
+        isMe: r.user.id === uid,
+      })),
+      total: post.rewardCount,
       nextCursor: hasMore && last ? encodeCursor(last.createdAt, last.id) : null,
       hasMore,
     };

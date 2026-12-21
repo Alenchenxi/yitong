@@ -31,6 +31,8 @@ export const NotificationType = {
   POST_COMMENT: 'post_comment',
   COMMENT_REPLY: 'comment_reply',
   POST_FOLLOW: 'post_follow',
+  // P0-32 帖子赞赏（支付成功履约后通知作者；自己帖不能赞赏，天然非自通知）
+  POST_REWARD: 'post_reward',
   // P1-02 评论点赞
   COMMENT_LIKE: 'comment_like',
   // P1-03 @用户
@@ -170,6 +172,7 @@ export class NotificationService {
       'post_comment',
       'comment_reply',
       'post_follow',
+      'post_reward', // P0-32 帖子赞赏
       'comment_like',
       'comment_mention',
       'post_takedown',

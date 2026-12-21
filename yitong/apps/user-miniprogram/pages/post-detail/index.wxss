@@ -603,3 +603,135 @@
   color: #1D2129;
   font-size: 26rpx;
 }
+/* ===== P0-32 帖子赞赏 ===== */
+/* 赞赏入口（💛，与举报/收藏并排；duoduo reward 形态） */
+.reward-link {
+  color: var(--yt-text-weak);
+  font-size: 22rpx;
+}
+
+/* 赞赏墙（与点赞墙同形态：头像横排 + 汇总 + 查看全部；主色底浅金） */
+.reward-wall {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16rpx;
+  padding: 16rpx 20rpx;
+  background: #FFF8E1;
+  border-radius: 12rpx;
+}
+.reward-wall-avatars {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8rpx;
+  flex: 1;
+  min-width: 0;
+}
+.rw-avatar {
+  position: relative;
+  width: 56rpx;
+  height: 56rpx;
+}
+.rw-avatar.me .rw-img {
+  border: 3rpx solid #F9C801;
+}
+.rw-img {
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 50%;
+  background: #eee;
+}
+.rw-ph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #ffd166, #f4a259);
+  color: #fff;
+  font-size: 22rpx;
+  font-weight: 600;
+}
+.rw-me-badge {
+  position: absolute;
+  right: -4rpx;
+  bottom: -4rpx;
+  padding: 0 6rpx;
+  font-size: 16rpx;
+  line-height: 24rpx;
+  color: #735700;
+  background: #F9C801;
+  border-radius: 999rpx;
+}
+.reward-wall-count {
+  margin-left: 8rpx;
+  font-size: 22rpx;
+  color: #86909C;
+}
+.reward-wall-more {
+  font-size: 22rpx;
+  color: #735700;
+}
+
+/* 赞赏档位半屏弹层（复用 likers 弹层骨架） */
+.reward-sheet-tip {
+  font-size: 22rpx;
+  color: #86909C;
+  margin-bottom: 16rpx;
+}
+.reward-plan-list {
+  display: flex;
+  flex-direction: column;
+}
+.reward-plan {
+  display: flex;
+  align-items: center;
+  padding: 20rpx 16rpx;
+  border: 2rpx solid #F2F3F5;
+  border-radius: 12rpx;
+  margin-bottom: 12rpx;
+}
+.reward-plan.on {
+  border-color: #F9C801;
+  background: #FFFBEA;
+}
+.reward-plan-name {
+  flex: 1;
+  font-size: 26rpx;
+  color: #1D2129;
+}
+.reward-plan-price {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #735700;
+}
+.reward-plan-check {
+  margin-left: 12rpx;
+  font-size: 26rpx;
+  color: #F9C801;
+  font-weight: 600;
+}
+.reward-confirm-btn {
+  margin-top: 8rpx;
+  text-align: center;
+  padding: 20rpx 0;
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #1D2129;
+  background: #F9C801;
+  border-radius: 999rpx;
+}
+.reward-confirm-btn.disabled {
+  opacity: 0.6;
+}
+
+/* P0-32 返工：赞赏前不可退款提示（醒目红字 + 浅黄底，--yt-* 主题变量体系，暗色经主题变量适配） */
+.reward-refund-warning {
+  margin: 4rpx 0 12rpx;
+  padding: 14rpx 20rpx;
+  background: var(--yt-primary-lighter, #FFFBEA);
+  border: 2rpx solid var(--yt-warning, #FFB020);
+  border-radius: 10rpx;
+  font-size: 22rpx;
+  color: var(--yt-danger, #F53F3F);
+  text-align: center;
+}

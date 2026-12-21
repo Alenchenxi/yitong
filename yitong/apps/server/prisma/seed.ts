@@ -194,6 +194,21 @@ async function main() {
   // eslint-disable-next-line no-console
   console.log('seed: boost plans ensured (BOOST_1D=5, BOOST_3D=12, BOOST_7D=30)');
 
+  // P0-32 帖子赞赏档位默认价（1/5/10 元；管理员可后台改价/启停；幂等：code 查重；改价只影响新订单）
+  const DEFAULT_REWARD_PLANS: Array<{ code: string; name: string; price: number }> = [
+    { code: 'REWARD_1', name: '1 元赞赏', price: 1 },
+    { code: 'REWARD_5', name: '5 元赞赏', price: 5 },
+    { code: 'REWARD_10', name: '10 元赞赏', price: 10 },
+  ];
+  for (const p of DEFAULT_REWARD_PLANS) {
+    const exists = await prisma.rewardPlan.findUnique({ where: { code: p.code } });
+    if (!exists) {
+      await prisma.rewardPlan.create({ data: p });
+    }
+  }
+  // eslint-disable-next-line no-console
+  console.log('seed: reward plans ensured (REWARD_1=1, REWARD_5=5, REWARD_10=10)');
+
   // P1-13 树洞标签库种子（个性 / 兴趣 / 心情 三类；幂等：category+name 查重）
   const DEFAULT_ANON_TAGS: Array<{ category: string; name: string; sortOrder: number }> = [
     // 心情（发帖 mood + 资料 moodState）

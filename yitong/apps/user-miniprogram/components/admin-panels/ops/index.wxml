@@ -169,6 +169,27 @@
     </view>
   </block>
 
+  <!-- 赞赏价（P0-32 帖子赞赏档位；V3 实付改价即时生效、只影响新订单） -->
+  <block wx:if="{{sub === 'reward'}}">
+    <view class="adm-section-title">帖子赞赏档位价格</view>
+    <view class="adm-item" wx:for="{{rewardPlans}}" wx:key="code">
+      <view class="adm-item-main">
+        <text class="adm-item-title">{{item.name}}</text>
+        <text class="adm-item-sub">¥{{item.price}} · <text class="adm-status {{item.enabled ? 'adm-status--approved' : 'adm-status--neutral'}}">{{item.enabled ? '启用' : '停用'}}</text></text>
+      </view>
+      <view class="adm-item-actions">
+        <button wx:if="{{editingRewardCode !== item.code}}" size="mini" data-code="{{item.code}}" data-price="{{item.price}}" bindtap="startEditReward">编辑</button>
+        <button size="mini" data-code="{{item.code}}" data-enabled="{{item.enabled}}" bindtap="toggleRewardPlan">{{item.enabled ? '停用' : '启用'}}</button>
+      </view>
+    </view>
+    <view class="adm-edit-row" wx:if="{{editingRewardCode}}">
+      <text>赞赏价：¥</text>
+      <input class="adm-price-input" type="digit" value="{{editingRewardPrice}}" bindinput="onRewardPriceInput" />
+      <button size="mini" bindtap="saveRewardPrice">保存</button>
+      <button size="mini" bindtap="cancelEditReward">取消</button>
+    </view>
+  </block>
+
   <!-- 广告位 Banner -->
   <block wx:if="{{sub === 'banner'}}">
     <view class="adm-section-title">新建广告位</view>

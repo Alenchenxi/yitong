@@ -72,6 +72,20 @@ export function updateBoostPlanPrice(code: string, price: number) {
   return request({ url: `/admin/boost-plans/${code}`, method: 'PUT', data: { price } });
 }
 
+// P0-32 帖子赞赏档位（V3 实付：改价/启停即时生效、只影响新订单，无道具同步）
+export interface RewardPlanVo {
+  code: string;
+  name: string;
+  price: string;
+  enabled: boolean;
+}
+export function getRewardPlans() {
+  return request<RewardPlanVo[]>({ url: '/admin/reward-plans' });
+}
+export function updateRewardPlan(code: string, data: { price?: number; enabled?: boolean }) {
+  return request({ url: `/admin/reward-plans/${code}`, method: 'PUT', data });
+}
+
 export interface DashboardStats {
   overview: {
     totalUsers: number;

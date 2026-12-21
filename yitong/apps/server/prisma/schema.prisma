@@ -22,7 +22,7 @@ model User {
   wechat                      String?                  @db.VarChar(50)
   introduction                String? // P0-26 个人介绍/签名（≤200，DTO 校验）
   photos                      Json?                    @default("[]") // P0-26 相册：COS/MinIO URL 字符串数组（≤9 张，服务端校验）
-  tags                        String[]                @default([]) // P0-26 个性标签（≤10 条，每条 ≤20 字，DTO 校验）
+  tags                        String[]                 @default([]) // P0-26 个性标签（≤10 条，每条 ≤20 字，DTO 校验）
   createdAt                   DateTime                 @default(now()) @map("created_at")
   updatedAt                   DateTime                 @updatedAt @map("updated_at")
   banAuthority                ModerationAuthority?     @map("ban_authority")
@@ -54,6 +54,7 @@ model User {
   interviewInvitationsCreated InterviewInvitation[]    @relation("InterviewInvitationCreator")
   communityBans               CommunityUserBan[]
   voteRecords                 PostVoteRecord[] // P0-31 帖子投票记录
+  postRewards                 PostReward[] // P0-32 帖子赞赏记录（赞赏人真实 uid，Post 侧展示公开资料）
 
   @@index([activeCommunityId])
   @@map("users")
@@ -307,6 +308,8 @@ model Post {
   pinned              Boolean                @default(false) // P2-05 置顶
   featured            Boolean                @default(false) // P2-05 加精
   boostUntil          DateTime?              @map("boost_until") // 内容推广：付费置顶曝光到期（null=未推广；>now 即推广中）
+  rewardCount         Int                    @default(0) @map("reward_count") // P0-32 赞赏人数（PostReward 行数冗余，退款联动回减）
+  rewardAmount        Decimal                @default(0) @map("reward_amount") @db.Decimal(10, 2) // P0-32 累计赞赏金额（元；退款联动回减）
   topicId             String?                @map("topic_id") // P2-04 校园话题
   boardId             String?                @map("board_id") // P0-28 版块归属；null=旧频道时代存量帖（未回填/无对应版块）
   peizhenInfo         Json?                  @map("peizhen_info") // P0-30 陪诊版块结构化信息（仅 boardId=陪诊版块的帖子携带；纯信息发布，无接单/支付）
@@ -325,6 +328,7 @@ model Post {
   comments            Comment[]
   activityTopics      ActivityTopicPost[]
   vote                PostVote? // P0-31 投票（一帖一投票，投票记录经 vote.records 关联）
+  postRewards         PostReward[] // P0-32 赞赏记录（赞赏流水，Post 冗余 rewardCount/rewardAmount 计数）
 
   @@index([communityId, status, visibility, createdAt])
   @@index([status, updatedAt]) // CR-008 最新流按 updated_at 排序
@@ -1287,6 +1291,7 @@ enum PayScene {
   JOB_PUBLISH
   POST_BOOST
   ANON_POST_BOOST
+  POST_REWARD
 }
 
 // 支付通道：V3 = wx.requestPayment（实物/服务费）；XPAY = wx.requestVirtualPayment（虚拟支付道具直购）
@@ -1297,12 +1302,12 @@ enum PayChannel {
 
 // ===== 内容推广（付费置顶曝光）=====
 model BoostPlan {
-  id            String   @id @default(cuid())
-  code          String   @unique // BOOST_1D / BOOST_3D / BOOST_7D
-  name          String // 1天推广 / 3天推广 / 7天推广
-  durationHours Int      @map("duration_hours") // 24 / 72 / 168
-  price         Decimal  @db.Decimal(10, 2)
-  enabled       Boolean  @default(true)
+  id                String    @id @default(cuid())
+  code              String    @unique // BOOST_1D / BOOST_3D / BOOST_7D
+  name              String // 1天推广 / 3天推广 / 7天推广
+  durationHours     Int       @map("duration_hours") // 24 / 72 / 168
+  price             Decimal   @db.Decimal(10, 2)
+  enabled           Boolean   @default(true)
   // XPAY 道具自动同步状态：改价后自动上传+发布编码价格的新道具（bt_1d_p500），
   // 发布确认后约 10~15 分钟微信侧生效，生效前下单抛 50008「价格切换中」（与 PricingConfig 同构）
   xpayProductId     String?   @map("xpay_product_id")
@@ -1311,10 +1316,43 @@ model BoostPlan {
   xpaySyncStartedAt DateTime? @map("xpay_sync_started_at")
   xpayPublishedAt   DateTime? @map("xpay_published_at")
   xpaySyncError     String?   @map("xpay_sync_error")
-  createdAt     DateTime @default(now()) @map("created_at")
-  updatedAt     DateTime @updatedAt @map("updated_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
 
   @@map("boost_plans")
+}
+
+// ===== 帖子赞赏（P0-32）=====
+// 资金流向：赞赏 → 微信支付 V3（WXPAY_V3 通道，wx.requestPayment）→ 平台商户收款；
+// 不做作者打款/分账/提现（钱包阶段另做）。
+// 精简自 BoostPlan：无 xpay 道具同步字段（赞赏走 V3 实付非虚拟道具，改价新订单即时生效）。
+model RewardPlan {
+  id        String   @id @default(cuid())
+  code      String   @unique // REWARD_1 / REWARD_5 / REWARD_10
+  name      String // 1 元赞赏 / 5 元赞赏 / 10 元赞赏
+  price     Decimal  @db.Decimal(10, 2)
+  enabled   Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("reward_plans")
+}
+
+// 赞赏流水：一笔 PaymentOrder（scene=POST_REWARD）履约写一行；paymentOrderId 唯一 = 回调重放不重复计数（叠加 fulfillmentApplied 领取幂等）。
+// 展示层返回赞赏者公开资料（头像/昵称 + isMe）——打赏对象是帖子、收款方是平台，不构成作者去匿名化（已确认设计）。
+model PostReward {
+  id             String   @id @default(cuid())
+  postId         String   @map("post_id")
+  userId         String   @map("user_id") // 赞赏人真实 uid（订单与流水后台可追溯）
+  rewardPlanCode String   @map("reward_plan_code") // 下单时档位 code（履约时按订单金额回查 RewardPlan 落档）
+  amount         Decimal  @db.Decimal(10, 2) // 赞赏金额（元，= 订单 amount 快照）
+  paymentOrderId String   @unique @map("payment_order_id") // 关联 PaymentOrder（唯一：一单一流水）
+  createdAt      DateTime @default(now()) @map("created_at")
+  post           Post     @relation(fields: [postId], references: [id])
+  user           User     @relation(fields: [userId], references: [id])
+
+  @@index([postId, createdAt])
+  @@map("post_rewards")
 }
 
 // ===== 内容审核 =====
@@ -1454,19 +1492,19 @@ enum BannerTargetType {
 }
 
 model Banner {
-  id              String           @id @default(cuid())
-  title           String
-  imageUrl        String           @map("image_url")
-  linkUrl         String?          @map("link_url") // 可空：广告跳转链接（PAGE=站内路径 / H5=网页链接 / MINI_PROGRAM=外部小程序页面路径）
-  targetType      BannerTargetType @default(PAGE) @map("target_type") // P0-29 跳转类型
-  appId           String?          @map("app_id") // P0-29 仅 MINI_PROGRAM 用：外部小程序 appId
-  communityId     String           @map("community_id") // 兜底归属圈子（多圈/全圈投放时为首个目标圈，兼容存量单圈数据）
-  allCommunities  Boolean      @default(false) @map("all_communities") // true = 投放全部圈子（含后续新建圈子）
-  sortOrder       Int          @default(0) @map("sort_order")
-  status          BannerStatus @default(ENABLED)
-  createdAt       DateTime     @default(now()) @map("created_at")
-  community       Community    @relation(fields: [communityId], references: [id], onDelete: Cascade)
-  targets         BannerCommunity[]
+  id             String            @id @default(cuid())
+  title          String
+  imageUrl       String            @map("image_url")
+  linkUrl        String?           @map("link_url") // 可空：广告跳转链接（PAGE=站内路径 / H5=网页链接 / MINI_PROGRAM=外部小程序页面路径）
+  targetType     BannerTargetType  @default(PAGE) @map("target_type") // P0-29 跳转类型
+  appId          String?           @map("app_id") // P0-29 仅 MINI_PROGRAM 用：外部小程序 appId
+  communityId    String            @map("community_id") // 兜底归属圈子（多圈/全圈投放时为首个目标圈，兼容存量单圈数据）
+  allCommunities Boolean           @default(false) @map("all_communities") // true = 投放全部圈子（含后续新建圈子）
+  sortOrder      Int               @default(0) @map("sort_order")
+  status         BannerStatus      @default(ENABLED)
+  createdAt      DateTime          @default(now()) @map("created_at")
+  community      Community         @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  targets        BannerCommunity[]
 
   @@index([communityId, status, sortOrder])
   @@index([allCommunities, status, sortOrder])
@@ -1569,32 +1607,32 @@ enum ActivitySyncOp {
 }
 
 model Activity {
-  id                 String                @id @default(cuid())
-  scope              ActivityScope         @default(PLATFORM)
-  communityId        String?               @map("community_id") // COMMUNITY 时必填，PLATFORM 时为 null
-  title              String
-  coverImage         String                @map("cover_image") // 活动首图（列表/详情/上新弹窗）
-  description        String // 活动介绍（含链接，展示端识别高亮）
-  format             ActivityFormat
-  location           String? // 线下/结合时必填
-  joinLink           String?               @map("join_link") // 参与方式或链接（线上/结合时必填）
-  infoVisibility     ActivityInfoVisibility @default(PUBLIC) @map("info_visibility") // 地点与参与链接可见性
-  startTime          DateTime?             @map("start_time") // 可空 = 长期活动（不执行相对提醒、不自动推进状态）
-  endTime            DateTime?             @map("end_time")
-  enrollStartAt      DateTime?             @map("enroll_start_at") // 可空 = 随发布开放报名
-  enrollEndAt        DateTime?             @map("enroll_end_at") // 可空 = 有开始时间时默认不晚于开始（提交时钳制）
-  joinMode           ActivityJoinMode      @map("join_mode")
-  capacity           Int? // 人数上限，null = 不限
-  form               Json // 自定义报名表单 [{key,type,label,required,placeholder,options?,order}]
-  status             ActivityStatus        @default(DRAFT)
-  initiatorId        String                @map("initiator_id") // 发起人（创建活动的管理员）
-  larkConnectionId   String?               @map("lark_connection_id") // 飞书连接（仅发起人可管理）
-  larkBitableApp     String?               @map("lark_bitable_app") // 目标多维表格 app_token
-  larkBitableTable   String?               @map("lark_bitable_table") // 目标多维表格 table_id
-  publishedAt        DateTime?             @map("published_at")
-  chatReadonlyAt     DateTime?             @map("chat_readonly_at") // 群聊只读时间点（取消=立即；结束=+7 天）
-  createdAt          DateTime              @default(now()) @map("created_at")
-  updatedAt          DateTime              @updatedAt @map("updated_at")
+  id               String                 @id @default(cuid())
+  scope            ActivityScope          @default(PLATFORM)
+  communityId      String?                @map("community_id") // COMMUNITY 时必填，PLATFORM 时为 null
+  title            String
+  coverImage       String                 @map("cover_image") // 活动首图（列表/详情/上新弹窗）
+  description      String // 活动介绍（含链接，展示端识别高亮）
+  format           ActivityFormat
+  location         String? // 线下/结合时必填
+  joinLink         String?                @map("join_link") // 参与方式或链接（线上/结合时必填）
+  infoVisibility   ActivityInfoVisibility @default(PUBLIC) @map("info_visibility") // 地点与参与链接可见性
+  startTime        DateTime?              @map("start_time") // 可空 = 长期活动（不执行相对提醒、不自动推进状态）
+  endTime          DateTime?              @map("end_time")
+  enrollStartAt    DateTime?              @map("enroll_start_at") // 可空 = 随发布开放报名
+  enrollEndAt      DateTime?              @map("enroll_end_at") // 可空 = 有开始时间时默认不晚于开始（提交时钳制）
+  joinMode         ActivityJoinMode       @map("join_mode")
+  capacity         Int? // 人数上限，null = 不限
+  form             Json // 自定义报名表单 [{key,type,label,required,placeholder,options?,order}]
+  status           ActivityStatus         @default(DRAFT)
+  initiatorId      String                 @map("initiator_id") // 发起人（创建活动的管理员）
+  larkConnectionId String?                @map("lark_connection_id") // 飞书连接（仅发起人可管理）
+  larkBitableApp   String?                @map("lark_bitable_app") // 目标多维表格 app_token
+  larkBitableTable String?                @map("lark_bitable_table") // 目标多维表格 table_id
+  publishedAt      DateTime?              @map("published_at")
+  chatReadonlyAt   DateTime?              @map("chat_readonly_at") // 群聊只读时间点（取消=立即；结束=+7 天）
+  createdAt        DateTime               @default(now()) @map("created_at")
+  updatedAt        DateTime               @updatedAt @map("updated_at")
 
   @@index([scope, communityId, status, publishedAt])
   @@index([status, startTime])
@@ -1618,19 +1656,19 @@ model ActivityAdmin {
 // 报名记录：同 (activityId, userId) 一行，状态机原地流转
 // data=最新提交资料；approvedData=最近审核通过快照；pendingData=已正式用户修改资料后的待复审新资料
 model ActivityEnrollment {
-  id            String                  @id @default(cuid())
-  activityId    String                  @map("activity_id")
-  userId        String                  @map("user_id")
+  id            String                   @id @default(cuid())
+  activityId    String                   @map("activity_id")
+  userId        String                   @map("user_id")
   status        ActivityEnrollmentStatus @default(PENDING_REVIEW)
   data          Json
-  approvedData  Json?                   @map("approved_data")
-  pendingData   Json?                   @map("pending_data")
-  waitlistedAt  DateTime?               @map("waitlisted_at") // 进入候补时间（FIFO 排序键）
-  reviewedAt    DateTime?               @map("reviewed_at")
-  reviewedBy    String?                 @map("reviewed_by")
-  revokedReason String?                 @map("revoked_reason") // 管理员取消资格原因（必填）
-  createdAt     DateTime                @default(now()) @map("created_at")
-  updatedAt     DateTime                @updatedAt @map("updated_at")
+  approvedData  Json?                    @map("approved_data")
+  pendingData   Json?                    @map("pending_data")
+  waitlistedAt  DateTime?                @map("waitlisted_at") // 进入候补时间（FIFO 排序键）
+  reviewedAt    DateTime?                @map("reviewed_at")
+  reviewedBy    String?                  @map("reviewed_by")
+  revokedReason String?                  @map("revoked_reason") // 管理员取消资格原因（必填）
+  createdAt     DateTime                 @default(now()) @map("created_at")
+  updatedAt     DateTime                 @updatedAt @map("updated_at")
 
   @@unique([activityId, userId])
   @@index([activityId, status, waitlistedAt])
@@ -1686,17 +1724,17 @@ model LarkConnection {
 
 // 飞书多维表格同步记录：稳定标识 = enrollmentId；成功后记 remoteRecordId，重试走更新不重复建行
 model ActivitySyncRecord {
-  id              String            @id @default(cuid())
-  activityId      String            @map("activity_id")
-  enrollmentId    String            @map("enrollment_id")
-  status          ActivitySyncStatus @default(PENDING)
-  op              ActivitySyncOp    @default(UPSERT)
-  remoteRecordId  String?           @map("remote_record_id")
-  attempts        Int               @default(0)
-  lastError       String?           @map("last_error")
-  syncedAt        DateTime?         @map("synced_at")
-  updatedAt       DateTime          @updatedAt @map("updated_at")
-  createdAt       DateTime          @default(now()) @map("created_at")
+  id             String             @id @default(cuid())
+  activityId     String             @map("activity_id")
+  enrollmentId   String             @map("enrollment_id")
+  status         ActivitySyncStatus @default(PENDING)
+  op             ActivitySyncOp     @default(UPSERT)
+  remoteRecordId String?            @map("remote_record_id")
+  attempts       Int                @default(0)
+  lastError      String?            @map("last_error")
+  syncedAt       DateTime?          @map("synced_at")
+  updatedAt      DateTime           @updatedAt @map("updated_at")
+  createdAt      DateTime           @default(now()) @map("created_at")
 
   @@unique([activityId, enrollmentId])
   @@index([activityId, status])

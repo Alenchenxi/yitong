@@ -8,6 +8,7 @@ import { AdminService } from './admin.service';
 import { BoardAdminService } from './board-admin.service';
 import { BatchMerchantDto } from './dto/batch-merchant.dto';
 import { UpdateBoostPlanPriceDto } from './dto/update-boost-plan-price.dto';
+import { UpdateRewardPlanDto } from './dto/update-reward-plan.dto';
 import { UpdatePricingDto } from './dto/update-pricing.dto';
 import { CreateAnonTagDto, UpdateAnonTagDto } from './dto/anon-tag.dto';
 import { ResolveReportDto } from './dto/resolve-report.dto';
@@ -352,6 +353,19 @@ export class AdminController {
   @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
   async updateBoostPlanPrice(@Param('code') code: string, @Body() dto: UpdateBoostPlanPriceDto) {
     return ok(await this.admin.updateBoostPlanPrice(code, dto));
+  }
+
+  // P0-32 帖子赞赏档位：列表 + 改价/启停（改价只影响新订单；V3 实付无道具同步延迟）
+  @Get('reward-plans')
+  @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
+  async getRewardPlans() {
+    return ok(await this.admin.getRewardPlans());
+  }
+
+  @Put('reward-plans/:code')
+  @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
+  async updateRewardPlan(@Param('code') code: string, @Body() dto: UpdateRewardPlanDto) {
+    return ok(await this.admin.updateRewardPlan(code, dto));
   }
 
   @Post('users/:id/ban')

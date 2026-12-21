@@ -24,9 +24,10 @@ import { BoostService, type BoostTargetType } from '../boost/boost.service';
 import { ConfessionService } from '../confession/confession.service';
 import { PublicationPolicyService } from '../publication/publication-policy.service';
 import type { CreateBoostOrderDto } from './dto/boost.dto';
+import type { CreateRewardOrderDto } from './dto/reward.dto';
 import type { PublishJobDto } from './dto/payment.dto';
 
-// 错误码 5xxxx 支付段（API §3）：50001 订单不存在 / 50002 订单已完成或无效 / 50003 金额不匹配 / 50004 单价未配置 / 50005 退款不可用 / 50006 推广档位不存在或已下架 / 50007 内容不可推广 / 50008 新道具未生效（对用户提示「当前支付人数过多，请稍后重试」）
+// 错误码 5xxxx 支付段（API §3）：50001 订单不存在 / 50002 订单已完成或无效 / 50003 金额不匹配 / 50004 单价未配置 / 50005 退款不可用 / 50006 推广档位不存在或已下架 / 50007 内容不可推广 / 50008 新道具未生效（对用户提示「当前支付人数过多，请稍后重试」）/ 50009 赞赏档位不存在或已下架（P0-32）/ 50010 赞赏不可自助退款（P0-32 返工：产品拍板「赞赏不可退」）
 
 // 岗位付费发布道具 ID 不再静态映射，由 XpayPropSyncService 按价格动态生成（jp_d30_p9000，价格编码进 ID）。
 // 管理端改价后自动上传+发布新道具；微信侧约 10~15 分钟生效，期间下单抛 50008（提示「当前支付人数过多，请稍后重试」）。
@@ -349,6 +350,114 @@ export class PaymentService {
     };
   }
 
+  // ===== 帖子赞赏（POST_REWARD，P0-32）=====
+
+  // 帖子赞赏下单：按 RewardPlan 档位计价，WXPAY_V3 通道（JSAPI prepay → wx.requestPayment）。
+  // 金额服务端按 plan.price 算，前端只传 planCode，绝不接受前端金额。
+  // 资金流向平台商户收款（不做作者打款/分账）；树洞 AnonymousPost 不支持（只做表白墙 Post）。
+  // - 凭证齐全：JSAPI 下单返回 wxPayParams（前端原样透传 wx.requestPayment），订单留 PENDING 等支付回调履约；
+  // - 凭证缺失 + dev：mock 支付直接完成（fulfillOrder 全链路：流水 + 计数 + 通知）；
+  // - 凭证缺失 + prod：抛 90003（fail-closed）。
+  async createRewardOrder(uid: string, postId: string, dto: CreateRewardOrderDto) {
+    // 档位校验（缺失/停用 50009）
+    const plan = await this.prisma.rewardPlan.findUnique({ where: { code: dto.planCode } });
+    if (!plan || !plan.enabled) {
+      throw new BizException(50009, '该赞赏档位不存在或已下架', HttpStatus.NOT_FOUND);
+    }
+
+    // 归属 + 可赞赏校验（口径与 createBoostOrder 一致：公开已审核未删帖 + 圈内互动许可；20003 不存在/不可赞赏）
+    const post = await this.prisma.post.findUnique({ where: { id: postId } });
+    if (!post || post.status !== PostStatus.APPROVED || post.visibility !== PostVisibility.PUBLIC || post.deletedAt) {
+      throw new BizException(20003, '帖子不存在', HttpStatus.NOT_FOUND);
+    }
+    if (post.authorId === uid) {
+      throw new BizException(20014, '不能赞赏自己的帖子', HttpStatus.BAD_REQUEST);
+    }
+    await this.publicationPolicy.assertCommunityInteractionAllowed(uid, post.communityId);
+
+    // 复用同场景同人同帖同金额的 PENDING 订单（防连点重复建单；amount 参与匹配防跨档位错配）
+    const pendingWhere = {
+      scene: PayScene.POST_REWARD,
+      userId: uid,
+      postId,
+      amount: plan.price,
+      status: PayStatus.PENDING,
+    } as const;
+    let order = await this.prisma.paymentOrder.findFirst({
+      where: pendingWhere,
+      orderBy: { createdAt: 'desc' },
+    });
+    if (!order) {
+      order = await this.prisma.paymentOrder.create({
+        data: {
+          scene: PayScene.POST_REWARD,
+          channel: PayChannel.WXPAY_V3,
+          userId: uid,
+          postId,
+          amount: plan.price,
+          status: PayStatus.PENDING,
+        },
+      });
+    }
+    // dev mock：直接完成（是否 mock 只看 V3 通道凭证）
+    if (!this.wxPay.isReady()) {
+      if (process.env.NODE_ENV === 'production') {
+        throw new BizException(90003, '微信支付凭证未配置，无法发起支付', HttpStatus.SERVICE_UNAVAILABLE);
+      }
+      this.logger.warn('dev mode: mock pay & reward');
+      await this.fulfillOrder(order.id);
+      const refreshed = await this.prisma.paymentOrder.findUnique({ where: { id: order.id } });
+      return {
+        orderId: order.id,
+        amount: refreshed!.amount.toString(),
+        status: refreshed!.status,
+        postId,
+        wxPayParams: null,
+      };
+    }
+
+    // 真实 V3 支付（JSAPI）：openid 必须真实（微信支付 payer 校验）；无 sessionKey 依赖（不同于 XPAY 用户态签名）
+    const user = await this.prisma.user.findUnique({
+      where: { id: uid },
+      select: { openid: true },
+    });
+    if (!user?.openid) {
+      throw new BizException(90003, '用户 openid 缺失，无法发起微信支付', HttpStatus.SERVICE_UNAVAILABLE);
+    }
+    const notifyUrl = this.config.get<string>('WX_PAY_NOTIFY_URL') ?? '';
+    if (!notifyUrl) {
+      throw new BizException(90003, '微信支付回调地址未配置', HttpStatus.SERVICE_UNAVAILABLE);
+    }
+    const amountInFen = Math.round(Number(order.amount.toString()) * 100);
+    const { prepayId, wxPayParams } = await this.wxPay.createJsapiOrder({
+      outTradeNo: order.id,
+      amountInFen,
+      description: `帖子赞赏（${plan.name}）`,
+      openid: user.openid,
+      notifyUrl,
+    });
+    await this.prisma.paymentOrder.update({
+      where: { id: order.id },
+      data: { wxPrepayId: prepayId },
+    });
+    return {
+      orderId: order.id,
+      amount: order.amount.toString(),
+      status: PayStatus.PENDING,
+      postId,
+      wxPayParams,
+    };
+  }
+
+  // 启用中的赞赏档位列表（价格转 string，避免前端精度问题；V3 实付无道具同步延迟，改价即时生效）
+  async listRewardPlans() {
+    const list = await this.prisma.rewardPlan.findMany({
+      where: { enabled: true },
+      orderBy: { price: 'asc' },
+    });
+    return list.map((p) => ({ code: p.code, name: p.name, price: p.price.toString() }));
+  }
+
   // ===== 完成 / 退款（按 scene 分支）=====
 
   // 完成订单（幂等）：置 PAID + 按场景生效——JOB 岗位 PUBLISHED + expireAt；boost applyBoost（置顶到期时间）。
@@ -457,6 +566,76 @@ export class PaymentService {
           })
           .catch((e: unknown) =>
             this.logger.warn(`notify payment paid failed: ${e instanceof Error ? e.message : String(e)}`),
+          );
+      }
+      return;
+    }
+
+    // P0-32 赞赏场景：事务内置 PAID + 写 PostReward 流水 + Post 冗余计数自增。
+    // 幂等（回调重放不重复计数）：fulfillmentApplied 声明式领取（updateMany where status=PENDING，
+    // 重放第二次 count=0 直接跳过）；PostReward.paymentOrderId 唯一约束兜底（一单一流水）。
+    // 档位 code 履约时按订单金额回查 RewardPlan 落流水（PaymentOrder 无档位列，下单金额即档位快照；
+    // 查不到〔改价/停用后〕落 PRICE_<amount> 兜底 code，金额不受影响）。
+    if (order.scene === PayScene.POST_REWARD) {
+      const postId = order.postId;
+      const userId = order.userId;
+      if (!postId || !userId) {
+        throw new BizException(50007, '赞赏内容不存在', HttpStatus.NOT_FOUND);
+      }
+      const plan = await this.prisma.rewardPlan.findFirst({ where: { price: order.amount } });
+      const rewardPlanCode = plan?.code ?? `PRICE_${order.amount.toString()}`;
+      const fulfilled = await this.prisma.$transaction(async (tx) => {
+        const [lockedPost] = await tx.$queryRawUnsafe<Array<{ id: string }>>(
+          `SELECT "id" FROM "posts" WHERE "id" = $1 FOR UPDATE`,
+          postId,
+        );
+        if (!lockedPost) {
+          throw new BizException(50007, '表白墙内容不存在', HttpStatus.NOT_FOUND);
+        }
+        const claimed = await tx.paymentOrder.updateMany({
+          where: { id: orderId, status: PayStatus.PENDING },
+          data: {
+            status: PayStatus.PAID,
+            paidAt: new Date(),
+            wxTransactionId: wxTransactionId ?? order.wxTransactionId,
+            fulfillmentApplied: true,
+          },
+        });
+        if (claimed.count !== 1) return false;
+        await tx.postReward.create({
+          data: {
+            postId,
+            userId,
+            rewardPlanCode,
+            amount: order.amount,
+            paymentOrderId: order.id,
+          },
+        });
+        await tx.post.update({
+          where: { id: postId },
+          data: { rewardCount: { increment: 1 }, rewardAmount: { increment: order.amount } },
+        });
+        return true;
+      });
+      if (!fulfilled) return;
+      // 通知作者（实名/匿名帖都通知；自己帖在下单口已拒，createFromActor 再兜底跳过自通知）
+      const post = await this.prisma.post.findUnique({
+        where: { id: postId },
+        select: { authorId: true },
+      });
+      if (post) {
+        void this.notification
+          .createFromActor({
+            actorUid: userId,
+            targetUid: post.authorId,
+            type: NotificationType.POST_REWARD,
+            title: '表白墙 · 新赞赏',
+            content: (a) => `${a} 赞赏了你的帖子（¥${order.amount.toString()}）`,
+            targetType: 'post',
+            targetId: postId,
+          })
+          .catch((e: unknown) =>
+            this.logger.warn(`notify reward failed: ${e instanceof Error ? e.message : String(e)}`),
           );
       }
       return;
@@ -775,6 +954,15 @@ export class PaymentService {
     const order = await this.prisma.paymentOrder.findUnique({ where: { id: orderId } });
     if (!order) throw new BizException(50001, '订单不存在', HttpStatus.NOT_FOUND);
     await this.assertOrderOwner(callerUid, order);
+    // P0-32 返工（产品决策：用户 2026-12-21 拍板「赞赏不可退，赞赏前需说明」）：
+    // 赞赏为自愿赠予、支付成功即履约，用户自助退款入口（POST /payments/:orderId/refund）对
+    // POST_REWARD 订单一律拒绝。此处只拦「退款请求入口」——履约失败的自动退款
+    // （recordPaidFulfillmentFailure / retryRequiredFulfillmentRefund，平台侧）不受影响：
+    // 用户付了钱但履约失败时平台退钱仍是正确路径。退款回滚逻辑（applyRefundSideEffects
+    // 删流水 + 回减计数）保留，供平台侧自动退款落地时复用。
+    if (order.scene === PayScene.POST_REWARD) {
+      throw new BizException(50010, '赞赏为自愿赠予，付款后不可退款', HttpStatus.CONFLICT);
+    }
     // 免支付订单（平台管理员发岗）微信侧无真实支付单，退款会失败，直接拦截
     if (order.waived) {
       throw new BizException(50005, '免支付订单无需退款', HttpStatus.CONFLICT);
@@ -997,9 +1185,13 @@ export class PaymentService {
     return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
   }
 
-  // XPAY 订单反查用户 openid（JOB_PUBLISH：order.merchantId -> merchant.userId；boost：order.userId）
+  // XPAY 订单反查用户 openid（JOB_PUBLISH：order.merchantId -> merchant.userId；boost/reward：order.userId）
   private async getXpayUserOpenid(order: PaymentOrder): Promise<string> {
-    if (order.scene === PayScene.POST_BOOST || order.scene === PayScene.ANON_POST_BOOST) {
+    if (
+      order.scene === PayScene.POST_BOOST
+      || order.scene === PayScene.ANON_POST_BOOST
+      || order.scene === PayScene.POST_REWARD
+    ) {
       if (!order.userId) throw new BizException(90003, '订单缺少用户信息，无法操作微信虚拟支付');
       const user = await this.prisma.user.findUnique({
         where: { id: order.userId },
@@ -1176,12 +1368,23 @@ export class PaymentService {
     );
   }
 
-  // 退款回滚按 scene 分支：JOB 下架岗位；boost 裁剪推广（applyBoostRefund，不再置顶）
+  // 退款回滚按 scene 分支：JOB 下架岗位；boost 裁剪推广（applyBoostRefund，不再置顶）；
+  // P0-32 赞赏：删 PostReward 流水 + 回减 Post 冗余计数（rewardCount gte 1 守卫防负数）
   private async applyRefundSideEffects(order: PaymentOrder, tx: Prisma.TransactionClient): Promise<void> {
     if (order.scene === PayScene.JOB_PUBLISH) {
       await tx.jobPost.updateMany({
         where: { id: order.jobPostId!, status: JobPostStatus.PUBLISHED },
         data: { status: JobPostStatus.TAKEN_DOWN },
+      });
+      return;
+    }
+    if (order.scene === PayScene.POST_REWARD) {
+      const reward = await tx.postReward.findUnique({ where: { paymentOrderId: order.id } });
+      if (!reward) return; // 未履约（自动退款）无流水，无需回滚
+      await tx.postReward.delete({ where: { id: reward.id } });
+      await tx.post.updateMany({
+        where: { id: reward.postId, rewardCount: { gte: 1 } },
+        data: { rewardCount: { decrement: 1 }, rewardAmount: { decrement: reward.amount } },
       });
       return;
     }

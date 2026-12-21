@@ -51,6 +51,25 @@ export interface PostVo {
   hasVote?: boolean; // P0-31 是否带投票（帖子卡小标识；列表/详情均有）
   vote?: PostVoteVo | null; // P0-31 投票详情（仅详情接口返回；列表恒 null）
   recentLikers?: RecentLikerVo[]; // P0-31 点赞墙：最近 8 个点赞者（仅详情接口返回）
+  rewardCount?: number; // P0-32 赞赏人数（详情接口返回）
+  rewardAmount?: string; // P0-32 累计赞赏金额（元，字符串避免精度问题；详情接口返回）
+  recentRewarders?: RecentRewarderVo[]; // P0-32 赞赏墙：最近 8 个赞赏者头像（仅详情接口返回）
+}
+
+// P0-32 赞赏者公开信息（实名/匿名帖均返回公开头像昵称 + isMe，无 phone/wechat）
+export interface RecentRewarderVo {
+  userId: string;
+  nickname: string;
+  avatarUrl: string | null;
+  isMe: boolean;
+}
+
+// P0-32 赞赏用户列表分页结果（游标 = 赞赏时间倒序）
+export interface PostRewardersResult {
+  list: RecentRewarderVo[];
+  total: number;
+  nextCursor: string | null;
+  hasMore: boolean;
 }
 
 // P0-31 点赞者公开信息（后端只透出 id/昵称/头像 + isMe 高亮标识，无 phone/wechat）

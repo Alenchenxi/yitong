@@ -16,6 +16,7 @@ import {
   parseTutorSyncBatchSize,
 } from '../tutor-sync/tutor-sync.settings';
 import type { UpdateBoostPlanPriceDto } from './dto/update-boost-plan-price.dto';
+import type { UpdateRewardPlanDto } from './dto/update-reward-plan.dto';
 import type { UpdatePricingDto } from './dto/update-pricing.dto';
 import {
   ANONYMOUS_CONTENT_ENABLED_KEY,
@@ -1263,6 +1264,36 @@ export class AdminService {
       }
     }
     return { code, price: dto.price.toString() };
+  }
+
+  // ===== P0-32 帖子赞赏档位（列表 + 改价 + 启停）=====
+  // V3 实付非虚拟道具：改价/启停即时生效、只影响新订单，无 xpay 同步链路。
+  async getRewardPlans() {
+    const list = await this.prisma.rewardPlan.findMany({ orderBy: { price: 'asc' } });
+    return list.map((p) => ({
+      code: p.code,
+      name: p.name,
+      price: p.price.toString(),
+      enabled: p.enabled,
+    }));
+  }
+
+  async updateRewardPlan(code: string, dto: UpdateRewardPlanDto) {
+    const plan = await this.prisma.rewardPlan.findUnique({ where: { code } });
+    if (!plan) throw new BizException(50009, '赞赏档位不存在', HttpStatus.NOT_FOUND);
+    if (dto.price === undefined && dto.enabled === undefined) {
+      throw new BizException(60004, '至少修改价格或启停状态', HttpStatus.BAD_REQUEST);
+    }
+    // 拒绝非正数价格（与 updateBoostPlanPrice 对齐）
+    if (dto.price !== undefined && dto.price <= 0) throw new BizException(60004, '赞赏价必须大于 0');
+    const saved = await this.prisma.rewardPlan.update({
+      where: { code },
+      data: {
+        ...(dto.price !== undefined ? { price: dto.price } : {}),
+        ...(dto.enabled !== undefined ? { enabled: dto.enabled } : {}),
+      },
+    });
+    return { code: saved.code, price: saved.price.toString(), enabled: saved.enabled };
   }
 
   async banUser(

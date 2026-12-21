@@ -16,7 +16,15 @@ import {
   type CommentVo,
   type PostVoteVo,
   type RecentLikerVo,
+  type RecentRewarderVo,
 } from '../../services/confession';
+import {
+  listRewardPlans,
+  createPostReward,
+  listPostRewarders,
+  type RewardPlanVo,
+} from '../../services/reward';
+import { syncOrderStatus, type WxPayParams } from '../../services/payment';
 import { checkFavorite, toggleFavorite } from '../../services/favorite';
 import { toggleFollow } from '../../services/follow';
 import { formatTime } from '../../utils/auth';
@@ -50,6 +58,8 @@ type PostVoView = Omit<PostVo, 'vote'> & {
   peizhenLines: string[];
   vote: VoteCardView | null; // P0-31 投票卡视图
   recentLikers: RecentLikerVo[]; // P0-31 点赞墙最近头像（后端已带 isMe）
+  recentRewarders: RecentRewarderVo[]; // P0-32 赞赏墙最近头像（后端已带 isMe）
+  rewardSummaryText: string; // P0-32 「N 人赞赏 · 共 X 元」（WXML 零表达式，TS 预计算）
 };
 
 // P1-01 回复分页：replyPage=下一个待加载页（1=尚未展开，先拉第 1 页替换预览）；replyLoading=展开加载中
@@ -102,6 +112,17 @@ interface PageData {
   likersHasMore: boolean;
   likersNextCursor: string;
   voting: boolean; // P0-31 投票请求中（防连点）
+  // P0-32 帖子赞赏
+  rewardSheetVisible: boolean; // 档位选择半屏弹层
+  rewardPlans: RewardPlanVo[];
+  selectedRewardCode: string;
+  rewarding: boolean; // 下单/支付请求中（防连点）
+  rewardersVisible: boolean; // 赞赏用户列表半屏弹层
+  rewardersList: RecentRewarderVo[];
+  rewardersTotal: number;
+  rewardersLoading: boolean;
+  rewardersHasMore: boolean;
+  rewardersNextCursor: string;
 }
 
 function calcImgLayout(n: number): '' | 'one' | 'two' | 'three' {
@@ -162,7 +183,18 @@ function toPostView(p: PostVo, favorited?: boolean): PostVoView {
     peizhenLines,
     vote: toVoteView(p.vote), // P0-31 投票卡视图
     recentLikers: p.recentLikers ?? [], // P0-31 点赞墙最近头像
+    recentRewarders: p.recentRewarders ?? [], // P0-32 赞赏墙最近头像
+    // P0-32 「N 人赞赏 · 共 X 元」：金额字符串转数字去尾零（10.00 → 10），WXML 零表达式
+    rewardSummaryText: p.rewardCount
+      ? `${p.rewardCount} 人赞赏 · 共 ${formatYuan(p.rewardAmount)} 元`
+      : '',
   };
+}
+
+// P0-32 金额展示（元）：字符串转数字再转回串（去 Decimal 尾零；NaN 兜底 0）
+function formatYuan(amount: string | undefined): string {
+  const n = Number(amount ?? 0);
+  return Number.isFinite(n) ? String(n) : '0';
 }
 
 function toCommentView(c: CommentVo): CommentView {
@@ -199,6 +231,17 @@ Page({
     likersHasMore: false,
     likersNextCursor: '',
     voting: false,
+    // P0-32 帖子赞赏
+    rewardSheetVisible: false,
+    rewardPlans: [] as RewardPlanVo[],
+    selectedRewardCode: '',
+    rewarding: false,
+    rewardersVisible: false,
+    rewardersList: [] as RecentRewarderVo[],
+    rewardersTotal: 0,
+    rewardersLoading: false,
+    rewardersHasMore: false,
+    rewardersNextCursor: '',
   } as PageData,
 
   postId: '',
@@ -532,6 +575,125 @@ Page({
   async loadMoreLikers() {
     if (!this.data.likersHasMore || this.data.likersLoading) return;
     await this.loadLikers(false);
+  },
+
+  // ===== P0-32 帖子赞赏 =====
+
+  // 打开档位选择半屏弹层：拉启用档位并默认选中第一档（1 元）
+  async openRewardSheet() {
+    const p = this.data.post;
+    if (!p || this.data.isAuthor) return; // 自己帖不显示赞赏入口（双保险，服务端同样校验 20014）
+    this.setData({ rewardSheetVisible: true, rewardPlans: [], selectedRewardCode: '' });
+    try {
+      const plans = await listRewardPlans(this.postId);
+      this.setData({ rewardPlans: plans, selectedRewardCode: plans[0]?.code ?? '' });
+    } catch {
+      // 服务层已 toast；弹层留在空态可关闭
+    }
+  },
+
+  closeRewardSheet() {
+    if (this.data.rewarding) return; // 支付进行中不允许关闭（防重复下单）
+    this.setData({ rewardSheetVisible: false });
+  },
+
+  selectRewardPlan(e: WechatMiniprogram.TouchEvent) {
+    const code = e.currentTarget.dataset.code as string;
+    if (code) this.setData({ selectedRewardCode: code });
+  },
+
+  // 确认赞赏：下单（金额服务端按档位算，前端只传 planCode）→
+  // dev mock 直接完成（wxPayParams=null）→ 刷新详情；生产 wx.requestPayment 原样透传参数 → 成功刷新详情，
+  // 失败/取消走 syncOrderStatus 兜底对账（与 boost 页同模式）
+  async confirmReward() {
+    const p = this.data.post;
+    if (!p || !this.data.selectedRewardCode || this.data.rewarding) return;
+    this.setData({ rewarding: true });
+    try {
+      const result = await createPostReward(this.postId, this.data.selectedRewardCode);
+      // dev mock：订单已直接完成（无 wxPayParams）
+      if (!result.wxPayParams) {
+        wx.showToast({ title: '赞赏成功', icon: 'success' });
+        this.setData({ rewardSheetVisible: false });
+        await this.refreshPost();
+        return;
+      }
+      // 生产：拉起微信支付（V3 JSAPI，参数后端算好原样透传）
+      try {
+        await this.requestWxPay(result.wxPayParams);
+        // 微信侧成功：sync 兜底对账（回调可能稍有延迟），失败不阻塞
+        await syncOrderStatus(result.orderId).catch(() => undefined);
+        wx.showToast({ title: '赞赏成功', icon: 'success' });
+        this.setData({ rewardSheetVisible: false });
+        await this.refreshPost();
+      } catch {
+        // 取消/失败：对账订单状态，保留弹层可重试（复用 PENDING 订单）
+        let message = '支付未完成，可稍后重试';
+        try {
+          const synced = await syncOrderStatus(result.orderId);
+          if (synced.message) message = synced.message;
+        } catch {
+          // 微信取消后可能暂未返回最终状态，保留订单供后续重试复用
+        }
+        wx.showToast({ title: message, icon: 'none' });
+      }
+    } catch {
+      // 服务层已 toast（50009 档位下架 / 20003 帖子不存在 / 20014 自己帖 / 限流 429）
+    } finally {
+      this.setData({ rewarding: false });
+    }
+  },
+
+  // 微信支付拉起（V3 JSAPI 五要素原样透传）
+  requestWxPay(params: WxPayParams): Promise<void> {
+    return new Promise((resolve, reject) => {
+      wx.requestPayment({
+        timeStamp: params.timeStamp,
+        nonceStr: params.nonceStr,
+        package: params.package,
+        signType: params.signType,
+        paySign: params.paySign,
+        success: () => resolve(),
+        fail: (e) => reject(e),
+      });
+    });
+  },
+
+  // 赞赏墙「查看全部」：打开半屏弹层并拉第一页（形态与点赞墙弹层一致）
+  async openRewarders() {
+    const p = this.data.post;
+    if (!p) return;
+    this.setData({ rewardersVisible: true, rewardersList: [], rewardersTotal: p.rewardCount ?? 0, rewardersHasMore: false, rewardersNextCursor: '' });
+    await this.loadRewarders(true);
+  },
+
+  closeRewarders() {
+    this.setData({ rewardersVisible: false });
+  },
+
+  // 赞赏用户列表分页（游标 = 赞赏时间倒序）
+  async loadRewarders(reset: boolean) {
+    if (this.data.rewardersLoading) return;
+    this.setData({ rewardersLoading: true });
+    try {
+      const cursor = reset ? undefined : this.data.rewardersNextCursor || undefined;
+      const r = await listPostRewarders(this.postId, cursor, 30);
+      this.setData({
+        rewardersList: reset ? r.list : [...this.data.rewardersList, ...r.list],
+        rewardersTotal: r.total,
+        rewardersHasMore: r.hasMore,
+        rewardersNextCursor: r.nextCursor ?? '',
+      });
+    } catch {
+      // 服务层已 toast
+    } finally {
+      this.setData({ rewardersLoading: false });
+    }
+  },
+
+  async loadMoreRewarders() {
+    if (!this.data.rewardersHasMore || this.data.rewardersLoading) return;
+    await this.loadRewarders(false);
   },
 
   // 投一票（单选）：votable 才可点；成功后用服务端最新 VO 替换渲染

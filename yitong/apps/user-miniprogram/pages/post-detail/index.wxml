@@ -83,6 +83,8 @@
       <text>♥ {{post.likeCount}}</text>
       <text>💬 {{post.commentCount}}</text>
       <text>👁 {{post.viewCount}}</text>
+      <!-- P0-32 赞赏入口（💛 形态照 duoduo；自己帖不显示，服务端同口径 20014） -->
+      <text class="reward-link" wx:if="{{!isAuthor}}" bindtap="openRewardSheet">💛 {{post.rewardCount}}</text>
       <button class="share-btn" open-type="share">↗ 转发</button>
       <text class="report-link" bindtap="onReport">举报</text>
       <text class="fav-link {{post.favorited ? 'faved' : ''}}" bindtap="onFavorite">{{post.favorited ? '★' : '☆'}} 收藏</text>
@@ -98,6 +100,18 @@
         <text class="like-wall-count">{{post.likeCount}} 人赞过</text>
       </view>
       <text class="like-wall-more">查看全部 ›</text>
+    </view>
+    <!-- P0-32 赞赏墙：头像横排 + 「N 人赞赏 · 共 X 元」（金额 TS 预计算串）+ 查看全部（复用点赞墙弹层交互） -->
+    <view class="reward-wall" wx:if="{{post.rewardCount > 0}}" bindtap="openRewarders">
+      <view class="reward-wall-avatars">
+        <view class="rw-avatar {{item.isMe ? 'me' : ''}}" wx:for="{{post.recentRewarders}}" wx:key="userId">
+          <image wx:if="{{item.avatarUrl}}" class="rw-img" src="{{item.avatarUrl}}" mode="aspectFill"></image>
+          <view wx:else class="rw-img rw-ph">{{item.nickname[0]}}</view>
+          <view class="rw-me-badge" wx:if="{{item.isMe}}">我</view>
+        </view>
+        <text class="reward-wall-count">{{post.rewardSummaryText}}</text>
+      </view>
+      <text class="reward-wall-more">查看全部 ›</text>
     </view>
     <!-- P1-10 作者操作（自己的帖） -->
     <view class="author-actions" wx:if="{{isAuthor}}">
@@ -159,7 +173,7 @@
   </view>
 </view>
 
-<view class="bar" wx:if="{{post && !likersVisible}}">
+<view class="bar" wx:if="{{post && !likersVisible && !rewardersVisible && !rewardSheetVisible}}">
   <view class="reply-bar" wx:if="{{reply}}">
     <text class="reply-hint">回复 {{reply.nickname}}</text>
     <text class="reply-cancel" catchtap="cancelReply">×</text>
@@ -203,6 +217,56 @@
       <view class="likers-empty" wx:if="{{likersList.length === 0 && !likersLoading}}">还没有人点赞</view>
     </scroll-view>
     <view class="likers-close" bindtap="closeLikers">关闭</view>
+  </view>
+</view>
+
+<!-- P0-32 赞赏档位半屏弹层（1/5/10 元 + 确认；金额服务端按档位算，此处只展示） -->
+<view class="likers-mask" wx:if="{{rewardSheetVisible}}" bindtap="closeRewardSheet">
+  <view class="likers-panel reward-sheet" catchtap="stopBubble">
+    <view class="likers-title">赞赏帖子</view>
+    <view class="reward-sheet-tip">赞赏金额将支付给平台，用于支持校园墙运营</view>
+    <view class="reward-plan-list">
+      <view
+        class="reward-plan {{selectedRewardCode === item.code ? 'on' : ''}}"
+        wx:for="{{rewardPlans}}"
+        wx:key="code"
+        data-code="{{item.code}}"
+        catchtap="selectRewardPlan"
+      >
+        <text class="reward-plan-name">{{item.name}}</text>
+        <text class="reward-plan-price">¥{{item.price}}</text>
+        <text class="reward-plan-check" wx:if="{{selectedRewardCode === item.code}}">✓</text>
+      </view>
+      <view class="likers-empty" wx:if="{{rewardPlans.length === 0}}">暂无可用的赞赏档位</view>
+    </view>
+    <!-- P0-32 返工：赞赏前明确告知不可退（用户 2026-12-21 拍板「赞赏不可退，赞赏前需说明」） -->
+    <view class="reward-refund-warning">赞赏为自愿赠予支持作者，付款后不可退款</view>
+    <view class="reward-confirm-btn {{rewarding ? 'disabled' : ''}}" bindtap="confirmReward">{{rewarding ? '支付中…' : '确认赞赏（不可退款）'}}</view>
+    <view class="likers-close" bindtap="closeRewardSheet">取消</view>
+  </view>
+</view>
+
+<!-- P0-32 赞赏用户列表半屏弹层（公开资料：头像/昵称；isMe 高亮「我」；形态与点赞墙弹层一致） -->
+<view class="likers-mask" wx:if="{{rewardersVisible}}" bindtap="closeRewarders">
+  <view class="likers-panel" catchtap="stopBubble">
+    <view class="likers-title">赞赏的人（{{rewardersTotal}}）</view>
+    <scroll-view scroll-y class="likers-body">
+      <view
+        class="liker-item {{item.isMe ? 'me' : ''}}"
+        wx:for="{{rewardersList}}"
+        wx:key="userId"
+        data-id="{{item.userId}}"
+        catchtap="openUserProfile"
+      >
+        <image wx:if="{{item.avatarUrl}}" class="liker-avatar" src="{{item.avatarUrl}}" mode="aspectFill"></image>
+        <view wx:else class="liker-avatar liker-ph">{{item.nickname[0]}}</view>
+        <text class="liker-nick">{{item.nickname}}</text>
+        <text class="liker-me" wx:if="{{item.isMe}}">我</text>
+      </view>
+      <view class="likers-more" wx:if="{{rewardersHasMore}}" bindtap="loadMoreRewarders">{{rewardersLoading ? '加载中…' : '查看更多'}}</view>
+      <view class="likers-empty" wx:if="{{rewardersList.length === 0 && !rewardersLoading}}">还没有人赞赏</view>
+    </scroll-view>
+    <view class="likers-close" bindtap="closeRewarders">关闭</view>
   </view>
 </view>
 
