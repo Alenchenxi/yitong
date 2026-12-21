@@ -163,7 +163,7 @@ check('getPost 附完整投票 + recentLikers', /this\.buildVoteVo\(id, uid\)[\s
 check('recentLikers 最近 8 个（RECENT_LIKERS_SIZE = 8）', /RECENT_LIKERS_SIZE = 8/.test(confessionService));
 check('listLikers 游标分页（take limit+1）', /take: clampedLimit \+ 1/.test(confessionService));
 check('listLikers 只选公开字段（id/nickname/avatarUrl）', /user: \{ select: \{ id: true, nickname: true, avatarUrl: true \} \}/.test(confessionService));
-check('listLikers 不返回 phone/wechat', !/phone/.test(confessionService.split('listLikers')[1]?.split('castVote')[0] ?? ''));
+check('listLikers 不返回 phone/wechat（剔除注释后扫描）', !/phone/.test((confessionService.split('listLikers')[1]?.split('castVote')[0] ?? '').split(String.fromCharCode(10)).filter((l) => !l.trim().startsWith('//')).join('')));
 check('投票 VO：percent 服务端算好', /Math\.round\(\(count \* 100\) \/ totalCount\)/.test(confessionService));
 check('投票 VO：myOptionIndex / expired / status 派生', /myOptionIndex: mine \? mine\.optionIndex : null/.test(confessionService) && /status: expired \? 'ended' : 'active'/.test(confessionService));
 check('square.service toPostVo 同步 hasVote', /hasVote: !!post\.vote/.test(squareService));
@@ -197,7 +197,7 @@ check('投票交互：onVoteOption + votable 才可点', detailTs.includes('asyn
 check('TS 投票视图预计算（barStyle/percent 无 WXML 表达式）', detailTs.includes('barStyle: `width:${o.percent}%`'));
 check('notFound 状态页（已删除/下架）', detailWxml.includes('帖子不存在或已被删除') && detailTs.includes('notFound: true'));
 check('notFound 分流 20003', /code === 20003/.test(detailTs));
-check('弹层打开隐藏底部输入栏（原生 input 穿透规避）', /wx:if="\{\{post && !likersVisible\}\}"/.test(detailWxml));
+check('弹层打开隐藏底部输入栏（全部弹层：点赞/赞赏墙/赞赏档位）', /wx:if="{{post && !likersVisible && !rewardersVisible && !rewardSheetVisible}}"/.test(detailWxml));
 check('分享标题带作者昵称', detailTs.includes('${p.authorNickname}：${p.content.slice(0, 20)}'));
 check('分享 imageUrl 取首图/视频封面', /p\.images\[0\] \|\| p\.videoCover \|\| undefined/.test(detailTs));
 check('分享 path 沿用 id 参数（兼容）', /path: `\/pages\/post-detail\/index\?id=\$\{this\.postId\}`/.test(detailTs));
