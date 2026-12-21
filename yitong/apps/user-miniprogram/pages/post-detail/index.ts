@@ -10,8 +10,12 @@ import {
   reportPost,
   editPost,
   deletePost,
+  listPostLikers,
+  castVote,
   type PostVo,
   type CommentVo,
+  type PostVoteVo,
+  type RecentLikerVo,
 } from '../../services/confession';
 import { checkFavorite, toggleFavorite } from '../../services/favorite';
 import { toggleFollow } from '../../services/follow';
@@ -19,13 +23,33 @@ import { formatTime } from '../../utils/auth';
 import { isSinglePageMode } from '../../utils/single-page';
 
 // P0-30 陪诊信息小卡：TS 预计算展示行（WXML 无表达式，标签+值拼好整行透出）
-type PostVoView = PostVo & {
+// P0-31 投票卡视图：myOptionIndex/votable/expired 在 TS 预计算；barStyle 拼好 width 百分比串
+interface VoteOptionView {
+  index: number;
+  text: string;
+  count: number;
+  percent: number;
+  barStyle: string; // 'width:42%'（WXML 禁对象字面量/方法调用，TS 拼好）
+  mine: boolean; // 我的选项
+}
+interface VoteCardView {
+  options: VoteOptionView[];
+  totalCount: number;
+  voted: boolean; // 当前用户已投（myOptionIndex !== null）
+  votable: boolean; // 未投 && 未截止（可点选投票）
+  expired: boolean;
+  statusText: string; // 单选 / 已投 / 已截止
+  expireText: string; // '' / 'N 天后截止' / '已于 x 截止'
+}
+type PostVoView = Omit<PostVo, 'vote'> & {
   timeText: string;
   updatedText: string;
   imgLayout: '' | 'one' | 'two' | 'three';
   favorited?: boolean;
   following?: boolean;
   peizhenLines: string[];
+  vote: VoteCardView | null; // P0-31 投票卡视图
+  recentLikers: RecentLikerVo[]; // P0-31 点赞墙最近头像（后端已带 isMe）
 };
 
 // P1-01 回复分页：replyPage=下一个待加载页（1=尚未展开，先拉第 1 页替换预览）；replyLoading=展开加载中
@@ -70,6 +94,14 @@ interface PageData {
   reply: ReplyState | null;
   anchorId: string; // P1-01 定位高亮的评论/回复 id
   isAuthor: boolean; // P1-10 当前用户是否为帖子作者
+  notFound: boolean; // P0-31 分享进入的帖子已删除/下架（20003）明确状态
+  likersVisible: boolean; // P0-31 点赞用户列表半屏弹层
+  likersList: RecentLikerVo[];
+  likersTotal: number;
+  likersLoading: boolean;
+  likersHasMore: boolean;
+  likersNextCursor: string;
+  voting: boolean; // P0-31 投票请求中（防连点）
 }
 
 function calcImgLayout(n: number): '' | 'one' | 'two' | 'three' {
@@ -77,6 +109,34 @@ function calcImgLayout(n: number): '' | 'one' | 'two' | 'three' {
   if (n === 1) return 'one';
   if (n <= 4) return 'two';
   return 'three';
+}
+
+// P0-31 投票卡视图：数值/文案全在 TS 算好（百分比串、状态、截止文案）
+function toVoteView(v: PostVoteVo | null | undefined): VoteCardView | null {
+  if (!v) return null;
+  const voted = v.myOptionIndex !== null && v.myOptionIndex !== undefined;
+  const votable = !v.expired && !voted;
+  const statusText = v.expired ? '已截止' : voted ? '已投' : '单选';
+  let expireText = '';
+  if (v.expireAt) {
+    expireText = v.expired ? `已于 ${formatTime(v.expireAt)} 截止` : `${formatTime(v.expireAt)} 截止`;
+  }
+  return {
+    options: v.options.map((o) => ({
+      index: o.index,
+      text: o.text,
+      count: o.count,
+      percent: o.percent,
+      barStyle: `width:${o.percent}%`,
+      mine: v.myOptionIndex === o.index,
+    })),
+    totalCount: v.totalCount,
+    voted,
+    votable,
+    expired: v.expired,
+    statusText,
+    expireText,
+  };
 }
 
 function toPostView(p: PostVo, favorited?: boolean): PostVoView {
@@ -100,6 +160,8 @@ function toPostView(p: PostVo, favorited?: boolean): PostVoView {
     updatedText: isUpdated && p.updatedAt ? formatTime(p.updatedAt) : '', // CR-008 编辑过的帖子所有人可见更新时间
     imgLayout: calcImgLayout(p.images.length),
     peizhenLines,
+    vote: toVoteView(p.vote), // P0-31 投票卡视图
+    recentLikers: p.recentLikers ?? [], // P0-31 点赞墙最近头像
   };
 }
 
@@ -129,6 +191,14 @@ Page({
     anchorId: '',
     isAuthor: false,
     singlePage: false, // 朋友圈单页模式（scene 1154）：展示兜底引导
+    notFound: false,
+    likersVisible: false,
+    likersList: [] as RecentLikerVo[],
+    likersTotal: 0,
+    likersLoading: false,
+    likersHasMore: false,
+    likersNextCursor: '',
+    voting: false,
   } as PageData,
 
   postId: '',
@@ -222,8 +292,14 @@ Page({
       if (this.anchorCommentId) {
         await this.locateAnchor(this.anchorCommentId);
       }
-    } catch {
-      // toast
+    } catch (e) {
+      // P0-31 分享深链进入已删除/下架帖：20003 → 明确状态页；其他错误 → toast
+      const code = e && typeof e === 'object' && 'code' in e ? Number((e as { code?: unknown }).code) : null;
+      if (code === 20003) {
+        this.setData({ notFound: true });
+      } else {
+        wx.showToast({ title: '加载失败，请稍后重试', icon: 'none' });
+      }
     } finally {
       this.setData({ loading: false });
     }
@@ -412,6 +488,73 @@ Page({
     }
   },
 
+  // P0-31 notFound 状态页：逛逛表白墙
+  goConfession() {
+    wx.navigateTo({ url: '/pages/confession/index' });
+  },
+
+  // ===== P0-31 点赞墙 / 投票 =====
+
+  // 点赞墙「查看全部」：打开半屏弹层并拉第一页
+  async openLikers() {
+    const p = this.data.post;
+    if (!p) return;
+    this.setData({ likersVisible: true, likersList: [], likersTotal: p.likeCount, likersHasMore: false, likersNextCursor: '' });
+    await this.loadLikers(true);
+  },
+
+  closeLikers() {
+    this.setData({ likersVisible: false });
+  },
+
+  stopBubble() {},
+
+  // 点赞用户列表分页（游标 = 点赞时间倒序）
+  async loadLikers(reset: boolean) {
+    if (this.data.likersLoading) return;
+    this.setData({ likersLoading: true });
+    try {
+      const cursor = reset ? undefined : this.data.likersNextCursor || undefined;
+      const r = await listPostLikers(this.postId, cursor, 30);
+      this.setData({
+        likersList: reset ? r.list : [...this.data.likersList, ...r.list],
+        likersTotal: r.total,
+        likersHasMore: r.hasMore,
+        likersNextCursor: r.nextCursor ?? '',
+      });
+    } catch {
+      // 服务层已 toast
+    } finally {
+      this.setData({ likersLoading: false });
+    }
+  },
+
+  async loadMoreLikers() {
+    if (!this.data.likersHasMore || this.data.likersLoading) return;
+    await this.loadLikers(false);
+  },
+
+  // 投一票（单选）：votable 才可点；成功后用服务端最新 VO 替换渲染
+  async onVoteOption(e: WechatMiniprogram.TouchEvent) {
+    const post = this.data.post;
+    if (!post || !post.vote || !post.vote.votable) return;
+    const idx = Number((e.currentTarget.dataset as { index?: unknown }).index);
+    if (!Number.isInteger(idx)) return;
+    if (this.data.voting) return; // 防连点
+    this.setData({ voting: true } as Partial<PageData>);
+    try {
+      const vo = await castVote(this.postId, idx);
+      this.setData({ 'post.vote': toVoteView(vo) } as Record<string, unknown>);
+      wx.showToast({ title: '投票成功', icon: 'success' });
+    } catch {
+      // 服务层已 toast（20011 已截止 / 20012 已投过 / 20013 选项无效）
+      const post2 = await getPost(this.postId).catch(() => null);
+      if (post2) this.setData({ 'post.vote': toVoteView(post2.vote) } as Record<string, unknown>);
+    } finally {
+      this.setData({ voting: false } as Partial<PageData>);
+    }
+  },
+
   async onLike() {
     if (!this.data.post) return;
     const p = this.data.post;
@@ -423,8 +566,23 @@ Page({
     });
     try {
       await toggleLike(p.id);
+      // P0-31 点赞/取消后刷新点赞墙最近头像（轻量接口失败不阻塞）
+      void this.refreshRecentLikers();
     } catch {
       this.setData({ 'post.liked': p.liked, 'post.likeCount': p.likeCount });
+    }
+  },
+
+  // P0-31 刷新详情的点赞墙头像（不动其余字段）
+  async refreshRecentLikers() {
+    try {
+      const p = await getPost(this.postId);
+      if (p.recentLikers) {
+        this.setData({ 'post.recentLikers': p.recentLikers } as Record<string, unknown>);
+        this.setData({ 'post.likeCount': p.likeCount } as Record<string, unknown>);
+      }
+    } catch {
+      // ignore
     }
   },
 
@@ -533,21 +691,32 @@ Page({
     });
   },
 
+  // P0-31 分享标题带上下文：{作者昵称}：{内容前 20 字}（匿名帖 authorNickname 即匿名昵称）；
+  // 卡片图取帖子首图（视频帖取封面，无图不传走微信默认截图）；path 沿用 id 参数保持兼容
+  sharePayload() {
+    const p = this.data.post;
+    const title = p ? `${p.authorNickname}：${p.content.slice(0, 20)}` : '温州大学校园墙';
+    const imageUrl = p ? (p.images[0] || p.videoCover || undefined) : undefined;
+    return { title, imageUrl };
+  },
+
   // 转发给微信好友：详情页转发按钮 + 右上角菜单分享都走这里
   onShareAppMessage() {
-    const p = this.data.post;
+    const { title, imageUrl } = this.sharePayload();
     return {
-      title: p ? p.content.slice(0, 20) : '表白墙',
+      title,
       path: `/pages/post-detail/index?id=${this.postId}`,
+      imageUrl,
     };
   },
 
   // 分享到朋友圈：仅 Android 右上角入口，打开为单页模式
   onShareTimeline() {
-    const p = this.data.post;
+    const { title, imageUrl } = this.sharePayload();
     return {
-      title: p ? p.content.slice(0, 20) : '表白墙',
+      title,
       query: `id=${this.postId}`,
+      imageUrl,
     };
   },
 });

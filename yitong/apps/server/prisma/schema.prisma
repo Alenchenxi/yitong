@@ -53,6 +53,7 @@ model User {
   jobConversationMessages     JobConversationMessage[] @relation("JobConversationMessageSender")
   interviewInvitationsCreated InterviewInvitation[]    @relation("InterviewInvitationCreator")
   communityBans               CommunityUserBan[]
+  voteRecords                 PostVoteRecord[] // P0-31 帖子投票记录
 
   @@index([activeCommunityId])
   @@map("users")
@@ -323,6 +324,7 @@ model Post {
   postLikes           PostLike[]
   comments            Comment[]
   activityTopics      ActivityTopicPost[]
+  vote                PostVote? // P0-31 投票（一帖一投票，投票记录经 vote.records 关联）
 
   @@index([communityId, status, visibility, createdAt])
   @@index([status, updatedAt]) // CR-008 最新流按 updated_at 排序
@@ -400,6 +402,36 @@ model PostLike {
 
   @@unique([postId, userId])
   @@map("post_likes")
+}
+
+// P0-31 帖子投票（仅表白墙实名帖； postId 唯一 = 一帖一投票）
+// 状态不落列：过期态由 expireAt 与当前时间比较派生（active/ended），避免定时任务同步状态
+model PostVote {
+  id        String           @id @default(cuid())
+  postId    String           @unique @map("post_id")
+  options   String[] // 选项文案（2~6 项，每项 ≤20 字，创建后不可改）
+  expireAt  DateTime?        @map("expire_at") // 截止时间可空 = 永久有效；服务端默认创建时间 + 7 天
+  createdAt DateTime         @default(now()) @map("created_at")
+  post      Post             @relation(fields: [postId], references: [id])
+  records   PostVoteRecord[]
+
+  @@index([expireAt])
+  @@map("post_votes")
+}
+
+// P0-31 投票记录（单选：postId+userId 唯一 = 一人一票；optionIndex 指向 PostVote.options 下标）
+model PostVoteRecord {
+  id          String   @id @default(cuid())
+  postId      String   @map("post_id")
+  userId      String   @map("user_id")
+  optionIndex Int      @map("option_index")
+  createdAt   DateTime @default(now()) @map("created_at")
+  vote        PostVote @relation(fields: [postId], references: [postId])
+  user        User     @relation(fields: [userId], references: [id])
+
+  @@unique([postId, userId])
+  @@index([postId, optionIndex])
+  @@map("post_vote_records")
 }
 
 // ===== 树洞（匿名）=====

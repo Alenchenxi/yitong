@@ -219,6 +219,7 @@ export class BoardService {
         _count: { select: { comments: true } },
         postLikes: { where: { userId: uid }, select: { id: true }, take: 1 },
         board: { select: { id: true, name: true } }, // P0-30 帖子卡版块名标签
+        vote: { select: { id: true } }, // P0-31 帖子卡投票小标识
       },
     });
     const hasMore = posts.length > limit;
@@ -261,6 +262,7 @@ export class BoardService {
     boardId?: string | null; // P0-30
     board?: { id: string; name: string } | null;
     peizhenInfo?: unknown;
+    vote?: { id: string } | null; // P0-31（仅取存在性，帖子卡投票小标识）
   }): PostVo {
     const isAnonymous = post.isAnonymous;
     const boostActive = post.boostUntil != null && post.boostUntil.getTime() > Date.now();
@@ -293,6 +295,8 @@ export class BoardService {
       boardId: post.boardId ?? null, // P0-30
       boardName: post.board?.name ?? null, // P0-30
       peizhenInfo: toPeizhenInfoVo(post.peizhenInfo), // P0-30
+      hasVote: !!post.vote, // P0-31 帖子卡投票小标识（列表仅存在性；完整数据详情接口另查）
+      vote: null, // P0-31 完整投票数据仅详情接口返回
     };
   }
 

@@ -195,6 +195,8 @@
       <picker mode="selector" range="{{bnTargetTypeOptions}}" range-key="label" value="{{bnTargetTypeIndex}}" bindchange="onBannerTargetTypeChange">
         <view class="adm-input">跳转类型：{{bnTargetTypeOptions[bnTargetTypeIndex].label}}</view>
       </picker>
+      <!-- P0-31 Banner 配置提示：外部小程序须填 AppID；H5 域名须已配置为小程序业务域名 -->
+      <view class="adm-banner-hint">外部小程序类型需填目标小程序 AppID 与可选页面路径；H5 类型需目标域名已配置为小程序业务域名</view>
       <input wx:if="{{bnTargetType === 'MINI_PROGRAM'}}" class="adm-input" placeholder="小程序 appId（必填，如 wx1234567890abcd）" value="{{bnAppId}}" data-field="bnAppId" bindinput="onBannerInput" />
       <input
         class="adm-input"
@@ -227,6 +229,7 @@
       <picker mode="selector" range="{{bnTargetTypeOptions}}" range-key="label" value="{{editingBannerTargetTypeIndex}}" bindchange="onEditBannerTargetTypeChange">
         <view class="adm-input">类型：{{bnTargetTypeOptions[editingBannerTargetTypeIndex].label}}</view>
       </picker>
+      <view class="adm-banner-hint">外部小程序需填 AppID 与可选页面路径；H5 域名须已配置为小程序业务域名</view>
       <input wx:if="{{editingBannerTargetType === 'MINI_PROGRAM'}}" class="adm-input" value="{{editingBannerAppId}}" data-field="editingBannerAppId" bindinput="onEditBannerInput" placeholder="小程序 appId（必填）" />
       <button size="mini" bindtap="saveBanner">保存</button>
       <button size="mini" bindtap="cancelEditBanner">取消</button>

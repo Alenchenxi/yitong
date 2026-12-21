@@ -48,6 +48,49 @@ export interface PostVo {
   boardId: string | null; // P0-30 版块归属；null=未选版块（进「全部」流）
   boardName: string | null; // P0-30 版块名标签
   peizhenInfo: PeizhenInfo | null; // P0-30 陪诊结构化信息（非陪诊帖恒 null）
+  hasVote?: boolean; // P0-31 是否带投票（帖子卡小标识；列表/详情均有）
+  vote?: PostVoteVo | null; // P0-31 投票详情（仅详情接口返回；列表恒 null）
+  recentLikers?: RecentLikerVo[]; // P0-31 点赞墙：最近 8 个点赞者（仅详情接口返回）
+}
+
+// P0-31 点赞者公开信息（后端只透出 id/昵称/头像 + isMe 高亮标识，无 phone/wechat）
+export interface RecentLikerVo {
+  userId: string;
+  nickname: string;
+  avatarUrl: string | null;
+  isMe: boolean;
+}
+
+// P0-31 点赞用户列表分页结果（游标 = 点赞时间倒序）
+export interface PostLikersResult {
+  list: RecentLikerVo[];
+  total: number;
+  nextCursor: string | null;
+  hasMore: boolean;
+}
+
+// P0-31 投票详情（百分比/过期态后端算好，前端零表达式）
+export interface PostVoteOptionVo {
+  index: number;
+  text: string;
+  count: number;
+  percent: number;
+}
+
+export interface PostVoteVo {
+  options: PostVoteOptionVo[];
+  totalCount: number;
+  myOptionIndex: number | null;
+  status: 'active' | 'ended';
+  expired: boolean;
+  expireAt: string | null;
+  createdAt: string;
+}
+
+// P0-31 发起投票载荷（2~6 个选项、每项 ≤20 字；expireAt 不传=服务端默认 7 天）
+export interface PostVotePayload {
+  options: string[];
+  expireAt?: string;
 }
 
 export interface CreatePostPayload {
@@ -61,6 +104,7 @@ export interface CreatePostPayload {
   publishAt?: string; // P2-06 定时发布（ISO）
   boardId?: string | null; // P0-30 版块归属（null=清空版块，进「全部」流）
   peizhenInfo?: PeizhenInfo | null; // P0-30 陪诊结构化信息（仅陪诊版块；null=清空）
+  vote?: PostVotePayload | null; // P0-31 发起投票（仅实名帖；编辑仅可给无投票的帖新增）
 }
 
 export interface CommentVo {
@@ -144,6 +188,7 @@ export function createPost(circleId: string, payload: CreatePostPayload) {
       publishAt: payload.publishAt,
       boardId: payload.boardId, // P0-30 版块归属
       peizhenInfo: payload.peizhenInfo, // P0-30 陪诊结构化信息
+      vote: payload.vote, // P0-31 发起投票（可空）
     },
   });
 }
@@ -216,6 +261,17 @@ export function toggleLike(postId: string) {
   return request<LikeResult>({ url: `/posts/${postId}/like`, method: 'POST' });
 }
 
+// P0-31 点赞用户列表（游标分页，点赞时间倒序）
+export function listPostLikers(postId: string, cursor?: string, limit = 20) {
+  const qs = `?limit=${limit}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
+  return request<PostLikersResult>({ url: `/posts/${postId}/likers${qs}` });
+}
+
+// P0-31 投一票（单选；返回最新投票 VO）
+export function castVote(postId: string, optionIndex: number) {
+  return request<PostVoteVo>({ url: `/posts/${postId}/vote`, method: 'POST', data: { optionIndex } });
+}
+
 export function reportPost(postId: string, reason?: string) {
   return request({ url: `/posts/${postId}/report`, method: 'POST', data: { reason } });
 }
@@ -273,6 +329,7 @@ export function editPost(postId: string, payload: CreatePostPayload) {
       visibility: payload.visibility,
       boardId: payload.boardId, // P0-30 版块归属（null=清空，undefined=不变）
       peizhenInfo: payload.peizhenInfo, // P0-30 陪诊结构化信息
+      vote: payload.vote, // P0-31 发起投票（可空）
     },
   });
 }

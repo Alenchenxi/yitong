@@ -42,3 +42,11 @@
   box-sizing: border-box;
 }
 .adm-board-subnode .adm-item-main { flex: 1; min-width: 0; }
+
+/* P0-31 Banner 配置提示行（外部小程序 AppID / H5 业务域名） */
+.adm-banner-hint {
+  font-size: 20rpx;
+  color: var(--yt-text-sub);
+  line-height: 1.6;
+  margin: 8rpx 0 4rpx;
+}

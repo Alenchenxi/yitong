@@ -16,7 +16,7 @@ import type { AuthenticatedRequest } from '../auth/types';
 import { ConfessionService } from './confession.service';
 import { CommentsQueryDto } from './dto/comments-query.dto';
 import { CreateCommentDto } from './dto/create-comment.dto';
-import { CreatePostDto } from './dto/create-post.dto';
+import { CastVoteDto, CreatePostDto } from './dto/create-post.dto';
 import { FeedQueryDto } from './dto/feed-query.dto';
 import { LocateCommentQueryDto } from './dto/locate-comment-query.dto';
 import { MyPostsQueryDto } from './dto/my-posts-query.dto';
@@ -171,6 +171,30 @@ export class ConfessionController {
   async like(@Param('id') id: string, @Req() req: Request) {
     const uid = (req as AuthenticatedRequest).user!.uid;
     return ok(await this.confession.toggleLike(uid, id));
+  }
+
+  // P0-31 点赞墙：点赞用户列表（游标分页，点赞时间倒序；返回公开资料 + isMe 高亮标识）
+  @Get('posts/:id/likers')
+  async listLikers(
+    @Param('id') id: string,
+    @Query('cursor') cursor: string | undefined,
+    @Query('limit') limit: string | undefined,
+    @Req() req: Request,
+  ) {
+    const uid = (req as AuthenticatedRequest).user!.uid;
+    return ok(await this.confession.listLikers(uid, id, cursor, limit ? Number(limit) : 20));
+  }
+
+  // P0-31 投一票（单选；过期 20011 / 重复 20012 / 越界 20013；返回最新投票 VO）
+  @Throttle({ default: { ttl: 60_000, limit: 30 } }) // 投票 30/min
+  @Post('posts/:id/vote')
+  async castVote(
+    @Param('id') id: string,
+    @Body() dto: CastVoteDto,
+    @Req() req: Request,
+  ) {
+    const uid = (req as AuthenticatedRequest).user!.uid;
+    return ok(await this.confession.castVote(uid, id, dto.optionIndex));
   }
 
   @Post('posts/:id/report')

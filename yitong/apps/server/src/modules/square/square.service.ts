@@ -142,6 +142,7 @@ export class SquareService {
         _count: { select: { comments: true } },
         postLikes: { where: { userId: uid }, select: { id: true }, take: 1 },
         board: { select: { id: true, name: true } },
+        vote: { select: { id: true } }, // P0-31 帖子卡投票小标识
       },
     });
     const hasMore = posts.length > limit;
@@ -220,6 +221,7 @@ export class SquareService {
         _count: { select: { comments: true } },
         postLikes: { where: { userId: uid }, select: { id: true }, take: 1 },
         board: { select: { id: true, name: true } },
+        vote: { select: { id: true } }, // P0-31 帖子卡投票小标识
       },
     });
   }
@@ -241,6 +243,7 @@ export class SquareService {
         _count: { select: { comments: true } },
         postLikes: { where: { userId: uid }, select: { id: true }, take: 1 },
         board: { select: { id: true, name: true } },
+        vote: { select: { id: true } }, // P0-31 帖子卡投票小标识
       },
     });
   }
@@ -338,7 +341,8 @@ export class SquareService {
               author: { select: { id: true, nickname: true, avatarUrl: true } },
               _count: { select: { comments: true } },
               postLikes: { where: { userId: uid }, select: { id: true }, take: 1 },
-        board: { select: { id: true, name: true } },
+              board: { select: { id: true, name: true } },
+              vote: { select: { id: true } }, // P0-31 帖子卡投票小标识
             },
           })
         : Promise.resolve([]),
@@ -403,6 +407,7 @@ export class SquareService {
     boardId?: string | null; // P0-30（存量调用方可能未带字段，可选入参）
     board?: { id: string; name: string } | null;
     peizhenInfo?: unknown;
+    vote?: { id: string } | null; // P0-31（存量调用方可能未带字段，可选入参；仅取存在性）
   }): PostVo {
     const isAnonymous = post.isAnonymous;
     // 表白墙推广在广场 tab 生效（Post 已含 boostUntil，直接映射）
@@ -436,6 +441,8 @@ export class SquareService {
       boardId: post.boardId ?? null, // P0-30
       boardName: post.board?.name ?? null, // P0-30
       peizhenInfo: toPeizhenInfoVo(post.peizhenInfo), // P0-30
+      hasVote: !!post.vote, // P0-31 帖子卡投票小标识（列表仅存在性；完整数据详情接口另查）
+      vote: null, // P0-31 完整投票数据仅详情接口返回
     };
   }
 

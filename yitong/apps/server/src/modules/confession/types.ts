@@ -41,6 +41,43 @@ export interface PostVo {
   boardId: string | null; // P0-30 版块归属；null=未选版块（旧帖/发「全部」流）
   boardName: string | null; // P0-30 版块名（帖子卡标签；版块被删 SetNull 后为 null）
   peizhenInfo: PeizhenInfoVo | null; // P0-30 陪诊结构化信息（非陪诊帖恒 null）
+  hasVote: boolean; // P0-31 是否带投票（帖子卡小标识用；列表恒有）
+  vote?: PostVoteVo | null; // P0-31 投票详情（仅详情接口返回完整数据；列表恒 null）
+  recentLikers?: RecentLikerVo[]; // P0-31 点赞墙：最近 8 个点赞者头像（仅详情接口返回）
+}
+
+// P0-31 点赞者公开信息（实名帖点赞者展示公开资料；不返回 phone/wechat 等私密字段）
+export interface RecentLikerVo {
+  userId: string;
+  nickname: string;
+  avatarUrl: string | null;
+  isMe: boolean; // 当前请求用户已点赞标识（头像墙高亮用）
+}
+
+// P0-31 点赞用户列表分页结果（游标 = 点赞时间倒序）
+export interface PostLikersResult {
+  list: RecentLikerVo[];
+  total: number; // 帖子点赞总数（与 Post.likeCount 同源）
+  nextCursor: string | null;
+  hasMore: boolean;
+}
+
+// P0-31 投票详情 VO（百分比/过期态均在服务端算好，前端零表达式）
+export interface PostVoteOptionVo {
+  index: number; // 选项下标（投票提交回传）
+  text: string; // 选项文案
+  count: number; // 该项票数
+  percent: number; // 该项百分比（0-100 整数；总票数 0 时恒 0）
+}
+
+export interface PostVoteVo {
+  options: PostVoteOptionVo[];
+  totalCount: number; // 总投票人数
+  myOptionIndex: number | null; // 当前用户的选择（null=未投）
+  status: 'active' | 'ended'; // 过期态由 expireAt 派生
+  expired: boolean; // status === 'ended'
+  expireAt: string | null; // 截止时间 ISO（null=永久有效）
+  createdAt: string;
 }
 
 export interface CommentVo {

@@ -521,10 +521,22 @@ Page({
     }
     const linkUrl = banner.linkUrl ?? '';
     if (banner.targetType === 'MINI_PROGRAM') {
+      // P0-31 跳转体验：800ms 节流防连点；loading 遮罩在 complete 关闭；
+      // fail 区分用户取消（errMsg 含 cancel → 静默返回）与其他失败（才 toast，延后避开 hideLoading 同层冲突）
+      const now = Date.now();
+      if (now - this._bannerTapAt < 800) return;
+      this._bannerTapAt = now;
+      wx.showLoading({ title: '正在打开…', mask: true });
       wx.navigateToMiniProgram({
         appId: banner.appId ?? '',
         path: linkUrl || undefined,
-        fail: () => wx.showToast({ title: '小程序跳转失败', icon: 'none' }),
+        complete: () => wx.hideLoading(),
+        fail: (err) => {
+          const msg = err && err.errMsg ? err.errMsg : '';
+          if (msg.indexOf('cancel') === -1) {
+            setTimeout(() => wx.showToast({ title: '小程序跳转失败', icon: 'none' }), 100);
+          }
+        },
       });
       return;
     }
@@ -709,6 +721,7 @@ Page({
   },
 
   _inviteCommunityId: '',
+  _bannerTapAt: 0, // P0-31 banner 跳转节流时间戳
   _sharePosterCommunityId: '',
   _inviteConsumePromise: null as Promise<void> | null,
   _communityMenuRequestSeq: 0,

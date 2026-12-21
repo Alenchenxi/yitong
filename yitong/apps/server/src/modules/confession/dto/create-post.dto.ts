@@ -1,15 +1,19 @@
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
+  ArrayMinSize,
   IsArray,
   IsBoolean,
   IsDateString,
   IsEnum,
   IsIn,
+  IsInt,
   IsOptional,
   IsString,
   Matches,
+  Max,
   MaxLength,
+  Min,
   MinLength,
   ValidateNested,
 } from 'class-validator';
@@ -21,6 +25,7 @@ import { PEIZHEN_SERVICES } from '../peizhen';
 // P2-06：publishAt 定时发布（未来时间），到点 DRAFT->PUBLIC + 审核
 // P0-30：boardId 版块归属（可空；null=不进版块，只进「全部」流；编辑时传 null 清空版块）；
 //        peizhenInfo 陪诊版块结构化信息（仅 boardId=陪诊版块时允许携带，全字段可空）
+// P0-31：vote 发起投票（可空；2~6 个选项、每项 ≤20 字、截止时间可空默认 7 天；匿名帖不允许带投票）
 
 export class PeizhenInfoDto {
   // 就诊医院（≤50）
@@ -59,6 +64,30 @@ export class PeizhenInfoDto {
   @IsString()
   @MaxLength(30)
   reward?: string | null;
+}
+
+// P0-31 发起投票：2~6 个选项、每项 ≤20 字；截止时间可空（默认创建时间 + 7 天）
+// 匿名帖不允许带投票（防刷票，服务端强校验）；投票创建后不可修改（编辑仅允许给从未有过投票的帖新增）
+export class PostVoteDto {
+  @IsArray()
+  @ArrayMinSize(2)
+  @ArrayMaxSize(6)
+  @IsString({ each: true })
+  @MinLength(1, { each: true })
+  @MaxLength(20, { each: true })
+  options!: string[];
+
+  // 截止时间（ISO 8601，须为未来时间；不传/null=默认 7 天后截止；显式传 null 表示永久有效不做截止）
+  @IsOptional()
+  @IsDateString()
+  expireAt?: string | null;
+}
+
+export class CastVoteDto {
+  @IsInt()
+  @Min(0)
+  @Max(5)
+  optionIndex!: number;
 }
 
 export class CreatePostDto {
@@ -115,4 +144,10 @@ export class CreatePostDto {
   @Type(() => PeizhenInfoDto)
   @ValidateNested()
   peizhenInfo?: PeizhenInfoDto | null;
+
+  // P0-31 发起投票（可空）：仅表白墙实名帖；编辑时只允许给从未有过投票的帖新增，改已有投票抛 400
+  @IsOptional()
+  @Type(() => PostVoteDto)
+  @ValidateNested()
+  vote?: PostVoteDto | null;
 }

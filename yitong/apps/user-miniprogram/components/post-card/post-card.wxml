@@ -39,6 +39,10 @@
   <view class="tags" wx:if="{{!anonymous && post.boardName}}">
     <text class="tag tag-board">{{post.boardName}}</text>
   </view>
+  <!-- P0-31 投票小标识（仅表白墙实名帖带投票；树洞匿名卡不渲染） -->
+  <view class="tags" wx:if="{{!anonymous && post.hasVote}}">
+    <text class="tag tag-vote">投票</text>
+  </view>
   <!-- P0-30 陪诊信息小卡（陪诊版块帖；展示行由 observer 预计算） -->
   <view class="peizhen-card" wx:if="{{hasPeizhen}}">
     <view class="peizhen-card-title">陪诊信息</view>

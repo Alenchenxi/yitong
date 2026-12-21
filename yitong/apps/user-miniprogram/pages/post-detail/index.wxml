@@ -1,4 +1,10 @@
 <single-page-guide wx:if="{{singlePage}}" />
+<!-- P0-31 分享深链进入已删除/下架帖：明确状态页（20003） -->
+<view class="not-found" wx:if="{{notFound}}">
+  <view class="not-found-title">帖子不存在或已被删除</view>
+  <view class="not-found-tip">该帖子可能已被作者删除或下架，去看看其他内容吧</view>
+  <button class="not-found-btn" size="mini" bindtap="goConfession">逛逛表白墙</button>
+</view>
 <view class="page" wx:if="{{post}}">
   <!-- 详情头：头像昵称时间 + 正文 + 图 -->
   <view class="detail-card">
@@ -48,6 +54,31 @@
         bindtap="previewImage"
       ></image>
     </view>
+    <!-- P0-31 投票卡（选项条 + 百分比 + 票数；未投可点选，已投/截止展示结果；数值全部 TS 预计算） -->
+    <view class="vote-card" wx:if="{{post.vote}}">
+      <view class="vote-card-head">
+        <text class="vote-card-title">投票</text>
+        <text class="vote-card-status {{post.vote.expired ? 'ended' : ''}}">{{post.vote.statusText}}</text>
+      </view>
+      <view
+        wx:for="{{post.vote.options}}"
+        wx:key="index"
+        class="vote-option {{item.mine ? 'mine' : ''}} {{post.vote.votable ? 'votable' : ''}}"
+        data-index="{{item.index}}"
+        bindtap="onVoteOption"
+      >
+        <view class="vote-option-bar {{item.mine ? 'mine' : ''}}" style="{{item.barStyle}}"></view>
+        <view class="vote-option-row">
+          <text class="vote-option-text">{{item.text}}</text>
+          <text class="vote-option-num">{{item.count}} 票 · {{item.percent}}%</text>
+        </view>
+        <text class="vote-option-check" wx:if="{{item.mine}}">✓</text>
+      </view>
+      <view class="vote-card-foot">
+        <text>{{post.vote.totalCount}} 人参与</text>
+        <text wx:if="{{post.vote.expireText}}">{{post.vote.expireText}}</text>
+      </view>
+    </view>
     <view class="stats">
       <text>♥ {{post.likeCount}}</text>
       <text>💬 {{post.commentCount}}</text>
@@ -55,6 +86,18 @@
       <button class="share-btn" open-type="share">↗ 转发</button>
       <text class="report-link" bindtap="onReport">举报</text>
       <text class="fav-link {{post.favorited ? 'faved' : ''}}" bindtap="onFavorite">{{post.favorited ? '★' : '☆'}} 收藏</text>
+    </view>
+    <!-- P0-31 点赞墙：最近头像横排 + 总数 + 查看全部（duoduo LikeWall 形态） -->
+    <view class="like-wall" wx:if="{{post.likeCount > 0}}" bindtap="openLikers">
+      <view class="like-wall-avatars">
+        <view class="lw-avatar {{item.isMe ? 'me' : ''}}" wx:for="{{post.recentLikers}}" wx:key="userId">
+          <image wx:if="{{item.avatarUrl}}" class="lw-img" src="{{item.avatarUrl}}" mode="aspectFill"></image>
+          <view wx:else class="lw-img lw-ph">{{item.nickname[0]}}</view>
+          <view class="lw-me-badge" wx:if="{{item.isMe}}">我</view>
+        </view>
+        <text class="like-wall-count">{{post.likeCount}} 人赞过</text>
+      </view>
+      <text class="like-wall-more">查看全部 ›</text>
     </view>
     <!-- P1-10 作者操作（自己的帖） -->
     <view class="author-actions" wx:if="{{isAuthor}}">
@@ -116,7 +159,7 @@
   </view>
 </view>
 
-<view class="bar" wx:if="{{post}}">
+<view class="bar" wx:if="{{post && !likersVisible}}">
   <view class="reply-bar" wx:if="{{reply}}">
     <text class="reply-hint">回复 {{reply.nickname}}</text>
     <text class="reply-cancel" catchtap="cancelReply">×</text>
@@ -136,6 +179,30 @@
       <text>{{post.liked ? '♥' : '♡'}}</text>
     </view>
     <button class="send-btn" size="mini" bindtap="sendComment" disabled="{{!commentText || sending}}">发送</button>
+  </view>
+</view>
+
+<!-- P0-31 点赞用户列表半屏弹层（公开资料：头像/昵称；isMe 高亮「我」） -->
+<view class="likers-mask" wx:if="{{likersVisible}}" bindtap="closeLikers">
+  <view class="likers-panel" catchtap="stopBubble">
+    <view class="likers-title">点赞的人（{{likersTotal}}）</view>
+    <scroll-view scroll-y class="likers-body">
+      <view
+        class="liker-item {{item.isMe ? 'me' : ''}}"
+        wx:for="{{likersList}}"
+        wx:key="userId"
+        data-id="{{item.userId}}"
+        catchtap="openUserProfile"
+      >
+        <image wx:if="{{item.avatarUrl}}" class="liker-avatar" src="{{item.avatarUrl}}" mode="aspectFill"></image>
+        <view wx:else class="liker-avatar liker-ph">{{item.nickname[0]}}</view>
+        <text class="liker-nick">{{item.nickname}}</text>
+        <text class="liker-me" wx:if="{{item.isMe}}">我</text>
+      </view>
+      <view class="likers-more" wx:if="{{likersHasMore}}" bindtap="loadMoreLikers">{{likersLoading ? '加载中…' : '查看更多'}}</view>
+      <view class="likers-empty" wx:if="{{likersList.length === 0 && !likersLoading}}">还没有人点赞</view>
+    </scroll-view>
+    <view class="likers-close" bindtap="closeLikers">关闭</view>
   </view>
 </view>
 

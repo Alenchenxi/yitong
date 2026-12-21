@@ -124,6 +124,11 @@
 }
 
 /* P0-30 版块名标签（品牌色浅底，弱于 mood） */
+/* P0-31 投票小标识 */
+.tag-vote {
+  background: #FFF3BF;
+  color: #735700;
+}
 .tag-board {
   background: var(--yt-primary-lighter);
   color: var(--yt-primary-dark);

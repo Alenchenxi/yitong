@@ -344,3 +344,262 @@
   background: #ffb3c1 !important;
   color: #fff !important;
 }
+
+/* ===== P0-31 投票卡 / 点赞墙 / 点赞用户列表弹层 / notFound 状态页 ===== */
+
+/* 投票卡 */
+.vote-card {
+  margin-top: 20rpx;
+  padding: 20rpx;
+  background: #FFFBEA;
+  border-radius: 12rpx;
+}
+.vote-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16rpx;
+}
+.vote-card-title {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #735700;
+}
+.vote-card-status {
+  font-size: 20rpx;
+  color: #999;
+}
+.vote-card-status.ended {
+  color: #c0392b;
+}
+.vote-option {
+  position: relative;
+  margin-bottom: 12rpx;
+  padding: 14rpx 16rpx;
+  border-radius: 8rpx;
+  background: #F7F8FA;
+  overflow: hidden;
+}
+.vote-option.votable {
+  background: #fff;
+  border: 1rpx solid #F9C801;
+}
+.vote-option-bar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: #FFF3BF;
+}
+.vote-option-bar.mine {
+  background: #F9C801;
+}
+.vote-option-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.vote-option-text {
+  font-size: 26rpx;
+  color: #1D2129;
+}
+.vote-option-num {
+  font-size: 22rpx;
+  color: #86909C;
+}
+.vote-option-check {
+  position: absolute;
+  right: 12rpx;
+  top: 50%;
+  margin-top: -14rpx;
+  font-size: 24rpx;
+  color: #735700;
+  font-weight: 700;
+}
+.vote-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 20rpx;
+  color: #86909C;
+}
+
+/* 点赞墙（duoduo LikeWall 形态：头像横排 + 总数 + 查看全部） */
+.like-wall {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 20rpx;
+  padding: 16rpx 20rpx;
+  background: #FFFBEA;
+  border-radius: 12rpx;
+}
+.like-wall-avatars {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8rpx;
+  flex: 1;
+  min-width: 0;
+}
+.lw-avatar {
+  position: relative;
+  width: 56rpx;
+  height: 56rpx;
+}
+.lw-avatar.me .lw-img {
+  border: 3rpx solid #F9C801;
+}
+.lw-img {
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 50%;
+  background: #eee;
+}
+.lw-ph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #ffb3c1, #ff8fa3);
+  color: #fff;
+  font-size: 22rpx;
+  font-weight: 600;
+}
+.lw-me-badge {
+  position: absolute;
+  right: -4rpx;
+  bottom: -4rpx;
+  padding: 0 6rpx;
+  font-size: 16rpx;
+  line-height: 24rpx;
+  color: #735700;
+  background: #F9C801;
+  border-radius: 999rpx;
+}
+.like-wall-count {
+  margin-left: 8rpx;
+  font-size: 22rpx;
+  color: #86909C;
+}
+.like-wall-more {
+  font-size: 22rpx;
+  color: #735700;
+}
+
+/* 点赞用户列表半屏弹层 */
+.likers-mask {
+  position: fixed;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 900;
+}
+.likers-panel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: #fff;
+  border-radius: 24rpx 24rpx 0 0;
+  padding: 24rpx 24rpx calc(24rpx + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  max-height: 60vh;
+}
+.likers-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #1D2129;
+  margin-bottom: 16rpx;
+}
+.likers-body {
+  flex: 1;
+  min-height: 200rpx;
+  max-height: 45vh;
+}
+.liker-item {
+  display: flex;
+  align-items: center;
+  padding: 12rpx 8rpx;
+}
+.liker-item.me {
+  background: #FFFBEA;
+  border-radius: 8rpx;
+}
+.liker-avatar {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 50%;
+  background: #eee;
+  margin-right: 16rpx;
+}
+.liker-ph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #ffb3c1, #ff8fa3);
+  color: #fff;
+  font-size: 24rpx;
+  font-weight: 600;
+}
+.liker-nick {
+  flex: 1;
+  font-size: 26rpx;
+  color: #1D2129;
+}
+.liker-me {
+  font-size: 20rpx;
+  color: #735700;
+  background: #F9C801;
+  border-radius: 999rpx;
+  padding: 2rpx 12rpx;
+}
+.likers-more {
+  text-align: center;
+  padding: 16rpx 0;
+  font-size: 24rpx;
+  color: #735700;
+}
+.likers-empty {
+  text-align: center;
+  padding: 40rpx 0;
+  font-size: 24rpx;
+  color: #999;
+}
+.likers-close {
+  margin-top: 16rpx;
+  text-align: center;
+  padding: 16rpx 0;
+  font-size: 26rpx;
+  color: #4E5969;
+  background: #F2F3F5;
+  border-radius: 999rpx;
+}
+
+/* notFound 状态页（分享深链进入已删除/下架帖） */
+.not-found {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 200rpx 60rpx 0;
+}
+.not-found-title {
+  font-size: 32rpx;
+  font-weight: 600;
+  color: #1D2129;
+}
+.not-found-tip {
+  margin-top: 12rpx;
+  font-size: 24rpx;
+  color: #86909C;
+  text-align: center;
+}
+.not-found-btn {
+  margin-top: 40rpx;
+  background: #F9C801;
+  color: #1D2129;
+  font-size: 26rpx;
+}

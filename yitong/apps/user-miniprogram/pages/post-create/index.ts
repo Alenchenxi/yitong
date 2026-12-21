@@ -1,5 +1,5 @@
 import type { AppInstance } from '../../app';
-import { listCircles, createPost, editPost, type Circle, type PostVo, type PeizhenInfo } from '../../services/confession';
+import { listCircles, createPost, editPost, type Circle, type PostVo, type PeizhenInfo, type PostVotePayload } from '../../services/confession';
 import { listBoardGroups, getBoardGroupBoards, type BoardVo, type SubBoardVo } from '../../services/board';
 import { uploadImages, uploadImage, uploadVideo } from '../../services/upload';
 import {
@@ -13,6 +13,12 @@ const CAMERA_MAX_DURATION = 60; // 微信 chooseMedia 拍摄时长 API 上限 60
 interface TagItem {
   name: string;
   selected: boolean;
+}
+
+/** P0-31 投票选项（本地 id 供 wx:key 稳定 diff；text 提交前 trim 校验） */
+interface VoteOptionItem {
+  id: number;
+  text: string;
 }
 
 /** P0-30 版块选择器数据：分区 → 顶级版块（含子版块） */
@@ -71,6 +77,13 @@ interface PageData {
   // ===== P0-30 陪诊结构化表单 =====
   peizhen: PeizhenForm;
   peizhenServices: TagItem[]; // 需要的服务（多选 chips，数据驱动选中态）
+  // ===== P0-31 发起投票 =====
+  voteEnabled: boolean; // 投票开关（匿名帖置灰并联动关闭）
+  voteOptions: VoteOptionItem[]; // 选项（带本地 id 供 wx:key；文案 2~6 项）
+  nextOptionId: number; // 本地选项 id 自增（保证 wx:key 唯一，增删稳定 diff）
+  voteExpireDate: string; // 截止日期（YYYY-MM-DD；空=默认 7 天）
+  voteExpireTime: string; // 截止时间（HH:MM；日期选了时间为空时按 23:59 提交）
+  editHasVote: boolean; // 编辑模式：原帖已带投票（不可改，隐藏投票区块显示提示）
 }
 
 const MAX_IMAGES = 9;
@@ -140,6 +153,12 @@ Page({
     isPeizhen: false,
     peizhen: { hospital: '', visitDate: '', visitTime: '', department: '', reward: '' },
     peizhenServices: PEIZHEN_SERVICE_OPTIONS.map((name) => ({ name, selected: false })),
+    voteEnabled: false,
+    voteOptions: [{ id: 0, text: '' }, { id: 1, text: '' }],
+    nextOptionId: 2,
+    voteExpireDate: '',
+    voteExpireTime: '',
+    editHasVote: false,
   } as PageData,
 
   cursor: 0,
@@ -197,6 +216,8 @@ Page({
         initial.tags = tags;
         initial.tagCount = tags.filter((t) => t.selected).length;
         initial.editId = draft.id;
+        // P0-31 编辑模式：原帖已带投票则不能修改（编辑仅可给从未有过投票的帖新增）
+        initial.editHasVote = !!draft.hasVote;
         // P0-30 编辑模式回填版块与陪诊信息（版块树加载完成后校验有效性）
         if (draft.boardId) {
           initial.selectedBoardId = draft.boardId;
@@ -399,6 +420,101 @@ Page({
     this.setData({ peizhenServices: items });
   },
 
+  // ===== P0-31 发起投票 =====
+
+  toggleVote() {
+    // 匿名帖不允许带投票（防刷票；服务端同口径 20008）
+    if (!this.data.voteEnabled && this.data.isAnonymous && this.data.showAnonymousPublish) {
+      wx.showToast({ title: '匿名帖不支持投票，请先关闭匿名', icon: 'none' });
+      return;
+    }
+    this.setData({ voteEnabled: !this.data.voteEnabled });
+  },
+
+  onVoteOptionInput(e: WechatMiniprogram.Input) {
+    const idx = Number((e.currentTarget.dataset as { idx?: unknown }).idx);
+    if (!Number.isInteger(idx)) return;
+    const options = this.data.voteOptions.map((o) => ({ ...o }));
+    const target = options[idx];
+    if (!target) return;
+    target.text = e.detail.value.slice(0, 20);
+    this.setData({ voteOptions: options });
+  },
+
+  addVoteOption() {
+    if (this.data.voteOptions.length >= 6) {
+      wx.showToast({ title: '最多 6 个选项', icon: 'none' });
+      return;
+    }
+    const id = this.data.nextOptionId;
+    this.setData({ voteOptions: [...this.data.voteOptions, { id, text: '' }], nextOptionId: id + 1 });
+  },
+
+  removeVoteOption(e: WechatMiniprogram.TouchEvent) {
+    const idx = Number((e.currentTarget.dataset as { idx?: unknown }).idx);
+    if (!Number.isInteger(idx)) return;
+    if (this.data.voteOptions.length <= 2) {
+      wx.showToast({ title: '至少 2 个选项', icon: 'none' });
+      return;
+    }
+    const options = [...this.data.voteOptions];
+    options.splice(idx, 1);
+    this.setData({ voteOptions: options });
+  },
+
+  onVoteExpireDateChange(e: WechatMiniprogram.PickerChange) {
+    this.setData({ voteExpireDate: e.detail.value as string });
+  },
+
+  onVoteExpireTimeChange(e: WechatMiniprogram.PickerChange) {
+    this.setData({ voteExpireTime: e.detail.value as string });
+  },
+
+  // 匿名开关联动：开匿名自动关投票（匿名帖不允许带投票）
+  toggleAnonymous() {
+    const next = !this.data.isAnonymous;
+    this.setData({ isAnonymous: next, ...(next ? { voteEnabled: false } : {}) });
+  },
+
+  /** 投票表单校验：返回错误文案（'' = 通过）。开关关/编辑已有投票帖恒通过 */
+  validateVoteForm(): string {
+    if (!this.data.voteEnabled) return '';
+    if (this.data.editId && this.data.editHasVote) return ''; // 已有投票不可改也不可重复携带
+    if (this.data.isAnonymous && this.data.showAnonymousPublish) {
+      return '匿名帖不支持投票，请关闭匿名或投票';
+    }
+    const options = this.data.voteOptions.map((o) => o.text.trim()).filter((o) => o.length > 0);
+    if (options.length < 2) return '投票至少填 2 个选项';
+    const seen = new Set<string>();
+    for (const o of options) {
+      if (seen.has(o)) return '投票选项不能重复';
+      seen.add(o);
+    }
+    // 截止时间：不选 = 服务端默认 7 天；选了日期须晚于当前（时间空按 23:59）
+    if (this.data.voteExpireDate) {
+      const time = this.data.voteExpireTime || '23:59';
+      const t = new Date(`${this.data.voteExpireDate}T${time}:00`);
+      if (Number.isNaN(t.getTime()) || t.getTime() <= Date.now()) return '投票截止时间须晚于当前';
+    }
+    return '';
+  },
+
+  /** 归一化投票表单 → 提交载荷（开关关/编辑已有投票帖返回 null=不携带；调用前先过 validateVoteForm） */
+  buildVotePayload(): PostVotePayload | null {
+    if (!this.data.voteEnabled) return null;
+    if (this.data.editId && this.data.editHasVote) return null;
+    const options = this.data.voteOptions.map((o) => o.text.trim()).filter((o) => o.length > 0);
+    if (options.length < 2) return null;
+    if (this.data.voteExpireDate) {
+      const time = this.data.voteExpireTime || '23:59';
+      const t = new Date(`${this.data.voteExpireDate}T${time}:00`);
+      if (!Number.isNaN(t.getTime()) && t.getTime() > Date.now()) {
+        return { options, expireAt: t.toISOString() };
+      }
+    }
+    return { options };
+  },
+
   updateAnonymousContentVisibility(enabled: boolean) {
     this.setData({
       showAnonymousPublish: enabled,
@@ -480,10 +596,6 @@ Page({
       target.selected = true;
     }
     this.setData({ tags, tagCount: tags.filter((t) => t.selected).length });
-  },
-
-  toggleAnonymous() {
-    this.setData({ isAnonymous: !this.data.isAnonymous });
   },
 
   // P2-83 长按任意媒体：切换删除态（右上角删除按钮显隐，删除后网格自动重排）
@@ -590,6 +702,13 @@ Page({
       }
     }
 
+    // P0-31 投票表单校验（匿名互斥 / 2~6 项 / 不重复 / 截止时间未来）
+    const voteError = this.validateVoteForm();
+    if (voteError) {
+      wx.showToast({ title: voteError, icon: 'none' });
+      return;
+    }
+
     // P0-30 发帖自查：交易关键词 + 未选闲置交易分区 → 引导切换
     if (this.data.selectedGroupId !== XIANZHI_GROUP_ID) {
       const hit = TRADE_KEYWORDS.find((k) => content.includes(k));
@@ -656,9 +775,10 @@ Page({
       }
       publishAtIso = t.toISOString();
     }
-    // P0-30 版块 + 陪诊信息载荷
+    // P0-30 版块 + 陪诊信息载荷；P0-31 投票载荷（编辑已有投票帖恒 null=不携带）
     const boardId = this.data.selectedBoardId || null;
     const peizhenInfo = this.buildPeizhenPayload();
+    const vote = this.buildVotePayload();
     let successToast = '';
     let failedMessage = '';
     try {
@@ -708,6 +828,7 @@ Page({
           visibility: this.data.visibility,
           boardId, // P0-30：null=清空版块（编辑可撤回版块选择）
           peizhenInfo, // P0-30：非陪诊版块服务端恒清（防残留）
+          vote, // P0-31：仅从未有过投票的帖可新增（服务端同口径 20007）
         });
         const t = this.data.visibility === 'DRAFT' ? '已存为草稿' : this.data.visibility === 'PRIVATE' ? '已存为私密' : '已保存';
         successToast = t;
@@ -723,6 +844,7 @@ Page({
           publishAt: publishAtIso,
           boardId, // P0-30：null=不进版块（进「全部」流）
           peizhenInfo, // P0-30：仅陪诊版块携带（服务端强校验）
+          vote, // P0-31：发起投票（可空；匿名帖服务端 20008 拒）
         });
         const t = publishAtIso
           ? '已设置定时发布'
