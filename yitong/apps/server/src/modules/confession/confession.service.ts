@@ -92,12 +92,17 @@ function feedCacheKey(uid: string, limit: number, sort: string, communityId?: st
 }
 
 // 游标 = base64url JSON { t: createdAtIso, id }，用于 (createdAt DESC, id DESC) 的稳定分页
-function encodeCursor(createdAt: Date, id: string): string {
-  const payload = JSON.stringify({ t: createdAt.toISOString(), id });
-  return Buffer.from(payload, 'utf8').toString('base64url');
+// 批次2：可选附加 lc(l likeCount)/vc(viewCount) 供帖子搜索排序游标使用，旧游标无这两个字段保持兼容
+function encodeCursor(createdAt: Date, id: string, extra?: { lc?: number; vc?: number }): string {
+  const payload: Record<string, unknown> = { t: createdAt.toISOString(), id };
+  if (extra?.lc !== undefined) payload.lc = extra.lc;
+  if (extra?.vc !== undefined) payload.vc = extra.vc;
+  return Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
 }
 
-function decodeCursor(cursor: string): { createdAt: Date; id: string } | null {
+function decodeCursor(
+  cursor: string,
+): { createdAt: Date; id: string; likeCount?: number; viewCount?: number } | null {
   try {
     const raw = Buffer.from(cursor, 'base64url').toString('utf8');
     const sep = raw.indexOf('|');
@@ -107,11 +112,13 @@ function decodeCursor(cursor: string): { createdAt: Date; id: string } | null {
       if (Number.isNaN(createdAt.getTime()) || !id) return null;
       return { createdAt, id };
     }
-    const parsed = JSON.parse(raw) as { t?: string; id?: string };
+    const parsed = JSON.parse(raw) as { t?: string; id?: string; lc?: unknown; vc?: unknown };
     if (!parsed.t || !parsed.id) return null;
     const createdAt = new Date(parsed.t);
     if (Number.isNaN(createdAt.getTime())) return null;
-    return { createdAt, id: parsed.id };
+    const likeCount = typeof parsed.lc === 'number' && Number.isFinite(parsed.lc) ? parsed.lc : undefined;
+    const viewCount = typeof parsed.vc === 'number' && Number.isFinite(parsed.vc) ? parsed.vc : undefined;
+    return { createdAt, id: parsed.id, likeCount, viewCount };
   } catch {
     return null;
   }
@@ -1701,24 +1708,79 @@ export class ConfessionService {
   }
 
   // P1-05 搜索帖子内容（大小写不敏感包含）；content-search 按圈子过滤
-  async searchPosts(uid: string, q: string, limit: number, communityId?: string) {
+  // 批次2：sort=latest（默认，纯时间倒序 createdAt desc, id desc，对齐原版「最新」）
+  // | sort=hot（likeCount desc, viewCount desc, updatedAt desc, id desc，对齐原版「最热」）；
+  // 游标：latest = {t: createdAt, id}；hot = {t: updatedAt, id, lc, vc}；不匹配当前排序的游标忽略回首页
+  async searchPosts(
+    uid: string,
+    q: string,
+    limit: number,
+    communityId?: string,
+    sort: 'latest' | 'hot' = 'latest',
+    cursor?: string,
+  ) {
     const kw = q.trim();
-    if (!kw) return { list: [] as PostVo[] };
+    if (!kw) return { list: [] as PostVo[], nextCursor: null as string | null };
     const resolvedCommunityId = await this.community.resolveFeedCommunityId(uid, communityId);
+    const cur = cursor ? decodeCursor(cursor) : null;
+    const andClauses: Prisma.PostWhereInput[] = [
+      this.publicationPolicy.postVisibilityFilter(resolvedCommunityId),
+    ];
+    if (cur) {
+      if (sort === 'hot') {
+        // hot：四元组 (likeCount, viewCount, updatedAt, id) 键集分页；缺 lc/vc 的旧的 latest 游标忽略回到首页
+        if (cur.likeCount !== undefined && cur.viewCount !== undefined) {
+          andClauses.push({
+            OR: [
+              { likeCount: { lt: cur.likeCount } },
+              { likeCount: cur.likeCount, viewCount: { lt: cur.viewCount } },
+              { likeCount: cur.likeCount, viewCount: cur.viewCount, updatedAt: { lt: cur.createdAt } },
+              {
+                likeCount: cur.likeCount,
+                viewCount: cur.viewCount,
+                updatedAt: cur.createdAt,
+                id: { lt: cur.id },
+              },
+            ],
+          });
+        }
+      } else if (cur.likeCount === undefined && cur.viewCount === undefined) {
+        // latest：二元组 (createdAt, id) 键集分页；含 lc/vc 的 hot 游标不匹配，忽略回到首页
+        andClauses.push({
+          OR: [
+            { createdAt: { lt: cur.createdAt } },
+            { createdAt: cur.createdAt, id: { lt: cur.id } },
+          ],
+        });
+      }
+    }
+    const orderBy: Prisma.PostOrderByWithRelationInput[] =
+      sort === 'hot'
+        ? [{ likeCount: 'desc' }, { viewCount: 'desc' }, { updatedAt: 'desc' }, { id: 'desc' }]
+        : [{ createdAt: 'desc' }, { id: 'desc' }];
     const posts = await this.prisma.post.findMany({
       where: {
         status: PostStatus.APPROVED,
         deletedAt: null,
         visibility: 'PUBLIC',
         content: { contains: kw, mode: 'insensitive' },
-        AND: [this.publicationPolicy.postVisibilityFilter(resolvedCommunityId)],
+        AND: andClauses,
       },
-      orderBy: [{ likeCount: 'desc' }, { createdAt: 'desc' }],
-      take: limit,
+      orderBy,
+      take: limit + 1,
       include: postInclude(uid),
     });
+    const hasMore = posts.length > limit;
+    const slice = hasMore ? posts.slice(0, limit) : posts;
+    const last = slice[slice.length - 1];
+    const nextCursor =
+      hasMore && last
+        ? sort === 'hot'
+          ? encodeCursor(last.updatedAt, last.id, { lc: last.likeCount, vc: last.viewCount })
+          : encodeCursor(last.createdAt, last.id)
+        : null;
     void this.recordSearch(uid, kw).catch(() => {});
-    return { list: posts.map((p) => this.toPostVo(p)) };
+    return { list: slice.map((p) => this.toPostVo(p)), nextCursor };
   }
 
   // P1-06 搜索用户昵称

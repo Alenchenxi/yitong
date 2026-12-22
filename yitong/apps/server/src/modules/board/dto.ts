@@ -1,5 +1,7 @@
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+
+export type BoardPostsSort = 'hot' | 'latest';
 
 // P0-28 版块查询入参（帖子计数按圈子作用域）
 
@@ -27,4 +29,14 @@ export class BoardPostsQueryDto {
   @IsOptional()
   @IsString()
   communityId?: string;
+
+  // 排序：默认 hot（likeCount desc, viewCount desc, updatedAt desc, id desc）；latest = updatedAt desc, id desc
+  @IsOptional()
+  @IsIn(['hot', 'latest'])
+  sort?: BoardPostsSort = 'hot';
+
+  // 子版块过滤：缺省 = 本版块 + 全部启用子版块聚合；传值 = 仅该子版块（须属于当前版块且启用）
+  @IsOptional()
+  @IsString()
+  childId?: string;
 }

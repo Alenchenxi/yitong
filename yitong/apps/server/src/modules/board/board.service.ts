@@ -13,8 +13,8 @@ import type { BoardPostsQueryDto } from './dto';
 // - 计数只统计已审核通过（APPROVED）、公开（PUBLIC）、未删除（deletedAt null）的帖子；
 // - 父版块计数包含其子版块（duoduo 语义）。
 // P0-29 版块帖子流：口径与计数一致（APPROVED+PUBLIC+未删除+当前圈 communityId），
-// updatedAt desc + id desc，base64url JSON 游标 {t, id}（与广场/表白墙同构）。
-// 错误码：40020 分区不存在 / 40021 版块不存在
+// 支持 sort=hot|latest 与 childId 子版块过滤，base64url JSON 游标 {t, id, lc?, vc?}（与广场/表白墙同构）。
+// 错误码：40020 分区不存在 / 40021 版块不存在（含子版块不存在或已停用）
 @Injectable()
 export class BoardService {
   constructor(
@@ -171,48 +171,80 @@ export class BoardService {
   }
 
   /**
-   * P0-29 版块帖子流（GET /board/:id/posts）：
-   * 该版块 + 其启用子版块的表白墙 Post（口径与版块计数一致：APPROVED + PUBLIC + 未删除 +
-   * 当前圈 communityId），updatedAt desc + id desc（CR-008 排序键 = updatedAt，与广场一致），
-   * base64url JSON 游标 {t, id}。禁用版块按不存在处理（40021）。
+   * 版块帖子流（GET /board/:id/posts）：
+   * 该版块（或指定启用子版块 childId）+ 启用子版块的表白墙 Post（口径与版块计数一致：APPROVED + PUBLIC +
+   * 未删除 + 当前圈 communityId）。
+   * - sort 默认 hot：likeCount desc, viewCount desc, updatedAt desc, id desc（游标额外携带 lc/vc）；
+   * - sort=latest：updatedAt desc, id desc（CR-008 排序键 = updatedAt，游标 {t, id} 与广场同构）；
+   * base64url JSON 游标 {t, id, lc?, vc?}。禁用版块按不存在处理（40021）；
+   * childId 不属于当前版块或未启用按业务错误处理（40021）。
    * 表白墙匿名帖（isAnonymous）沿用广场口径：PostVo 原样透出 isAnonymous/anonName，
    * 匿名开关过滤在前端做（与广场「全部」流一致）。
    */
   async listBoardPosts(id: string, uid: string, q: BoardPostsQueryDto): Promise<BoardPostsResult> {
     const limit = Math.min(50, Math.max(1, q.limit ?? 20));
+    const sort = q.sort ?? 'hot';
     const board = await this.prisma.board.findFirst({
       where: { id, status: BoardStatus.ENABLED },
       select: { id: true },
     });
     if (!board) throw new BizException(40021, '版块不存在', HttpStatus.NOT_FOUND);
 
-    // 子版块聚合：该版块下启用子版块一并计入帖子流（父版块计数含子版块的 duoduo 语义）
+    // 子版块聚合：该版块下启用子版块（父版块计数含子版块的 duoduo 语义）
     const children = await this.prisma.board.findMany({
       where: { parentId: id, status: BoardStatus.ENABLED },
       select: { id: true },
     });
-    const boardIds = [board.id, ...children.map((c) => c.id)];
+    let boardIds: string[];
+    if (q.childId) {
+      // 指定子版块：必须属于当前版块且启用，否则业务错误
+      const target = children.find((c) => c.id === q.childId);
+      if (!target) throw new BizException(40021, '子版块不存在或已停用', HttpStatus.BAD_REQUEST);
+      boardIds = [target.id];
+    } else {
+      boardIds = [board.id, ...children.map((c) => c.id)];
+    }
 
     const scope = await this.resolveScope(uid, q.communityId);
     const cur = q.cursor ? this.decodeCursor(q.cursor) : null;
+    const cursorWhere: Prisma.PostWhereInput[] = [];
+    if (cur) {
+      if (sort === 'hot') {
+        // hot 游标需携带 lc/vc（旧 latest 游标缺字段时忽略游标回到首页，保持宽松语义）
+        if (cur.likeCount !== undefined && cur.viewCount !== undefined) {
+          cursorWhere.push({
+            OR: [
+              { likeCount: { lt: cur.likeCount } },
+              { likeCount: cur.likeCount, viewCount: { lt: cur.viewCount } },
+              { likeCount: cur.likeCount, viewCount: cur.viewCount, updatedAt: { lt: cur.createdAt } },
+              { likeCount: cur.likeCount, viewCount: cur.viewCount, updatedAt: cur.createdAt, id: { lt: cur.id } },
+            ],
+          });
+        }
+      } else {
+        cursorWhere.push({
+          OR: [
+            { updatedAt: { lt: cur.createdAt } },
+            { updatedAt: { equals: cur.createdAt }, id: { lt: cur.id } },
+          ],
+        });
+      }
+    }
     const where: Prisma.PostWhereInput = {
       boardId: { in: boardIds },
       communityId: scope,
       status: PostStatus.APPROVED,
       visibility: PostVisibility.PUBLIC,
       deletedAt: null,
-      AND: cur
-        ? [{
-            OR: [
-              { updatedAt: { lt: cur.createdAt } },
-              { updatedAt: { equals: cur.createdAt }, id: { lt: cur.id } },
-            ],
-          }]
-        : [],
+      AND: cursorWhere,
     };
+    const orderBy: Prisma.PostOrderByWithRelationInput[] =
+      sort === 'hot'
+        ? [{ likeCount: 'desc' }, { viewCount: 'desc' }, { updatedAt: 'desc' }, { id: 'desc' }]
+        : [{ updatedAt: 'desc' }, { id: 'desc' }];
     const posts = await this.prisma.post.findMany({
       where,
-      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+      orderBy,
       take: limit + 1,
       include: {
         author: { select: { id: true, nickname: true, avatarUrl: true } },
@@ -226,7 +258,9 @@ export class BoardService {
     const slice = hasMore ? posts.slice(0, limit) : posts;
     const last = slice[slice.length - 1];
     const nextCursor = hasMore && last
-      ? this.encodeCursor((last.updatedAt ?? last.createdAt).toISOString(), last.id) // CR-008 排序键 = updatedAt
+      ? sort === 'hot'
+        ? this.encodeCursor(last.updatedAt, last.id, { lc: last.likeCount, vc: last.viewCount })
+        : this.encodeCursor(last.updatedAt, last.id)
       : null;
     return { list: slice.map((p) => this.toPostVo(p)), nextCursor, hasMore };
   }
@@ -300,20 +334,29 @@ export class BoardService {
     };
   }
 
-  // ===== cursor 编解码（base64url JSON {t, id}，与广场/表白墙模式一致）=====
-  private encodeCursor(createdAt: string, id: string): string {
-    const payload = JSON.stringify({ t: createdAt, id });
-    return Buffer.from(payload, 'utf8').toString('base64url');
+  // ===== cursor 编解码（base64url JSON {t, id, lc?, vc?}，与广场/表白墙模式一致）=====
+  private encodeCursor(t: Date, id: string, extra?: { lc?: number; vc?: number }): string {
+    const payload: Record<string, unknown> = { t: t.toISOString(), id };
+    if (extra?.lc !== undefined) payload.lc = extra.lc;
+    if (extra?.vc !== undefined) payload.vc = extra.vc;
+    return Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
   }
 
-  private decodeCursor(cursor: string): { createdAt: Date; id: string } | null {
+  private decodeCursor(cursor: string): {
+    createdAt: Date;
+    id: string;
+    likeCount?: number;
+    viewCount?: number;
+  } | null {
     try {
       const raw = Buffer.from(cursor, 'base64url').toString('utf8');
-      const parsed = JSON.parse(raw) as { t?: string; id?: string };
+      const parsed = JSON.parse(raw) as { t?: string; id?: string; lc?: unknown; vc?: unknown };
       if (!parsed.t || !parsed.id) return null;
       const createdAt = new Date(parsed.t);
       if (Number.isNaN(createdAt.getTime())) return null;
-      return { createdAt, id: parsed.id };
+      const likeCount = typeof parsed.lc === 'number' && Number.isFinite(parsed.lc) ? parsed.lc : undefined;
+      const viewCount = typeof parsed.vc === 'number' && Number.isFinite(parsed.vc) ? parsed.vc : undefined;
+      return { createdAt, id: parsed.id, likeCount, viewCount };
     } catch {
       return null;
     }
