@@ -325,3 +325,53 @@
   gap: 16rpx;
   margin-top: 20rpx;
 }
+
+/* ===== 批2阶段5 发帖自查弹窗（duoduo popup 形态） ===== */
+.selfcheck-popup {
+  width: 600rpx;
+  margin: auto;
+  background: #fff;
+  border-radius: 24rpx;
+  padding: 36rpx 32rpx 28rpx;
+  box-sizing: border-box;
+}
+.selfcheck-title {
+  font-size: 32rpx;
+  font-weight: 600;
+  color: #1D2129;
+  text-align: center;
+  margin-bottom: 20rpx;
+}
+.selfcheck-intro {
+  font-size: 26rpx;
+  color: #4E5969;
+  line-height: 1.5;
+  margin-bottom: 12rpx;
+}
+.selfcheck-tip {
+  font-size: 26rpx;
+  color: #86909C;
+  line-height: 1.6;
+}
+.selfcheck-actions {
+  display: flex;
+  gap: 20rpx;
+  margin-top: 32rpx;
+}
+.selfcheck-btn {
+  flex: 1;
+  text-align: center;
+  padding: 20rpx 0;
+  border-radius: 999rpx;
+  font-size: 28rpx;
+  font-weight: 500;
+}
+.selfcheck-btn.cancel {
+  background: #F2F3F5;
+  color: #4E5969;
+}
+.selfcheck-btn.ok {
+  background: #F9C801;
+  color: #1D2129;
+  font-weight: 600;
+}

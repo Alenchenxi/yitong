@@ -97,6 +97,7 @@ export interface PostVoteOptionVo {
 }
 
 export interface PostVoteVo {
+  title?: string; // 投票主题（服务端 PostVote.title，旧数据为空串；前端空则兜底「投票」）
   options: PostVoteOptionVo[];
   totalCount: number;
   myOptionIndex: number | null;
@@ -107,7 +108,9 @@ export interface PostVoteVo {
 }
 
 // P0-31 发起投票载荷（2~6 个选项、每项 ≤20 字；expireAt 不传=服务端默认 7 天）
+// 批2阶段5：新增可选投票主题 title（≤30 字）
 export interface PostVotePayload {
+  title?: string;
   options: string[];
   expireAt?: string;
 }

@@ -515,8 +515,13 @@ export function rejectAnonChatApply(peerAnonId: string): Promise<{ status: 'reje
   return anonRequest({ url: '/chat/reject-apply', method: 'POST', data: { peerId: peerAnonId } });
 }
 
-// 开场白（duoduo getChatPrologue 语义）：消息列表顶部展示条
-export function getAnonChatPrologue(peerAnonId: string): Promise<{ prologue: string }> {
+// 开场白（duoduo getChatPrologue 语义）：批2阶段5 起返回多条 { prologues, prologue }
+// prologue = 首条（兼容旧客户端）；前端按 prologues 缺失回退 [prologue] 兼容解析
+export interface AnonChatPrologueResp {
+  prologues?: string[];
+  prologue?: string;
+}
+export function getAnonChatPrologue(peerAnonId: string): Promise<AnonChatPrologueResp> {
   return anonRequest({ url: `/chat/prologue?peerId=${encodeURIComponent(peerAnonId)}`, method: 'GET' });
 }
 

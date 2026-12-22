@@ -39,10 +39,15 @@ interface VoteOptionView {
   percent: number;
   barStyle: string; // 'width:42%'（WXML 禁对象字面量/方法调用，TS 拼好）
   mine: boolean; // 我的选项
+  result: boolean; // 批2阶段5：投后/截止展示进度条+序号+百分比；否则 radio 形态
+  label: string; // 预计算展示文案（result ? '1. 选项' : '选项'）
+  percentText: string; // 预计算百分比串（'42%'）
 }
 interface VoteCardView {
+  title: string; // 批2阶段5 投票主题（空则「投票」）
   options: VoteOptionView[];
   totalCount: number;
+  totalText: string; // 预计算「N人参与」
   voted: boolean; // 当前用户已投（myOptionIndex !== null）
   votable: boolean; // 未投 && 未截止（可点选投票）
   expired: boolean;
@@ -112,6 +117,8 @@ interface PageData {
   likersHasMore: boolean;
   likersNextCursor: string;
   voting: boolean; // P0-31 投票请求中（防连点）
+  voteRefreshing: boolean; // 批2阶段5 投票结果刷新/加载中
+  voteRefreshFailed: boolean; // 批2阶段5 投票结果刷新失败（展示重试按钮）
   // P0-32 帖子赞赏
   rewardSheetVisible: boolean; // 档位选择半屏弹层
   rewardPlans: RewardPlanVo[];
@@ -137,12 +144,14 @@ function toVoteView(v: PostVoteVo | null | undefined): VoteCardView | null {
   if (!v) return null;
   const voted = v.myOptionIndex !== null && v.myOptionIndex !== undefined;
   const votable = !v.expired && !voted;
+  const showResult = voted || v.expired; // 投后/截止展示结果；未投且未截止展示 radio 选项
   const statusText = v.expired ? '已截止' : voted ? '已投' : '单选';
   let expireText = '';
   if (v.expireAt) {
     expireText = v.expired ? `已于 ${formatTime(v.expireAt)} 截止` : `${formatTime(v.expireAt)} 截止`;
   }
   return {
+    title: (v.title ?? '').trim() || '投票',
     options: v.options.map((o) => ({
       index: o.index,
       text: o.text,
@@ -150,8 +159,12 @@ function toVoteView(v: PostVoteVo | null | undefined): VoteCardView | null {
       percent: o.percent,
       barStyle: `width:${o.percent}%`,
       mine: v.myOptionIndex === o.index,
+      result: showResult,
+      label: showResult ? `${o.index + 1}. ${o.text}` : o.text,
+      percentText: `${o.percent}%`,
     })),
     totalCount: v.totalCount,
+    totalText: `${v.totalCount}人参与`,
     voted,
     votable,
     expired: v.expired,
@@ -231,6 +244,8 @@ Page({
     likersHasMore: false,
     likersNextCursor: '',
     voting: false,
+    voteRefreshing: false,
+    voteRefreshFailed: false,
     // P0-32 帖子赞赏
     rewardSheetVisible: false,
     rewardPlans: [] as RewardPlanVo[],
@@ -697,24 +712,48 @@ Page({
   },
 
   // 投一票（单选）：votable 才可点；成功后用服务端最新 VO 替换渲染
+  // 批2阶段5：失败/响应丢失走 refreshVote 刷新结果（含加载/重试态）
   async onVoteOption(e: WechatMiniprogram.TouchEvent) {
     const post = this.data.post;
     if (!post || !post.vote || !post.vote.votable) return;
     const idx = Number((e.currentTarget.dataset as { index?: unknown }).index);
     if (!Number.isInteger(idx)) return;
     if (this.data.voting) return; // 防连点
-    this.setData({ voting: true } as Partial<PageData>);
+    this.setData({ voting: true, voteRefreshFailed: false } as Partial<PageData>);
     try {
       const vo = await castVote(this.postId, idx);
       this.setData({ 'post.vote': toVoteView(vo) } as Record<string, unknown>);
       wx.showToast({ title: '投票成功', icon: 'success' });
     } catch {
-      // 服务层已 toast（20011 已截止 / 20012 已投过 / 20013 选项无效）
-      const post2 = await getPost(this.postId).catch(() => null);
-      if (post2) this.setData({ 'post.vote': toVoteView(post2.vote) } as Record<string, unknown>);
+      // 服务层已 toast（20011 已截止 / 20012 已投过 / 20013 选项无效）；拉最新结果对齐
+      await this.refreshVote();
     } finally {
       this.setData({ voting: false } as Partial<PageData>);
     }
+  },
+
+  // 批2阶段5 刷新投票结果（投后刷新 / 失败重试 / 投票卡加载不出来时重新拉取详情）
+  async refreshVote() {
+    if (this.data.voteRefreshing) return;
+    this.setData({ voteRefreshing: true, voteRefreshFailed: false } as Partial<PageData>);
+    try {
+      const p = await getPost(this.postId);
+      if (p.vote) {
+        this.setData({ 'post.vote': toVoteView(p.vote) } as Record<string, unknown>);
+      } else {
+        this.setData({ voteRefreshFailed: true } as Partial<PageData>);
+      }
+    } catch {
+      this.setData({ voteRefreshFailed: true } as Partial<PageData>);
+    } finally {
+      this.setData({ voteRefreshing: false } as Partial<PageData>);
+    }
+  },
+
+  // 批2阶段5 投票结果重试按钮
+  async retryVote() {
+    if (this.data.voting || this.data.voteRefreshing) return;
+    await this.refreshVote();
   },
 
   async onLike() {

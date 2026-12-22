@@ -41,9 +41,6 @@
     <!-- P0-27 几何隔离骨架（AGENTS.md §8 强制）：内容区收 scroll-view 内滚，底栏普通布局常驻底部，
          原生输入控件与底栏几何上永不重叠；滚动控制走 scroll-into-view 锚点。 -->
     <scroll-view class="msgs" scroll-y scroll-into-view="{{scrollAnchor}}" show-scrollbar="{{false}}">
-      <!-- P0-27 开场白展示条（对端匿名画像兜底文案） -->
-      <view class="prologue-bar" wx:if="{{prologue}}">{{prologue}}</view>
-
       <view
         wx:for="{{messages}}"
         wx:key="index"
@@ -98,6 +95,24 @@
       <view class="empty-tip" wx:if="{{messages.length === 0}}">对方已连接，打个招呼吧</view>
       <view class="msgs-bottom-space" />
     </scroll-view>
+
+    <!-- 批2阶段5 开场白浮层：输入栏上方普通文档流布局（非 fixed，与原生 input 几何隔离不重叠） -->
+    <view class="prologue-sheet" wx:if="{{showPrologueSheet && prologues.length > 0}}">
+      <view class="prologue-head">
+        <text class="prologue-desc">为你准备了几个开场白，点击填入</text>
+        <text class="prologue-refresh" bindtap="onRefreshPrologue">{{prologueLoading ? '加载中…' : '换一批'}}</text>
+        <text class="prologue-close" bindtap="closePrologueSheet">×</text>
+      </view>
+      <scroll-view scroll-y class="prologue-list" show-scrollbar="{{false}}">
+        <view
+          class="prologue-item"
+          wx:for="{{prologues}}"
+          wx:key="*this"
+          data-content="{{item}}"
+          bindtap="onClickPrologue"
+        >{{item}}</view>
+      </scroll-view>
+    </view>
 
     <view class="bar">
       <view class="img-btn" bindtap="toggleVoiceMode">{{voiceMode ? '⌨️' : '🎤'}}</view>

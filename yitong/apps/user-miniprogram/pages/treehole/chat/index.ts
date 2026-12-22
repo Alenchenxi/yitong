@@ -14,6 +14,7 @@ import {
   passAnonChatApply,
   rejectAnonChatApply,
   getAnonChatPrologue,
+  getAnonAuthor,
   type MatchResp,
 } from '../../../services/treehole';
 import { connectIm, onMessage, type WsMessage } from '../../../services/im';
@@ -121,7 +122,10 @@ Page({
     recording: false,
     playingIdx: -1,
     // P0-27 私聊握手 / 已读回执 / 开场白
-    prologue: '', // 开场白展示条（消息列表顶部）
+    prologues: [] as string[], // 批2阶段5：输入栏上方开场白浮层多条候选
+    showPrologueSheet: false, // 批2阶段5：开场白浮层显隐
+    prologueLoading: false, // 批2阶段5：开场白加载/换一批中
+    peerNickname: '', // 批2阶段5：DIRECT 会话对方昵称（导航标题）
     peerReadAtMs: 0, // 对端读到自己的时间（ms；0=未读）
     applyHandling: false, // APPLY 卡片 同意/拒绝 处理中
     scrollAnchor: '', // 几何隔离骨架：scroll-view 滚动锚点（新消息落底）
@@ -139,6 +143,7 @@ Page({
   imMessageUnsubscribe: null as (() => void) | null,
 
   async onLoad(options: { matchId?: string; peerAnonId?: string }) {
+    this.applyDirectNavTitle();
     const hasResumeParams = Boolean(options.matchId || options.peerAnonId);
     const resumeTarget = this.parseResumeTarget(options);
     this.setData({ pageReady: true, restoring: hasResumeParams });
@@ -165,6 +170,70 @@ Page({
     if (resumeTarget) {
       await this.restoreMatch(resumeTarget.matchId, resumeTarget.peerAnonId);
     }
+  },
+
+  // 批2阶段5：DIRECT 直聊导航标题显示对方昵称（onLoad / onShow 都兜底刷新）
+  onShow() {
+    if (this.data.matched && this.data.matchKind === 'DIRECT') {
+      this.applyDirectNavTitle();
+    }
+  },
+
+  applyDirectNavTitle() {
+    if (this.data.matchKind === 'DIRECT') {
+      wx.setNavigationBarTitle({ title: this.data.peerNickname || '匿名聊天' });
+    }
+  },
+
+  // 批2阶段5：拉取对方匿名昵称（DIRECT 会话标题用；失败兜底「匿名聊天」）
+  async loadPeerNickname(peerAnonId: string) {
+    try {
+      const author = await getAnonAuthor(peerAnonId);
+      if (this.data.peerAnonId !== peerAnonId) return;
+      this.setData({ peerNickname: author.nickname });
+      this.applyDirectNavTitle();
+    } catch {
+      if (this.data.peerAnonId === peerAnonId) this.applyDirectNavTitle();
+    }
+  },
+
+  // 批2阶段5：开场白多条兼容解析（prologues 缺失时回退 [prologue]）
+  async loadPrologue(peerAnonId: string, refresh = false) {
+    if (!peerAnonId || this.data.prologueLoading) return;
+    this.setData({ prologueLoading: true });
+    try {
+      const p = await getAnonChatPrologue(peerAnonId);
+      if (this.data.peerAnonId !== peerAnonId) return;
+      const list = Array.isArray(p.prologues)
+        ? p.prologues.filter((s) => typeof s === 'string' && s.trim().length > 0)
+        : p.prologue
+          ? [p.prologue]
+          : [];
+      if (list.length > 0) {
+        this.setData({ prologues: list, showPrologueSheet: true });
+      } else if (!refresh) {
+        this.setData({ prologues: [], showPrologueSheet: false });
+      }
+    } catch {
+      // 拉取失败不展示浮层，不阻塞聊天
+    } finally {
+      if (this.data.peerAnonId === peerAnonId) this.setData({ prologueLoading: false });
+    }
+  },
+
+  onRefreshPrologue() {
+    if (this.data.prologueLoading) return;
+    void this.loadPrologue(this.data.peerAnonId, true);
+  },
+
+  onClickPrologue(e: WechatMiniprogram.TouchEvent) {
+    const content = e.currentTarget.dataset.content as string;
+    if (!content) return;
+    this.setData({ input: content, showPrologueSheet: false });
+  },
+
+  closePrologueSheet() {
+    this.setData({ showPrologueSheet: false });
   },
 
   parseResumeTarget(options: { matchId?: string; peerAnonId?: string }) {
@@ -251,16 +320,24 @@ Page({
       expired: false,
       messages: [],
       peerReadAtMs: 0,
-      prologue: '',
+      prologues: [],
+      showPrologueSheet: false,
+      prologueLoading: false,
+      peerNickname: '',
     });
+    // 批2阶段5：DIRECT 会话导航标题显示对方昵称；RANDOM 复位默认标题
+    if (this.data.matchKind === 'DIRECT') {
+      wx.setNavigationBarTitle({ title: '匿名聊天' });
+      void this.loadPeerNickname(r.peerAnonId);
+    } else {
+      wx.setNavigationBarTitle({ title: '随机匹配' });
+    }
     this.startCountdown(r.expireAt ?? '');
     // 进入 1v1 聊天：清零对方会话未读（fire-and-forget，失败不阻塞）
     // P0-27 起后端同时落已读回执（对端 peerReadAt + WS 'read-update'）
     readAnonChat(r.peerAnonId).catch(() => {});
-    // P0-27 开场白展示条（对端匿名画像兜底文案；拉取失败不展示，不阻塞聊天）
-    getAnonChatPrologue(r.peerAnonId)
-      .then((p) => this.setData({ prologue: p.prologue }))
-      .catch(() => {});
+    // 批2阶段5：开场白多条浮层（拉取失败不展示，不阻塞聊天）
+    void this.loadPrologue(r.peerAnonId);
     // 先退订上一次注册的监听，避免重新匹配时残留旧回调
     this.imMessageUnsubscribe?.();
     this.imMessageUnsubscribe = onMessage((m: WsMessage) => {
@@ -396,7 +473,8 @@ Page({
       }
       if (r.waiting) {
         // 无新对象，回到未匹配状态
-        this.setData({ matched: false, matchId: '', peerAnonId: '', matchKind: 'RANDOM', messages: [], peerReadAtMs: 0, prologue: '' });
+        this.setData({ matched: false, matchId: '', peerAnonId: '', matchKind: 'RANDOM', messages: [], peerReadAtMs: 0, prologues: [], showPrologueSheet: false, peerNickname: '' });
+        wx.setNavigationBarTitle({ title: '随机匹配' });
         wx.showToast({ title: '暂无更多对象', icon: 'none' });
       } else {
         await this.applyMatch(r);

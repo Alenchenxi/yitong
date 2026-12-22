@@ -79,11 +79,20 @@ interface PageData {
   peizhenServices: TagItem[]; // 需要的服务（多选 chips，数据驱动选中态）
   // ===== P0-31 发起投票 =====
   voteEnabled: boolean; // 投票开关（匿名帖置灰并联动关闭）
+  voteTitle: string; // 批2阶段5 投票主题（≤30 字，选填）
   voteOptions: VoteOptionItem[]; // 选项（带本地 id 供 wx:key；文案 2~6 项）
   nextOptionId: number; // 本地选项 id 自增（保证 wx:key 唯一，增删稳定 diff）
   voteExpireDate: string; // 截止日期（YYYY-MM-DD；空=默认 7 天）
   voteExpireTime: string; // 截止时间（HH:MM；日期选了时间为空时按 23:59 提交）
   editHasVote: boolean; // 编辑模式：原帖已带投票（不可改，隐藏投票区块显示提示）
+  // ===== 批2阶段5 版块选中自查弹窗（duoduo checkTipModal 时机）=====
+  selfCheckVisible: boolean;
+  selfCheckKind: '' | 'sale' | 'help';
+  selfCheckTitle: string;
+  selfCheckIntro: string;
+  selfCheckTips: string[];
+  selfCheckConfirmText: string;
+  selfCheckCancelText: string;
 }
 
 const MAX_IMAGES = 9;
@@ -100,12 +109,27 @@ const EMOJIS = [
 // ===== P0-30 常量（duoduo createPost 形态）=====
 // 陪诊版块固定 ID（服务端 seed-boards 基线；前后端同 id）
 const PEIZHEN_BOARD_ID = 'bd_qz_peizhen';
-// 闲置交易分区固定 ID（发帖自查引导目标分区；服务端 seed 基线）
+// 闲置交易分区固定 ID（发帖自查判断分区；服务端 seed 基线）
 const XIANZHI_GROUP_ID = 'bg_xianzhi';
+// 求助分区固定 ID（发帖自查判断分区；服务端 seed 基线）
+const QIUZHU_GROUP_ID = 'bg_qiuzhu';
 // 陪诊「需要的服务」可选项（与服务端 PEIZHEN_SERVICES 对齐）
 const PEIZHEN_SERVICE_OPTIONS = ['挂号', '取药', '陪同问诊', '取报告', '接送'];
-// 发帖自查关键词（duoduo 核心交互）：命中交易类词但未选闲置交易分区 → 提交前弹自查弹窗引导切换
-const TRADE_KEYWORDS = ['闲置', '转让', '出', '拼单', '拼车', '求购', '二手', '转卖', '出售'];
+// 批2阶段5 发帖自查（原版 DuoRelease.checkTipModal 时机）：选中版块时按所属分区弹一次，Storage 记录已读版块
+const SELF_CHECK_SEEN_KEY = 'yitong_board_selfcheck_seen';
+const SALE_SELF_CHECK_TIPS = [
+  '请务必填写真实完整商品信息',
+  '请务必主动填写价格',
+  '禁止标价高于商品原购入价以牟利',
+  '禁止标价高于你在其他平台的标价',
+  '禁止重复以及变相重复发闲置',
+  '违反规则将受到不同程度的封禁',
+];
+const HELP_SELF_CHECK_TIPS = [
+  '是否在公开网络上自行搜索过',
+  '是否搜索过历史贴文',
+  '是否尝试过不同的关键词组合',
+];
 // 上次所选版块记忆（Storage）：发帖人高频重复发同版块（陪诊/闲置），记忆省两次点击；首次用户默认不选
 const BOARD_MEMORY_KEY = 'yitong_post_board_memory';
 // 版块未选默认文案
@@ -154,11 +178,19 @@ Page({
     peizhen: { hospital: '', visitDate: '', visitTime: '', department: '', reward: '' },
     peizhenServices: PEIZHEN_SERVICE_OPTIONS.map((name) => ({ name, selected: false })),
     voteEnabled: false,
+    voteTitle: '',
     voteOptions: [{ id: 0, text: '' }, { id: 1, text: '' }],
     nextOptionId: 2,
     voteExpireDate: '',
     voteExpireTime: '',
     editHasVote: false,
+    selfCheckVisible: false,
+    selfCheckKind: '',
+    selfCheckTitle: '',
+    selfCheckIntro: '',
+    selfCheckTips: [],
+    selfCheckConfirmText: '',
+    selfCheckCancelText: '',
   } as PageData,
 
   cursor: 0,
@@ -379,6 +411,52 @@ Page({
     }
     wx.setStorageSync(BOARD_MEMORY_KEY, { id: boardId, name: boardName });
     this.setData(patch as PageData);
+    // 批2阶段5：选中版块触发发帖自查（按所属分区；每版块只弹一次）
+    this.maybeShowSelfCheck(boardId, groupId);
+  },
+
+  /** 批2阶段5 发帖自查：闲置交易分区 / 求助分区版块首次选中时弹（Storage 按版块 id 记录已读） */
+  maybeShowSelfCheck(boardId: string, groupId: string) {
+    const isSale = groupId === XIANZHI_GROUP_ID;
+    const isHelp = groupId === QIUZHU_GROUP_ID;
+    if (!isSale && !isHelp) return;
+    const seen = wx.getStorageSync<Record<string, number> | null>(SELF_CHECK_SEEN_KEY) || {};
+    if (seen[boardId]) return;
+    wx.setStorageSync(SELF_CHECK_SEEN_KEY, { ...seen, [boardId]: 1 });
+    this.setData({
+      selfCheckVisible: true,
+      selfCheckKind: isSale ? 'sale' : 'help',
+      selfCheckTitle: isSale ? '闲置类发帖的自查要求' : '求助类发帖的自查要求',
+      selfCheckIntro: isSale
+        ? '为了维护良好的市场秩序，请在发帖前知悉：'
+        : '为了维护良好的社区氛围，请在发帖前确认：',
+      selfCheckTips: isSale ? SALE_SELF_CHECK_TIPS : HELP_SELF_CHECK_TIPS,
+      selfCheckConfirmText: isSale ? '我同意并继续' : '都做了,继续发帖',
+      selfCheckCancelText: isSale ? '放弃发帖' : '前往搜索',
+    } as Partial<PageData>);
+  },
+
+  /** 自查弹窗：点遮罩仅关闭（不产生放弃/跳转副作用） */
+  closeSelfCheck() {
+    if (!this.data.selfCheckVisible) return;
+    this.setData({ selfCheckVisible: false });
+  },
+
+  /** 自查弹窗：同意并继续（无额外动作，继续发帖流程） */
+  onSelfCheckConfirm() {
+    this.setData({ selfCheckVisible: false });
+  },
+
+  /** 自查弹窗：取消（闲置类=放弃发帖回广场；求助类=前往搜索） */
+  onSelfCheckCancel() {
+    const kind = this.data.selfCheckKind;
+    this.setData({ selfCheckVisible: false });
+    if (kind === 'sale') {
+      this.clearBoard();
+      wx.switchTab({ url: '/pages/square/index' });
+    } else if (kind === 'help') {
+      wx.switchTab({ url: '/pages/content-search/index' });
+    }
   },
 
   /** 清空版块选择（回到「不选」，进全部流） */
@@ -429,6 +507,10 @@ Page({
       return;
     }
     this.setData({ voteEnabled: !this.data.voteEnabled });
+  },
+
+  onVoteTitleInput(e: WechatMiniprogram.Input) {
+    this.setData({ voteTitle: e.detail.value.slice(0, 30) });
   },
 
   onVoteOptionInput(e: WechatMiniprogram.Input) {
@@ -505,14 +587,16 @@ Page({
     if (this.data.editId && this.data.editHasVote) return null;
     const options = this.data.voteOptions.map((o) => o.text.trim()).filter((o) => o.length > 0);
     if (options.length < 2) return null;
+    const title = this.data.voteTitle.trim();
+    const titlePart = title ? { title } : {};
     if (this.data.voteExpireDate) {
       const time = this.data.voteExpireTime || '23:59';
       const t = new Date(`${this.data.voteExpireDate}T${time}:00`);
       if (!Number.isNaN(t.getTime()) && t.getTime() > Date.now()) {
-        return { options, expireAt: t.toISOString() };
+        return { ...titlePart, options, expireAt: t.toISOString() };
       }
     }
-    return { options };
+    return { ...titlePart, options };
   },
 
   updateAnonymousContentVisibility(enabled: boolean) {
@@ -671,8 +755,8 @@ Page({
   },
 
   /**
-   * 提交入口：同步校验（内容/分类/陪诊格式）→ 发帖自查（duoduo 核心交互）→ doSubmit
-   * 自查：内容命中交易类关键词但未选闲置交易分区 → 弹窗引导一键切到闲置交易分区（取消=坚持发布）
+   * 提交入口：同步校验（内容/分类/陪诊格式/投票）→ doSubmit
+   * 批2阶段5：发帖自查已移至选中版块时触发（原版 DuoRelease.checkTipModal 时机），提交时不再做关键词扫弹窗
    */
   submit() {
     if (this.data.submitting || this.data.uploading) return;
@@ -709,32 +793,6 @@ Page({
       return;
     }
 
-    // P0-30 发帖自查：交易关键词 + 未选闲置交易分区 → 引导切换
-    if (this.data.selectedGroupId !== XIANZHI_GROUP_ID) {
-      const hit = TRADE_KEYWORDS.find((k) => content.includes(k));
-      if (hit) {
-        wx.showModal({
-          title: '发帖自查',
-          content: '这条内容像闲置交易（命中「' + hit + '」）。要切换到闲置交易分区发布吗？',
-          confirmText: '切换分区',
-          cancelText: '坚持发布',
-          success: (r) => {
-            if (r.confirm) {
-              // 一键切到闲置交易分区继续编辑（弹层定位到该分区，具体版块由用户选）
-              this.setData({
-                showBoardPicker: true,
-                pickerStage: 'boards',
-                subParent: null,
-                activeGroupId: XIANZHI_GROUP_ID,
-              });
-            } else {
-              void this.doSubmit();
-            }
-          },
-        });
-        return;
-      }
-    }
     void this.doSubmit();
   },
 

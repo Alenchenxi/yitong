@@ -137,6 +137,10 @@
       <switch checked="{{voteEnabled}}" bindchange="toggleVote" color="#F9C801" disabled="{{isAnonymous}}" />
     </view>
     <block wx:if="{{voteEnabled}}">
+      <!-- 批2阶段5 投票主题（≤30 字，选填） -->
+      <view class="vote-opt-row">
+        <input class="vote-opt-input" value="{{voteTitle}}" bindinput="onVoteTitleInput" maxlength="30" placeholder="投票主题（≤30 字，选填）" placeholder-class="vote-opt-placeholder" />
+      </view>
       <view class="vote-opt-row" wx:for="{{voteOptions}}" wx:key="id">
         <input class="vote-opt-input" value="{{item.text}}" data-idx="{{index}}" bindinput="onVoteOptionInput" maxlength="20" placeholder="选项 {{index + 1}}（≤20 字）" placeholder-class="vote-opt-placeholder" />
         <text class="vote-opt-del" wx:if="{{voteOptions.length > 2}}" data-idx="{{index}}" catchtap="removeVoteOption">×</text>
@@ -288,6 +292,19 @@
       </block>
     </scroll-view>
     <view class="board-cancel" bindtap="closeBoardPicker">取消</view>
+  </view>
+</view>
+
+<!-- 批2阶段5 发帖自查弹窗（选中版块时触发；原版 DuoRelease.checkTipModal 形态） -->
+<view class="mask" wx:if="{{selfCheckVisible}}" bindtap="closeSelfCheck">
+  <view class="selfcheck-popup" catchtap="">
+    <view class="selfcheck-title">{{selfCheckTitle}}</view>
+    <view class="selfcheck-intro">{{selfCheckIntro}}</view>
+    <view class="selfcheck-tip" wx:for="{{selfCheckTips}}" wx:key="*this">{{index + 1}}. {{item}}</view>
+    <view class="selfcheck-actions">
+      <view class="selfcheck-btn cancel" bindtap="onSelfCheckCancel">{{selfCheckCancelText}}</view>
+      <view class="selfcheck-btn ok" bindtap="onSelfCheckConfirm">{{selfCheckConfirmText}}</view>
+    </view>
   </view>
 </view>
 

@@ -89,18 +89,52 @@
 .send-btn { background: #F9C801 !important; color: #1D2129 !important; border-radius: 32rpx !important; font-size: 26rpx !important; font-weight: 600; }
 .send-btn[disabled] { background: #FFF7D1 !important; color: var(--color-text-disabled) !important; }
 
-/* ===== P0-27 私聊握手系统卡片 + 开场白条 ===== */
+/* ===== P0-27 私聊握手系统卡片 + 批2阶段5 开场白浮层 ===== */
 
-/* 开场白展示条（duoduo system-tip 语义）：消息列表顶部一行浅底提示 */
-.prologue-bar {
-  margin-bottom: 20rpx;
-  padding: 14rpx 24rpx;
+/* 开场白浮层（duoduo social-prologue 语义）：输入栏上方普通文档流，非 fixed，不与原生 input 重叠 */
+.prologue-sheet {
+  flex-shrink: 0;
+  padding: 16rpx 24rpx;
+  background: var(--color-bg-1);
+  border-top: 1rpx solid var(--color-border);
+}
+.prologue-head {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-bottom: 12rpx;
+}
+.prologue-desc {
+  flex: 1;
+  min-width: 0;
+  font-size: 22rpx;
+  color: var(--color-text-desc);
+}
+.prologue-refresh {
+  flex-shrink: 0;
+  font-size: 22rpx;
+  color: #B45309;
+  padding: 4rpx 12rpx;
+}
+.prologue-close {
+  flex-shrink: 0;
+  font-size: 32rpx;
+  line-height: 1;
+  color: var(--color-text-desc);
+  padding: 0 8rpx;
+}
+.prologue-list {
+  max-height: 240rpx;
+}
+.prologue-item {
+  padding: 14rpx 20rpx;
+  margin-bottom: 10rpx;
   background: var(--color-bg-2);
   border-radius: 12rpx;
-  color: var(--color-text-desc);
   font-size: 24rpx;
-  line-height: 1.5;
-  text-align: center;
+  line-height: 1.4;
+  color: var(--color-text-base);
+  word-break: break-all;
 }
 
 /* 握手系统消息卡片（APPLY / PASS_APPLY / REJECT）：居中灰字小卡（duoduo chatDetail sys-msg 样式） */
