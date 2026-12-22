@@ -159,7 +159,7 @@ const checks = [
   ['board.service：listBoardPosts 口径与计数一致（APPROVED+PUBLIC+未删除+当前圈 communityId）', boardServiceTs.includes('async listBoardPosts(') && /communityId: scope/.test(boardServiceTs) && /boardId: \{ in: boardIds \}/.test(boardServiceTs)],
   ['board.service：含子版块聚合（parentId + ENABLED）', /where: \{ parentId: id, status: BoardStatus\.ENABLED \}/.test(boardServiceTs)],
   ['board.service：禁用版块 40021', boardServiceTs.includes('40021, \'版块不存在\'')],
-  ['board.service：updatedAt desc 游标 + limit clamp 1-50', /orderBy: \[\{ updatedAt: 'desc' \}, \{ id: 'desc' \}\]/.test(boardServiceTs) && boardServiceTs.includes('Math.min(50, Math.max(1, q.limit ?? 20))')],
+  ['board.service：sort=hot|latest 排序/游标 + childId + limit clamp 1-50', boardServiceTs.includes("{ updatedAt: 'desc' }, { id: 'desc' }") && boardServiceTs.includes("{ likeCount: 'desc' }, { viewCount: 'desc' }, { updatedAt: 'desc' }, { id: 'desc' }") && boardServiceTs.includes('childId') && boardServiceTs.includes('Math.min(50, Math.max(1, q.limit ?? 20))')],
   ['版块页：帖子流 post-card + 点赞分发', boardWxml.includes('<post-card post="{{item}}" bind:like="onLike">') && boardTs.includes('toggleLike')],
   ['版块页：下拉刷新 + 触底分页 + 竞态守卫', boardJson.includes('"enablePullDownRefresh": true') && boardTs.includes('onReachBottom()') && boardTs.includes('_postsRequestSeq')],
   ['版块页：帖子空态与失败态区分', boardWxml.includes('post-empty') && boardTs.includes('postsFailed')],
