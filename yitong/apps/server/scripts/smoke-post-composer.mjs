@@ -135,16 +135,21 @@ assert(createWxml.includes('bindtap="openBoardPicker"'), '发帖页版块选择�
 assert(createTs.includes('clearBoard'), '可清空版块选择回到「全部」流');
 assert(createTs.includes('findBoard'), '选择优先级：入口带入 > 编辑草稿 > 上次记忆 > 不选');
 
-// ===== 8. 发帖页：发帖自查（duoduo 核心交互） =====
+// ===== 8. 发帖页：发帖自查（一致性批2阶段5 改为原版选版块触发） =====
 assert(
-  createTs.includes('const TRADE_KEYWORDS') &&
-    ['闲置', '转让', '拼单', '拼车', '求购', '二手', '转卖', '出售'].every((k) => createTs.includes(`'${k}'`)),
-  '交易类关键词表前端常量维护（含闲置/转让/拼单/拼车/求购等）',
+  !createTs.includes('const TRADE_KEYWORDS') && !createTs.includes('切换分区'),
+  '旧提交时关键词扫弹窗逻辑已移除',
 );
-assert(createTs.includes('selectedGroupId !== XIANZHI_GROUP_ID'), '自查条件：未选闲置交易分区才触发');
-assert(createTs.includes('发帖自查') && createTs.includes('切换分区'), '自查弹窗引导文案与一键切换按钮');
-assert(createTs.includes('activeGroupId: XIANZHI_GROUP_ID'), '一键切换=弹层定位到闲置交易分区继续编辑');
-assert(createTs.includes('坚持发布') && createTs.includes('void this.doSubmit()'), '自查可坚持原分区发布（取消继续提交）');
+assert(createTs.includes('maybeShowSelfCheck(boardId, groupId)'), '自查在选中版块回调时触发');
+assert(createTs.includes('闲置类发帖的自查要求') && createTs.includes('求助类发帖的自查要求'), '自查标题按分区（闲置类/求助类）');
+assert(
+  createTs.includes('我同意并继续') && createTs.includes('放弃发帖') && createTs.includes('都做了,继续发帖') && createTs.includes('前往搜索'),
+  '自查按钮文案对齐原版',
+);
+assert(
+  createTs.includes("const SELF_CHECK_SEEN_KEY = 'yitong_board_selfcheck_seen'") && createTs.includes('seen[boardId]'),
+  '每版块只弹一次（Storage 按 boardId 记录）',
+);
 
 // ===== 9. 发帖页：陪诊结构化表单 =====
 assert(

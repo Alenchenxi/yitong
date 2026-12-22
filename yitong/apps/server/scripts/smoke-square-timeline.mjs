@@ -135,7 +135,7 @@ const checks = [
   ['广场：表白墙/树洞/兼职/活动/版块/热榜宫格入口保留（P0-33 起 6 项）', squareWxml.includes('pages/confession/index') && squareWxml.includes('pages/treehole/index') && squareWxml.includes('pages/job/index') && squareWxml.includes('pages/activity/index') && squareWxml.includes('pages/board/classify/index') && squareWxml.includes('pages/hot/index') && (squareWxml.match(/class="quick-item"/g) ?? []).length === 6],
   ['广场：banner 点击绑定 onBannerTap', squareWxml.includes('data-banner="{{item}}" bindtap="onBannerTap"')],
   ['广场：banner 三类分发（navigateToMiniProgram / webview 编码 url）', squareTs.includes('wx.navigateToMiniProgram(') && squareTs.includes('encodeURIComponent(linkUrl)') && squareTs.includes('/pages/common/webview/index?url=')],
-  ['广场：PAGE 类型 tab 页 switchTab / 普通页 navigateTo', squareTs.includes('wx.switchTab({ url: linkUrl })') && squareTs.includes('wx.navigateTo({ url: linkUrl })')],
+  ['广场：PAGE 类型 tab 页 switchTab（剥 query 比对 pagePath）/ 普通页 navigateTo', squareTs.includes('wx.switchTab({ url: pagePath })') && squareTs.includes('wx.navigateTo({ url: linkUrl })') && squareTs.includes("indexOf('?')") && squareTs.includes("'链接格式不正确'")],
   ['广场：小程序跳转失败 toast + H5 链接格式校验', squareTs.includes("'小程序跳转失败'") && squareTs.includes("'链接格式不正确'")],
   ['广场：匿名/兼职开关回调保留（updateAnonymousContentVisibility/updateJobModuleVisibility）', squareTs.includes('updateAnonymousContentVisibility') && squareTs.includes('updateJobModuleVisibility') && squareTs.includes('bindAnonymousContentVisibility') && squareTs.includes('bindJobModuleVisibility')],
   ['广场：兼职关闭时 chips 去掉招聘并复位 all', squareTs.includes("GROUP_FILTERS.filter((f) => f.id !== 'zhaopin')") && squareTs.includes("this.data.activeGroup === 'zhaopin'")],

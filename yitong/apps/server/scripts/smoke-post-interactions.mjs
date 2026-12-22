@@ -146,7 +146,7 @@ check('CreatePostDto：vote 可空嵌套校验', /@Type\(\(\) => PostVoteDto\)[\
 console.log('== 4. 服务端写路径 ==');
 check('createPost：匿名帖带投票抛 20008', confessionService.includes("'匿名帖不支持发起投票'"));
 check('createPost：投票选项走 checkText（openid 入参）', /for \(const opt of voteInput\.options\) \{[\s\S]*?checkText\(opt, openid\)/.test(confessionService));
-check('createPost：事务内创建投票', /vote: \{ create: \{ options: voteInput\.options, expireAt: voteInput\.expireAt \} \}/.test(confessionService));
+check('createPost：事务内创建投票', /vote: \{ create: \{ title: voteInput\.title, options: voteInput\.options, expireAt: voteInput\.expireAt \} \}/.test(confessionService));
 check('editPost：已有投票拒 20007', confessionService.includes("'帖子已带投票，不能修改投票'"));
 check('editPost：给无投票帖新增走同链路校验', /voteCreate = this\.normalizeVoteInput\(dto\.vote\)/.test(confessionService));
 check('castVote：无投票 20010', confessionService.includes("'该帖子没有投票'"));
@@ -190,8 +190,8 @@ check('点赞墙头像横排 + 总数 + 查看全部', detailWxml.includes('like
 check('点赞墙 isMe 高亮（我 徽标）', /lw-me-badge[\s\S]*?\{\{item\.isMe\}\}/.test(detailWxml));
 check('点赞用户列表半屏弹层（likers-mask/likers-panel）', detailWxml.includes('likers-mask') && detailWxml.includes('likers-panel'));
 check('弹层分页（查看更多 + hasMore）', detailWxml.includes('loadMoreLikers') && /likersHasMore/.test(detailWxml));
-check('投票卡（vote-card + 选项条 + 百分比 + 票数）', detailWxml.includes('vote-card') && detailWxml.includes('vote-option-bar') && /item\.percent/.test(detailWxml) && /item\.count/.test(detailWxml));
-check('投票卡：我的选择标识（✓ + mine 类）', /vote-option-check[\s\S]*?wx:if="\{\{item\.mine\}\}"/.test(detailWxml));
+check('投票卡（vote-card + 未投 radio / 投后进度条+百分比+参与人数）', detailWxml.includes('vote-card') && detailWxml.includes('vote-option-bar') && detailWxml.includes('vote-option-radio') && /item\.result/.test(detailWxml) && /item\.percentText/.test(detailWxml) && /post\.vote\.totalText/.test(detailWxml));
+check('投票卡：标题（vote.title 兜底「投票」）与我的选择标识（mine 类）', /post\.vote \? post\.vote\.title : '投票'/.test(detailWxml) && /item\.mine/.test(detailWxml) && detailTs.includes("title: (v.title ?? '').trim() || '投票'"));
 check('投票卡：已截止态（statusText）', /post\.vote\.statusText/.test(detailWxml));
 check('投票交互：onVoteOption + votable 才可点', detailTs.includes('async onVoteOption(') && /post\.vote\.votable/.test(detailWxml));
 check('TS 投票视图预计算（barStyle/percent 无 WXML 表达式）', detailTs.includes('barStyle: `width:${o.percent}%`'));
