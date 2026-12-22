@@ -1,0 +1,122 @@
+/* eslint-disable no-console */
+/**
+ * 搜索补齐（类型过滤 + 关键词订阅 WS 实时提醒）静态契约 smoke。
+ * 纯静态断言：不起 server、不碰库。
+ *
+ * 覆盖：
+ *   - 后端：SearchSubscription 模型/唯一约束/索引 + 迁移 SQL；search 模块四路由；DTO/limits/错误码；
+ *     订阅词 checkText 先取 openid；通知 type search_subscription；发帖命中检测 + subscription_word 推帧字段；
+ *     /posts/search mediaOnly / tradeOnly 过滤（DTO + service + TRADE_GROUP_ID=bg_xianzhi）
+ *   - 前端：app.json 注册订阅页；services/confession 订阅接口 + searchPosts 过滤参数；
+ *     content-search 筛选 chips + 关键词高亮；订阅页三件套 + 订阅通知按钮；
+ *     services/im.ts subscription_word 白名单/回调；app.ts 全局弹窗 + 已读游标；
+ *     广场页订阅入口 + WS 幂等连接
+ *
+ * 用法：node apps/server/scripts/smoke-search-subscribe.mjs
+ */
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const serverRoot = path.resolve(here, '..'); // apps/server
+const miniRoot = path.resolve(here, '../../user-miniprogram');
+
+const read = (root, rel) => readFile(path.join(root, rel), 'utf8');
+const exists = async (p) => {
+  try { await readFile(p); return true; } catch { return false; }
+};
+
+let pass = 0;
+let fail = 0;
+function check(name, cond) {
+  if (cond) { pass += 1; console.log(`  PASS ${name}`); } else { fail += 1; console.log(`  FAIL ${name}`); }
+}
+
+const [
+  schema, migrationSql, searchModule, searchController, searchService, searchDto,
+  confessionService, notificationService, appModule, searchPostsDto,
+  appJson, imTs, appTs, miniConfessionService, contentSearchTs, contentSearchWxml,
+  contentSearchWxss, subscribeTs, subscribeWxml, subscribeWxss, subscribeJson,
+  squareTs, squareWxml,
+  subscriptionNotifyService, subscriptionNotifyModule, treeholeService,
+  confessionModule, treeholeModule,
+] = await Promise.all([
+  read(serverRoot, 'prisma/schema.prisma'),
+  read(serverRoot, 'prisma/migrations/20261222130000_search_subscription/migration.sql'),
+  read(serverRoot, 'src/modules/search/search.module.ts'),
+  read(serverRoot, 'src/modules/search/search.controller.ts'),
+  read(serverRoot, 'src/modules/search/search.service.ts'),
+  read(serverRoot, 'src/modules/search/dto.ts'),
+  read(serverRoot, 'src/modules/confession/confession.service.ts'),
+  read(serverRoot, 'src/modules/notification/notification.service.ts'),
+  read(serverRoot, 'src/app.module.ts'),
+  read(serverRoot, 'src/modules/confession/dto/search-posts-query.dto.ts'),
+  read(miniRoot, 'app.json'),
+  read(miniRoot, 'services/im.ts'),
+  read(miniRoot, 'app.ts'),
+  read(miniRoot, 'services/confession.ts'),
+  read(miniRoot, 'pages/content-search/index.ts'),
+  read(miniRoot, 'pages/content-search/index.wxml'),
+  read(miniRoot, 'pages/content-search/index.wxss'),
+  read(miniRoot, 'pages/search/subscribe/index.ts'),
+  read(miniRoot, 'pages/search/subscribe/index.wxml'),
+  read(miniRoot, 'pages/search/subscribe/index.wxss'),
+  read(miniRoot, 'pages/search/subscribe/index.json'),
+  read(miniRoot, 'pages/square/index.ts'),
+  read(miniRoot, 'pages/square/index.wxml'),
+  read(serverRoot, 'src/modules/search/subscription-notify.service.ts'),
+  read(serverRoot, 'src/modules/search/subscription-notify.module.ts'),
+  read(serverRoot, 'src/modules/treehole/treehole.service.ts'),
+  read(serverRoot, 'src/modules/confession/confession.module.ts'),
+  read(serverRoot, 'src/modules/treehole/treehole.module.ts'),
+]);
+
+console.log('== 1. schema / 迁移 ==');
+check('schema：SearchSubscription 模型 + userId/keyword 唯一', /model SearchSubscription[\s\S]*?@@unique\(\[userId, keyword\]\)/.test(schema));
+check('schema：userId+createdAt 索引', /model SearchSubscription[\s\S]*?@@index\(\[userId, createdAt\]\)/.test(schema));
+check('迁移：建表 search_subscriptions + 唯一索引 + 外键', migrationSql.includes('CREATE TABLE "search_subscriptions"') && migrationSql.includes('UNIQUE INDEX') && migrationSql.includes('FOREIGN KEY'));
+check('app.module 注册 SearchModule', /SearchModule/.test(appModule));
+
+console.log('== 2. 后端订阅接口 ==');
+check('控制器前缀 /search + 四路由', /@Controller\('search'\)/.test(searchController) && searchController.includes("@Get('subscriptions')") && searchController.includes("@Post('subscriptions')") && searchController.includes("@Delete('subscriptions/:id')") && searchController.includes("@Get('subscriptions/:id/timeline')"));
+check('上限 10 / 关键词 ≤30', /SUBSCRIPTION_MAX = 10/.test(searchService) && /KEYWORD_MAX_LEN = 30/.test(searchService));
+check('错误码 20015/20016/20017', [20015, 20016, 20017].every((c) => searchService.includes(String(c))));
+check('订阅词 checkText 前先取真实 openid（红线）', /prisma\.user\.findUnique\(\{[\s\S]*?select: \{ openid: true \}[\s\S]*?moderation\.checkText\(keyword, user\?\.openid\)/.test(searchService));
+check('DTO 校验 keyword', /@IsString\(\)/.test(searchDto) && /keyword/.test(searchDto));
+
+console.log('== 3. 命中检测 + WS 推帧 + 通知 ==');
+check('发帖后命中检测入口（createPost 内触发）', /async createPost\([\s\S]*?this\.subscriptionNotify\.schedule\([\s\S]*?async feed\(/.test(confessionService) && /export class SubscriptionNotifyService/.test(subscriptionNotifyService));
+check('跳过作者本人', /userId: \{ not: post\.authorId \}/.test(subscriptionNotifyService));
+check('WS 推 subscription_word 帧含 snsId/postId/keyword', /type: 'subscription_word'/.test(subscriptionNotifyService) && /snsId: post\.id/.test(subscriptionNotifyService) && /postId: post\.id/.test(subscriptionNotifyService) && /keyword: sub\.keyword/.test(subscriptionNotifyService));
+check('Notification 新 type search_subscription', notificationService.includes("SEARCH_SUBSCRIPTION: 'search_subscription'"));
+check('通知去重（查已有通知或唯一键）', /notification\.findFirst|findMany|upsert/.test(subscriptionNotifyService) && /SEARCH_SUBSCRIPTION/.test(subscriptionNotifyService));
+check('命中逻辑抽成公共 helper 并被表白墙/树洞复用（模块接入）', /SubscriptionNotifyService/.test(subscriptionNotifyModule) && /SubscriptionNotifyModule/.test(confessionModule) && /SubscriptionNotifyModule/.test(treeholeModule));
+check('树洞匿名帖发布接入命中检测（仅 PUBLIC）', /async createPost[\s\S]*?if \(visibility === 'PUBLIC'\)[\s\S]*?this\.subscriptionNotify\.schedule\([\s\S]*?async editPost/.test(treeholeService));
+const treeholeNotifyBlock = treeholeService.match(/\/\/ 搜索关键词订阅命中：仅公开匿名帖[\s\S]*?this\.subscriptionNotify\.schedule\(\{[\s\S]*?\}\);/)?.[0] ?? '';
+check('树洞匿名通知不含作者信息（匿名红线）：只写「树洞有新帖」+ 关键词摘要 + anon-post 目标 + 不传 authorId/anonId', subscriptionNotifyService.includes("'树洞有新帖'") && subscriptionNotifyService.includes('在树洞有新帖：${snippet}') && subscriptionNotifyService.includes("post.anonymous ? 'anon-post' : 'post'") && treeholeNotifyBlock.includes('anonymous: true') && !treeholeNotifyBlock.includes('authorId') && !treeholeNotifyBlock.includes('anonId'));
+check('定时帖到点转公开后触发命中检测', /if \(changed\) \{[\s\S]*?published \+= 1;[\s\S]*?this\.subscriptionNotify\.schedule\(/.test(confessionService));
+check('editPost 草稿/私密转公开触发命中检测', /async editPost[\s\S]*?updated\.visibility === 'PUBLIC' && post\.visibility !== 'PUBLIC'[\s\S]*?this\.subscriptionNotify\.schedule\(/.test(confessionService) && /visibility: true/.test(confessionService));
+
+console.log('== 4. 帖子搜索媒体/交易过滤 ==');
+check('DTO 布尔校验 mediaOnly/tradeOnly', /mediaOnly/.test(searchPostsDto) && /tradeOnly/.test(searchPostsDto) && /@IsBoolean\(\)/.test(searchPostsDto));
+check('service：mediaOnly（images/video）+ tradeOnly（bg_xianzhi 分区）', /mediaOnly/.test(confessionService) && /tradeOnly/.test(confessionService) && /TRADE_GROUP_ID = 'bg_xianzhi'/.test(confessionService));
+
+console.log('== 5. 前端：搜索页过滤 + 高亮 ==');
+check('content-search 整合 services/confession.searchPosts（带 mediaOnly/tradeOnly）', /import \{[^}]*searchPosts[^}]*\} from '\.\.\/\.\.\/services\/confession'/.test(contentSearchTs) && /mediaOnly: filter === 'media'/.test(contentSearchTs) && /tradeOnly: filter === 'trade'/.test(contentSearchTs));
+check('content-search 筛选 chips（全部/媒体/交易）', contentSearchWxml.includes('filter-bar') && contentSearchWxml.includes('filter-chip') && contentSearchWxml.includes('switchFilter') && /label: '媒体'/.test(contentSearchTs) && /label: '交易'/.test(contentSearchTs));
+check('关键词高亮（seg-hit 样式 + 分段渲染）', contentSearchWxml.includes('seg-hit') && contentSearchTs.includes('contentSegments') && contentSearchWxss.includes('.seg-hit'));
+check('services/confession searchPosts 支持 mediaOnly/tradeOnly 参数', /searchPosts\([\s\S]*?filters\?: \{ mediaOnly\?: boolean; tradeOnly\?: boolean \}/.test(miniConfessionService) && miniConfessionService.includes('mediaOnly=true') && miniConfessionService.includes('tradeOnly=true'));
+
+console.log('== 6. 前端：订阅页 + 全局弹窗 ==');
+check('app.json 注册 pages/search/subscribe/index', appJson.includes('"pages/search/subscribe/index"'));
+check('services/confession 导出订阅四接口', ['listSearchSubscriptions', 'createSearchSubscription', 'deleteSearchSubscription', 'getSearchSubscriptionTimeline'].every((fn) => new RegExp(`export (async )?function ${fn}`).test(miniConfessionService)));
+check('订阅页四件套存在且 json 标题', subscribeJson.includes('"navigationBarTitleText"') && subscribeWxml.includes('关键词') && subscribeTs.length > 0 && subscribeWxss.length > 0);
+check('订阅页：全部 chip 不可删 + 添加关键词弹层 + 删除确认', subscribeWxml.includes('全部') && subscribeWxml.includes('添加关键词') && subscribeTs.includes('deleteSearchSubscription') && /showModal\(/.test(subscribeTs));
+check('订阅页：订阅通知按钮走 requestSubscribeMessage（模板未配置静默降级）', subscribeWxml.includes('订阅通知') && subscribeTs.includes('wx.requestSubscribeMessage') && /SUBSCRIBE_TEMPLATE_ID = ''/.test(subscribeTs));
+check('im.ts：onSubscriptionWord + subscription_word 白名单', imTs.includes('export function onSubscriptionWord') && imTs.includes("case 'subscription_word'"));
+check('app.ts：全局弹窗（原版文案）+ 已读游标 + 跳详情', /onSubscriptionWord\(/.test(appTs) && appTs.includes("title: '订阅通知'") && appTs.includes("content: '你订阅的关键词有新帖了，点击查看！'") && appTs.includes("'subscribe_last_read_sns_id'") && appTs.includes('/pages/post-detail/index?id='));
+check('广场页：订阅入口 + onShow WS 幂等连接', squareWxml.includes('bindtap="goSubscribe"') && squareTs.includes("url: '/pages/search/subscribe/index'") && /ensureImConnected/.test(squareTs) && /onShow\(\)[\s\S]*?ensureImConnected/.test(squareTs));
+
+console.log(`\nsearch-subscribe static smoke: ${pass} passed / ${fail} failed`);
+if (fail > 0) process.exitCode = 1;

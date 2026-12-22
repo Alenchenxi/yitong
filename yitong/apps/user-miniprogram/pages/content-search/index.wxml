@@ -7,6 +7,11 @@
     <text class="tab {{tab === item.key ? 'active' : ''}}" wx:for="{{tabs}}" wx:key="key" data-tab="{{item.key}}" catchtap="switchTab">{{item.label}}</text>
   </view>
 
+  <!-- 表白墙结果媒体/交易筛选（单选；切换重置游标重新搜索） -->
+  <view class="filter-bar" wx:if="{{tab === 'confession'}}">
+    <text class="filter-chip {{filter === item.key ? 'active' : ''}}" wx:for="{{filters}}" wx:key="key" data-filter="{{item.key}}" catchtap="switchFilter">{{item.label}}</text>
+  </view>
+
   <!-- 表白墙结果排序：最新 / 热度 -->
   <view class="sort-bar" wx:if="{{hasSearched && tab === 'confession'}}">
     <text class="sort-item {{sort === item.key ? 'active' : ''}}" wx:for="{{sorts}}" wx:key="key" data-sort="{{item.key}}" catchtap="switchSort">{{item.label}}</text>
@@ -36,7 +41,7 @@
   <!-- 表白墙结果 -->
   <block wx:elif="{{tab === 'confession'}}">
     <view class="post" wx:for="{{postResults}}" wx:key="id" data-id="{{item.id}}" catchtap="openPost">
-      <view class="post-content"><text wx:if="{{item.platformPublished}}" class="yt-platform-badge">平台发布</text>{{item.content}}</view>
+      <view class="post-content"><text wx:if="{{item.platformPublished}}" class="yt-platform-badge">平台发布</text><text wx:for="{{item.contentSegments}}" wx:for-item="seg" wx:key="k" class="{{seg.hit ? 'seg-hit' : ''}}">{{seg.text}}</text></view>
       <view class="post-meta">{{item.authorNickname}} · {{item.timeText}} · ♥ {{item.likeCount}} · 💬 {{item.commentCount}}</view>
     </view>
     <view class="empty" wx:if="{{!loading && postResults.length === 0}}">无结果</view>
@@ -47,7 +52,7 @@
   <block wx:elif="{{anonymousContentEnabled && tab === 'treehole'}}">
     <view class="post" wx:for="{{treeholeResults}}" wx:key="id" data-id="{{item.id}}" catchtap="openTreehole">
       <view class="post-badge">匿名<text wx:if="{{item.platformPublished}}" class="yt-platform-badge">平台发布</text></view>
-      <view class="post-content">{{item.content}}</view>
+      <view class="post-content"><text wx:for="{{item.contentSegments}}" wx:for-item="seg" wx:key="k" class="{{seg.hit ? 'seg-hit' : ''}}">{{seg.text}}</text></view>
       <view class="post-meta">{{item.timeText}} · ♥ {{item.likeCount}} · 💬 {{item.commentCount}}</view>
     </view>
     <view class="empty" wx:if="{{!loading && treeholeResults.length === 0}}">无结果</view>
@@ -56,7 +61,7 @@
   <!-- 兼职结果 -->
   <block wx:else>
     <view class="job" wx:for="{{jobResults}}" wx:key="id" data-id="{{item.id}}" catchtap="openJob">
-      <view class="job-title"><text wx:if="{{item.platformPublished}}" class="yt-platform-badge">平台发布</text>{{item.title}}</view>
+      <view class="job-title"><text wx:if="{{item.platformPublished}}" class="yt-platform-badge">平台发布</text><text wx:for="{{item.titleSegments}}" wx:for-item="seg" wx:key="k" class="{{seg.hit ? 'seg-hit' : ''}}">{{seg.text}}</text></view>
       <view class="job-meta">{{item.merchantShopName}} · {{item.salary}} · {{item.location}}</view>
     </view>
     <view class="empty" wx:if="{{!loading && jobResults.length === 0}}">无结果</view>

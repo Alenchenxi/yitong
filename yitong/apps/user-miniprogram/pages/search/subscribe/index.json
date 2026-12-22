@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "关键词订阅",
+  "enablePullDownRefresh": true,
+  "usingComponents": {
+    "post-card": "/components/post-card/post-card"
+  }
+}

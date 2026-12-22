@@ -10,6 +10,7 @@ import { BizException } from '../../common/exceptions/biz.exception';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ModerationService } from '../moderation/moderation.service';
 import { NotificationService, NotificationType } from '../notification/notification.service';
+import { SubscriptionNotifyService } from '../search/subscription-notify.service';
 import { CommunityService } from '../community/community.service';
 import { PublicationPolicyService } from '../publication/publication-policy.service';
 import { CreateCommentDto } from './dto/create-comment.dto';
@@ -144,6 +145,8 @@ const VOTE_DEFAULT_TTL_MS = 7 * 24 * 3600 * 1000;
 const RECENT_LIKERS_SIZE = 8;
 // P0-32 赞赏墙最近头像 8 个（与点赞墙同规格）
 const RECENT_REWARDERS_SIZE = 8;
+// 阶段2 搜索交易筛选：种子分区「闲置交易」固定 id bg_xianzhi（子版块同 groupId）
+const TRADE_GROUP_ID = 'bg_xianzhi';
 
 @Injectable()
 export class ConfessionService {
@@ -155,6 +158,7 @@ export class ConfessionService {
     private readonly notification: NotificationService,
     private readonly community: CommunityService,
     private readonly publicationPolicy: PublicationPolicyService,
+    private readonly subscriptionNotify: SubscriptionNotifyService,
   ) {}
 
   listCircles() {
@@ -291,6 +295,15 @@ export class ConfessionService {
       return created;
     });
     if (!isScheduled) invalidateFeedCache();
+    // 搜索关键词订阅命中：仅公开帖发布后异步触发（草稿/私密/定时帖跳过），不阻塞发帖
+    if (!isDraftOrPrivate) {
+      this.subscriptionNotify.schedule({
+        id: post.id,
+        communityId,
+        authorId: uid,
+        content: post.content,
+      });
+    }
     return this.toPostVo(post);
   }
 
@@ -461,6 +474,7 @@ export class ConfessionService {
         anonName: true,
         publisherScope: true,
         communityId: true,
+        visibility: true, // P1-11 判断草稿/私密→公开是否触发订阅命中
         boardId: true, // P0-30 编辑时判断「未传 boardId」的保持语义
         vote: { select: { id: true } }, // P0-31 编辑投票判断（已有投票则拒绝修改）
       },
@@ -547,6 +561,15 @@ export class ConfessionService {
       include: postInclude(uid),
     });
     invalidateFeedCache();
+    // 搜索关键词订阅命中：草稿/私密→公开编辑后异步触发（已有通知去重，不阻塞编辑）
+    if (updated.visibility === 'PUBLIC' && post.visibility !== 'PUBLIC') {
+      this.subscriptionNotify.schedule({
+        id: updated.id,
+        communityId: updated.communityId,
+        authorId: updated.authorId,
+        content: updated.content,
+      });
+    }
     return this.toPostVo(updated);
   }
 
@@ -1697,7 +1720,16 @@ export class ConfessionService {
           });
           return result.count === 1;
         });
-        if (changed) published += 1;
+        if (changed) {
+          published += 1;
+          // 搜索关键词订阅命中：定时帖到点转公开后异步触发（已有通知去重）
+          this.subscriptionNotify.schedule({
+            id: post.id,
+            communityId: post.communityId,
+            authorId: post.authorId,
+            content: post.content,
+          });
+        }
       } catch (e) {
         // 审核失败（90002 等）：保持 DRAFT，清 publishAt 终止重试，通知作者
         failed += 1;
@@ -1728,6 +1760,8 @@ export class ConfessionService {
   // 批次2：sort=latest（默认，纯时间倒序 createdAt desc, id desc，对齐原版「最新」）
   // | sort=hot（likeCount desc, viewCount desc, updatedAt desc, id desc，对齐原版「最热」）；
   // 游标：latest = {t: createdAt, id}；hot = {t: updatedAt, id, lc, vc}；不匹配当前排序的游标忽略回首页
+  // 阶段2 过滤：mediaOnly（images 非空 或 videoUrl 非空）；tradeOnly（版块归属闲置交易分区 bg_xianzhi，含子版块，停用版块/分区不展示）
+  // 两个过滤与 sort/cursor/limit 以 AND 组合，旧调用不传时行为不变
   async searchPosts(
     uid: string,
     q: string,
@@ -1735,6 +1769,7 @@ export class ConfessionService {
     communityId?: string,
     sort: 'latest' | 'hot' = 'latest',
     cursor?: string,
+    filters?: { mediaOnly?: boolean; tradeOnly?: boolean },
   ) {
     const kw = q.trim();
     if (!kw) return { list: [] as PostVo[], nextCursor: null as string | null };
@@ -1743,6 +1778,23 @@ export class ConfessionService {
     const andClauses: Prisma.PostWhereInput[] = [
       this.publicationPolicy.postVisibilityFilter(resolvedCommunityId),
     ];
+    if (filters?.mediaOnly) {
+      andClauses.push({
+        OR: [
+          { images: { isEmpty: false } },
+          { AND: [{ videoUrl: { not: null } }, { videoUrl: { not: '' } }] },
+        ],
+      });
+    }
+    if (filters?.tradeOnly) {
+      andClauses.push({
+        board: {
+          groupId: TRADE_GROUP_ID,
+          status: BoardStatus.ENABLED,
+          group: { status: BoardStatus.ENABLED },
+        },
+      });
+    }
     if (cur) {
       if (sort === 'hot') {
         // hot：四元组 (likeCount, viewCount, updatedAt, id) 键集分页；缺 lc/vc 的旧的 latest 游标忽略回到首页
@@ -1798,6 +1850,48 @@ export class ConfessionService {
         : null;
     void this.recordSearch(uid, kw).catch(() => {});
     return { list: slice.map((p) => this.toPostVo(p)), nextCursor };
+  }
+
+  // 搜索关键词订阅命中流：多关键词 OR 聚合（单关键词即数组长度 1）；
+  // 口径与 searchPosts 一致：APPROVED + PUBLIC + 未删除 + 当前圈可见性；createdAt desc, id desc 游标分页。
+  async searchPostsByKeywords(
+    uid: string,
+    keywords: string[],
+    limit: number,
+    cursor?: string,
+  ): Promise<{ list: PostVo[]; nextCursor: string | null; hasMore: boolean }> {
+    const kws = keywords.map((k) => k.trim()).filter(Boolean);
+    if (kws.length === 0) return { list: [] as PostVo[], nextCursor: null, hasMore: false };
+    const resolvedCommunityId = await this.community.resolveFeedCommunityId(uid);
+    const cur = cursor ? decodeCursor(cursor) : null;
+    const andClauses: Prisma.PostWhereInput[] = [
+      this.publicationPolicy.postVisibilityFilter(resolvedCommunityId),
+    ];
+    if (cur) {
+      andClauses.push({
+        OR: [
+          { createdAt: { lt: cur.createdAt } },
+          { createdAt: cur.createdAt, id: { lt: cur.id } },
+        ],
+      });
+    }
+    const posts = await this.prisma.post.findMany({
+      where: {
+        status: PostStatus.APPROVED,
+        deletedAt: null,
+        visibility: 'PUBLIC',
+        OR: kws.map((k) => ({ content: { contains: k, mode: 'insensitive' as const } })),
+        AND: andClauses,
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
+      include: postInclude(uid),
+    });
+    const hasMore = posts.length > limit;
+    const slice = hasMore ? posts.slice(0, limit) : posts;
+    const last = slice[slice.length - 1];
+    const nextCursor = hasMore && last ? encodeCursor(last.createdAt, last.id) : null;
+    return { list: slice.map((p) => this.toPostVo(p)), nextCursor, hasMore };
   }
 
   // P1-06 搜索用户昵称

@@ -65,6 +65,21 @@ let pendingFrames: PendingFrame[] = [];
 let onMessageCb: ((m: WsMessage) => void) | null = null;
 let onRoomMessageCb: ((m: WsMessage) => void) | null = null;
 let onEventCb: ((m: WsMessage) => void) | null = null;
+let onSubscriptionWordCb: ((p: SubscriptionWordPayload) => void) | null = null;
+
+// 关键词订阅命中推送（后端帧：{ type:'subscription_word', content:{ snsId, postId, keyword } }）
+export interface SubscriptionWordPayload {
+  snsId: string;
+  postId: string;
+  keyword: string;
+}
+
+export function onSubscriptionWord(cb: (p: SubscriptionWordPayload) => void) {
+  onSubscriptionWordCb = cb;
+  return () => {
+    if (onSubscriptionWordCb === cb) onSubscriptionWordCb = null;
+  };
+}
 
 export function onMessage(cb: (m: WsMessage) => void) {
   onMessageCb = cb;
@@ -161,6 +176,26 @@ function handleMessage(m: WsMessage) {
     case 'job-interview-cancelled':
       onMessageCb?.(m);
       break;
+    case 'subscription_word': {
+      // 订阅关键词命中：content 可能是对象（网关直发）或 JSON 字符串，统一解析后回调全局弹窗 handler
+      const raw = m.content as unknown;
+      let obj: Record<string, unknown> | null = null;
+      if (raw && typeof raw === 'object') {
+        obj = raw as Record<string, unknown>;
+      } else if (typeof raw === 'string') {
+        try {
+          const parsed: unknown = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') obj = parsed as Record<string, unknown>;
+        } catch {
+          /* 非法载荷忽略 */
+        }
+      }
+      const snsId = obj && typeof obj.snsId === 'string' ? obj.snsId : '';
+      const postId = obj && typeof obj.postId === 'string' ? obj.postId : snsId;
+      const keyword = obj && typeof obj.keyword === 'string' ? obj.keyword : '';
+      if (postId) onSubscriptionWordCb?.({ snsId: snsId || postId, postId, keyword });
+      break;
+    }
     case 'room-msg':
     case 'room-revoke':
       onRoomMessageCb?.(m);

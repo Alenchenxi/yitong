@@ -396,11 +396,14 @@ export function searchPosts(
   communityId?: string,
   sort: PostSearchSort = 'latest',
   cursor?: string,
+  filters?: { mediaOnly?: boolean; tradeOnly?: boolean },
 ) {
   const cid = communityId ? `&communityId=${encodeURIComponent(communityId)}` : '';
   const cur = cursor ? `&cursor=${encodeURIComponent(cursor)}` : '';
+  const media = filters?.mediaOnly ? '&mediaOnly=true' : '';
+  const trade = filters?.tradeOnly ? '&tradeOnly=true' : '';
   return request<PostSearchResult>({
-    url: `/posts/search?q=${encodeURIComponent(q)}&limit=${limit}&sort=${sort}${cid}${cur}`,
+    url: `/posts/search?q=${encodeURIComponent(q)}&limit=${limit}&sort=${sort}${cid}${cur}${media}${trade}`,
   });
 }
 export function searchUsers(q: string, limit = 20) {
@@ -415,4 +418,41 @@ export function searchTags(q: string, limit = 20) {
 }
 export function hotKeywords() {
   return request<HotKeywordsResult>({ url: '/search/hot' });
+}
+
+// 搜索补齐 阶段4：关键词订阅（列表 / 新增 / 删除）与订阅词命中帖流（游标分页）
+export interface SearchSubscriptionVo {
+  id: string;
+  keyword: string;
+  createdAt: string;
+}
+// 列表接口兼容两种返回形态：直接数组，或 { list: [...] }（后端契约冻结前的兜底归一）
+export type SearchSubscriptionListResponse = SearchSubscriptionVo[] | { list: SearchSubscriptionVo[] };
+
+export async function listSearchSubscriptions(): Promise<SearchSubscriptionVo[]> {
+  const r = await request<SearchSubscriptionListResponse>({ url: '/search/subscriptions' });
+  if (Array.isArray(r)) return r;
+  return r && Array.isArray(r.list) ? r.list : [];
+}
+// 新增关键词：后端幂等（重复返回已有条目）；超上限 / 命中内容安全抛业务错误由 request 层提示
+export function createSearchSubscription(keyword: string) {
+  return request<SearchSubscriptionVo>({
+    url: '/search/subscriptions',
+    method: 'POST',
+    data: { keyword },
+  });
+}
+// 删除关键词：仅本人可删；id=all 由前端禁止删除
+export function deleteSearchSubscription(id: string) {
+  return request<{ deleted?: boolean }>({
+    url: `/search/subscriptions/${encodeURIComponent(id)}`,
+    method: 'DELETE',
+  });
+}
+// 订阅词命中帖流：id 传 'all' 表示全部订阅词聚合流；游标分页（nextCursor / hasMore）
+export function getSearchSubscriptionTimeline(id: string, cursor?: string, limit = 20) {
+  const qs = `?limit=${limit}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
+  return request<FeedResult>({
+    url: `/search/subscriptions/${encodeURIComponent(id)}/timeline${qs}`,
+  });
 }

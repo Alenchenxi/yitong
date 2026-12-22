@@ -35,6 +35,7 @@ import {
   bindJobModuleVisibility,
   unbindJobModuleVisibility,
 } from '../../utils/job-module';
+import { connectIm, getImToken, getImStatus, isLoggedIn } from '../../services/im';
 
 // 家教小程序入口：外部小程序 AppID（不传 path，打开家教小程序首页）
 const TUTOR_MINI_PROGRAM_APPID = 'wx360d1d10e789017a';
@@ -191,6 +192,8 @@ Page({
     syncCustomTabBar(this, '/pages/square/index');
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
+    // 关键词订阅命中推送依赖全局 WS：进入广场时经 services/im.ts 单连接幂等接入（不影响聊天 handler）
+    void this.ensureImConnected(app);
     // 活动发布入口按角色显示：仅圈管理员/平台管理员可见（服务端 publish-scope 同源口径）；每次显示刷新，角色变更切回即生效
     getActivityPublishScope()
       .then((scope) => this.setData({ canPublish: scope.platform || scope.communities.length > 0 }))
@@ -500,6 +503,23 @@ Page({
   // 广场搜索栏 → 搜索 tab（内容搜索页升为 tab，navigateTo 无法跳 tab 页，须 switchTab）
   goSearch() {
     wx.switchTab({ url: '/pages/content-search/index' });
+  },
+
+  // 关键词订阅页入口
+  goSubscribe() {
+    wx.navigateTo({ url: '/pages/search/subscribe/index' });
+  },
+
+  // 关键词订阅 WS 幂等接入（已连接/连接中跳过，失败静默）
+  async ensureImConnected(app: AppInstance) {
+    const status = getImStatus();
+    if (isLoggedIn() || status === 'connecting' || status === 'connected' || status === 'reconnecting') return;
+    try {
+      const cred = await getImToken(app);
+      await connectIm(cred);
+    } catch {
+      // WS 连接失败静默：页面数据走 HTTP 接口，不影响使用
+    }
   },
 
   // 二级快捷入口：表白墙/树洞/兼职/活动（从 tab 降级为宫格入口）

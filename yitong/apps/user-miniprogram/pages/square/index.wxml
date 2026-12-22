@@ -22,6 +22,7 @@
             <text class="search-icon">⌕</text>
             <text class="search-ph">搜索圈内内容</text>
           </view>
+          <view class="subscribe-btn" bindtap="goSubscribe" aria-role="button" aria-label="关键词订阅">订阅</view>
         </view>
       </view>
     </view>

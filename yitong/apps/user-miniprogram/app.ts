@@ -17,6 +17,7 @@ import {
   persistMpReleaseNotes,
 } from './services/app-config';
 import { getAdminAccess, type AdminAccessVo } from './services/admin';
+import { onSubscriptionWord } from './services/im';
 import { refreshUpdateModalLogs, setupUpdateManager } from './utils/update';
 
 // 按小程序运行环境自动选 apiBase：develop=开发者工具(连本机 dev)，trial/release=体验/正式版(连生产)
@@ -38,6 +39,9 @@ const cachedAdminAccess = wx.getStorageSync(ADMIN_ACCESS_STORAGE_KEY) as AdminAc
 // 主题（duoduo 式 light/dark 双主题骨架）：Storage 持久化，全局 globalData + 订阅广播
 const THEME_STORAGE_KEY = 'yt_theme';
 const cachedTheme = (wx.getStorageSync(THEME_STORAGE_KEY) as 'light' | 'dark' | '') || 'light';
+// 关键词订阅命中弹窗：已读游标 + 已弹 postId 去重（本地 Storage，避免重复弹窗/多订阅词命中同一帖弹多次）
+const SUBSCRIBE_LAST_READ_KEY = 'subscribe_last_read_sns_id';
+const SUBSCRIBE_NOTIFIED_KEY = 'subscribe_notified_post_ids';
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -105,6 +109,27 @@ App({
   onLaunch(options) {
     // P2-78 版本更新监听：新包下载完成后弹窗，确认即 applyUpdate 以新包重启（等效重新进入）
     setupUpdateManager();
+    // 关键词订阅命中推送（WS subscription_word）→ 原版弹窗提醒；确认跳帖子详情
+    onSubscriptionWord((payload) => {
+      const notifiedRaw = wx.getStorageSync(SUBSCRIBE_NOTIFIED_KEY) as unknown;
+      const notified: string[] = Array.isArray(notifiedRaw) ? (notifiedRaw as string[]) : [];
+      const lastRead = (wx.getStorageSync(SUBSCRIBE_LAST_READ_KEY) as string | '') || '';
+      if (notified.includes(payload.postId) || (lastRead && lastRead === payload.postId)) return;
+      // 收到帧即先落库去重（同帖多帧/并发弹窗只弹一次，避免闭包旧数组竞态）
+      wx.setStorageSync(SUBSCRIBE_NOTIFIED_KEY, [...notified, payload.postId].slice(-50));
+      wx.showModal({
+        title: '订阅通知',
+        content: '你订阅的关键词有新帖了，点击查看！',
+        confirmText: '查看',
+        cancelText: '忽略',
+        success: (res) => {
+          wx.setStorageSync(SUBSCRIBE_LAST_READ_KEY, payload.postId);
+          if (res.confirm) {
+            wx.navigateTo({ url: `/pages/post-detail/index?id=${encodeURIComponent(payload.postId)}` });
+          }
+        },
+      });
+    });
     const inviteCommunityId = parseCommunityInviteId(options);
     if (typeof inviteCommunityId === 'string' && inviteCommunityId) {
       this.globalData.pendingCommunityInviteId = inviteCommunityId;

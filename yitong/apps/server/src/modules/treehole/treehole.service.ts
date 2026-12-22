@@ -18,6 +18,7 @@ import { ChatService } from '../chat/chat.service';
 import { CommunityService, DEFAULT_COMMUNITY_ID } from '../community/community.service';
 import { PublicationPolicyService } from '../publication/publication-policy.service';
 import { LocationService } from '../job/location.service';
+import { SubscriptionNotifyService } from '../search/subscription-notify.service';
 import type { CreateAnonPostDto } from './dto/create-anon-post.dto';
 import type { UpdateAnonProfileDto } from './dto/update-anon-profile.dto';
 import type { AnonCommentVo } from './types';
@@ -74,6 +75,7 @@ export class TreeholeService {
     private readonly community: CommunityService,
     private readonly publicationPolicy: PublicationPolicyService,
     private readonly location: LocationService,
+    private readonly subscriptionNotify: SubscriptionNotifyService,
   ) {}
 
   // 换匿名 token：find/create AnonymousProfile（userId->anonId，后台可追溯），签 anonToken（含 anonId，不含 uid）
@@ -353,6 +355,15 @@ export class TreeholeService {
         include: { _count: { select: { comments: true } } },
       });
     });
+    // 搜索关键词订阅命中：仅公开匿名帖发布后异步触发（私密帖跳过）；匿名红线：不传作者信息，通知只写「树洞有新帖」
+    if (visibility === 'PUBLIC') {
+      this.subscriptionNotify.schedule({
+        id: post.id,
+        communityId: post.communityId,
+        content: post.content,
+        anonymous: true,
+      });
+    }
     return this.toVo(post);
   }
 

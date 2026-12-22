@@ -1,0 +1,199 @@
+/* 搜索补齐 阶段4：关键词订阅页 + 订阅词命中帖流；配色只用 --color-* 主题变量（主色 #F9C801） */
+.page {
+  min-height: 100vh;
+  box-sizing: border-box;
+  background: var(--color-bg);
+  color: var(--color-text-base);
+  padding: 24rpx 24rpx 60rpx;
+}
+
+/* ===== 页头：标题 + 订阅通知按钮 ===== */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16rpx;
+}
+.header-title {
+  font-size: 36rpx;
+  font-weight: 700;
+  color: var(--color-text-base);
+}
+.notify-btn {
+  padding: 12rpx 28rpx;
+  border-radius: 999rpx;
+  background: var(--color-theme);
+  color: #1d2129;
+  font-size: 26rpx;
+  font-weight: 600;
+}
+.tip {
+  font-size: 24rpx;
+  color: var(--color-text-desc);
+  line-height: 1.6;
+  margin-bottom: 28rpx;
+}
+
+/* ===== 关键词 chips（flex 自动换行） ===== */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8rpx;
+  max-width: 100%;
+  padding: 14rpx 24rpx;
+  background: var(--color-bg-1);
+  border: 1rpx solid var(--color-border);
+  border-radius: 999rpx;
+  font-size: 28rpx;
+  color: var(--color-text-base);
+}
+.chip-all {
+  background: var(--color-theme);
+  border-color: var(--color-theme);
+  color: #1d2129;
+  font-weight: 600;
+}
+.chip-text {
+  max-width: 320rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chip-del {
+  font-size: 28rpx;
+  line-height: 1;
+  color: var(--color-text-desc);
+  padding: 0 4rpx 2rpx;
+}
+.chip-add {
+  background: transparent;
+  border: 1rpx dashed var(--color-border);
+  color: var(--color-text-desc);
+}
+
+.empty {
+  text-align: center;
+  color: var(--color-text-desc);
+  padding: 120rpx 0;
+  font-size: 26rpx;
+}
+.loading {
+  text-align: center;
+  color: var(--color-text-desc);
+  padding: 40rpx 0;
+  font-size: 24rpx;
+}
+
+/* ===== 命中帖流 ===== */
+.timeline-head {
+  padding: 8rpx 4rpx 24rpx;
+  border-bottom: 1rpx solid var(--color-border);
+  margin-bottom: 20rpx;
+}
+.timeline-title {
+  font-size: 36rpx;
+  font-weight: 700;
+  color: var(--color-text-base);
+}
+.timeline-sub {
+  font-size: 24rpx;
+  color: var(--color-text-desc);
+  margin-top: 8rpx;
+}
+.list {
+  padding-bottom: 20rpx;
+}
+.list-end {
+  text-align: center;
+  color: var(--color-text-desc);
+  font-size: 24rpx;
+  padding: 24rpx 0;
+}
+
+/* ===== 添加关键词弹层 ===== */
+.modal-mask {
+  position: fixed;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  background: var(--color-mask);
+  z-index: 999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.modal-card {
+  width: 86vw;
+  box-sizing: border-box;
+  background: var(--color-bg-1);
+  border-radius: 20rpx;
+  padding: 32rpx 28rpx 24rpx;
+  display: flex;
+  flex-direction: column;
+}
+.modal-title {
+  font-size: 32rpx;
+  font-weight: 600;
+  color: var(--color-text-base);
+  margin-bottom: 24rpx;
+}
+.field-input-wrap {
+  position: relative;
+  background: var(--color-bg-2);
+  border-radius: 12rpx;
+  padding: 0 24rpx;
+  height: 88rpx;
+  display: flex;
+  align-items: center;
+}
+.field-input {
+  width: 100%;
+  height: 88rpx;
+  font-size: 28rpx;
+  color: var(--color-text-base);
+}
+.input-ph {
+  position: absolute;
+  left: 24rpx;
+  top: 0;
+  height: 88rpx;
+  line-height: 88rpx;
+  font-size: 28rpx;
+  color: var(--color-text-disabled);
+  pointer-events: none;
+}
+.field-count {
+  align-self: flex-end;
+  font-size: 22rpx;
+  color: var(--color-text-desc);
+  margin-top: 12rpx;
+}
+.modal-actions {
+  display: flex;
+  gap: 20rpx;
+  margin-top: 24rpx;
+}
+.modal-btn {
+  flex: 1;
+  height: 84rpx;
+  line-height: 84rpx;
+  text-align: center;
+  border-radius: 12rpx;
+  background: var(--color-bg-2);
+  color: var(--color-text-base);
+  font-size: 28rpx;
+}
+.modal-btn.primary {
+  background: var(--color-theme);
+  color: #1d2129;
+  font-weight: 600;
+}
+.modal-btn.disabled {
+  opacity: 0.6;
+}

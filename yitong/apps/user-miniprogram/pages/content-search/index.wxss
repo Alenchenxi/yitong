@@ -29,6 +29,29 @@
 .sort-item { font-size: 26rpx; color: var(--yt-text-sub); }
 .sort-item.active { color: var(--yt-text-main); font-weight: 600; }
 
+.filter-bar { display: flex; flex-wrap: wrap; gap: 16rpx; padding: 16rpx 8rpx 0; }
+.filter-chip {
+  padding: 8rpx 28rpx;
+  border-radius: 999rpx;
+  background: var(--color-bg-2);
+  color: var(--color-text-desc);
+  font-size: 24rpx;
+  border: 1rpx solid var(--color-border);
+}
+.filter-chip.active {
+  background: var(--color-theme);
+  border-color: var(--color-theme);
+  color: #1D2129;
+  font-weight: 600;
+}
+
+.seg-hit {
+  color: var(--yt-primary-dark);
+  background: var(--yt-primary-light);
+  border-radius: 4rpx;
+  font-weight: 600;
+}
+
 .hot-grid { display: flex; flex-wrap: wrap; gap: 16rpx; }
 .hot-item {
   width: calc((100% - 16rpx) / 2);

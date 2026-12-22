@@ -35,6 +35,7 @@ import { PublicationModule } from './modules/publication/publication.module';
 import { ActivityModule } from './modules/activity/activity.module';
 import { BoardModule } from './modules/board/board.module';
 import { HotModule } from './modules/hot/hot.module';
+import { SearchModule } from './modules/search/search.module';
 
 @Module({
   imports: [
@@ -70,6 +71,7 @@ import { HotModule } from './modules/hot/hot.module';
     ActivityModule,
     BoardModule, // P0-28 动态版块体系
     HotModule, // P0-33 热榜（校内十大/热门版块/历史热帖+时间机器）
+    SearchModule, // 搜索关键词订阅（CRUD + 命中流 + 发帖命中提醒）
     LicenseModule,
   ],
   providers: [

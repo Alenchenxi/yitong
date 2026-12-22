@@ -70,6 +70,7 @@
     "pages/community/mine/index",
     "pages/community/invite/index",
     "pages/content-search/index",
+    "pages/search/subscribe/index",
     "pages/notifications/index",
     "pages/favorites/index",
     "pages/referral/index",

@@ -117,7 +117,10 @@ export class ConfessionController {
   async searchPosts(@Query() q: SearchPostsQueryDto, @Req() req: Request) {
     const uid = (req as AuthenticatedRequest).user?.uid ?? '';
     return ok(
-      await this.confession.searchPosts(uid, q.q, q.limit ?? 20, q.communityId, q.sort ?? 'latest', q.cursor),
+      await this.confession.searchPosts(uid, q.q, q.limit ?? 20, q.communityId, q.sort ?? 'latest', q.cursor, {
+        mediaOnly: q.mediaOnly,
+        tradeOnly: q.tradeOnly,
+      }),
     );
   }
 

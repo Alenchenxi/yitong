@@ -43,6 +43,7 @@ model User {
   referralGot                 ReferralRecord?          @relation("RefereeRel")
   commentLikes                CommentLike[]
   searchHistories             SearchHistory[]
+  searchSubscriptions         SearchSubscription[]
   jobImpressions              JobImpression[]
   activeCommunityId           String?                  @map("active_community_id") // 圈子：当前圈子（每用户一个，可切换）
   activeCommunity             Community?               @relation("CommunityActiveUser", fields: [activeCommunityId], references: [id], onDelete: SetNull)
@@ -726,6 +727,19 @@ model SearchHistory {
 
   @@index([userId, createdAt])
   @@map("search_histories")
+}
+
+// 搜索关键词订阅（关键词命中新帖提醒；硬删；每用户上限 10 条由业务层校验）
+model SearchSubscription {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  keyword   String
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, keyword])
+  @@index([userId, createdAt])
+  @@map("search_subscriptions")
 }
 
 // P1-07 热搜词统计（按次数，全局共享）

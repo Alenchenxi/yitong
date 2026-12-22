@@ -1,5 +1,5 @@
 import type { AppInstance } from '../../app';
-import { searchPosts, hotKeywords, type PostVo, type PostSearchSort } from '../../services/confession';
+import { hotKeywords, searchPosts, type PostVo, type PostSearchSort, type PostSearchResult } from '../../services/confession';
 import {
   listPosts as listTreeholePosts,
   getAnonymousToken,
@@ -34,6 +34,58 @@ const SORTS: Array<{ key: Sort; label: string }> = [
   { key: 'hot', label: '热度' },
 ];
 
+// 媒体/交易过滤（单选，仅作用于表白墙帖子搜索；由后端 /posts/search mediaOnly / tradeOnly 过滤）
+type Filter = 'all' | 'media' | 'trade';
+const FILTERS: Array<{ key: Filter; label: string }> = [
+  { key: 'all', label: '全部' },
+  { key: 'media', label: '媒体' },
+  { key: 'trade', label: '交易' },
+];
+
+// 关键词高亮分段（纯展示：TS 预计算，WXML 只渲染 text，避免模板方法调用）
+interface HighlightSeg {
+  k: number; // 唯一 key，供 wx:key 使用
+  text: string;
+  hit: boolean;
+}
+
+function splitHighlight(text: string, keyword: string): HighlightSeg[] {
+  const src = text || '';
+  const kw = keyword.trim();
+  if (!kw || !src) return [{ k: 0, text: src, hit: false }];
+  const lowerSrc = src.toLowerCase();
+  const lowerKw = kw.toLowerCase();
+  const segs: HighlightSeg[] = [];
+  let cursor = 0;
+  let k = 0;
+  while (cursor <= src.length) {
+    const idx = lowerSrc.indexOf(lowerKw, cursor);
+    if (idx < 0) break;
+    if (idx > cursor) segs.push({ k: k++, text: src.slice(cursor, idx), hit: false });
+    segs.push({ k: k++, text: src.slice(idx, idx + kw.length), hit: true });
+    cursor = idx + kw.length;
+    if (kw.length === 0) break;
+  }
+  if (cursor < src.length) segs.push({ k: k++, text: src.slice(cursor), hit: false });
+  if (!segs.length) segs.push({ k: 0, text: src, hit: false });
+  return segs;
+}
+
+// 表白墙搜索结果请求（带媒体/交易过滤；后端参数为可选布尔，未选时不传）
+function searchConfessionPosts(
+  q: string,
+  limit: number,
+  communityId: string | undefined,
+  sort: Sort,
+  cursor: string | undefined,
+  filter: Filter,
+): Promise<PostSearchResult> {
+  return searchPosts(q, limit, communityId, sort, cursor, {
+    mediaOnly: filter === 'media',
+    tradeOnly: filter === 'trade',
+  });
+}
+
 Page({
   data: {
     q: '',
@@ -46,13 +98,15 @@ Page({
     hasSearched: false,
     sorts: SORTS,
     sort: 'latest' as Sort,
+    filters: FILTERS,
+    filter: 'all' as Filter,
     hotWords: [] as string[],
     nextCursor: null as string | null,
     hasMore: false,
     loadingMore: false,
-    postResults: [] as Array<PostVo & { timeText: string }>,
-    treeholeResults: [] as Array<AnonPostVo & { timeText: string }>,
-    jobResults: [] as JobPostVo[],
+    postResults: [] as Array<PostVo & { timeText: string; contentSegments: HighlightSeg[] }>,
+    treeholeResults: [] as Array<AnonPostVo & { timeText: string; contentSegments: HighlightSeg[] }>,
+    jobResults: [] as Array<JobPostVo & { titleSegments: HighlightSeg[] }>,
   },
 
   onLoad() {
@@ -154,6 +208,14 @@ Page({
     if (this.data.hasSearched && this.data.tab === 'confession') void this.runSearch();
   },
 
+  // 全部/媒体/交易筛选切换：参与 runSearch（重置游标）；仅表白墙结果生效
+  switchFilter(e: WechatMiniprogram.TouchEvent) {
+    const filter = e.currentTarget.dataset.filter as Filter | undefined;
+    if (!filter || filter === this.data.filter) return;
+    this.setData({ filter });
+    if (this.data.hasSearched && this.data.tab === 'confession') void this.runSearch();
+  },
+
   clearHistoryTap() {
     clearHistory();
     this.setData({ history: [] });
@@ -179,13 +241,17 @@ Page({
     const communityId = app.globalData.activeCommunityId || undefined;
     try {
       if (this.data.tab === 'confession') {
-        const r = await searchPosts(q, 20, communityId, this.data.sort);
+        const r = await searchConfessionPosts(q, 20, communityId, this.data.sort, undefined, this.data.filter);
         if (seq !== this._searchSeq) return;
         const visiblePosts = this.data.anonymousContentEnabled
           ? r.list
           : r.list.filter((post) => !post.isAnonymous);
         this.setData({
-          postResults: visiblePosts.map((p) => ({ ...p, timeText: formatTime(p.createdAt) })),
+          postResults: visiblePosts.map((p) => ({
+            ...p,
+            timeText: formatTime(p.createdAt),
+            contentSegments: splitHighlight(p.content, q),
+          })),
           nextCursor: r.nextCursor ?? null,
           hasMore: !!r.nextCursor,
         });
@@ -194,12 +260,18 @@ Page({
         const r = await listTreeholePosts(undefined, 'latest', undefined, communityId, q);
         if (seq !== this._searchSeq) return;
         this.setData({
-          treeholeResults: r.list.map((post) => ({ ...post, timeText: formatTime(post.createdAt) })),
+          treeholeResults: r.list.map((post) => ({
+            ...post,
+            timeText: formatTime(post.createdAt),
+            contentSegments: splitHighlight(post.content, q),
+          })),
         });
       } else if (this.data.jobModuleEnabled) {
         const r = await listJobPosts({ keyword: q, communityId });
         if (seq !== this._searchSeq) return;
-        this.setData({ jobResults: r.list });
+        this.setData({
+          jobResults: r.list.map((post) => ({ ...post, titleSegments: splitHighlight(post.title, q) })),
+        });
       } else {
         this.setData({ jobResults: [] });
       }
@@ -226,7 +298,7 @@ Page({
     const communityId = app.globalData.activeCommunityId || undefined;
     this.setData({ loadingMore: true });
     try {
-      const r = await searchPosts(q, 20, communityId, this.data.sort, cursor);
+      const r = await searchConfessionPosts(q, 20, communityId, this.data.sort, cursor, this.data.filter);
       if (seq !== this._searchSeq) return;
       const visiblePosts = this.data.anonymousContentEnabled
         ? r.list
@@ -234,7 +306,11 @@ Page({
       this.setData({
         postResults: [
           ...this.data.postResults,
-          ...visiblePosts.map((p) => ({ ...p, timeText: formatTime(p.createdAt) })),
+          ...visiblePosts.map((p) => ({
+            ...p,
+            timeText: formatTime(p.createdAt),
+            contentSegments: splitHighlight(p.content, q),
+          })),
         ],
         nextCursor: r.nextCursor ?? null,
         hasMore: !!r.nextCursor,

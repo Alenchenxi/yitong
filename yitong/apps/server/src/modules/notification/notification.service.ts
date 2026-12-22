@@ -61,6 +61,8 @@ export const NotificationType = {
   ACTIVITY_CANCELLED: 'activity_cancelled',
   ACTIVITY_REMINDER: 'activity_reminder', // 自动 + 手动提醒（微信订阅消息模板 activityRemind）
   ACTIVITY_PENDING_REVIEW: 'activity_pending_review', // 新报名/复审提醒管理者
+  // 搜索关键词订阅命中新帖（订阅词对帖子正文包含匹配）
+  SEARCH_SUBSCRIPTION: 'search_subscription',
 } as const;
 
 @Injectable()
@@ -182,6 +184,7 @@ export class NotificationService {
       'ticket_reply',
       'community_approved', // P2-26 圈子审核通过
       'community_rejected', // P2-26 圈子审核拒绝
+      'search_subscription', // 搜索关键词订阅命中新帖
     ],
     // order 类：E4 支付成功通知（退款通知待退款闭环接入后补）
     order: ['payment_paid'],
