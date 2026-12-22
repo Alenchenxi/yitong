@@ -161,8 +161,8 @@ const checks = [
   ['WXSS：只用 --color-* 主题变量（不硬编码 #F9C801 / 珊瑚红；无 fixed 底栏）', wxssNoComments.includes('var(--color-theme)') && !wxssNoComments.includes('#F9C801') && !wxssNoComments.includes('#FF6B6B') && !/position:\s*fixed/.test(wxssNoComments)],
 
   // ===== 文档 =====
-  ['任务规划：P0-33 热榜行（状态待实现）', /\| P0-33 \|.*热榜.*\| 待实现 \|/.test(taskPlanMd)],
-  ['改动记录：顶部含 P0-33 热榜条目（待检查）', changeLogMd.slice(0, 2500).includes('P0-33') && changeLogMd.slice(0, 2500).includes('状态**：待检查') && changeLogMd.slice(0, 2500).includes('reverse/out/duoduo/src/pages/classify')],
+  ['任务规划：P0-33 热榜行（状态待实现/已完成）', /\| P0-33 \|.*热榜.*\| (待实现|已完成) \|/.test(taskPlanMd)],
+  ['改动记录：顶部含 P0-33 热榜条目（待检查/已审查）', changeLogMd.slice(0, 2500).includes('P0-33') && /状态\*\*：(待检查|已审查)/.test(changeLogMd.slice(0, 2500)) && changeLogMd.slice(0, 2500).includes('reverse/out/duoduo/src/pages/classify')],
 ];
 
 let failed = 0;
