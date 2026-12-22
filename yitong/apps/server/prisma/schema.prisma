@@ -417,6 +417,7 @@ model PostVote {
   id        String           @id @default(cuid())
   postId    String           @unique @map("post_id")
   options   String[] // 选项文案（2~6 项，每项 ≤20 字，创建后不可改）
+  title     String?          @map("title") // 投票主题（可选，≤30 字；存量数据为 null，VO 兜底空串）
   expireAt  DateTime?        @map("expire_at") // 截止时间可空 = 永久有效；服务端默认创建时间 + 7 天
   createdAt DateTime         @default(now()) @map("created_at")
   post      Post             @relation(fields: [postId], references: [id])

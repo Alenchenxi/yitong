@@ -139,6 +139,7 @@ function generateAnonName(): string {
 const VOTE_MIN_OPTIONS = 2;
 const VOTE_MAX_OPTIONS = 6;
 const VOTE_OPTION_MAX_LEN = 20;
+const VOTE_TITLE_MAX_LEN = 30;
 const VOTE_DEFAULT_TTL_MS = 7 * 24 * 3600 * 1000;
 const RECENT_LIKERS_SIZE = 8;
 // P0-32 赞赏墙最近头像 8 个（与点赞墙同规格）
@@ -235,12 +236,15 @@ export class ConfessionService {
     // P0-31 投票：匿名帖不允许带投票（防刷票）；选项归一（trim/去空/去重/2~6 项/每项 ≤20 字）+ 截止时间校验；
     // 选项文案落库前走内容安全（先取 openid，与正文同链路）——草稿/私密帖同样检查：
     // 投票创建后不可编辑，草稿转公开时不会有第二次审核机会，此处 fail-closed
-    let voteInput: { options: string[]; expireAt: Date } | null = null;
+    let voteInput: { title: string | null; options: string[]; expireAt: Date } | null = null;
     if (dto.vote) {
       if (dto.isAnonymous) {
         throw new BizException(20008, '匿名帖不支持发起投票', HttpStatus.BAD_REQUEST);
       }
       voteInput = this.normalizeVoteInput(dto.vote);
+      if (voteInput.title) {
+        await this.moderation.checkText(voteInput.title, openid);
+      }
       for (const opt of voteInput.options) {
         await this.moderation.checkText(opt, openid);
       }
@@ -274,7 +278,9 @@ export class ConfessionService {
           // P0-30 陪诊结构化信息（Json；全空落 undefined → DB null）
           ...(peizhenInfo ? { peizhenInfo: peizhenInfo as unknown as Prisma.InputJsonValue } : {}),
           // P0-31 投票（一帖一投票；与帖子同事务创建）
-          ...(voteInput ? { vote: { create: { options: voteInput.options, expireAt: voteInput.expireAt } } } : {}),
+          ...(voteInput
+            ? { vote: { create: { title: voteInput.title, options: voteInput.options, expireAt: voteInput.expireAt } } }
+            : {}),
         },
         include: postInclude(uid),
       });
@@ -502,7 +508,7 @@ export class ConfessionService {
 
     // P0-31 投票编辑：已有投票且携带 vote → 400 拒（投票创建后不可改）；
     // 从未有过投票的帖允许新增（与创建同校验：匿名帖拒、选项归一、截止时间、选项文案走内容安全）
-    let voteCreate: { options: string[]; expireAt: Date } | null = null;
+    let voteCreate: { title: string | null; options: string[]; expireAt: Date } | null = null;
     if (dto.vote) {
       if (post.vote) {
         throw new BizException(20007, '帖子已带投票，不能修改投票', HttpStatus.BAD_REQUEST);
@@ -511,6 +517,9 @@ export class ConfessionService {
         throw new BizException(20008, '匿名帖不支持发起投票', HttpStatus.BAD_REQUEST);
       }
       voteCreate = this.normalizeVoteInput(dto.vote);
+      if (voteCreate.title) {
+        await this.moderation.checkText(voteCreate.title, openid);
+      }
       for (const opt of voteCreate.options) {
         await this.moderation.checkText(opt, openid);
       }
@@ -531,7 +540,9 @@ export class ConfessionService {
         boardId: boardIdForUpdate, // P0-30 undefined=保持
         peizhenInfo: peizhenForUpdate, // P0-30 undefined=保持
         // P0-31 仅允许给从未有过投票的帖新增投票（voteCreate 为 null 时不触碰既有投票）
-        ...(voteCreate ? { vote: { create: { options: voteCreate.options, expireAt: voteCreate.expireAt } } } : {}),
+        ...(voteCreate
+          ? { vote: { create: { title: voteCreate.title, options: voteCreate.options, expireAt: voteCreate.expireAt } } }
+          : {}),
       },
       include: postInclude(uid),
     });
@@ -1241,8 +1252,13 @@ export class ConfessionService {
 
   // ===== P0-31 点赞墙 / 投票 =====
 
-  // 投票输入归一：trim/去空/去重/数量 2~6/每项 ≤20 字；截止时间不传 = 默认 7 天（须为未来时间）
-  private normalizeVoteInput(dto: PostVoteDto): { options: string[]; expireAt: Date } {
+  // 投票输入归一：标题 trim/空→null/≤30 字；选项 trim/去空/去重/数量 2~6/每项 ≤20 字；截止时间不传 = 默认 7 天（须为未来时间）
+  private normalizeVoteInput(dto: PostVoteDto): { title: string | null; options: string[]; expireAt: Date } {
+    const titleRaw = (dto.title ?? '').trim();
+    if (titleRaw.length > VOTE_TITLE_MAX_LEN) {
+      throw new BizException(20006, `投票主题不超过 ${VOTE_TITLE_MAX_LEN} 字`, HttpStatus.BAD_REQUEST);
+    }
+    const title = titleRaw.length > 0 ? titleRaw : null;
     const options = (dto.options ?? []).map((o) => (o ?? '').trim()).filter((o) => o.length > 0);
     if (options.length < VOTE_MIN_OPTIONS || options.length > VOTE_MAX_OPTIONS) {
       throw new BizException(
@@ -1272,7 +1288,7 @@ export class ConfessionService {
       }
       expireAt = t;
     }
-    return { options, expireAt };
+    return { title, options, expireAt };
   }
 
   // 投票详情 VO：票数按 optionIndex 聚合，百分比/过期态服务端算好（前端 WXML 零表达式）
@@ -1298,6 +1314,7 @@ export class ConfessionService {
     }
     const expired = vote.expireAt ? vote.expireAt.getTime() <= Date.now() : false;
     return {
+      title: vote.title ?? '', // 存量数据 title 为 null，VO 兜底空串
       options: vote.options.map((text, index) => {
         const count = countByIndex.get(index) ?? 0;
         return {

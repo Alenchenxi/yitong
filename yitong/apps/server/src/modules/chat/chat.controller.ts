@@ -100,7 +100,7 @@ export class ChatController {
     return ok(await this.chat.markRead(anonId, dto.peerId));
   }
 
-  // 开场白（duoduo getChatPrologue 语义）：对端匿名画像兜底文案，消息列表顶部展示条
+  // 开场白（duoduo getChatPrologue 语义）：{ prologues, prologue }，prologue 为首条兜底文案兼容旧客户端
   @Public()
   @UseGuards(AnonGuard)
   @Get('prologue')

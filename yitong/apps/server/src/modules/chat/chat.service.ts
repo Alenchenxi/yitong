@@ -50,6 +50,16 @@ export interface SessionVo {
 // 撤回时效：仅 N 分钟内的消息可撤回（覆盖 1v1 + 群消息；超过返 40004）
 const REVOKE_WINDOW_MS = 2 * 60 * 1000;
 
+// 一致性批2：预设通用开场白池（树洞匿名私聊用，纯通用文案，不含任何用户资料，防去匿名化）
+const PROLOGUE_PRESETS = [
+  '你好呀，看到你的分享觉得很有共鸣，想认识一下～',
+  '嗨～第一次聊天有点紧张，希望别嫌我冒昧',
+  '你好，路过你的动态，感觉你是个有趣的人，聊聊吗？',
+  '哈喽～我们好像挺聊得来的，交个朋友吧？',
+  '你好呀，想听听你的故事，从今天的心情开始聊？',
+  '嗨～最近过得怎么样，有什么想吐槽的吗？',
+];
+
 // P0-27 返工：被拒后重新申请冷却（防骚扰——REJECT 后立即无限重投 APPLY 会持续打扰对端）。
 // 只限制「被拒的一方」：REJECT 是拒绝方发给申请方的，故被拒方再申请时最近一条握手是
 // fromId=对端的 REJECT；拒绝方自己发起申请（fromId=自己的 REJECT）不受限，走正常流程。
@@ -346,10 +356,12 @@ export class ChatService {
     return { status: 'rejected' };
   }
 
-  // 开场白（duoduo getChatPrologue 语义）：取对端匿名画像兜底文案。
+  // 开场白（duoduo getChatPrologue 语义）：对端匿名画像兜底文案 + 预设通用开场白多条。
   // 保持匿名画像兜底，不改读 User.introduction（避免把实名公开资料带进匿名会话，去匿名化风险）。
   // P0-27 二次返工：入参收紧（复用 validateHandshakePeer，非匿名标识 30004 拒绝而非返回兜底文案）。
-  async getPrologue(selfId: string, peerId: string): Promise<{ prologue: string }> {
+  // 一致性批2：返回 { prologues, prologue }——prologue 保持首条（匿名画像兜底）兼容旧客户端；
+  // prologues 固定以兜底文案为首条 + 随机取 1~3 条预设通用开场白（共 2~4 条，每次顺序/子集可变，供「换一批」）。
+  async getPrologue(selfId: string, peerId: string): Promise<{ prologues: string[]; prologue: string }> {
     this.validateHandshakePeer(selfId, peerId);
     const profile = await this.prisma.anonymousProfile.findUnique({
       where: { anonId: peerId },
@@ -361,7 +373,20 @@ export class ChatService {
       : profile
         ? `「${profile.nickname}」还没有留下开场白，先和 TA 打个招呼吧`
         : '先和对方打个招呼，开启你们的对话吧';
-    return { prologue };
+    // Fisher-Yates 洗牌预设池，随机取 1~3 条（匿名池仅公共文案，不含任何用户资料）
+    const pool = [...PROLOGUE_PRESETS];
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const cur = pool[i];
+      const swap = pool[j];
+      if (cur !== undefined && swap !== undefined) {
+        pool[i] = swap;
+        pool[j] = cur;
+      }
+    }
+    const extraCount = 1 + Math.floor(Math.random() * 3);
+    const prologues = [prologue, ...pool.slice(0, extraCount)];
+    return { prologues, prologue };
   }
 
   // 握手双方基础校验：对端存在、非自己、双方均为匿名身份（握手只管匿名 1v1 场景）

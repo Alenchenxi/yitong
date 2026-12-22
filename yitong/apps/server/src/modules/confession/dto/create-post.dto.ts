@@ -69,6 +69,12 @@ export class PeizhenInfoDto {
 // P0-31 发起投票：2~6 个选项、每项 ≤20 字；截止时间可空（默认创建时间 + 7 天）
 // 匿名帖不允许带投票（防刷票，服务端强校验）；投票创建后不可修改（编辑仅允许给从未有过投票的帖新增）
 export class PostVoteDto {
+  // 投票主题（可选，≤30 字；不传/null/空白 = 无主题，VO 返回空串）
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  title?: string | null;
+
   @IsArray()
   @ArrayMinSize(2)
   @ArrayMaxSize(6)

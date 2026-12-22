@@ -90,6 +90,7 @@ export interface PostVoteOptionVo {
 }
 
 export interface PostVoteVo {
+  title: string; // 投票主题（存量/未填兜底空串）
   options: PostVoteOptionVo[];
   totalCount: number; // 总投票人数
   myOptionIndex: number | null; // 当前用户的选择（null=未投）
