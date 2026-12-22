@@ -1,4 +1,6 @@
 {
   "navigationBarTitleText": "版块分类",
+  "enablePullDownRefresh": true,
+  "backgroundTextStyle": "dark",
   "usingComponents": {}
 }

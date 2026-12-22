@@ -16,20 +16,6 @@
   display: flex;
   align-items: center;
 }
-.back-btn {
-  width: 56rpx;
-  height: 56rpx;
-  border-radius: 16rpx;
-  background: var(--color-bg-2);
-  color: var(--color-text-base);
-  font-size: 40rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-right: 20rpx;
-  flex-shrink: 0;
-}
-.board-title { font-size: 36rpx; font-weight: 600; color: var(--color-text-base); flex: 1; min-width: 0; }
 /* P0-30 版块页发布入口（主色胶囊按钮） */
 .publish-btn {
   flex-shrink: 0;
@@ -41,13 +27,12 @@
   font-size: 24rpx;
   font-weight: 600;
 }
-.board-meta { font-size: 22rpx; color: var(--color-text-desc); margin-top: 12rpx; margin-left: 76rpx; }
+.board-meta { font-size: 22rpx; color: var(--color-text-desc); margin-top: 12rpx; }
 .board-meta-group { color: var(--color-text-desc); }
 .board-meta-dot { color: var(--color-text-disabled); }
 .board-meta-count { color: var(--color-text-disabled); }
 .board-intro-bar {
   margin-top: 16rpx;
-  margin-left: 76rpx;
   padding: 16rpx 20rpx;
   background: var(--color-bg-2);
   border-radius: 12rpx;
@@ -56,7 +41,7 @@
   color: var(--color-text-base);
   word-break: break-all;
 }
-.board-subs { display: flex; flex-wrap: wrap; margin-top: 16rpx; margin-left: 76rpx; }
+.board-subs { display: flex; flex-wrap: wrap; margin-top: 16rpx; }
 .board-sub-chip {
   padding: 8rpx 20rpx;
   border-radius: 999rpx;

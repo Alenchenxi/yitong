@@ -139,12 +139,6 @@ Page({
     }
   },
 
-  goBack() {
-    wx.navigateBack({
-      fail: () => wx.reLaunch({ url: '/pages/square/index' }), // 无上级页面时兜底回广场
-    });
-  },
-
   /** P0-30 版块页发布入口：带 boardId 进发帖页（预选本版块） */
   onPublish() {
     if (!this.data.boardId) return;

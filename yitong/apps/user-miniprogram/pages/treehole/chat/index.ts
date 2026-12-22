@@ -136,6 +136,7 @@ Page({
   recordResultConsumed: false,
   audioCtx: null as WechatMiniprogram.InnerAudioContext | null,
   themeUnsubscribe: null as (() => void) | null,
+  imMessageUnsubscribe: null as (() => void) | null,
 
   async onLoad(options: { matchId?: string; peerAnonId?: string }) {
     const hasResumeParams = Boolean(options.matchId || options.peerAnonId);
@@ -260,7 +261,9 @@ Page({
     getAnonChatPrologue(r.peerAnonId)
       .then((p) => this.setData({ prologue: p.prologue }))
       .catch(() => {});
-    onMessage((m: WsMessage) => {
+    // 先退订上一次注册的监听，避免重新匹配时残留旧回调
+    this.imMessageUnsubscribe?.();
+    this.imMessageUnsubscribe = onMessage((m: WsMessage) => {
       if (m.type === 'msg' && m.fromId === this.data.peerAnonId) {
         if (m.msgType === 'system') {
           // P0-27 握手系统消息（APPLY / PASS_APPLY / REJECT）：居中系统卡片
@@ -363,6 +366,9 @@ Page({
     // P0-25 主题订阅解绑
     this.themeUnsubscribe?.();
     this.themeUnsubscribe = null;
+    // IM 消息监听退订
+    this.imMessageUnsubscribe?.();
+    this.imMessageUnsubscribe = null;
     // P1-18 停止录音/播放，释放资源
     if (this.activeRecordingId !== null) {
       this.recordShouldCancel = true;

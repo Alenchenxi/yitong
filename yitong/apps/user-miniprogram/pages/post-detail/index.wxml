@@ -224,7 +224,7 @@
 <view class="likers-mask" wx:if="{{rewardSheetVisible}}" bindtap="closeRewardSheet">
   <view class="likers-panel reward-sheet" catchtap="stopBubble">
     <view class="likers-title">赞赏帖子</view>
-    <view class="reward-sheet-tip">赞赏金额将支付给平台，用于支持校园墙运营</view>
+    <view class="reward-sheet-tip">赞赏金额将赠予支持作者，感谢你的鼓励</view>
     <view class="reward-plan-list">
       <view
         class="reward-plan {{selectedRewardCode === item.code ? 'on' : ''}}"
