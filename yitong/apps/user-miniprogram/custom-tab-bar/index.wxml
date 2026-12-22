@@ -1,19 +1,31 @@
 <view wx:if="{{!hidden}}" class="tabbar {{theme === 'dark' ? 'theme-dark' : ''}}">
-  <view
-    class="tabbar-item"
-    wx:for="{{items}}"
-    wx:key="pagePath"
-    data-path="{{item.pagePath}}"
-    bindtap="switchTab"
-  >
-    <image
-      class="tabbar-icon"
-      src="{{selectedPath === item.pagePath ? item.selectedIconPath : item.iconPath}}"
-      mode="aspectFit"
-      draggable="{{false}}"
-    />
-    <view class="tabbar-text {{selectedPath === item.pagePath ? 'selected' : ''}}">
-      {{item.text}}
+  <block wx:for="{{items}}" wx:key="pagePath">
+    <view
+      class="tabbar-item"
+      data-path="{{item.pagePath}}"
+      bindtap="switchTab"
+    >
+      <view class="tabbar-icon-wrap">
+        <image
+          class="tabbar-icon"
+          src="{{selectedPath === item.pagePath ? item.selectedIconPath : item.iconPath}}"
+          mode="aspectFit"
+          draggable="{{false}}"
+        />
+        <view
+          wx:if="{{item.pagePath === '/pages/notifications/index' && unreadBadge}}"
+          class="tabbar-badge"
+        >{{unreadBadge}}</view>
+      </view>
+      <view class="tabbar-text {{selectedPath === item.pagePath ? 'selected' : ''}}">
+        {{item.text}}
+      </view>
     </view>
-  </view>
+    <!-- 中间凸起发布按钮：只进发帖页（不做跑腿卡） -->
+    <view wx:if="{{index === 1}}" class="tabbar-publish" catchtap="goPublish">
+      <view class="tabbar-publish-btn">
+        <view class="tabbar-publish-plus"></view>
+      </view>
+    </view>
+  </block>
 </view>

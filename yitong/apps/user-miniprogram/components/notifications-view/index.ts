@@ -15,13 +15,52 @@ import {
   bindAnonymousContentVisibility,
   unbindAnonymousContentVisibility,
 } from '../../utils/anonymous-content';
+import { setNotificationUnreadTotal } from './unread-store';
 
-const CATEGORIES: Array<{ value: '' | NotificationCategory; label: string }> = [
-  { value: '', label: '全部' },
-  { value: 'apply', label: '报名' },
-  { value: 'system', label: '系统' },
-  { value: 'order', label: '订单' },
+// 顶部三张分类大卡（沿用现有 apply/system/order 三分法）
+const CATEGORY_CARDS: Array<{ value: NotificationCategory; label: string; iconText: string }> = [
+  { value: 'apply', label: '报名', iconText: '报' },
+  { value: 'system', label: '系统', iconText: '系' },
+  { value: 'order', label: '订单', iconText: '单' },
 ];
+
+const CATEGORY_LABELS: Record<NotificationCategory, string> = {
+  apply: '报名',
+  system: '系统',
+  order: '订单',
+};
+
+interface CategoryCard {
+  value: NotificationCategory;
+  label: string;
+  iconText: string;
+  badgeText: string;
+}
+
+// 现有 VO 无头像/昵称字段，允许未来下发可选字段；缺失时用分类占位
+type NotificationWithSender = NotificationVo & {
+  avatarUrl?: string | null;
+  nickname?: string | null;
+};
+
+interface NotificationDisplayItem extends NotificationVo {
+  timeText: string;
+  avatarText: string;
+  avatarUrl: string;
+  nickname: string;
+}
+
+function formatBadge(count: number): string {
+  if (count <= 0) return '';
+  return count > 99 ? '99+' : String(count);
+}
+
+function buildCategoryCards(unreadCounts: UnreadCounts): CategoryCard[] {
+  return CATEGORY_CARDS.map((card) => ({
+    ...card,
+    badgeText: formatBadge(unreadCounts[card.value] ?? 0),
+  }));
+}
 
 function isVisibleNotification(notification: NotificationVo): boolean {
   return !notification.targetAnonymous;
@@ -64,8 +103,8 @@ Component({
 
   data: {
     activeCategory: '' as '' | NotificationCategory,
-    categories: CATEGORIES,
-    notifications: [] as Array<NotificationVo & { timeText: string }>,
+    categoryCards: buildCategoryCards({ apply: 0, system: 0, order: 0 }),
+    notifications: [] as NotificationDisplayItem[],
     unreadCount: 0,
     unreadCounts: { apply: 0, system: 0, order: 0 } as UnreadCounts,
     loading: false,
@@ -120,10 +159,7 @@ Component({
             this.data.activeCategory || undefined,
           );
           this.setData({
-            notifications: response.list.map((notification) => ({
-              ...notification,
-              timeText: formatTime(notification.createdAt),
-            })),
+            notifications: response.list.map((notification) => this.toDisplayItem(notification)),
             unreadCount: response.unreadCount,
           });
           return;
@@ -134,7 +170,7 @@ Component({
           false,
         );
         this.setData({
-          notifications: visibleNotifications.map((notification) => ({ ...notification, timeText: formatTime(notification.createdAt) })),
+          notifications: visibleNotifications.map((notification) => this.toDisplayItem(notification)),
           unreadCount: visibleNotifications.filter((notification) => !notification.read).length,
         });
       } catch {
@@ -144,19 +180,38 @@ Component({
       }
     },
 
+    toDisplayItem(notification: NotificationVo): NotificationDisplayItem {
+      const category = this.categoryForType(notification.type);
+      const label = CATEGORY_LABELS[category];
+      const sender = notification as NotificationWithSender;
+      const nickname = (sender.nickname ?? '').trim();
+      return {
+        ...notification,
+        timeText: formatTime(notification.createdAt),
+        avatarText: label.slice(0, 1),
+        avatarUrl: sender.avatarUrl ?? '',
+        nickname: nickname || `${label}通知`,
+      };
+    },
+
+    applyUnreadCounts(counts: UnreadCounts) {
+      this.setData({
+        unreadCounts: counts,
+        categoryCards: buildCategoryCards(counts),
+      });
+      setNotificationUnreadTotal(counts.apply + counts.system + counts.order);
+    },
+
     async loadUnreadCounts() {
       try {
         if (this.data.anonymousContentEnabled) {
-          this.setData({ unreadCounts: await getUnreadCounts() });
+          this.applyUnreadCounts(await getUnreadCounts());
           return;
         }
-        const categoryValues = CATEGORIES
-          .map((category) => category.value)
-          .filter((category): category is NotificationCategory => category !== '');
         const entries = await Promise.all(
-          categoryValues.map(async (category) => [
-            category,
-            (await listVisibleNotifications(true, category, false)).length,
+          CATEGORY_CARDS.map(async (card) => [
+            card.value,
+            (await listVisibleNotifications(true, card.value, false)).length,
           ] as const),
         );
         const counts = {
@@ -165,7 +220,7 @@ Component({
           order: 0,
           ...Object.fromEntries(entries),
         } as UnreadCounts;
-        this.setData({ unreadCounts: counts });
+        this.applyUnreadCounts(counts);
       } catch {
         /* 忽略 */
       }
@@ -178,6 +233,12 @@ Component({
       await this.load();
     },
 
+    async showAllCategories() {
+      if (this.data.activeCategory === '') return;
+      this.setData({ activeCategory: '' });
+      await this.load();
+    },
+
     async tapNotification(e: WechatMiniprogram.TouchEvent) {
       const id = e.currentTarget.dataset.id as string;
       const item = this.data.notifications.find((n) => n.id === id);
@@ -185,16 +246,19 @@ Component({
         await markNotificationRead(id);
         const newUnread = Math.max(0, this.data.unreadCount - 1);
         const cat = this.categoryForType(item.type);
+        const unreadCounts = {
+          ...this.data.unreadCounts,
+          [cat]: Math.max(0, this.data.unreadCounts[cat] - 1),
+        } as UnreadCounts;
         this.setData({
           notifications: this.data.notifications.map((n) =>
             n.id === id ? { ...n, read: true } : n,
           ),
           unreadCount: newUnread,
-          unreadCounts: {
-            ...this.data.unreadCounts,
-            [cat]: Math.max(0, this.data.unreadCounts[cat] - 1),
-          } as UnreadCounts,
+          unreadCounts,
+          categoryCards: buildCategoryCards(unreadCounts),
         });
+        setNotificationUnreadTotal(unreadCounts.apply + unreadCounts.system + unreadCounts.order);
       }
       if (item?.targetType && item.targetId) {
         this.goTarget(item.targetType, item.targetId, item.extraId);
@@ -239,11 +303,14 @@ Component({
     async readAll() {
       if (this.data.unreadCount === 0) return;
       await markAllNotificationsRead();
+      const unreadCounts: UnreadCounts = { apply: 0, system: 0, order: 0 };
       this.setData({
         notifications: this.data.notifications.map((n) => ({ ...n, read: true })),
         unreadCount: 0,
-        unreadCounts: { apply: 0, system: 0, order: 0 },
+        unreadCounts,
+        categoryCards: buildCategoryCards(unreadCounts),
       });
+      setNotificationUnreadTotal(0);
       wx.showToast({ title: '全部已读', icon: 'success' });
     },
 

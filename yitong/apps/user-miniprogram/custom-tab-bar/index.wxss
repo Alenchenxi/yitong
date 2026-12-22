@@ -35,9 +35,88 @@
   flex-direction: column;
 }
 
+.tabbar-icon-wrap {
+  position: relative;
+  width: 44rpx;
+  height: 44rpx;
+}
+
 .tabbar-icon {
   width: 44rpx;
   height: 44rpx;
+}
+
+/* 消息 tab 未读角标（99+ 由 TS 预计算） */
+.tabbar-badge {
+  position: absolute;
+  top: -18rpx;
+  right: -28rpx;
+  min-width: 32rpx;
+  height: 32rpx;
+  line-height: 32rpx;
+  padding: 0 8rpx;
+  border-radius: 16rpx;
+  background: #f53f3f;
+  color: #ffffff;
+  font-size: 20rpx;
+  text-align: center;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+/* 中间凸起发布位（占用一个等宽格子，圆形按钮向上凸出） */
+.tabbar-publish {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: var(--yt-tabbar-height, 104rpx);
+}
+
+.tabbar-publish-btn {
+  position: absolute;
+  left: 50%;
+  bottom: 28rpx;
+  display: flex;
+  width: 96rpx;
+  height: 96rpx;
+  margin-left: -48rpx;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--yt-primary, #f9c801);
+  border: 6rpx solid var(--tb-bg);
+  box-shadow: 0 8rpx 20rpx rgba(249, 200, 1, 0.35);
+  box-sizing: border-box;
+}
+
+.tabbar-publish-plus {
+  position: relative;
+  width: 36rpx;
+  height: 36rpx;
+}
+
+.tabbar-publish-plus::before,
+.tabbar-publish-plus::after {
+  content: '';
+  position: absolute;
+  background: #1d2129;
+  border-radius: 4rpx;
+}
+
+.tabbar-publish-plus::before {
+  top: 0;
+  left: 50%;
+  width: 6rpx;
+  height: 36rpx;
+  margin-left: -3rpx;
+}
+
+.tabbar-publish-plus::after {
+  top: 50%;
+  left: 0;
+  width: 36rpx;
+  height: 6rpx;
+  margin-top: -3rpx;
 }
 
 .tabbar-text {
