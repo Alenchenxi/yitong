@@ -1,9 +1,18 @@
 <view class="page theme-{{theme}}">
-  <!-- 版块头部：介绍 + 帖子数（返回与标题由原生导航栏提供；duoduo board-intro-bar 形态） -->
+  <!-- 版块头部：排序切换 + 分享/发帖 + 介绍 + 子版块 chips（返回与标题由原生导航栏提供） -->
   <view class="board-header">
     <view class="board-header-row">
-      <!-- P0-30 版块页发布入口：带 boardId 进发帖页（发帖页版块选择器预选本版块） -->
-      <view class="publish-btn" bindtap="onPublish" wx:if="{{boardId}}" aria-role="button" aria-label="发帖">＋ 发帖</view>
+      <!-- 排序切换：热门 / 最新（默认热门） -->
+      <view class="sort-tabs">
+        <view class="sort-tab {{sort === 'hot' ? 'active' : ''}}" data-sort="hot" bindtap="onChangeSort">热门</view>
+        <view class="sort-tab {{sort === 'latest' ? 'active' : ''}}" data-sort="latest" bindtap="onChangeSort">最新</view>
+      </view>
+      <view class="header-actions">
+        <!-- 分享：触发 Page.onShareAppMessage -->
+        <button class="share-btn" wx:if="{{boardId}}" open-type="share">分享</button>
+        <!-- P0-30 版块页发布入口：带 boardId 进发帖页（发帖页版块选择器预选本版块） -->
+        <view class="publish-btn" bindtap="onPublish" wx:if="{{boardId}}" aria-role="button" aria-label="发帖">＋ 发帖</view>
+      </view>
     </view>
     <block wx:if="{{board}}">
       <view class="board-meta">
@@ -14,15 +23,19 @@
         </block>
         <text class="board-meta-count"> · {{board.postCount}} 条帖子</text>
       </view>
-      <view class="board-intro-bar" wx:if="{{board.intro}}">{{board.intro}}</view>
-      <view class="board-subs" wx:if="{{board.children.length > 0}}">
+      <!-- 版块介绍：默认两行折叠，可展开/收起 -->
+      <view class="board-intro-wrap" wx:if="{{board.intro}}">
+        <view class="board-intro-bar {{introExpanded ? '' : 'is-collapsed'}}">{{board.intro}}</view>
+        <view class="board-intro-toggle" wx:if="{{introHasMore}}" bindtap="toggleIntro">{{introExpanded ? '收起' : '展开'}}</view>
+      </view>
+      <!-- 子版块 chips：首位「全部」= 版块聚合流；点击原位切换过滤 -->
+      <view class="board-subs" wx:if="{{subChips.length > 1}}">
         <view
-          wx:for="{{board.children}}"
+          wx:for="{{subChips}}"
           wx:key="id"
-          class="board-sub-chip"
+          class="board-sub-chip {{selectedChildId === item.id ? 'active' : ''}}"
           data-id="{{item.id}}"
-          data-name="{{item.name}}"
-          bindtap="goSubBoard"
+          bindtap="onTapSubBoard"
         >{{item.name}}</view>
       </view>
     </block>

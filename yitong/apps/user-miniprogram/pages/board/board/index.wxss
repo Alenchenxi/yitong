@@ -16,6 +16,39 @@
   display: flex;
   align-items: center;
 }
+/* 排序切换：热门 / 最新 */
+.sort-tabs {
+  display: flex;
+  align-items: center;
+}
+.sort-tab {
+  padding: 6rpx 0;
+  margin-right: 32rpx;
+  font-size: 28rpx;
+  color: var(--color-text-desc);
+}
+.sort-tab.active {
+  color: var(--color-text-base);
+  font-weight: 600;
+}
+.header-actions {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+}
+/* 分享按钮（重置原生 button 样式） */
+.share-btn {
+  margin: 0;
+  padding: 8rpx 24rpx;
+  line-height: 1.4;
+  border-radius: 999rpx;
+  background: var(--color-bg-2);
+  color: var(--color-text-base);
+  font-size: 24rpx;
+}
+.share-btn::after {
+  border: none;
+}
 /* P0-30 版块页发布入口（主色胶囊按钮） */
 .publish-btn {
   flex-shrink: 0;
@@ -31,8 +64,8 @@
 .board-meta-group { color: var(--color-text-desc); }
 .board-meta-dot { color: var(--color-text-disabled); }
 .board-meta-count { color: var(--color-text-disabled); }
+.board-intro-wrap { margin-top: 16rpx; }
 .board-intro-bar {
-  margin-top: 16rpx;
   padding: 16rpx 20rpx;
   background: var(--color-bg-2);
   border-radius: 12rpx;
@@ -40,6 +73,19 @@
   line-height: 1.6;
   color: var(--color-text-base);
   word-break: break-all;
+}
+/* 折叠态：最多两行 + 省略号 */
+.board-intro-bar.is-collapsed {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.board-intro-toggle {
+  margin-top: 8rpx;
+  text-align: right;
+  font-size: 22rpx;
+  color: var(--color-text-link);
 }
 .board-subs { display: flex; flex-wrap: wrap; margin-top: 16rpx; }
 .board-sub-chip {
@@ -49,6 +95,11 @@
   color: var(--color-text-desc);
   font-size: 22rpx;
   margin: 0 12rpx 8rpx 0;
+}
+.board-sub-chip.active {
+  background: var(--color-theme, #F9C801);
+  color: #1D2129;
+  font-weight: 600;
 }
 
 /* ===== 加载 / 重试 ===== */
