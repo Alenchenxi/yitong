@@ -132,7 +132,7 @@ const checks = [
   ['广场：分区筛选 chips（duoduo filter 形态）', squareWxml.includes('class="filter-item {{activeGroup === item.id ? \'active\' : \'\'}}"') && squareWxml.includes('bindtap="switchGroup"')],
   ['广场：chips 横向滑动 scroll-x', squareWxml.includes('class="filter-scroll" scroll-x')],
   ['广场：内部 5 tab 移除（switchTab/main-tab 不再使用）', !squareWxml.includes('main-tab') && !squareTs.includes('switchTab(e: WechatMiniprogram.TouchEvent)') && !squareTs.includes("activeTab: 'dynamic'")],
-  ['广场：表白墙/树洞/兼职/活动/版块宫格入口保留', squareWxml.includes('pages/confession/index') && squareWxml.includes('pages/treehole/index') && squareWxml.includes('pages/job/index') && squareWxml.includes('pages/activity/index') && squareWxml.includes('pages/board/classify/index')],
+  ['广场：表白墙/树洞/兼职/活动/版块/热榜宫格入口保留（P0-33 起 6 项）', squareWxml.includes('pages/confession/index') && squareWxml.includes('pages/treehole/index') && squareWxml.includes('pages/job/index') && squareWxml.includes('pages/activity/index') && squareWxml.includes('pages/board/classify/index') && squareWxml.includes('pages/hot/index') && (squareWxml.match(/class="quick-item"/g) ?? []).length === 6],
   ['广场：banner 点击绑定 onBannerTap', squareWxml.includes('data-banner="{{item}}" bindtap="onBannerTap"')],
   ['广场：banner 三类分发（navigateToMiniProgram / webview 编码 url）', squareTs.includes('wx.navigateToMiniProgram(') && squareTs.includes('encodeURIComponent(linkUrl)') && squareTs.includes('/pages/common/webview/index?url=')],
   ['广场：PAGE 类型 tab 页 switchTab / 普通页 navigateTo', squareTs.includes('wx.switchTab({ url: linkUrl })') && squareTs.includes('wx.navigateTo({ url: linkUrl })')],

@@ -34,6 +34,7 @@ import { AppConfigModule } from './modules/app-config/app-config.module';
 import { PublicationModule } from './modules/publication/publication.module';
 import { ActivityModule } from './modules/activity/activity.module';
 import { BoardModule } from './modules/board/board.module';
+import { HotModule } from './modules/hot/hot.module';
 
 @Module({
   imports: [
@@ -68,6 +69,7 @@ import { BoardModule } from './modules/board/board.module';
     SupportModule,
     ActivityModule,
     BoardModule, // P0-28 动态版块体系
+    HotModule, // P0-33 热榜（校内十大/热门版块/历史热帖+时间机器）
     LicenseModule,
   ],
   providers: [

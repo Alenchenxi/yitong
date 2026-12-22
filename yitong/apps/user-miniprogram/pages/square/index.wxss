@@ -41,6 +41,8 @@
 .quick-icon-img { width: 48rpx; height: 48rpx; }
 /* P0-28 版块入口：无现成图标，用品牌黄底深字 glyph（与图片入口同尺寸圆角块） */
 .quick-icon-board { background: var(--yt-primary-light); }
+/* P0-33 热榜入口：同款品牌黄浅底 glyph，无独立频道配色 */
+.quick-icon-hot { background: var(--yt-primary-light); }
 .quick-icon-glyph { font-size: 44rpx; color: var(--yt-primary-dark); line-height: 1; }
 .quick-text { font-size: 24rpx; color: var(--yt-text-main); margin-top: 10rpx; }
 

@@ -73,6 +73,10 @@
           <view class="quick-icon quick-icon-board"><text class="quick-icon-glyph">▦</text></view>
           <text class="quick-text">版块</text>
         </view>
+        <view class="quick-item" data-path="/pages/hot/index" bindtap="goQuickEntry">
+          <view class="quick-icon quick-icon-hot"><text class="quick-icon-glyph">🔥</text></view>
+          <text class="quick-text">热榜</text>
+        </view>
       </view>
 
       <!-- 公告、Banner、今日上头均在同一大容器内，不再使用独立纯色卡片 -->

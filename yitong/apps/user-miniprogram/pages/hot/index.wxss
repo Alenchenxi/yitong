@@ -1,0 +1,495 @@
+/* P0-33 热榜页：交互对照 reverse/out/duoduo/src/pages/classify 原版（单页长滚动 + 吸顶锚点），
+   配色只用 --color-* 主题变量，主色 #F9C801 走 var(--color-theme)。无底部固定操作栏。 */
+.page {
+  min-height: 100vh;
+  box-sizing: border-box;
+  background: var(--color-bg);
+  color: var(--color-text-base);
+  padding-bottom: 60rpx;
+}
+
+/* ===== 顶部吸顶：三段锚点 + 首次提示条 ===== */
+.hot-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--color-bg-1);
+  border-bottom: 1rpx solid var(--color-border);
+}
+.hot-tabs {
+  display: flex;
+  align-items: stretch;
+  height: 96rpx;
+  padding: 0 12rpx;
+  box-sizing: border-box;
+}
+.area-item {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-desc);
+  font-size: 28rpx;
+}
+.area-item.active {
+  color: var(--color-text-base);
+  font-weight: 700;
+}
+.area-icon {
+  font-size: 26rpx;
+  margin-right: 8rpx;
+  line-height: 1;
+}
+.area-name {
+  line-height: 1;
+}
+.area-bottom-line {
+  position: absolute;
+  left: 24rpx;
+  right: 24rpx;
+  bottom: 0;
+  height: 6rpx;
+  border-radius: 6rpx;
+  background: var(--color-theme);
+}
+.hot-history-tip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 24rpx 12rpx;
+  padding: 12rpx 20rpx;
+  border-radius: 8rpx;
+  background: var(--color-bg-2);
+  font-size: 24rpx;
+  color: var(--color-text-desc);
+  box-sizing: border-box;
+}
+.hot-history-tip-text {
+  flex: 1;
+  line-height: 40rpx;
+}
+.hot-history-tip-close {
+  margin-left: 16rpx;
+  font-size: 32rpx;
+  line-height: 1;
+  color: var(--color-text-disabled);
+}
+
+/* ===== 通用区块 ===== */
+.section {
+  padding: 8rpx 0 0;
+}
+.hot-ten-item {
+  box-sizing: border-box;
+  padding: 24rpx 30rpx;
+  margin-bottom: 8rpx;
+  background: var(--color-bg-1);
+}
+.tag-container {
+  display: flex;
+  align-items: center;
+  margin-bottom: 16rpx;
+}
+.tag-index {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52rpx;
+  height: 36rpx;
+  border-radius: 6rpx;
+  margin-right: 16rpx;
+  flex-shrink: 0;
+}
+.tag-index-top {
+  background: var(--color-theme);
+  color: #1D2129;
+}
+.tag-index-normal {
+  background: var(--color-bg-2);
+  color: var(--color-text-desc);
+}
+.tag-index-inner {
+  font-size: 22rpx;
+  font-weight: 700;
+  line-height: normal;
+}
+.comment-hint {
+  font-size: 22rpx;
+  line-height: 34rpx;
+  color: var(--color-text-desc);
+}
+.item-main {
+  display: flex;
+  align-items: flex-start;
+}
+.item-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 32rpx;
+  line-height: 46rpx;
+  font-weight: 600;
+  color: var(--color-text-base);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.item-title.hot-read {
+  color: var(--color-text-disabled);
+}
+.item-cover {
+  width: 190rpx;
+  height: 126rpx;
+  border-radius: 8rpx;
+  overflow: hidden;
+  margin-left: 24rpx;
+  flex-shrink: 0;
+  background: var(--color-bg-2);
+}
+.item-cover-img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.item-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16rpx;
+}
+.tag-name-hot {
+  padding: 4rpx 12rpx;
+  border-radius: 6rpx;
+  background: var(--color-bg-2);
+  color: var(--color-text-link);
+  font-size: 22rpx;
+  line-height: 32rpx;
+  max-width: 300rpx;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.item-author {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  min-width: 0;
+}
+.hot-avatar {
+  width: 40rpx;
+  height: 40rpx;
+  border-radius: 50%;
+  margin-right: 10rpx;
+  flex-shrink: 0;
+  background: var(--color-bg-2);
+}
+.hot-avatar-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20rpx;
+  color: var(--color-text-desc);
+}
+.hot-nick {
+  font-size: 22rpx;
+  color: var(--color-text-desc);
+  max-width: 180rpx;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  margin-right: 12rpx;
+}
+.hot-time {
+  font-size: 20rpx;
+  color: var(--color-text-disabled);
+  flex-shrink: 0;
+}
+
+/* ===== 热门版块 ===== */
+.board-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  padding: 24rpx 30rpx 24rpx 42rpx;
+  margin-bottom: 8rpx;
+  background: var(--color-bg-1);
+}
+.top-badge {
+  position: absolute;
+  left: 12rpx;
+  top: 18rpx;
+  width: 48rpx;
+  padding: 8rpx 0 10rpx;
+  border-radius: 8rpx;
+  text-align: center;
+  line-height: 1;
+}
+.top-badge-top {
+  background: var(--color-theme);
+  color: #1D2129;
+}
+.top-badge-normal {
+  background: var(--color-bg-3);
+  color: var(--color-text-desc);
+}
+.top-badge-label {
+  display: block;
+  font-size: 16rpx;
+  font-weight: 700;
+}
+.top-badge-num {
+  display: block;
+  font-size: 24rpx;
+  font-weight: 700;
+  margin-top: 4rpx;
+}
+.board-logo {
+  width: 112rpx;
+  height: 112rpx;
+  border-radius: 16rpx;
+  margin-right: 20rpx;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-bg-2);
+  color: var(--color-text-base);
+  font-size: 44rpx;
+  font-weight: 700;
+}
+.board-info {
+  flex: 1;
+  min-width: 0;
+}
+.board-head-row {
+  display: flex;
+  align-items: baseline;
+}
+.board-name {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: var(--color-text-base);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.board-group {
+  margin-left: 12rpx;
+  padding: 2rpx 10rpx;
+  border-radius: 6rpx;
+  background: var(--color-bg-2);
+  color: var(--color-text-desc);
+  font-size: 20rpx;
+  flex-shrink: 0;
+}
+.board-activity {
+  display: flex;
+  align-items: baseline;
+  margin-top: 8rpx;
+  font-size: 22rpx;
+  color: var(--color-text-desc);
+}
+.board-activity-label {
+  margin-right: 8rpx;
+}
+.board-activity-num {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: var(--color-text-warning);
+  margin-right: 12rpx;
+}
+.board-activity-detail {
+  font-size: 20rpx;
+  color: var(--color-text-disabled);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.board-last {
+  margin-top: 8rpx;
+  font-size: 24rpx;
+  line-height: 36rpx;
+  color: var(--color-text-desc);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.board-last-empty {
+  color: var(--color-text-disabled);
+}
+
+/* ===== 历史热帖 + 时间机器 ===== */
+.time-machine-bar {
+  position: sticky;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  height: 80rpx;
+  background: var(--color-bg-1);
+  border-bottom: 1rpx solid var(--color-border);
+}
+.time-machine-picker {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+}
+.time-machine-text {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 80rpx;
+  font-size: 26rpx;
+  color: var(--color-text-link);
+}
+.time-machine-icon {
+  margin-right: 10rpx;
+  font-size: 26rpx;
+}
+.time-machine-label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.date-row {
+  display: flex;
+  align-items: center;
+  padding: 20rpx 8rpx 20rpx 30rpx;
+  background: var(--color-bg);
+}
+.date-string {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: var(--color-text-base);
+  margin-right: 16rpx;
+  flex-shrink: 0;
+}
+.date-line {
+  flex: 1;
+  height: 0;
+  border-bottom: 2rpx dashed var(--color-border);
+}
+.history-item {
+  margin-bottom: 8rpx;
+}
+
+/* ===== 骨架占位 ===== */
+.skeleton-item {
+  pointer-events: none;
+}
+.sk-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 16rpx;
+}
+.sk-badge {
+  width: 52rpx;
+  height: 36rpx;
+  border-radius: 6rpx;
+  margin-right: 16rpx;
+  background: var(--color-bg-2);
+}
+.sk-meta {
+  width: 300rpx;
+  height: 28rpx;
+  border-radius: 6rpx;
+  background: var(--color-bg-2);
+}
+.sk-main-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.sk-title {
+  flex: 1;
+  height: 44rpx;
+  border-radius: 6rpx;
+  margin-right: 24rpx;
+  background: var(--color-bg-2);
+}
+.sk-cover {
+  width: 190rpx;
+  height: 126rpx;
+  border-radius: 8rpx;
+  background: var(--color-bg-2);
+  flex-shrink: 0;
+}
+.sk-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16rpx;
+}
+.sk-tag {
+  width: 120rpx;
+  height: 32rpx;
+  border-radius: 6rpx;
+  background: var(--color-bg-2);
+}
+.sk-author {
+  width: 220rpx;
+  height: 32rpx;
+  border-radius: 6rpx;
+  background: var(--color-bg-2);
+}
+.sk-top-badge {
+  width: 48rpx;
+  height: 64rpx;
+  border-radius: 8rpx;
+  margin-right: 24rpx;
+  background: var(--color-bg-2);
+  flex-shrink: 0;
+}
+.sk-board-logo {
+  width: 112rpx;
+  height: 112rpx;
+  border-radius: 16rpx;
+  margin-right: 20rpx;
+  background: var(--color-bg-2);
+  flex-shrink: 0;
+}
+.sk-board-info {
+  flex: 1;
+}
+.sk-board-name {
+  width: 180rpx;
+  height: 32rpx;
+  border-radius: 6rpx;
+  background: var(--color-bg-2);
+  margin-bottom: 12rpx;
+}
+.sk-board-line {
+  width: 100%;
+  height: 24rpx;
+  border-radius: 6rpx;
+  background: var(--color-bg-2);
+  margin-bottom: 10rpx;
+}
+.sk-board-line-short {
+  width: 60%;
+}
+
+/* ===== 加载 / 空态 / 重试 ===== */
+.load-tip {
+  text-align: center;
+  font-size: 26rpx;
+  color: var(--color-text-disabled);
+  padding: 40rpx 0;
+}
+.empty-tip {
+  text-align: center;
+  font-size: 26rpx;
+  color: var(--color-text-desc);
+  padding: 80rpx 30rpx;
+}
+.retry-btn {
+  margin: 40rpx auto;
+  width: 320rpx;
+  text-align: center;
+  padding: 16rpx 0;
+  border-radius: 12rpx;
+  background: var(--color-bg-1);
+  color: var(--color-text-link);
+  font-size: 26rpx;
+}

@@ -1,0 +1,213 @@
+<view class="page theme-{{theme}}">
+  <!-- 顶部吸顶三段锚点（原版 area-item-wrapper：图标+名称，选中态下划线/加粗） -->
+  <view class="hot-header">
+    <view class="hot-tabs">
+      <view
+        wx:for="{{areaList}}"
+        wx:key="id"
+        class="area-item {{activeAreaId === item.id ? 'active' : ''}}"
+        data-id="{{item.id}}"
+        bindtap="onTapAreaItem"
+      >
+        <text class="area-icon">{{item.icon}}</text>
+        <text class="area-name">{{item.name}}</text>
+        <view wx:if="{{activeAreaId === item.id}}" class="area-bottom-line"></view>
+      </view>
+    </view>
+    <!-- 首次进入提示条（原版顶部提示条原文语义，可点关闭，storage 只展示一次） -->
+    <view wx:if="{{showHotHistoryTip}}" class="hot-history-tip" bindtap="closeHotHistoryTip">
+      <text class="hot-history-tip-text">进入过校内十大前三的帖子会进入历史热帖榜单</text>
+      <text class="hot-history-tip-close">×</text>
+    </view>
+  </view>
+
+  <!-- ========== 校内十大 ========== -->
+  <view id="hotTen" class="section">
+    <!-- 加载中骨架占位 -->
+    <block wx:if="{{tenLoading && tenList.length === 0}}">
+      <view class="hot-ten-item skeleton-item" wx:for="{{skeletonRows}}" wx:key="*this">
+        <view class="sk-row">
+          <view class="sk-badge"></view>
+          <view class="sk-meta"></view>
+        </view>
+        <view class="sk-main-row">
+          <view class="sk-title"></view>
+          <view class="sk-cover"></view>
+        </view>
+        <view class="sk-footer">
+          <view class="sk-tag"></view>
+          <view class="sk-author"></view>
+        </view>
+      </view>
+    </block>
+    <block wx:elif="{{tenFailed && tenList.length === 0}}">
+      <view class="retry-btn" bindtap="loadTen">加载失败，点击重试</view>
+    </block>
+    <block wx:elif="{{tenList.length > 0}}">
+      <view
+        wx:for="{{tenList}}"
+        wx:key="id"
+        class="hot-ten-item"
+        data-id="{{item.id}}"
+        data-index="{{index}}"
+        bindtap="onTapTen"
+      >
+        <view class="tag-container">
+          <view class="tag-index {{item.rankTop ? 'tag-index-top' : 'tag-index-normal'}}">
+            <text class="tag-index-inner">{{item.rankText}}</text>
+          </view>
+          <text class="comment-hint">{{item.metaText}}</text>
+        </view>
+        <view class="item-main">
+          <view class="item-title {{item.read ? 'hot-read' : ''}}">{{item.content}}</view>
+          <view wx:if="{{item.cover}}" class="item-cover">
+            <image class="item-cover-img" src="{{item.cover}}" mode="aspectFill" />
+          </view>
+        </view>
+        <view class="item-footer">
+          <text
+            wx:if="{{item.boardTag}}"
+            class="tag-name-hot"
+            data-id="{{item.boardId}}"
+            data-name="{{item.boardName}}"
+            catchtap="onTapBoardTag"
+          >{{item.boardTag}}</text>
+          <view class="item-author">
+            <image wx:if="{{item.hasAvatar}}" class="hot-avatar" src="{{item.authorAvatarUrl}}" mode="aspectFill" />
+            <view wx:else class="hot-avatar hot-avatar-fallback">{{item.avatarChar}}</view>
+            <text class="hot-nick">{{item.authorNickname}}</text>
+            <text class="hot-time">{{item.timeText}}</text>
+          </view>
+        </view>
+      </view>
+    </block>
+    <block wx:else>
+      <view class="empty-tip">最近 7 天还没有热帖</view>
+    </block>
+  </view>
+
+  <!-- ========== 热门版块 ========== -->
+  <view id="hotTopic" class="section">
+    <block wx:if="{{boardsLoading && boardsList.length === 0}}">
+      <view class="board-item skeleton-item" wx:for="{{skeletonBoards}}" wx:key="*this">
+        <view class="sk-top-badge"></view>
+        <view class="sk-board-logo"></view>
+        <view class="sk-board-info">
+          <view class="sk-board-name"></view>
+          <view class="sk-board-line"></view>
+          <view class="sk-board-line sk-board-line-short"></view>
+        </view>
+      </view>
+    </block>
+    <block wx:elif="{{boardsFailed && boardsList.length === 0}}">
+      <view class="retry-btn" bindtap="loadBoards">加载失败，点击重试</view>
+    </block>
+    <block wx:elif="{{boardsList.length > 0}}">
+      <view
+        wx:for="{{boardsList}}"
+        wx:key="id"
+        class="board-item"
+        data-id="{{item.id}}"
+        data-name="{{item.name}}"
+        bindtap="onTapBoard"
+      >
+        <view class="top-badge {{item.rankTop ? 'top-badge-top' : 'top-badge-normal'}}">
+          <text class="top-badge-label">TOP</text>
+          <text class="top-badge-num">{{item.rankText}}</text>
+        </view>
+        <view class="board-logo">{{item.logoChar}}</view>
+        <view class="board-info">
+          <view class="board-head-row">
+            <text class="board-name">{{item.name}}</text>
+            <text class="board-group">{{item.groupName}}</text>
+          </view>
+          <view class="board-activity">
+            <text class="board-activity-label">活跃度</text>
+            <text class="board-activity-num">{{item.activityScore}}</text>
+            <text class="board-activity-detail">{{item.activityDetailText}}</text>
+          </view>
+          <view class="board-last {{item.hasLastPost ? '' : 'board-last-empty'}}">{{item.lastPostPreview}}</view>
+        </view>
+      </view>
+    </block>
+    <block wx:else>
+      <view class="empty-tip">暂无热门版块</view>
+    </block>
+  </view>
+
+  <!-- ========== 历史热帖 + 时间机器 ========== -->
+  <view id="hotHistory" class="section history-section">
+    <!-- 时间机器条（固定在历史热帖段顶部，随该段吸顶；恒显原版固定文案，无清除按钮） -->
+    <view class="time-machine-bar" style="top: {{headerHeightPx}}px;">
+      <picker
+        class="time-machine-picker"
+        mode="multiSelector"
+        range="{{timeMachineRange}}"
+        rangeKey="name"
+        value="{{timeMachineValue}}"
+        bindchange="onTimeMachineChange"
+        bindcolumnchange="onTimeMachineColumnChange"
+      >
+        <view class="time-machine-text">
+          <text class="time-machine-icon">⏳</text>
+          <text class="time-machine-label">搭乘时光机，带你回到过去 ></text>
+        </view>
+      </picker>
+    </view>
+
+    <block wx:if="{{historyLoading && historyItems.length === 0}}">
+      <view class="load-tip">加载中…</view>
+    </block>
+    <block wx:elif="{{historyFailed && historyItems.length === 0}}">
+      <view class="retry-btn" bindtap="reloadHistory">加载失败，点击重试</view>
+    </block>
+    <block wx:elif="{{historyItems.length > 0}}">
+      <block wx:for="{{historyItems}}" wx:key="id">
+        <!-- 按日分组：日期变化处显示日期标题行（原版 dateString） -->
+        <view wx:if="{{item.showDate}}" class="date-row">
+          <text class="date-string">{{item.dateString}}</text>
+          <view class="date-line"></view>
+        </view>
+        <view
+          class="hot-ten-item history-item"
+          data-id="{{item.id}}"
+          data-index="{{index}}"
+          bindtap="onTapHistory"
+        >
+          <view class="tag-container">
+            <view class="tag-index {{item.rankTop ? 'tag-index-top' : 'tag-index-normal'}}">
+              <text class="tag-index-inner">{{item.rankText}}</text>
+            </view>
+            <text class="comment-hint">{{item.metaText}}</text>
+          </view>
+          <view class="item-main">
+            <view class="item-title {{item.read ? 'hot-read' : ''}}">{{item.content}}</view>
+            <view wx:if="{{item.cover}}" class="item-cover">
+              <image class="item-cover-img" src="{{item.cover}}" mode="aspectFill" />
+            </view>
+          </view>
+          <view class="item-footer">
+            <text
+              wx:if="{{item.boardTag}}"
+              class="tag-name-hot"
+              data-id="{{item.boardId}}"
+              data-name="{{item.boardName}}"
+              catchtap="onTapBoardTag"
+            >{{item.boardTag}}</text>
+            <view class="item-author">
+              <image wx:if="{{item.hasAvatar}}" class="hot-avatar" src="{{item.authorAvatarUrl}}" mode="aspectFill" />
+              <view wx:else class="hot-avatar hot-avatar-fallback">{{item.avatarChar}}</view>
+              <text class="hot-nick">{{item.authorNickname}}</text>
+              <text class="hot-time">{{item.timeText}}</text>
+            </view>
+          </view>
+        </view>
+      </block>
+      <view class="load-tip" wx:if="{{historyLoading}}">加载中…</view>
+      <view class="load-tip" wx:elif="{{!historyHasMore}}">没有更多了</view>
+    </block>
+    <block wx:else>
+      <view class="empty-tip">{{historyEmptyText}}</view>
+    </block>
+  </view>
+</view>
