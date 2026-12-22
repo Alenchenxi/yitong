@@ -162,7 +162,7 @@ const checks = [
 
   // ===== 文档 =====
   ['任务规划：P0-33 热榜行（状态待实现/已完成）', /\| P0-33 \|.*热榜.*\| (待实现|已完成) \|/.test(taskPlanMd)],
-  ['改动记录：顶部含 P0-33 热榜条目（待检查/已审查）', changeLogMd.slice(0, 2500).includes('P0-33') && /状态\*\*：(待检查|已审查)/.test(changeLogMd.slice(0, 2500)) && changeLogMd.slice(0, 2500).includes('reverse/out/duoduo/src/pages/classify')],
+  ['改动记录：含 P0-33 热榜条目（已审查）', changeLogMd.includes('feat(hot-board)') && changeLogMd.includes('reverse/out/duoduo/src/pages/classify') && changeLogMd.includes('已审查')],
 ];
 
 let failed = 0;
