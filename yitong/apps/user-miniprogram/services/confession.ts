@@ -152,8 +152,9 @@ export interface CommentLikeResult {
   likeCount: number;
 }
 
-// P1-05 搜索帖子结果
-export interface PostSearchResult { list: PostVo[]; }
+// P1-05 搜索帖子结果（批次2：新增 nextCursor 游标分页；排序 latest=最新 / hot=热度）
+export type PostSearchSort = 'latest' | 'hot';
+export interface PostSearchResult { list: PostVo[]; nextCursor: string | null; }
 // P1-06 搜索用户结果
 export interface UserSearchItem { id: string; nickname: string; avatarUrl: string | null; }
 export interface UserSearchResult { list: UserSearchItem[]; }
@@ -389,10 +390,17 @@ export function toggleCommentLike(commentId: string) {
 }
 
 // P1-05/06/07 搜索：帖子 / 用户 / 话题 / 热搜词
-export function searchPosts(q: string, limit = 20, communityId?: string) {
+export function searchPosts(
+  q: string,
+  limit = 20,
+  communityId?: string,
+  sort: PostSearchSort = 'latest',
+  cursor?: string,
+) {
   const cid = communityId ? `&communityId=${encodeURIComponent(communityId)}` : '';
+  const cur = cursor ? `&cursor=${encodeURIComponent(cursor)}` : '';
   return request<PostSearchResult>({
-    url: `/posts/search?q=${encodeURIComponent(q)}&limit=${limit}${cid}`,
+    url: `/posts/search?q=${encodeURIComponent(q)}&limit=${limit}&sort=${sort}${cid}${cur}`,
   });
 }
 export function searchUsers(q: string, limit = 20) {

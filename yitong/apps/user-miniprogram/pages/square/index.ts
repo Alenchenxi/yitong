@@ -551,10 +551,20 @@ Page({
       return;
     }
     // PAGE（默认，含存量数据）：站内页面路径（tab 页须 switchTab）
-    if (linkUrl.startsWith('/pages/')) {
-      const tabPages = ['/pages/square/index', '/pages/content-search/index', '/pages/notifications/index', '/pages/profile/index'];
-      if (tabPages.includes(linkUrl)) wx.switchTab({ url: linkUrl });
-      else wx.navigateTo({ url: linkUrl });
+    // 先剥离 ?query 再比对路径：tab 页路径含 query 时也能命中 switchTab 分支
+    const queryIndex = linkUrl.indexOf('?');
+    const pagePath = queryIndex >= 0 ? linkUrl.slice(0, queryIndex) : linkUrl;
+    if (!pagePath.startsWith('/pages/')) {
+      wx.showToast({ title: '链接格式不正确', icon: 'none' });
+      return;
+    }
+    const tabPages = ['/pages/square/index', '/pages/content-search/index', '/pages/notifications/index', '/pages/profile/index'];
+    if (tabPages.includes(pagePath)) {
+      // wx.switchTab 不支持携带 query，且各 tab 页当前无可消费的参数通道，故忽略 query 直接跳转 tab；
+      // 需要带参跳转的 Banner 应配置为非 tab 页面（走下方 navigateTo 保留完整 query）。
+      wx.switchTab({ url: pagePath });
+    } else {
+      wx.navigateTo({ url: linkUrl });
     }
   },
 

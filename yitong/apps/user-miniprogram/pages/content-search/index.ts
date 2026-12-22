@@ -1,5 +1,5 @@
 import type { AppInstance } from '../../app';
-import { searchPosts, type PostVo } from '../../services/confession';
+import { searchPosts, hotKeywords, type PostVo, type PostSearchSort } from '../../services/confession';
 import {
   listPosts as listTreeholePosts,
   getAnonymousToken,
@@ -18,13 +18,20 @@ import {
   unbindJobModuleVisibility,
 } from '../../utils/job-module';
 
-// 内容搜索页（广场搜索栏落地页）：表白墙 / 兼职，按当前圈子作用域
+// 内容搜索页（广场搜索栏落地页）：表白墙 / 树洞 / 兼职，按当前圈子作用域
 type Tab = 'confession' | 'treehole' | 'job';
+type Sort = PostSearchSort;
 
 const ALL_TABS: Array<{ key: Tab; label: string; anonymousOnly?: boolean; jobOnly?: boolean }> = [
   { key: 'confession', label: '表白墙' },
   { key: 'treehole', label: '树洞', anonymousOnly: true },
   { key: 'job', label: '兼职', jobOnly: true },
+];
+
+// 表白墙搜索结果排序（原版搜索：最新=time / 热度=hot）
+const SORTS: Array<{ key: Sort; label: string }> = [
+  { key: 'latest', label: '最新' },
+  { key: 'hot', label: '热度' },
 ];
 
 Page({
@@ -37,6 +44,12 @@ Page({
     loading: false,
     history: [] as string[],
     hasSearched: false,
+    sorts: SORTS,
+    sort: 'latest' as Sort,
+    hotWords: [] as string[],
+    nextCursor: null as string | null,
+    hasMore: false,
+    loadingMore: false,
     postResults: [] as Array<PostVo & { timeText: string }>,
     treeholeResults: [] as Array<AnonPostVo & { timeText: string }>,
     jobResults: [] as JobPostVo[],
@@ -92,6 +105,18 @@ Page({
     this.setData({
       history: getHistory(),
     });
+    void this.loadHot();
+  },
+
+  async loadHot() {
+    try {
+      const r = await hotKeywords();
+      this.setData({
+        hotWords: r.list.map((item) => item.keyword).filter((kw) => !!kw),
+      });
+    } catch {
+      // 热搜加载失败静默，不阻塞搜索
+    }
   },
 
   onInput(e: WechatMiniprogram.Input) {
@@ -114,6 +139,21 @@ Page({
     this.runSearch();
   },
 
+  tapHot(e: WechatMiniprogram.TouchEvent) {
+    const kw = (e.currentTarget.dataset.kw as string) ?? '';
+    if (!kw) return;
+    this.setData({ q: kw });
+    this.runSearch();
+  },
+
+  // 最新/热度切换：仅表白墙结果支持排序，切换后重置并从头重拉（并发由 _searchSeq 保护）
+  switchSort(e: WechatMiniprogram.TouchEvent) {
+    const sort = e.currentTarget.dataset.sort as Sort | undefined;
+    if (!sort || sort === this.data.sort) return;
+    this.setData({ sort });
+    if (this.data.hasSearched && this.data.tab === 'confession') void this.runSearch();
+  },
+
   clearHistoryTap() {
     clearHistory();
     this.setData({ history: [] });
@@ -121,35 +161,89 @@ Page({
 
   async runSearch() {
     const q = this.data.q.trim();
-    if (!q || this.data.loading) return;
-    this.setData({ loading: true, hasSearched: true });
+    if (!q) return;
+    // 加载中也允许发起新搜索（切 tab / 切排序 / 点热搜或历史）：
+    // 递增序号使旧请求的响应被丢弃，仅最新序号请求负责 loading 复位。
+    const seq = ++this._searchSeq;
+    this.setData({
+      loading: true,
+      hasSearched: true,
+      postResults: [],
+      nextCursor: null,
+      hasMore: false,
+      loadingMore: false,
+    });
     addHistory(q);
     this.setData({ history: getHistory() });
     const app = getApp<AppInstance>();
     const communityId = app.globalData.activeCommunityId || undefined;
     try {
       if (this.data.tab === 'confession') {
-        const r = await searchPosts(q, 20, communityId);
+        const r = await searchPosts(q, 20, communityId, this.data.sort);
+        if (seq !== this._searchSeq) return;
         const visiblePosts = this.data.anonymousContentEnabled
           ? r.list
           : r.list.filter((post) => !post.isAnonymous);
-        this.setData({ postResults: visiblePosts.map((p) => ({ ...p, timeText: formatTime(p.createdAt) })) });
+        this.setData({
+          postResults: visiblePosts.map((p) => ({ ...p, timeText: formatTime(p.createdAt) })),
+          nextCursor: r.nextCursor ?? null,
+          hasMore: !!r.nextCursor,
+        });
       } else if (this.data.tab === 'treehole' && this.data.anonymousContentEnabled) {
         if (!hasAnonToken()) await getAnonymousToken().catch(() => {});
         const r = await listTreeholePosts(undefined, 'latest', undefined, communityId, q);
+        if (seq !== this._searchSeq) return;
         this.setData({
           treeholeResults: r.list.map((post) => ({ ...post, timeText: formatTime(post.createdAt) })),
         });
       } else if (this.data.jobModuleEnabled) {
         const r = await listJobPosts({ keyword: q, communityId });
+        if (seq !== this._searchSeq) return;
         this.setData({ jobResults: r.list });
       } else {
         this.setData({ jobResults: [] });
       }
     } catch {
+      if (seq !== this._searchSeq) return;
       wx.showToast({ title: '搜索失败', icon: 'none' });
     } finally {
-      this.setData({ loading: false });
+      if (seq === this._searchSeq) this.setData({ loading: false });
+    }
+  },
+
+  onReachBottom() {
+    void this.loadMorePosts();
+  },
+
+  // 表白墙搜索结果触底翻页：游标取后端 nextCursor，无更多即停
+  async loadMorePosts() {
+    if (this.data.tab !== 'confession' || this.data.loading || this.data.loadingMore) return;
+    const q = this.data.q.trim();
+    const cursor = this.data.nextCursor;
+    if (!q || !this.data.hasSearched || !this.data.hasMore || !cursor) return;
+    const seq = this._searchSeq;
+    const app = getApp<AppInstance>();
+    const communityId = app.globalData.activeCommunityId || undefined;
+    this.setData({ loadingMore: true });
+    try {
+      const r = await searchPosts(q, 20, communityId, this.data.sort, cursor);
+      if (seq !== this._searchSeq) return;
+      const visiblePosts = this.data.anonymousContentEnabled
+        ? r.list
+        : r.list.filter((post) => !post.isAnonymous);
+      this.setData({
+        postResults: [
+          ...this.data.postResults,
+          ...visiblePosts.map((p) => ({ ...p, timeText: formatTime(p.createdAt) })),
+        ],
+        nextCursor: r.nextCursor ?? null,
+        hasMore: !!r.nextCursor,
+      });
+    } catch {
+      if (seq !== this._searchSeq) return;
+      wx.showToast({ title: '加载失败', icon: 'none' });
+    } finally {
+      if (seq === this._searchSeq) this.setData({ loadingMore: false });
     }
   },
 
@@ -171,4 +265,7 @@ Page({
     if (!id || !this.data.jobModuleEnabled) return;
     wx.navigateTo({ url: `/pages/job/detail/index?id=${id}` });
   },
+
+  // 搜索请求序号：新搜索/排序切换递增，丢弃过期响应
+  _searchSeq: 0,
 });
