@@ -23,12 +23,25 @@
 /* 二级快捷入口（表白墙/树洞/兼职/活动，从 tab 降级）：图标+文字宫格（duoduo quick-entries 形态） */
 .quick-entries {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  row-gap: 24rpx;
   background: var(--yt-card);
   border-radius: 16rpx;
-  padding: 24rpx 10rpx 20rpx;
+  padding: 24rpx 12rpx 28rpx;
   margin-top: 20rpx;
 }
-.quick-item { flex: 1; display: flex; flex-direction: column; align-items: center; }
+.quick-item {
+  flex: 0 0 auto;
+  min-width: 140rpx;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 8rpx 16rpx;
+  text-align: center;
+}
 .quick-icon {
   width: 84rpx;
   height: 84rpx;
@@ -43,8 +56,10 @@
 .quick-icon-board { background: var(--yt-primary-light); }
 /* P0-33 热榜入口：同款品牌黄浅底 glyph，无独立频道配色 */
 .quick-icon-hot { background: var(--yt-primary-light); }
+/* 家教入口：外部家教小程序，沿用品牌黄浅底 glyph */
+.quick-icon-tutor { background: var(--yt-primary-light); }
 .quick-icon-glyph { font-size: 44rpx; color: var(--yt-primary-dark); line-height: 1; }
-.quick-text { font-size: 24rpx; color: var(--yt-text-main); margin-top: 10rpx; }
+.quick-text { font-size: 24rpx; color: var(--yt-text-main); margin-top: 10rpx; white-space: nowrap; }
 
 /* 自定义导航：操作入口直接占用原标题区域，右侧为微信胶囊保留空间 */
 .topbar {

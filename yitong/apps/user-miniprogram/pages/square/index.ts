@@ -36,6 +36,9 @@ import {
   unbindJobModuleVisibility,
 } from '../../utils/job-module';
 
+// 家教小程序入口：外部小程序 AppID（不传 path，打开家教小程序首页）
+const TUTOR_MINI_PROGRAM_APPID = 'wx360d1d10e789017a';
+
 // 广场（圈子首页）：树洞能力由全局匿名内容开关控制，兼职分区由兼职板块开关控制。
 // P0-29 duoduo playground 形态：主区由 5 内部 tab 改为分区筛选 chips（全部/投稿/求助/招聘/闲置交易）；
 // 表白墙/树洞/兼职/活动完整页保留各自入口（快捷宫格）。
@@ -505,6 +508,24 @@ Page({
     if (path) wx.navigateTo({ url: path });
   },
 
+  // 家教入口：跳转外部家教小程序（复刻 onBannerTap MINI_PROGRAM 分支的节流/loading/取消静默容错）
+  goTutorMiniProgram() {
+    const now = Date.now();
+    if (now - this._tutorTapAt < 800) return;
+    this._tutorTapAt = now;
+    wx.showLoading({ title: '正在打开…', mask: true });
+    wx.navigateToMiniProgram({
+      appId: TUTOR_MINI_PROGRAM_APPID,
+      complete: () => wx.hideLoading(),
+      fail: (err) => {
+        const msg = err && err.errMsg ? err.errMsg : '';
+        if (msg.indexOf('cancel') === -1) {
+          setTimeout(() => wx.showToast({ title: '小程序跳转失败', icon: 'none' }), 100);
+        }
+      },
+    });
+  },
+
   // P0-29 Banner 三类跳转：PAGE=站内路径；MINI_PROGRAM=外部小程序（appId + path 可空）；H5=webview 承载页（url 编码传递）
   onBannerTap(e: WechatMiniprogram.TouchEvent) {
     const banner = e.currentTarget.dataset.banner as BannerVo | undefined;
@@ -732,6 +753,7 @@ Page({
 
   _inviteCommunityId: '',
   _bannerTapAt: 0, // P0-31 banner 跳转节流时间戳
+  _tutorTapAt: 0, // 家教小程序跳转节流时间戳
   _sharePosterCommunityId: '',
   _inviteConsumePromise: null as Promise<void> | null,
   _communityMenuRequestSeq: 0,

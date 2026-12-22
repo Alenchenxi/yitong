@@ -77,6 +77,10 @@
           <view class="quick-icon quick-icon-hot"><text class="quick-icon-glyph">🔥</text></view>
           <text class="quick-text">热榜</text>
         </view>
+        <view class="quick-item" bindtap="goTutorMiniProgram">
+          <view class="quick-icon quick-icon-tutor"><text class="quick-icon-glyph">教</text></view>
+          <text class="quick-text">家教</text>
+        </view>
       </view>
 
       <!-- 公告、Banner、今日上头均在同一大容器内，不再使用独立纯色卡片 -->
