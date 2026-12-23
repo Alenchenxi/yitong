@@ -1,10 +1,11 @@
-import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { MerchantStatus, Role, type Prisma, type User } from '@prisma/client';
 import { BizException } from '../../common/exceptions/biz.exception';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ModerationService } from '../moderation/moderation.service';
+import { PointsService } from '../points/points.service';
 import { ReferralService } from '../referral/referral.service';
 import type { JwtPayload, WxSessionResult } from './types';
 import type { WxLoginDto } from './dto/wx-login.dto';
@@ -32,6 +33,7 @@ export class AuthService {
     private readonly config: ConfigService,
     private readonly referral: ReferralService,
     private readonly moderation: ModerationService,
+    @Optional() private readonly points?: PointsService,
   ) {}
 
   async wxLogin(dto: WxLoginDto) {
@@ -61,6 +63,11 @@ export class AuthService {
     // 封禁检查（soft delete）
     if (user.deletedAt) {
       throw new BizException(10005, '账号已被封禁', HttpStatus.FORBIDDEN);
+    }
+    // 人品账户：新用户初始 100（幂等；懒创建兜底），存量完善资料用户补发一次性任务奖励（不阻断登录）
+    if (this.points) {
+      await this.points.ensureAccount(user.id).catch((e) => this.logger.warn(`points ensureAccount failed: ${e instanceof Error ? e.message : String(e)}`));
+      await this.points.maybeAwardProfileComplete(user.id).catch((e) => this.logger.warn(`points profile award failed: ${e instanceof Error ? e.message : String(e)}`));
     }
     // 新用户且带邀请码 -> 建立邀请关联（异步不阻断登录）
     if (isNew && dto.referralCode) {
@@ -192,6 +199,10 @@ export class AuthService {
         introduction: true, photos: true, tags: true,
       },
     });
+    // 一次性任务「完善个人资料」：头像+性别+生日+介绍齐全发 +50（幂等，失败仅告警不阻断保存）
+    if (this.points) {
+      await this.points.maybeAwardProfileComplete(uid).catch((e) => this.logger.warn(`points profile award failed: ${e instanceof Error ? e.message : String(e)}`));
+    }
     return { ...data, photos: this.toPhotoList(data.photos) };
   }
 

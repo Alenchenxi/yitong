@@ -36,6 +36,7 @@ import { ActivityModule } from './modules/activity/activity.module';
 import { BoardModule } from './modules/board/board.module';
 import { HotModule } from './modules/hot/hot.module';
 import { SearchModule } from './modules/search/search.module';
+import { PointsModule } from './modules/points/points.module';
 
 @Module({
   imports: [
@@ -72,6 +73,7 @@ import { SearchModule } from './modules/search/search.module';
     BoardModule, // P0-28 动态版块体系
     HotModule, // P0-33 热榜（校内十大/热门版块/历史热帖+时间机器）
     SearchModule, // 搜索关键词订阅（CRUD + 命中流 + 发帖命中提醒）
+    PointsModule, // 人品积分体系（账户/流水/签到/日常任务，P1）
     LicenseModule,
   ],
   providers: [

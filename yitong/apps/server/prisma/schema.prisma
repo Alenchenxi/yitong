@@ -56,6 +56,10 @@ model User {
   communityBans               CommunityUserBan[]
   voteRecords                 PostVoteRecord[] // P0-31 帖子投票记录
   postRewards                 PostReward[] // P0-32 帖子赞赏记录（赞赏人真实 uid，Post 侧展示公开资料）
+  pointAccount                PointAccount? // 人品积分账户（1:1）
+  pointLedgers                PointLedger[]
+  pointCheckins               PointCheckin[]
+  pointPostViews              PointPostView[]
 
   @@index([activeCommunityId])
   @@map("users")
@@ -1761,3 +1765,89 @@ model ActivitySyncRecord {
 
 // 活动群聊不建新表：复用 ChatMessage（groupId = 'activity-' + activityId，fromId=uid 实名场景，符合本表标识符约定）
 // 只读守卫由 Activity.chatReadonlyAt 在 activity.service 发送路径判定
+
+// ===== 人品积分体系（P1 校友圈对齐）=====
+// 账户：每用户 1:1；balance 非负由迁移 CHECK 约束兜底；新用户初始 100
+// 流水：双向记账（收入正 / 支出负），idempotency_key 唯一保证任务幂等；
+//       与 PaymentOrder/PostReward 人民币体系完全隔离
+model PointAccount {
+  id              String         @id @default(cuid())
+  userId          String         @unique @map("user_id")
+  balance         Int            @default(100)
+  checkinStreak   Int            @default(0) @map("checkin_streak") // 当前连续签到天数
+  lastCheckinDate DateTime?      @map("last_checkin_date") @db.Date
+  makeupCards     Int            @default(0) @map("makeup_cards") // 补签卡数量
+  createdAt       DateTime       @default(now()) @map("created_at")
+  updatedAt       DateTime       @updatedAt @map("updated_at")
+  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("point_accounts")
+}
+
+// 人品流水来源枚举（值按 AGENTS 约定每行一个）
+enum PointSource {
+  INITIAL // 新用户/存量用户初始 100
+  CHECKIN // 每日签到 +5
+  CHECKIN_STREAK_BONUS // 连续签到第 7 天等额外奖励 +15
+  COMMENT // 每日评论奖励 +5
+  SHARE // 每日分享奖励 +5
+  BROWSE // 每日浏览 5 条帖子 +5
+  POST // 每日发帖奖励 +20
+  VOTE // 每日投票奖励 +2
+  PROFILE // 完善个人资料一次性 +50
+  FIRST_POST // 首次发帖一次性 +10
+  POST_REVOKE // 帖子被删/下架扣回
+  ADMIRE // 人品赞赏支出（P7）
+  ADMIRE_INCOME // 人品赞赏收入（P7）
+  PARTY // 攒局消耗/收入（P10）
+  ADJUST // 后台/预留调整
+}
+
+model PointLedger {
+  id             String      @id @default(cuid())
+  userId         String      @map("user_id")
+  source         PointSource
+  delta          Int // 正数收入 / 负数支出
+  balanceAfter   Int         @map("balance_after")
+  idempotencyKey String      @unique @map("idempotency_key") // user+taskCode+日期 等幂等键
+  statDate       DateTime    @map("stat_date") @db.Date // 归属自然日（北京时间，每日上限按此聚合）
+  bizType        String?     @map("biz_type") // 关联业务类型：post/comment/checkin/share/vote/admire/party...
+  bizId          String?     @map("biz_id") // 关联业务 ID
+  remark         String?
+  createdAt      DateTime    @default(now()) @map("created_at")
+  user           User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([userId, statDate])
+  @@index([bizType, bizId])
+  @@index([source])
+  @@map("point_ledgers")
+}
+
+model PointCheckin {
+  id          String   @id @default(cuid())
+  userId      String   @map("user_id")
+  checkinDate DateTime @map("checkin_date") @db.Date
+  streakDay   Int      @default(0) @map("streak_day")
+  reward      Int      @default(0) // 当日实际发放（受每日上限约束）；补签为 0
+  isMakeup    Boolean  @default(false) @map("is_makeup")
+  createdAt   DateTime @default(now()) @map("created_at")
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, checkinDate])
+  @@map("point_checkins")
+}
+
+// 每日浏览去重：同一用户同一帖子同一天只计 1 次（浏览 5 条不同帖子 +5）
+model PointPostView {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  postId    String   @map("post_id")
+  statDate  DateTime @map("stat_date") @db.Date
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId, statDate])
+  @@index([userId, statDate])
+  @@map("point_post_views")
+}

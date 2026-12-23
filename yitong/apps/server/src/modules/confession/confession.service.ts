@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
 import {
   BoardStatus,
   ContentVisibilityScope,
@@ -11,6 +11,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { ModerationService } from '../moderation/moderation.service';
 import { NotificationService, NotificationType } from '../notification/notification.service';
 import { SubscriptionNotifyService } from '../search/subscription-notify.service';
+import { PointsService } from '../points/points.service';
 import { CommunityService } from '../community/community.service';
 import { PublicationPolicyService } from '../publication/publication-policy.service';
 import { CreateCommentDto } from './dto/create-comment.dto';
@@ -159,6 +160,7 @@ export class ConfessionService {
     private readonly community: CommunityService,
     private readonly publicationPolicy: PublicationPolicyService,
     private readonly subscriptionNotify: SubscriptionNotifyService,
+    @Optional() private readonly points?: PointsService,
   ) {}
 
   listCircles() {
@@ -303,6 +305,12 @@ export class ConfessionService {
         authorId: uid,
         content: post.content,
       });
+    }
+    // 人品任务：公开且审核通过的帖子发 POST(+20，每日最多2条) + 首次发帖 FIRST_POST(+10)；失败不阻断发帖
+    if (!isDraftOrPrivate && this.points) {
+      await this.points.awardPost(uid, post.id).catch((e) =>
+        this.logger.warn(`points awardPost failed: ${e instanceof Error ? e.message : String(e)}`),
+      );
     }
     return this.toPostVo(post);
   }
@@ -450,6 +458,10 @@ export class ConfessionService {
     ]);
     // 圈子：浏览量埋点（ContentView 去重，fire-and-forget；今日上头 = 近24h 聚合）
     this.community.recordContentView('post', id, uid).catch(() => undefined);
+    // 人品任务：浏览 5 条不同帖子 +5（同帖同日去重、跳过作者本人；fire-and-forget）
+    if (this.points) {
+      this.points.recordBrowse(uid, id, post.authorId).catch(() => undefined);
+    }
     return { ...this.toPostVo(post), vote: voteVo, recentLikers, recentRewarders };
   }
 
@@ -569,6 +581,12 @@ export class ConfessionService {
         authorId: updated.authorId,
         content: updated.content,
       });
+      // 人品任务：草稿/私密转公开（审核通过）发帖奖励；失败不阻断编辑
+      if (this.points) {
+        await this.points.awardPost(uid, updated.id).catch((e) =>
+          this.logger.warn(`points awardPost failed: ${e instanceof Error ? e.message : String(e)}`),
+        );
+      }
     }
     return this.toPostVo(updated);
   }
@@ -584,6 +602,12 @@ export class ConfessionService {
     await this.publicationPolicy.assertOwnerCanManage(uid, post.publisherScope);
     await this.publicationPolicy.assertCommunityInteractionAllowed(uid, post.communityId);
     await this.prisma.post.update({ where: { id: postId }, data: { deletedAt: new Date() } });
+    // 人品风控：作者删帖扣回该帖发帖奖励（POST+FIRST_POST）；失败不阻断删帖
+    if (this.points) {
+      await this.points.revokePostReward(uid, postId).catch((e) =>
+        this.logger.warn(`points revokePostReward failed: ${e instanceof Error ? e.message : String(e)}`),
+      );
+    }
     // 圈子动态数 postCount--（best-effort）
     if (post.communityId) {
       this.prisma.community
@@ -725,6 +749,12 @@ export class ConfessionService {
       },
     });
     invalidateFeedCache();
+    // 人品任务：评论（≥5 字未删）每日最多 3 条每条 +5；失败不阻断评论
+    if (this.points) {
+      await this.points.awardComment(uid, comment.id, dto.content).catch((e) =>
+        this.logger.warn(`points awardComment failed: ${e instanceof Error ? e.message : String(e)}`),
+      );
+    }
     // P0-11 表白墙来源化消息：回复通知被回复用户；顶级评论通知帖子作者（均不通知自己）
     // P1-01 extraId=commentId：通知点击跳转详情页后定位到具体评论/回复
     if (parentId && replyToUserId) {
@@ -1547,6 +1577,12 @@ export class ConfessionService {
     }
     const vo = await this.buildVoteVo(postId, uid);
     if (!vo) throw new BizException(20010, '该帖子没有投票', HttpStatus.NOT_FOUND);
+    // 人品任务：每日首次投票 +2；失败不阻断投票
+    if (this.points) {
+      await this.points.awardVote(uid, postId).catch((e) =>
+        this.logger.warn(`points awardVote failed: ${e instanceof Error ? e.message : String(e)}`),
+      );
+    }
     return vo;
   }
 
@@ -1729,6 +1765,12 @@ export class ConfessionService {
             authorId: post.authorId,
             content: post.content,
           });
+          // 人品任务：定时帖到点审核通过发布后发帖奖励
+          if (this.points) {
+            await this.points.awardPost(post.authorId, post.id).catch((e) =>
+              this.logger.warn(`points awardPost failed: ${e instanceof Error ? e.message : String(e)}`),
+            );
+          }
         }
       } catch (e) {
         // 审核失败（90002 等）：保持 DRAFT，清 publishAt 终止重试，通知作者

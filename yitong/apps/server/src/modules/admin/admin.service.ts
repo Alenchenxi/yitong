@@ -4,6 +4,7 @@ import { BizException } from '../../common/exceptions/biz.exception';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ConfessionService } from '../confession/confession.service';
 import { NotificationService, NotificationType } from '../notification/notification.service';
+import { PointsService } from '../points/points.service';
 import { TutorJobPolicyService } from '../tutor-sync/tutor-job-policy.service';
 import { XpayPropSyncService } from '../payment/xpay-prop-sync.service';
 import {
@@ -51,6 +52,8 @@ export class AdminService {
     private readonly accessService: AdminAccessService,
     // PaymentModule 导入后注入；@Optional 兜底模块装配异常时管理端其余功能不受影响
     @Optional() private readonly xpayPropSync?: XpayPropSyncService,
+    // 人品积分：帖子下架扣回发帖奖励（@Optional 兼容既有单测构造）
+    @Optional() private readonly points?: PointsService,
   ) {}
 
   // 商家审核队列。举报数据使用独立 report.manage 接口，避免跨权限泄露。
@@ -558,6 +561,12 @@ export class AdminService {
       didTakedown = true;
       contentAuthorUserId = target.authorId;
       this.confession.invalidateFeedCache();
+      // 人品风控：举报成立下架帖子扣回该帖发帖奖励（best-effort，失败不阻断举报处理）
+      if (this.points) {
+        await this.points.revokePostReward(target.authorId, target.id).catch((e: unknown) =>
+          this.logger.warn(`points revokePostReward failed: ${e instanceof Error ? e.message : String(e)}`),
+        );
+      }
     } else if (approved && record.targetType === 'anon-post' && dto.takedown === true) {
       const target = await this.prisma.anonymousPost.findUnique({ where: { id: record.targetId } });
       if (!target) throw new BizException(40001, '帖子不存在', HttpStatus.NOT_FOUND);
@@ -746,6 +755,12 @@ export class AdminService {
       });
     });
     this.confession.invalidateFeedCache();
+    // 人品风控：管理员下架帖子扣回该帖发帖奖励（失败不阻断下架）
+    if (this.points) {
+      await this.points.revokePostReward(post.authorId, id).catch((e: unknown) =>
+        this.logger.warn(`points revokePostReward failed: ${e instanceof Error ? e.message : String(e)}`),
+      );
+    }
     if (post.authorId !== reviewerId) {
       void this.notification
         .create({
