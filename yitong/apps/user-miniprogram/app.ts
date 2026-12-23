@@ -64,20 +64,6 @@ async function fetchJobModuleVisibilityWithRetry(): Promise<boolean> {
   }
 }
 
-function parseCommunityInviteId(options: { query?: Record<string, string | undefined> }): string {
-  const direct = options.query?.inviteCommunityId;
-  if (direct) return direct;
-  const scene = options.query?.scene;
-  if (!scene) return '';
-  const decoded = decodeURIComponent(scene);
-  return decoded.startsWith('communityId=') ? decoded.slice('communityId='.length) : decoded;
-}
-function responseErrorCode(error: unknown): number | null {
-  if (!error || typeof error !== 'object' || !('code' in error)) return null;
-  const code = Number((error as { code?: unknown }).code);
-  return Number.isFinite(code) ? code : null;
-}
-
 App({
   globalData: {
     token: '',
@@ -92,38 +78,23 @@ App({
     anonToken: '', // CR-001 树洞匿名 token
     anonId: '',    // CR-001 当前 anonId
     activeCommunityId: '', // 圈子：当前圈子 id（广场头卡/作用域；切换后更新）
-    joinGate: false, // 圈子：加入页门闩（广场 onShow 未加入时只跳一次，返回不再无限跳）
-    pendingCommunityInviteId: '', // 分享邀请：冷/热启动先暂存，登录后由广场幂等消费
-    communityInviteRouting: false, // 分享邀请：角色切换/重进广场期间防止 onLaunch、onShow 重复路由
+    joinGate: false, // 圈子：加入页门闩（其它社区页仍读写）
     activityArrivalsShown: false, // 活动上新弹窗：冷启动门闩（内存态，冷启动自动复位）
   },
 
-  onLaunch(options) {
+  onLaunch() {
     // P2-78 版本更新监听：新包下载完成后弹窗，确认即 applyUpdate 以新包重启（等效重新进入）
     setupUpdateManager();
-    const inviteCommunityId = parseCommunityInviteId(options);
-    if (typeof inviteCommunityId === 'string' && inviteCommunityId) {
-      this.globalData.pendingCommunityInviteId = inviteCommunityId;
-    }
     // 从 storage 恢复登录态；有 token 则按当前角色直进对应端首页
     if (restoreAuth(this)) {
       this.globalData.loginReady = true;
-      // 分享邀请优先落到用户广场；普通启动仍按上次角色进入对应首页。
-      if (this.globalData.pendingCommunityInviteId) {
-        this.routeCommunityInviteToSquare();
-        return;
-      }
       this.routeToRoleHome(this.globalData.currentRole);
       return;
     }
     // 无缓存 token → 首次进入小程序，自动以 user 身份登录直进广场
     // 失败静默留在 role-select 页（pages[0]），用户可手动选角色
     this.loginWithRole('user').then(() => {
-      if (this.globalData.pendingCommunityInviteId) {
-        this.routeCommunityInviteToSquare();
-      } else {
-        this.routeToRoleHome('user');
-      }
+      this.routeToRoleHome('user');
     }).catch(() => {});
   },
 
@@ -133,13 +104,6 @@ App({
     void this.refreshMpReleaseNotes();
     if (this.globalData.currentRole === 'admin' && this.globalData.token) {
       void this.refreshAdminAccess();
-    }
-    const inviteCommunityId = parseCommunityInviteId(options);
-    if (typeof inviteCommunityId === 'string' && inviteCommunityId) {
-      this.globalData.pendingCommunityInviteId = inviteCommunityId;
-    }
-    if (this.globalData.pendingCommunityInviteId && this.globalData.token) {
-      this.routeCommunityInviteToSquare();
     }
   },
 
@@ -154,50 +118,6 @@ App({
       refreshUpdateModalLogs(notes);
     } catch {
       // 网络失败保留上次缓存
-    }
-  },
-
-  // 分享邀请统一路由：用户热启动时重进广场；商家/管理角色先切回用户端。
-  // 邀请 id 由广场 onShow 幂等消费，路由层只负责确保用户到达正确页面。
-  async routeCommunityInviteToSquare() {
-    if (
-      !this.globalData.pendingCommunityInviteId
-      || !this.globalData.token
-      || this.globalData.communityInviteRouting
-    ) {
-      return;
-    }
-
-    const pages = getCurrentPages();
-    const currentRoute = pages.length ? pages[pages.length - 1]?.route : '';
-    const isUserRole = this.globalData.currentRole.toLowerCase() === 'user';
-    if (isUserRole && currentRoute === 'pages/square/index') {
-      return;
-    }
-
-    this.globalData.communityInviteRouting = true;
-    try {
-      if (!isUserRole) {
-        await switchRoleUtil('user', this);
-      }
-      await new Promise<void>((resolve, reject) => {
-        wx.reLaunch({
-          url: '/pages/square/index',
-          success: () => resolve(),
-          fail: (err) => reject(err),
-        });
-      });
-    } catch (error) {
-      const code = responseErrorCode(error);
-      if (code === 10001 || code === 10002) {
-        // 商家/管理角色的缓存 token 已失效：保留邀请，仅清登录态并回登录页续接。
-        clearAuth(this);
-        this.globalData.loginReady = false;
-        wx.reLaunch({ url: '/pages/role-select/index' });
-      }
-      // 网络失败等可恢复错误保留 pendingCommunityInviteId，用户下次 onShow 可继续消费。
-    } finally {
-      this.globalData.communityInviteRouting = false;
     }
   },
 
@@ -393,8 +313,6 @@ export type AppInstance = WechatMiniprogram.App.Instance<{
     anonId: string;
     activeCommunityId: string;
     joinGate: boolean;
-    pendingCommunityInviteId: string;
-    communityInviteRouting: boolean;
     loginReady: boolean;
     anonymousContentEnabled: boolean;
     jobModuleEnabled: boolean;
@@ -406,7 +324,6 @@ export type AppInstance = WechatMiniprogram.App.Instance<{
   logout: () => void;
   requireAuth: () => boolean;
   routeToRoleHome: (role: string) => void;
-  routeCommunityInviteToSquare: () => Promise<void>;
   setAnonymousContentVisibility: (enabled: boolean) => void;
   refreshAnonymousContentVisibility: () => Promise<boolean>;
   getAnonymousContentVisibility: () => Promise<boolean>;

@@ -68,13 +68,8 @@ Page({
     const app = getApp<AppInstance>();
     try {
       await app.loginWithRole(role, this.data.referralCode || undefined);
-      if (app.globalData.pendingCommunityInviteId) {
-        // 邀请请求因登录过期回到本页时，登录成功后继续切回用户广场消费邀请。
-        app.routeCommunityInviteToSquare();
-      } else {
-        // 按角色分流落地页（与 onLaunch 恢复登录态共用 routeToRoleHome，避免逻辑漂移）
-        app.routeToRoleHome(role);
-      }
+      // 按角色分流落地页（与 onLaunch 恢复登录态共用 routeToRoleHome，避免逻辑漂移）
+      app.routeToRoleHome(role);
     } catch (err) {
       // 商家资质未过审（60003）：与「我的」页「去入驻」引导同口径——改以用户身份登录后
       // 进商家端，由 shell「我的」tab 认证状态卡展示审核进度/驳回原因

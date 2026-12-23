@@ -1,5 +1,5 @@
 {
-  "navigationBarTitleText": "燚桐管理",
+  "navigationBarTitleText": "温州大学校园墙管理",
   "enablePullDownRefresh": false,
   "usingComponents": {
     "bottom-tab": "/components/bottom-tab/index",

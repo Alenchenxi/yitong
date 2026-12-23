@@ -1,5 +1,5 @@
 {
-  "description": "燚桐小程序（三端合一：用户/商家/管理员角色选择）",
+  "description": "温州大学校园墙小程序（三端合一：用户/商家/管理员角色选择）",
   "miniprogramRoot": "./",
   "compileType": "miniprogram",
   "setting": {

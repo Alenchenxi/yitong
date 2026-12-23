@@ -14,7 +14,6 @@ import {
   getActiveCommunity,
   getCommunity,
   getCommunityInviteCode,
-  leaveCommunity,
   listBanners,
   type CommunityVo,
   type BannerVo,
@@ -32,6 +31,12 @@ import {
 } from '../../utils/job-module';
 
 // 广场（圈子首页）：树洞能力由全局匿名内容开关控制，兼职 tab 由兼职板块开关控制。
+const WZU_COMMUNITY_ID = 'cm_default';
+const WZU_COMMUNITY_NAME = '温州大学校园墙';
+function brandCommunity(c: CommunityVo): CommunityVo {
+  return { ...c, name: WZU_COMMUNITY_NAME };
+}
+
 type PlazaTab = 'dynamic' | 'confession' | 'treehole' | 'job' | 'activity';
 type RawPageFeedItemVo = FeedItemVo | { kind: 'job_post'; data: JobPostVo } | { kind: 'activity'; data: { id: string; title: string; coverImage: string; approvedCount: number; scope: string; communityName: string | null } };
 type WithFeedKey<T> = T & { feedKey: string };
@@ -42,20 +47,6 @@ function withFeedKey<T extends { kind: string; data: { id: string } }>(item: T):
   return { ...item, feedKey: `${item.kind}:${item.data.id}` };
 }
 
-function inviteErrorCode(error: unknown): number | null {
-  if (!error || typeof error !== 'object' || !('code' in error)) return null;
-  const code = Number((error as { code?: unknown }).code);
-  return Number.isFinite(code) ? code : null;
-}
-
-function parseCommunityInviteId(options: Record<string, string | undefined>): string {
-  const direct = options.inviteCommunityId;
-  if (direct) return direct;
-  const scene = options.scene;
-  if (!scene) return '';
-  const decoded = decodeURIComponent(scene);
-  return decoded.startsWith('communityId=') ? decoded.slice('communityId='.length) : decoded;
-}
 interface PageData {
   community: CommunityVo | null;
   banners: BannerVo[];
@@ -70,7 +61,6 @@ interface PageData {
   anonymousContentEnabled: boolean;
   jobModuleEnabled: boolean;
   anonTokenReady: boolean;
-  menuVisible: boolean;
   navTop: number;
   navHeight: number;
   navRight: number;
@@ -93,7 +83,6 @@ Page({
     anonymousContentEnabled: false,
     jobModuleEnabled: false,
     anonTokenReady: false,
-    menuVisible: false,
     navTop: 0,
     navHeight: 44,
     navRight: 12,
@@ -101,11 +90,10 @@ Page({
     canPublish: false,
   } as PageData,
 
-  onLoad(options: Record<string, string | undefined>) {
+  onLoad() {
     wx.showShareMenu({
       menus: ['shareAppMessage', 'shareTimeline'],
     });
-    const app = getApp<AppInstance>();
     bindAnonymousContentVisibility(this, (enabled) => {
       const changed = enabled !== this.data.anonymousContentEnabled;
       this.updateAnonymousContentVisibility(enabled);
@@ -121,11 +109,6 @@ Page({
         void this.reloadFeed();
       }
     });
-    const inviteCommunityId = parseCommunityInviteId(options);
-    if (inviteCommunityId) {
-      this._inviteCommunityId = inviteCommunityId;
-      app.globalData.pendingCommunityInviteId = inviteCommunityId;
-    }
 
     this.setData(getNavigationLayout());
   },
@@ -188,13 +171,11 @@ Page({
           .catch(() => {});
       }
     }
-    await this.consumeCommunityInvite();
-
     const prevCommunityId = this.data.community?.id ?? '';
     await this.ensureCommunity();
     const newCommunityId = this.data.community?.id ?? '';
     if (newCommunityId) {
-      // 已加入圈子：复位加入页门闩（便于退出圈子后再次引导）
+      // 已加入圈子：复位加入页门闩
       app.globalData.joinGate = false;
       if (newCommunityId !== prevCommunityId) {
         // 圈子变化（首载或切换）→ 刷新 头卡/轮播/今日上头/列表
@@ -203,103 +184,61 @@ Page({
       } else if (this.data.items.length === 0) {
         this.reloadFeed();
       }
-    } else if (!app.globalData.joinGate) {
-      // 未加入任何圈子 → 引导加入页（门闩防返回无限跳）
-      app.globalData.joinGate = true;
-      wx.navigateTo({ url: '/pages/community/join/index' });
     }
     listAnnouncements().then((a) => this.setData({ announcements: a })).catch(() => {});
   },
 
   onHide() {
-    // 离开页面时废弃未完成的详情请求，避免返回后展开旧圈子的菜单。
-    this._communityMenuRequestSeq += 1;
     setCustomTabBarHidden(this, false);
-    this.setData({ menuVisible: false });
   },
 
-  // 分享进入后消费邀请：重叠 onShow 共用同一排空任务，期间到达的新邀请在页面刷新前顺序续接。
-  consumeCommunityInvite() {
-    const app = getApp<AppInstance>();
-    const pendingCommunityId = app.globalData.pendingCommunityInviteId;
-    if (pendingCommunityId && pendingCommunityId !== this._inviteCommunityId) {
-      // 热启动收到新分享时以最新邀请为准。
-      this._inviteCommunityId = pendingCommunityId;
-    }
-    if (this._inviteConsumePromise) return this._inviteConsumePromise;
-
-    const task = this.drainCommunityInvites();
-    let inFlight: Promise<void>;
-    inFlight = task.finally(() => {
-      if (this._inviteConsumePromise === inFlight) {
-        this._inviteConsumePromise = null;
-      }
-    });
-    this._inviteConsumePromise = inFlight;
-    return inFlight;
-  },
-
-  async drainCommunityInvites() {
-    let lastAttemptedCommunityId = '';
-    while (true) {
-      const app = getApp<AppInstance>();
-      const pendingCommunityId = app.globalData.pendingCommunityInviteId;
-      if (pendingCommunityId && pendingCommunityId !== this._inviteCommunityId) {
-        this._inviteCommunityId = pendingCommunityId;
-      }
-      const communityId = this._inviteCommunityId || pendingCommunityId;
-      // 同一个可恢复失败留待下次 onShow 重试，避免当前排空任务内无限循环。
-      if (!communityId || communityId === lastAttemptedCommunityId) return;
-      lastAttemptedCommunityId = communityId;
-      await this.doConsumeCommunityInvite(communityId);
-    }
-  },
-
-  async doConsumeCommunityInvite(communityId: string) {
-    const app = getApp<AppInstance>();
-    try {
-      const result = await acceptCommunityInvite(communityId);
-      this.clearCommunityInvite(communityId);
-      app.globalData.activeCommunityId = result.id;
-      app.globalData.joinGate = false;
-      wx.showToast({
-        title: result.joined ? '已加入并切换圈子' : '已切换到邀请圈子',
-        icon: 'none',
-      });
-    } catch (error) {
-      const code = inviteErrorCode(error);
-      if (code === 80010 || code === 80011) {
-        this.clearCommunityInvite(communityId);
-      }
-      // 圈子不存在/已禁用不再重试；鉴权失效或网络错误保留邀请，重新登录/onShow 后继续消费。
-    }
-  },
-
-  clearCommunityInvite(communityId: string) {
-    const app = getApp<AppInstance>();
-    if (this._inviteCommunityId === communityId) this._inviteCommunityId = '';
-    if (app.globalData.pendingCommunityInviteId === communityId) {
-      app.globalData.pendingCommunityInviteId = '';
-    }
-  },
-
-  // 当前圈子：服务端 getActiveCommunity（未加入 → null，广场显示空态并引导加入页），落 globalData 供发帖作用域
+  // 当前圈子：固定加入 cm_default 并显示为「温州大学校园墙」，落 globalData 供发帖作用域
   async ensureCommunity() {
     const app = getApp<AppInstance>();
+    let c: CommunityVo | null = null;
     try {
-      const c = await getActiveCommunity();
-      if (c) {
-        app.globalData.activeCommunityId = c.id;
-        this.setData({ community: c });
-        void this.prepareTimelinePoster(c);
+      c = await getActiveCommunity();
+    } catch (error) {
+      const cid = app.globalData.activeCommunityId;
+      console.warn('getActiveCommunity failed, fallback to cached community', error);
+      if (cid === WZU_COMMUNITY_ID) {
+        this.setData({ community: { id: cid, name: WZU_COMMUNITY_NAME } as CommunityVo });
+      } else if (cid) {
+        this.setData({ community: { id: cid } as CommunityVo });
       } else {
-        app.globalData.activeCommunityId = '';
         this.setData({ community: null });
       }
-    } catch {
-      const cid = app.globalData.activeCommunityId;
-      if (cid) this.setData({ community: { id: cid } as CommunityVo });
-      else this.setData({ community: null });
+      return;
+    }
+    if (c && c.id === WZU_COMMUNITY_ID) {
+      app.globalData.activeCommunityId = c.id;
+      this.setData({ community: brandCommunity(c) });
+      void this.prepareTimelinePoster(c);
+      return;
+    }
+    try {
+      try {
+        await acceptCommunityInvite(WZU_COMMUNITY_ID);
+      } catch (error) {
+        const code = error && typeof error === 'object' && 'code' in error
+          ? Number((error as { code?: unknown }).code)
+          : NaN;
+        if (code !== 80012) throw error;
+      }
+      const full = await getCommunity(WZU_COMMUNITY_ID);
+      app.globalData.activeCommunityId = full.id;
+      this.setData({ community: brandCommunity(full) });
+      void this.prepareTimelinePoster(full);
+      return;
+    } catch (error) {
+      console.warn('auto join WZU community failed, fallback to previous community', error);
+    }
+    if (c) {
+      app.globalData.activeCommunityId = c.id;
+      this.setData({ community: c });
+    } else {
+      app.globalData.activeCommunityId = '';
+      this.setData({ community: null });
     }
   },
 
@@ -333,7 +272,7 @@ Page({
       ctx.setTextAlign('center');
       ctx.setTextBaseline('middle');
       ctx.setFontSize(21);
-      const title = '燚桐-' + community.name;
+      const title = WZU_COMMUNITY_NAME;
       ctx.fillText(title.length > 18 ? title.slice(0, 18) + '…' : title, width / 2, 62);
       ctx.setFillStyle('#F5F6F8');
       ctx.fillRect(94, 90, 187, 187);
@@ -343,7 +282,7 @@ Page({
       ctx.fillText('扫码加入这个圈子', width / 2, 315);
       ctx.setFillStyle('#86909C');
       ctx.setFontSize(11);
-      ctx.fillText('燚桐校园生活', width / 2, 340);
+      ctx.fillText('温州大学校园墙', width / 2, 340);
       const posterPath = await new Promise<string>((resolve, reject) => {
         ctx.draw(false, () => {
           wx.canvasToTempFilePath({
@@ -493,99 +432,19 @@ Page({
     this.reloadFeed();
   },
 
-  goCommunityList() {
-    setCustomTabBarHidden(this, false);
-    this.setData({ menuVisible: false });
-    wx.navigateTo({ url: '/pages/community/list/index' });
-  },
-
-  // 顶部操作栏左侧 → 圈子切换页
-  goSwitch() {
-    wx.navigateTo({ url: '/pages/community/list/index' });
-  },
-
   // 广场搜索栏 → 内容搜索页（树洞分类由全局开关控制）
   goSearch() {
     wx.navigateTo({ url: '/pages/content-search/index' });
   },
 
-  async showCommunityMenu() {
-    const current = this.data.community;
-    if (!current) return;
-    const requestSeq = ++this._communityMenuRequestSeq;
-    try {
-      const community = await getCommunity(current.id);
-      if (
-        requestSeq !== this._communityMenuRequestSeq ||
-        this.data.community?.id !== current.id
-      ) return;
-      this.setData({ community });
-    } catch {
-      // 详情刷新失败时仍允许打开菜单，展示页面当前已有信息。
-    }
-    if (
-      requestSeq !== this._communityMenuRequestSeq ||
-      this.data.community?.id !== current.id
-    ) return;
-    setCustomTabBarHidden(this, true);
-    this.setData({ menuVisible: true });
-  },
-
-  hideCommunityMenu() {
-    setCustomTabBarHidden(this, false);
-    this.setData({ menuVisible: false });
-  },
-
-  openInviteCode() {
-    const community = this.data.community;
-    if (!community) return;
-    setCustomTabBarHidden(this, false);
-    this.setData({ menuVisible: false });
-    wx.navigateTo({ url: `/pages/community/invite/index?id=${encodeURIComponent(community.id)}` });
-  },
-
-  stopMenuTap() {},
-
-  confirmLeaveCommunity() {
-    const community = this.data.community;
-    if (!community) return;
-    if (community.myRole === 'OWNER') {
-      wx.showToast({ title: '圈主不能退出圈子', icon: 'none' });
-      return;
-    }
-    wx.showModal({
-      title: '退出圈子',
-      content: `确定退出「${community.name}」吗？`,
-      success: (result) => {
-        if (!result.confirm) return;
-        leaveCommunity(community.id)
-          .then(() => {
-            const app = getApp<AppInstance>();
-            app.globalData.activeCommunityId = '';
-            app.globalData.joinGate = true;
-            this.setData({
-              community: null,
-              menuVisible: false,
-              items: [],
-              nextCursor: null,
-              hasMore: true,
-            });
-            wx.showToast({ title: '已退出', icon: 'success' });
-            wx.navigateTo({ url: '/pages/community/join/index' });
-          })
-          .catch(() => {});
-      },
-    });
-  },
-
   onShareAppMessage() {
     const community = this.data.community;
     if (!community) {
-      return { title: '来燚桐发现校园生活', path: '/pages/square/index' };
+      return { title: '来温州大学校园墙发现校园生活', path: '/pages/square/index' };
     }
     return {
       title: `邀请你加入「${community.name}」圈子`,
-      path: `/pages/square/index?inviteCommunityId=${encodeURIComponent(community.id)}`,
+      path: '/pages/square/index',
       imageUrl: community.backgroundImage || community.logo || undefined,
     };
   },
@@ -593,11 +452,11 @@ Page({
   onShareTimeline() {
     const community = this.data.community;
     if (!community) {
-      return { title: '来燚桐发现校园生活', query: '' };
+      return { title: '来温州大学校园墙发现校园生活', query: '' };
     }
     return {
       title: '邀请你加入「' + community.name + '」圈子',
-      query: 'inviteCommunityId=' + encodeURIComponent(community.id),
+      query: '',
       imageUrl: this.data.sharePosterPath || community.backgroundImage || community.logo || undefined,
     };
   },
@@ -676,8 +535,5 @@ Page({
     }
   },
 
-  _inviteCommunityId: '',
   _sharePosterCommunityId: '',
-  _inviteConsumePromise: null as Promise<void> | null,
-  _communityMenuRequestSeq: 0,
 });
