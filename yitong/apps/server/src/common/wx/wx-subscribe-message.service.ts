@@ -6,6 +6,7 @@ export interface SubscribeTemplateConfig {
   jobApply: string | null;
   jobStatus: string | null;
   activityRemind: string | null; // 活动模块：开始前提醒（specs/features/活动模块.md §4.7）
+  searchSubscription: string | null; // 关键词订阅命中新帖提醒
   tmplIds: string[];
 }
 
@@ -36,6 +37,15 @@ export interface SubscribeNotificationPayload {
     location: string | null;
     tip: string;
   } | null;
+  // 兼职模板专用：岗位名称（用于 thing4 工种 / thing5 工作名称）
+  job?: {
+    title: string;
+  } | null;
+  // 关键词订阅模板专用：命中关键词与正文摘要
+  search?: {
+    keyword: string;
+    snippet: string;
+  } | null;
 }
 
 @Injectable()
@@ -51,11 +61,15 @@ export class WxSubscribeMessageService {
     const jobApply = this.config.get<string>('WX_SUBSCRIBE_JOB_APPLY_TEMPLATE_ID') || null;
     const jobStatus = this.config.get<string>('WX_SUBSCRIBE_JOB_STATUS_TEMPLATE_ID') || null;
     const activityRemind = this.config.get<string>('WX_SUBSCRIBE_ACTIVITY_REMIND_TEMPLATE_ID') || null;
+    const searchSubscription = this.config.get<string>('WX_SUBSCRIBE_SEARCH_TEMPLATE_ID') || null;
     return {
       jobApply,
       jobStatus,
       activityRemind,
-      tmplIds: [jobApply, jobStatus, activityRemind].filter((id): id is string => !!id),
+      searchSubscription,
+      tmplIds: [jobApply, jobStatus, activityRemind, searchSubscription].filter(
+        (id): id is string => !!id,
+      ),
     };
   }
 
@@ -106,10 +120,19 @@ export class WxSubscribeMessageService {
     if (type === 'job_apply') return templates.jobApply;
     if (type === 'job_accept' || type === 'job_complete' || type === 'job_reject') return templates.jobStatus;
     if (type === 'activity_reminder') return templates.activityRemind;
+    if (type === 'search_subscription') return templates.searchSubscription;
     return null;
   }
 
   private pageFor(payload: SubscribeNotificationPayload) {
+    if (payload.type === 'search_subscription') {
+      if (payload.targetType === 'post' && payload.targetId) {
+        return `pages/post-detail/index?id=${encodeURIComponent(payload.targetId)}`;
+      }
+      if (payload.targetType === 'anon-post' && payload.targetId) {
+        return `pages/treehole/detail/index?id=${encodeURIComponent(payload.targetId)}`;
+      }
+    }
     if (payload.targetType === 'job_post' && payload.targetId) {
       return `pages/job/detail/index?id=${encodeURIComponent(payload.targetId)}`;
     }
@@ -122,39 +145,50 @@ export class WxSubscribeMessageService {
     return 'pages/notifications/index';
   }
 
-  private dataFor(payload: SubscribeNotificationPayload) {
+  private dataFor(payload: SubscribeNotificationPayload): Record<string, { value: string }> {
     const time = formatDate(payload.createdAt ?? new Date());
     if (payload.type === 'job_apply') {
+      // 模板「招工报名通知」：thing4=工种、thing1=报名项目、time5=时间
       return {
-        thing1: { value: truncate(payload.title, 20) },
-        thing2: { value: truncate(payload.content, 20) },
-        time3: { value: time },
+        thing4: { value: truncate(payload.job?.title ?? payload.title, 20) }, // 工种
+        thing1: { value: truncate(payload.content || payload.title, 20) }, // 报名项目
+        time5: { value: time }, // 时间
       };
     }
     if (payload.type === 'activity_reminder') {
-      // 模板「活动即将开始提醒」5 关键词，ID 按位置+类型编号：thing1/time2/time3/thing4/thing5
+      // 模板「活动即将开始提醒」：thing1=活动名称、time5=活动时间、time2=活动开始时间、thing3=活动地址、thing4=温馨提示
       const start = formatDate(payload.activity?.startAt ?? payload.createdAt ?? new Date());
       const end = payload.activity?.endAt ? formatDate(payload.activity.endAt).slice(11) : null;
       return {
         thing1: { value: truncate(payload.activity?.title ?? payload.title, 20) }, // 活动名称
-        time2: { value: end ? `${start}~${end}` : start }, // 活动时间
-        time3: { value: chineseDate(payload.activity?.startAt ?? payload.createdAt ?? new Date()) }, // 活动开始时间
-        thing4: { value: truncate(payload.activity?.location || '待定', 20) }, // 活动地址
-        thing5: { value: truncate(payload.activity?.tip ?? payload.content, 20) }, // 温馨提示
+        time5: { value: end ? `${start}~${end}` : start }, // 活动时间
+        time2: { value: chineseDate(payload.activity?.startAt ?? payload.createdAt ?? new Date()) }, // 活动开始时间
+        thing3: { value: truncate(payload.activity?.location || '待定', 20) }, // 活动地址
+        thing4: { value: truncate(payload.activity?.tip ?? payload.content, 20) }, // 温馨提示
       };
     }
+    if (payload.type === 'search_subscription') {
+      // 模板「帖子动态审核通知」：thing5=帖子内容、time7=发帖时间、thing3=备注
+      const keyword = payload.search?.keyword?.trim();
+      return {
+        thing5: { value: truncate(payload.search?.snippet ?? payload.content, 20) }, // 帖子内容
+        time7: { value: time }, // 发帖时间
+        thing3: { value: truncate(keyword ? `关键词：${keyword}` : '点击查看详情', 20) }, // 备注
+      };
+    }
+    // 模板「报名状态通知」：thing5=工作名称、thing3=报名状态、thing7=温馨提示、time2=报名时间
     return {
-      thing1: { value: truncate(payload.title, 20) },
-      phrase2: {
+      thing5: { value: truncate(payload.job?.title ?? payload.title, 20) }, // 工作名称
+      thing3: {
         value:
           payload.type === 'job_accept'
             ? '已录用'
             : payload.type === 'job_reject'
               ? '未录用'
               : '已完成',
-      },
-      thing3: { value: truncate(payload.content, 20) },
-      time4: { value: time },
+      }, // 报名状态
+      thing7: { value: truncate(payload.content, 20) }, // 温馨提示
+      time2: { value: time }, // 报名时间
     };
   }
 }

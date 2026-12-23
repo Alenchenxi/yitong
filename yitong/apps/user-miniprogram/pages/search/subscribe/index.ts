@@ -13,6 +13,10 @@ import {
   bindAnonymousContentVisibility,
   unbindAnonymousContentVisibility,
 } from '../../../utils/anonymous-content';
+import {
+  getSearchSubscriptionTemplateId,
+  requestSearchSubscription,
+} from '../../../services/subscribe-message';
 
 // 搜索补齐 阶段4：订阅关键词页（关键词列表 + 添加/删除 + 订阅通知按钮）
 // 同一页面兼作订阅词命中帖流（?id=<订阅id 或 all>&keyword=<词>）：帖子卡片 + 游标翻页。
@@ -21,8 +25,6 @@ import {
 
 const MAX_SUBSCRIPTIONS = 10;
 const MAX_KEYWORD_LEN = 30;
-// 微信订阅消息模板 ID 占位：模板申请/配置后填入；为空时「订阅通知」静默降级为提示（WS/站内不受影响）
-const SUBSCRIBE_TEMPLATE_ID = '';
 
 type Theme = 'light' | 'dark';
 type ViewMode = 'list' | 'timeline';
@@ -225,8 +227,8 @@ Page({
   },
 
   // 订阅通知：模板未配置时静默降级为提示，不阻断页面
-  onSubscribeNotify() {
-    const tmplId = SUBSCRIBE_TEMPLATE_ID;
+  async onSubscribeNotify() {
+    const tmplId = await getSearchSubscriptionTemplateId();
     if (!tmplId) {
       wx.showToast({ title: '订阅消息模板暂未配置，站内与实时提醒仍会通知你', icon: 'none' });
       return;
@@ -235,16 +237,8 @@ Page({
       wx.showToast({ title: '当前微信版本不支持订阅通知', icon: 'none' });
       return;
     }
-    wx.requestSubscribeMessage({
-      tmplIds: [tmplId],
-      success: (res) => {
-        const accepted = res[tmplId] === 'accept';
-        wx.showToast({ title: accepted ? '已开启订阅通知' : '未开启订阅通知', icon: 'none' });
-      },
-      fail: () => {
-        wx.showToast({ title: '订阅通知暂不可用', icon: 'none' });
-      },
-    });
+    const accepted = await requestSearchSubscription();
+    wx.showToast({ title: accepted ? '已开启订阅通知' : '未开启订阅通知', icon: 'none' });
   },
 
   // ===== 订阅词命中帖流（游标翻页） =====

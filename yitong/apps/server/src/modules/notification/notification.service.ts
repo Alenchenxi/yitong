@@ -83,8 +83,10 @@ export class NotificationService {
     targetType?: string;
     targetId?: string;
     extraId?: string;
-    // 仅订阅消息使用（活动提醒模板字段），不落库
+    // 仅订阅消息使用（模板字段），不落库
     activity?: SubscribeNotificationPayload['activity'];
+    job?: SubscribeNotificationPayload['job'];
+    search?: SubscribeNotificationPayload['search'];
   }) {
     const notification = await this.prisma.notification.create({
       data: {
@@ -97,7 +99,12 @@ export class NotificationService {
         extraId: params.extraId ?? null,
       },
     });
-    void this.trySendSubscribeMessage(notification, params.activity).catch((e: unknown) => {
+    void this.trySendSubscribeMessage(
+      notification,
+      params.activity,
+      params.job,
+      params.search,
+    ).catch((e: unknown) => {
       this.logger.warn(`subscribe message skipped: ${e instanceof Error ? e.message : String(e)}`);
     });
     return notification;
@@ -119,7 +126,12 @@ export class NotificationService {
         extraId: params.extraId ?? null,
       },
     });
-    const subscribe = await this.trySendSubscribeMessage(notification, params.activity).catch((e: unknown) => ({
+    const subscribe = await this.trySendSubscribeMessage(
+      notification,
+      params.activity,
+      params.job,
+      params.search,
+    ).catch((e: unknown) => ({
       sent: false,
       errcode: null,
       errmsg: e instanceof Error ? e.message : String(e),
@@ -315,6 +327,8 @@ export class NotificationService {
       createdAt: Date;
     },
     activity?: SubscribeNotificationPayload['activity'],
+    job?: SubscribeNotificationPayload['job'],
+    search?: SubscribeNotificationPayload['search'],
   ): Promise<SubscribeSendOutcome> {
     const user = await this.prisma.user.findUnique({
       where: { id: n.userId },
@@ -330,6 +344,8 @@ export class NotificationService {
       targetId: n.targetId,
       createdAt: n.createdAt,
       activity,
+      job,
+      search,
     });
   }
 }

@@ -4,6 +4,7 @@ interface SubscribeTemplates {
   jobApply: string | null;
   jobStatus: string | null;
   activityRemind: string | null;
+  searchSubscription: string | null;
   tmplIds: string[];
 }
 
@@ -21,7 +22,21 @@ export async function requestActivityRemindSubscribe() {
   return requestSubscribe('activityRemind');
 }
 
-async function requestSubscribe(key: 'jobApply' | 'jobStatus' | 'activityRemind', allowRetry = true) {
+// 关键词订阅命中新帖提醒
+export async function requestSearchSubscription() {
+  return requestSubscribe('searchSubscription');
+}
+
+// 取关键词订阅模板 ID（未配置/拉取失败返回 null，供订阅页区分「未配置」提示）
+export async function getSearchSubscriptionTemplateId(): Promise<string | null> {
+  const templates = await getSubscribeTemplates().catch(() => null);
+  return templates?.searchSubscription ?? null;
+}
+
+async function requestSubscribe(
+  key: 'jobApply' | 'jobStatus' | 'activityRemind' | 'searchSubscription',
+  allowRetry = true,
+) {
   if (!wx.requestSubscribeMessage) return false;
   const templates = await getSubscribeTemplates().catch(() => null);
   const tmplId = templates?.[key];

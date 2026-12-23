@@ -75,6 +75,7 @@ export class SubscriptionNotifyService {
           targetType,
           targetId: post.id,
           extraId: sub.id,
+          search: { keyword: sub.keyword, snippet },
         });
         this.gateway.sendToUser(sub.userId, {
           type: 'subscription_word',

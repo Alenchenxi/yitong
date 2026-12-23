@@ -41,6 +41,7 @@ const [
   squareTs, squareWxml,
   subscriptionNotifyService, subscriptionNotifyModule, treeholeService,
   confessionModule, treeholeModule,
+  wxSubscribeService, jobService, miniSubscribeService, serverEnvExample,
 ] = await Promise.all([
   read(serverRoot, 'prisma/schema.prisma'),
   read(serverRoot, 'prisma/migrations/20261222130000_search_subscription/migration.sql'),
@@ -70,6 +71,10 @@ const [
   read(serverRoot, 'src/modules/treehole/treehole.service.ts'),
   read(serverRoot, 'src/modules/confession/confession.module.ts'),
   read(serverRoot, 'src/modules/treehole/treehole.module.ts'),
+  read(serverRoot, 'src/common/wx/wx-subscribe-message.service.ts'),
+  read(serverRoot, 'src/modules/job/job.service.ts'),
+  read(miniRoot, 'services/subscribe-message.ts'),
+  read(serverRoot, '.env.example'),
 ]);
 
 console.log('== 1. schema / 迁移 ==');
@@ -113,10 +118,26 @@ check('app.json 注册 pages/search/subscribe/index', appJson.includes('"pages/s
 check('services/confession 导出订阅四接口', ['listSearchSubscriptions', 'createSearchSubscription', 'deleteSearchSubscription', 'getSearchSubscriptionTimeline'].every((fn) => new RegExp(`export (async )?function ${fn}`).test(miniConfessionService)));
 check('订阅页四件套存在且 json 标题', subscribeJson.includes('"navigationBarTitleText"') && subscribeWxml.includes('关键词') && subscribeTs.length > 0 && subscribeWxss.length > 0);
 check('订阅页：全部 chip 不可删 + 添加关键词弹层 + 删除确认', subscribeWxml.includes('全部') && subscribeWxml.includes('添加关键词') && subscribeTs.includes('deleteSearchSubscription') && /showModal\(/.test(subscribeTs));
-check('订阅页：订阅通知按钮走 requestSubscribeMessage（模板未配置静默降级）', subscribeWxml.includes('订阅通知') && subscribeTs.includes('wx.requestSubscribeMessage') && /SUBSCRIBE_TEMPLATE_ID = ''/.test(subscribeTs));
+check('订阅页：订阅通知按钮走 requestSubscribeMessage（模板未配置静默降级）', subscribeWxml.includes('订阅通知') && subscribeTs.includes('wx.requestSubscribeMessage') && !/SUBSCRIBE_TEMPLATE_ID\s*=\s*''/.test(subscribeTs));
+check('订阅页：模板 ID 从后端配置取（getSearchSubscriptionTemplateId + requestSearchSubscription）', subscribeTs.includes('getSearchSubscriptionTemplateId') && subscribeTs.includes('requestSearchSubscription') && subscribeTs.includes('订阅消息模板暂未配置，站内与实时提醒仍会通知你'));
 check('im.ts：onSubscriptionWord + subscription_word 白名单', imTs.includes('export function onSubscriptionWord') && imTs.includes("case 'subscription_word'"));
 check('app.ts：全局弹窗（原版文案）+ 已读游标 + 跳详情', /onSubscriptionWord\(/.test(appTs) && appTs.includes("title: '订阅通知'") && appTs.includes("content: '你订阅的关键词有新帖了，点击查看！'") && appTs.includes("'subscribe_last_read_sns_id'") && appTs.includes('/pages/post-detail/index?id='));
 check('广场页：订阅入口 + onShow WS 幂等连接', squareWxml.includes('bindtap="goSubscribe"') && squareTs.includes("url: '/pages/search/subscribe/index'") && /ensureImConnected/.test(squareTs) && /onShow\(\)[\s\S]*?ensureImConnected/.test(squareTs));
+
+console.log('== 7. 订阅模板字段对齐（真实模板）==');
+check('模板配置：searchSubscription 读 WX_SUBSCRIBE_SEARCH_TEMPLATE_ID 并入 tmplIds', /searchSubscription: string \| null/.test(wxSubscribeService) && /WX_SUBSCRIBE_SEARCH_TEMPLATE_ID/.test(wxSubscribeService) && /tmplIds: \[jobApply, jobStatus, activityRemind, searchSubscription\]/.test(wxSubscribeService));
+check('templateIdFor：search_subscription → searchSubscription', /type === 'search_subscription'\) return templates\.searchSubscription/.test(wxSubscribeService));
+check('pageFor：search_subscription 跳 post-detail / treehole detail', /pages\/post-detail\/index\?id=/.test(wxSubscribeService) && /pages\/treehole\/detail\/index\?id=/.test(wxSubscribeService) && /payload\.type === 'search_subscription'/.test(wxSubscribeService));
+check('payload 结构化字段 job/search', /job\?: \{[\s\S]*?title: string;[\s\S]*?\} \| null;/.test(wxSubscribeService) && /search\?: \{[\s\S]*?keyword: string;[\s\S]*?snippet: string;[\s\S]*?\} \| null;/.test(wxSubscribeService));
+check('活动模板字段：thing1=活动名称 / time5=活动时间 / time2=活动开始时间 / thing3=活动地址 / thing4=温馨提示', /thing1: \{ value: truncate\(payload\.activity\?\.title \?\? payload\.title, 20\) \}, \/\/ 活动名称/.test(wxSubscribeService) && /time5: \{ value: end \?/.test(wxSubscribeService) && /time2: \{ value: chineseDate\(/.test(wxSubscribeService) && /thing3: \{ value: truncate\(payload\.activity\?\.location \|\| '待定', 20\) \}, \/\/ 活动地址/.test(wxSubscribeService) && /thing4: \{ value: truncate\(payload\.activity\?\.tip \?\? payload\.content, 20\) \}, \/\/ 温馨提示/.test(wxSubscribeService));
+check('兼职报名模板字段：thing4=工种 / thing1=报名项目 / time5=时间', /thing4: \{ value: truncate\(payload\.job\?\.title \?\? payload\.title, 20\) \}, \/\/ 工种/.test(wxSubscribeService) && /thing1: \{ value: truncate\(payload\.content \|\| payload\.title, 20\) \}, \/\/ 报名项目/.test(wxSubscribeService) && /time5: \{ value: time \}/.test(wxSubscribeService));
+check('兼职状态模板字段：thing5=工作名称 / thing3=报名状态 / thing7=温馨提示 / time2=报名时间', /thing5: \{ value: truncate\(payload\.job\?\.title \?\? payload\.title, 20\) \}, \/\/ 工作名称/.test(wxSubscribeService) && /thing7: \{ value: truncate\(payload\.content, 20\) \}, \/\/ 温馨提示/.test(wxSubscribeService) && /time2: \{ value: time \}, \/\/ 报名时间/.test(wxSubscribeService) && /phrase2:|time4:/.test(wxSubscribeService) === false);
+check('关键词订阅模板字段：thing5=帖子内容 / time7=发帖时间 / thing3=备注', /thing5: \{ value: truncate\(payload\.search\?\.snippet \?\? payload\.content, 20\) \}, \/\/ 帖子内容/.test(wxSubscribeService) && /time7: \{ value: time \}, \/\/ 发帖时间/.test(wxSubscribeService) && /关键词：\$\{keyword\}/.test(wxSubscribeService) && wxSubscribeService.includes('点击查看详情'));
+check('notification service 透传 job/search 入订阅消息（不落库）', /job\?: SubscribeNotificationPayload\['job'\]/.test(notificationService) && /search\?: SubscribeNotificationPayload\['search'\]/.test(notificationService) && notificationService.includes('job,') && notificationService.includes('search,'));
+check('job.service 四类兼职通知传 job.title', (jobService.match(/job: \{ title: (post|app\.jobPost)\.title \}/g) ?? []).length >= 5);
+check('subscription-notify 传 search.keyword/snippet（树洞匿名同口径）', /search: \{ keyword: sub\.keyword, snippet \}/.test(subscriptionNotifyService));
+check('前端 SubscribeTemplates + requestSearchSubscription + searchSubscription 读取', /searchSubscription: string \| null/.test(miniSubscribeService) && miniSubscribeService.includes('requestSearchSubscription') && miniSubscribeService.includes("'searchSubscription'"));
+check('.env.example 含 WX_SUBSCRIBE_SEARCH_TEMPLATE_ID 与真实模板字段注释', serverEnvExample.includes('WX_SUBSCRIBE_SEARCH_TEMPLATE_ID=') && serverEnvExample.includes('thing4=工种、thing1=报名项目、time5=时间') && serverEnvExample.includes('thing5=工作名称、thing3=报名状态、thing7=温馨提示、time2=报名时间'));
 
 console.log(`\nsearch-subscribe static smoke: ${pass} passed / ${fail} failed`);
 if (fail > 0) process.exitCode = 1;

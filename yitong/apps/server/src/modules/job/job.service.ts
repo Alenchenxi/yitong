@@ -1484,6 +1484,7 @@ export class JobService {
           content: '有新用户报名了你的岗位',
           targetType: 'job_post',
           targetId: postId,
+          job: { title: post.title },
         });
       }
       return this.toAppVo(app);
@@ -1565,6 +1566,7 @@ export class JobService {
         content: `用户已取消对岗位「${app.jobPost.title}」的报名`,
         targetType: 'job_post',
         targetId: app.jobPost.id,
+        job: { title: app.jobPost.title },
       });
     }
     const refreshed = await this.prisma.jobApplication.findUnique({
@@ -1605,6 +1607,7 @@ export class JobService {
           content: `商家已录用你对岗位「${app.jobPost.title}」的报名`,
           targetType: 'application',
           targetId: appId,
+          job: { title: app.jobPost.title },
         });
       } else {
         // P1-24 未录用通知：站内通知 + 订阅消息模板路由已通
@@ -1619,6 +1622,7 @@ export class JobService {
           content: `商家未录用你对岗位「${app.jobPost.title}」的报名`,
           targetType: 'application',
           targetId: appId,
+          job: { title: app.jobPost.title },
         });
       }
     } else {
@@ -1641,6 +1645,7 @@ export class JobService {
         content: '商家已标记完成，可以去评价',
         targetType: 'application',
         targetId: appId,
+        job: { title: app.jobPost.title },
       });
     }
     const refreshed = await this.prisma.jobApplication.findUnique({
