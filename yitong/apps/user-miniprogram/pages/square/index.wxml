@@ -3,13 +3,19 @@
   <view class="community-header {{community.backgroundImage ? 'has-background' : ''}}">
     <image wx:if="{{community.backgroundImage}}" class="community-background" src="{{community.backgroundImage}}" mode="aspectFill" />
 
-    <!-- 自定义导航：搜索框占用原标题区域，并避开微信胶囊 -->
+    <!-- 自定义导航：TopSearchBar（热搜词轮播搜索框）占用原标题区域，并避开微信胶囊 -->
     <view class="topbar" style="padding-top: {{navTop}}px;">
       <view class="topbar-actions" style="height: {{navHeight}}px; padding-right: {{navRight}}px;">
         <view class="header-actions">
           <view class="search-box" bindtap="goSearch">
             <text class="search-icon">⌕</text>
-            <text class="search-ph">搜索圈内内容</text>
+            <swiper wx:if="{{topHotWords.length > 0}}" class="search-hot-swiper" vertical autoplay circular interval="3000">
+              <swiper-item wx:for="{{topHotWords}}" wx:key="*this">
+                <text class="search-hot-word">{{item}}</text>
+              </swiper-item>
+            </swiper>
+            <text wx:else class="search-ph">搜索圈内内容</text>
+            <text class="search-btn-text">搜索</text>
           </view>
           <view class="subscribe-btn" bindtap="goSubscribe" aria-role="button" aria-label="关键词订阅">订阅</view>
         </view>
@@ -72,6 +78,27 @@
         </swiper>
       </view>
 
+      <!-- 十大横滑条 / 时光机入口（duoduo playground 顶部固定条形态）：位于 Banner/今日上头之前 -->
+      <view class="ten-bar">
+        <view class="ten-label" bindtap="goHotPage">十大</view>
+        <scroll-view class="ten-scroll" scroll-x enhanced show-scrollbar="{{false}}">
+          <view class="ten-row">
+            <view wx:if="{{hotTen.length === 0}}" class="ten-empty">暂无热帖</view>
+            <view
+              class="ten-item"
+              wx:for="{{hotTen}}"
+              wx:key="id"
+              data-id="{{item.id}}"
+              bindtap="goHotItem"
+            >
+              <text class="ten-rank">{{item.rankText}}</text>
+              <text class="ten-content">{{item.content}}</text>
+            </view>
+          </view>
+        </scroll-view>
+        <view class="time-machine-entry" bindtap="goHotPage">时光机 ›</view>
+      </view>
+
       <view class="banner-wrap" wx:if="{{banners.length > 0}}">
         <swiper class="banner-swiper" autoplay circular interval="4000" indicator-dots indicator-color="rgba(255,255,255,0.4)" indicator-active-color="#ffffff">
           <swiper-item wx:for="{{banners}}" wx:key="id">
@@ -103,20 +130,35 @@
     </view>
   </view>
 
-  <!-- P0-29 分区筛选 chips（duoduo playground filter 形态）：全部/投稿/求助/招聘/闲置交易；
-       招聘项由兼职板块开关控制（filters 在 updateJobModuleVisibility 中重建） -->
-  <view class="filter-bar">
-    <scroll-view class="filter-scroll" scroll-x enhanced show-scrollbar="{{false}}">
-      <view class="filter-row">
+  <!-- 动态话题标签 tagClassifyList（duoduo playground 主题切换）：主标签横滑 + 展开子标签 -->
+  <view class="tag-bar" style="top: {{navTop + navHeight}}px;">
+    <scroll-view class="tag-scroll" scroll-x enhanced show-scrollbar="{{false}}">
+      <view class="tag-row">
         <view
-          wx:for="{{filters}}"
-          wx:key="id"
-          class="filter-item {{activeGroup === item.id ? 'active' : ''}}"
-          data-id="{{item.id}}"
-          bindtap="switchGroup"
-        >{{item.name}}</view>
+          wx:for="{{tagClassifyList}}"
+          wx:key="name"
+          class="tag-main {{selectTagMain === index ? 'active' : ''}}"
+          data-index="{{index}}"
+          bindtap="onTagMainTap"
+        >
+          <text>{{item.name}}</text>
+          <text wx:if="{{item.classList.length > 1}}" class="tag-arrow">{{selectTagMain === index && subTagsOpen ? '▴' : '▾'}}</text>
+        </view>
       </view>
     </scroll-view>
+    <view class="tag-sub-wrap" wx:if="{{subTagsOpen && subTagList.length > 1}}">
+      <scroll-view class="tag-sub-scroll" scroll-x enhanced show-scrollbar="{{false}}">
+        <view class="tag-sub-row">
+          <view
+            wx:for="{{subTagList}}"
+            wx:key="name"
+            class="tag-sub {{selectTagSub === index ? 'active' : ''}}"
+            data-index="{{index}}"
+            bindtap="onTagSubTap"
+          >{{item.name}}</view>
+        </view>
+      </scroll-view>
+    </view>
   </view>
 
   <!-- 混合流 / 分区列表：按 kind 分发 -->

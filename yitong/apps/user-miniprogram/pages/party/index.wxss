@@ -1,0 +1,31 @@
+.page {
+  padding: 40rpx 24rpx calc(140rpx + env(safe-area-inset-bottom));
+}
+
+.placeholder-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 72rpx 32rpx;
+  border-radius: 16rpx;
+  border: 1rpx solid var(--yt-border);
+  background: var(--yt-card);
+}
+
+.placeholder-icon {
+  font-size: 72rpx;
+  line-height: 1;
+}
+
+.placeholder-title {
+  margin-top: 24rpx;
+  font-size: 32rpx;
+  font-weight: 600;
+  color: var(--yt-text-main);
+}
+
+.placeholder-desc {
+  margin-top: 12rpx;
+  font-size: 26rpx;
+  color: var(--yt-text-sub);
+}

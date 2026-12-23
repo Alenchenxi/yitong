@@ -21,11 +21,12 @@
         {{item.text}}
       </view>
     </view>
-    <!-- 中间凸起发布按钮：只进发帖页（不做跑腿卡） -->
+    <!-- 第 3 槽中间凸起发布按钮：直进发帖页（duoduo 5 槽布局：首页/消息/发帖/攒局/我的） -->
     <view wx:if="{{index === 1}}" class="tabbar-publish" catchtap="goPublish">
       <view class="tabbar-publish-btn">
         <view class="tabbar-publish-plus"></view>
       </view>
+      <view class="tabbar-publish-text">发帖</view>
     </view>
   </block>
 </view>

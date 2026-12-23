@@ -1,6 +1,7 @@
 {
   "pages": [
     "pages/square/index",
+    "pages/party/index",
     "pages/role-select/index",
     "pages/confession/index",
     "pages/treehole/index",
@@ -100,9 +101,9 @@
     "selectedColor": "#1D2129",
     "backgroundColor": "#ffffff",
     "list": [
-      { "pagePath": "pages/square/index", "text": "广场", "iconPath": "assets/tabbar/square.png", "selectedIconPath": "assets/tabbar/square-active.png" },
-      { "pagePath": "pages/content-search/index", "text": "搜索" },
+      { "pagePath": "pages/square/index", "text": "首页", "iconPath": "assets/tabbar/square.png", "selectedIconPath": "assets/tabbar/square-active.png" },
       { "pagePath": "pages/notifications/index", "text": "消息" },
+      { "pagePath": "pages/party/index", "text": "攒局" },
       { "pagePath": "pages/profile/index", "text": "我的", "iconPath": "assets/tabbar/profile.png", "selectedIconPath": "assets/tabbar/profile-active.png" }
     ]
   },

@@ -41,11 +41,20 @@ Component({
     // P0-30 陪诊信息小卡：TS 预计算展示行（WXML 无表达式，标签+值拼好整行透出）
     peizhenLines: [] as string[],
     hasPeizhen: false,
+    // duoduo timeline 列表卡：长正文折叠（>100 字默认显示 80 字 + 展开）
+    contentPostId: '',
+    fullContent: '',
+    collapsedContent: '',
+    displayContent: '',
+    needsExpand: false,
+    expanded: false,
   },
   observers: {
     'post, anonymous': function (p: {
+      id?: string;
       createdAt?: string;
       updatedAt?: string;
+      content?: string;
       images?: string[];
       authorNickname?: string;
       authorAvatarUrl?: string | null;
@@ -75,6 +84,11 @@ Component({
         if (info.services && info.services.length > 0) lines.push(`需要的服务：${info.services.join('、')}`);
         if (info.reward) lines.push(`报酬：${info.reward}`);
       }
+      const content = typeof p.content === 'string' ? p.content : '';
+      const needsExpand = content.length > 100;
+      const collapsedContent = needsExpand ? `${content.slice(0, 80)}…` : content;
+      const postId = p.id ?? '';
+      const expanded = this.data.contentPostId === postId && this.data.expanded;
       this.setData({
         timeText: formatTime(isUpdated && p.updatedAt ? p.updatedAt : p.createdAt ?? ''),
         isUpdated,
@@ -83,10 +97,24 @@ Component({
         imgLayout: this.calcLayout(p.images?.length ?? 0),
         peizhenLines: lines,
         hasPeizhen: lines.length > 0,
+        contentPostId: postId,
+        fullContent: content,
+        collapsedContent,
+        displayContent: expanded ? content : collapsedContent,
+        needsExpand,
+        expanded,
       });
     },
   },
   methods: {
+    toggleExpand() {
+      if (!this.data.needsExpand) return;
+      const expanded = !this.data.expanded;
+      this.setData({
+        expanded,
+        displayContent: expanded ? this.data.fullContent : this.data.collapsedContent,
+      });
+    },
     calcLayout(n: number): '' | 'one' | 'two' | 'three' {
       if (n <= 0) return '';
       if (n === 1) return 'one';

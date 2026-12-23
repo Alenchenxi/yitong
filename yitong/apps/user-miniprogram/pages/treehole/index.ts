@@ -8,7 +8,6 @@ import {
   type AnonPostVo,
 } from '../../services/treehole';
 import { formatTime } from '../../utils/auth';
-import { syncCustomTabBar } from '../../utils/custom-tabbar';
 import { isSinglePageMode } from '../../utils/single-page';
 import {
   bindAnonymousContentPageGuard,
@@ -47,7 +46,6 @@ Page({
 
   async onShow() {
     wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
-    syncCustomTabBar(this, '/pages/treehole/index');
     if (isSinglePageMode()) {
       this.setData({ singlePage: true });
       return;

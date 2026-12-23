@@ -7,9 +7,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const helper = readFileSync(resolve(root, 'utils/custom-tabbar.ts'), 'utf8');
 const tabPages = [
   ['pages/square/index.ts', '/pages/square/index'],
-  ['pages/confession/index.ts', '/pages/confession/index'],
-  ['pages/treehole/index.ts', '/pages/treehole/index'],
-  ['pages/job/index.ts', '/pages/job/index'],
+  ['pages/party/index.ts', '/pages/party/index'],
   ['pages/profile/index.ts', '/pages/profile/index'],
 ];
 

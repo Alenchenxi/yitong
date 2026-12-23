@@ -11,26 +11,26 @@ interface TabItem {
   selectedIconPath: string;
 }
 
-// duoduo 式 4 tab：广场 / 搜索 / 消息 / 我的。
-// 表白墙 / 树洞 / 兼职 / 活动从 tab 降级为广场页二级快捷入口（navigateTo 承载）。
+// duoduo 式 5 槽：首页 / 消息 / 发帖（中间特殊位，直进发帖页）/ 攒局 / 我的。
+// 搜索移入广场顶栏（content-search 保留普通页）；表白墙 / 树洞 / 兼职 / 活动为广场二级快捷入口。
 const TAB_ITEMS: TabItem[] = [
   {
     pagePath: '/pages/square/index',
-    text: '广场',
+    text: '首页',
     iconPath: '/assets/tabbar/square.png',
     selectedIconPath: '/assets/tabbar/square-active.png',
-  },
-  {
-    pagePath: '/pages/content-search/index',
-    text: '搜索',
-    iconPath: '/assets/tabbar/search.svg',
-    selectedIconPath: '/assets/tabbar/search-active.svg',
   },
   {
     pagePath: '/pages/notifications/index',
     text: '消息',
     iconPath: '/assets/tabbar/notifications.svg',
     selectedIconPath: '/assets/tabbar/notifications-active.svg',
+  },
+  {
+    pagePath: '/pages/party/index',
+    text: '攒局',
+    iconPath: '/assets/tabbar/party.svg',
+    selectedIconPath: '/assets/tabbar/party-active.svg',
   },
   {
     pagePath: '/pages/profile/index',

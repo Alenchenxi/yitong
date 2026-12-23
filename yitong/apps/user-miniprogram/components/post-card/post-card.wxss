@@ -82,6 +82,20 @@
   word-break: break-word;
 }
 
+/* duoduo timeline 列表卡：长正文折叠「展开 / 收起」 */
+.content-toggle {
+  margin-top: 8rpx;
+  font-size: 26rpx;
+  color: var(--yt-text-sub);
+}
+
+/* duoduo 话题标签：主色浅底链接态（#标签） */
+.tag-topic {
+  background: var(--yt-primary-lighter);
+  color: var(--yt-primary-dark);
+  font-weight: 500;
+}
+
 .images {
   display: grid;
   gap: 8rpx;

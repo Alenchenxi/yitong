@@ -105,6 +105,27 @@
   border-radius: 999rpx;
   padding: 0 18rpx;
 }
+/* TopSearchBar 热搜词轮播（duoduo 顶栏搜索框形态） */
+.search-hot-swiper {
+  flex: 1;
+  min-width: 0;
+  height: 64rpx;
+}
+.search-hot-word {
+  display: block;
+  overflow: hidden;
+  line-height: 64rpx;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 24rpx;
+  color: var(--yt-text-sub);
+}
+.search-btn-text {
+  flex-shrink: 0;
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--yt-text-main);
+}
 .subscribe-btn {
   display: flex;
   align-items: center;
@@ -267,28 +288,117 @@
 }
 .hot-views { margin-top: 8rpx; font-size: 22rpx; color: var(--yt-text-sub); }
 
-/* P0-29 分区筛选 chips（duoduo playground filter 形态）：横向滑动圆角 chips，选中态主色 */
-.filter-bar {
+/* 十大横滑条 / 时光机入口（duoduo playground 顶部固定条） */
+.ten-bar {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  padding: 16rpx 20rpx;
   background: var(--yt-card);
-  position: sticky;
-  top: 0;
-  z-index: 9;
-  margin-top: 8rpx;
+  border-top: 1rpx solid var(--yt-border);
+  border-bottom: 1rpx solid var(--yt-border);
 }
-.filter-scroll { white-space: nowrap; }
-.filter-row { display: inline-flex; padding: 18rpx 20rpx; }
-.filter-item {
-  padding: 10rpx 26rpx;
-  border-radius: 999rpx;
-  font-size: 26rpx;
-  color: var(--yt-text-sub);
-  margin-right: 12rpx;
-  background: var(--yt-disabled-bg);
+.ten-label {
   flex-shrink: 0;
-}
-.filter-item.active {
+  padding: 4rpx 12rpx;
+  border-radius: 8rpx;
   background: var(--yt-primary);
   color: var(--yt-text-main);
+  font-size: 22rpx;
+  font-weight: 700;
+  line-height: 32rpx;
+}
+.ten-scroll {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+}
+.ten-row {
+  display: inline-flex;
+  align-items: center;
+}
+.ten-empty {
+  font-size: 24rpx;
+  color: var(--yt-text-sub);
+  line-height: 44rpx;
+}
+.ten-item {
+  display: inline-flex;
+  align-items: center;
+  max-width: 420rpx;
+  margin-right: 24rpx;
+  line-height: 44rpx;
+}
+.ten-rank {
+  margin-right: 8rpx;
+  font-size: 24rpx;
+  font-weight: 700;
+  color: var(--yt-primary-dark);
+}
+.ten-content {
+  overflow: hidden;
+  max-width: 360rpx;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 26rpx;
+  color: var(--yt-text-main);
+}
+.time-machine-entry {
+  flex-shrink: 0;
+  padding-left: 12rpx;
+  border-left: 1rpx solid var(--yt-border);
+  font-size: 22rpx;
+  color: var(--yt-text-sub);
+  white-space: nowrap;
+}
+
+/* 动态话题标签 tagClassifyList（duoduo playground 主题切换）：主标签横滑 + 子标签展开 */
+.tag-bar {
+  position: sticky;
+  z-index: 9;
+  background: var(--yt-card);
+  border-bottom: 1rpx solid var(--yt-border);
+}
+.tag-scroll { white-space: nowrap; }
+.tag-row { display: inline-flex; padding: 16rpx 20rpx; }
+.tag-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 6rpx;
+  padding: 10rpx 24rpx;
+  margin-right: 12rpx;
+  border-radius: 999rpx;
+  background: var(--yt-disabled-bg);
+  color: var(--yt-text-sub);
+  font-size: 26rpx;
+  flex-shrink: 0;
+}
+.tag-main.active {
+  background: var(--yt-primary);
+  color: var(--yt-text-main);
+  font-weight: 600;
+}
+.tag-arrow {
+  font-size: 20rpx;
+  line-height: 1;
+}
+.tag-sub-wrap {
+  border-top: 1rpx solid var(--yt-border);
+}
+.tag-sub-scroll { white-space: nowrap; }
+.tag-sub-row { display: inline-flex; padding: 12rpx 20rpx; }
+.tag-sub {
+  padding: 6rpx 20rpx;
+  margin-right: 12rpx;
+  border-radius: 999rpx;
+  background: var(--yt-disabled-bg);
+  color: var(--yt-text-sub);
+  font-size: 24rpx;
+  flex-shrink: 0;
+}
+.tag-sub.active {
+  background: var(--yt-primary-light);
+  color: var(--yt-primary-dark);
   font-weight: 600;
 }
 

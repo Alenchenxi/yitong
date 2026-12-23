@@ -75,7 +75,7 @@
 .tabbar-publish-btn {
   position: absolute;
   left: 50%;
-  bottom: 28rpx;
+  bottom: 40rpx;
   display: flex;
   width: 96rpx;
   height: 96rpx;
@@ -117,6 +117,18 @@
   width: 36rpx;
   height: 6rpx;
   margin-top: -3rpx;
+}
+
+/* 中间发帖槽文字（duoduo 5 槽：首页/消息/发帖/攒局/我的） */
+.tabbar-publish-text {
+  position: absolute;
+  right: 0;
+  bottom: 6rpx;
+  left: 0;
+  color: var(--tb-text);
+  font-size: 20rpx;
+  line-height: 28rpx;
+  text-align: center;
 }
 
 .tabbar-text {

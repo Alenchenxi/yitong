@@ -7,15 +7,31 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const headerStyles = readFileSync(resolve(root, 'components/tab-page-header/index.wxss'), 'utf8');
 const titleRule = headerStyles.match(/\.tab-page-header__title\s*\{[\s\S]*?\}/u)?.[0] ?? '';
 
-// 4 tab 骨架：广场/搜索/消息/我的；表白墙/树洞/兼职从 tab 降级为广场二级页（保留 custom 导航与返回按钮）
+// 5 槽骨架：首页/消息/发帖(中间特殊位直进发帖页)/攒局/我的；搜索移出 tab 保留普通页；
+// 表白墙/树洞/兼职从 tab 降级为广场二级页（保留 custom 导航与返回按钮）。
 const tabBar = JSON.parse(readFileSync(resolve(root, 'app.json'), 'utf8')).tabBar;
 assert.deepEqual(
   tabBar.list.map((item) => item.pagePath),
-  ['pages/square/index', 'pages/content-search/index', 'pages/notifications/index', 'pages/profile/index'],
-  'tabBar 必须为广场/搜索/消息/我的 4 tab',
+  ['pages/square/index', 'pages/notifications/index', 'pages/party/index', 'pages/profile/index'],
+  'tabBar 必须为首页/消息/攒局/我的 4 个真实 tab 页（中间发帖位由 custom tabBar 渲染）',
+);
+assert.deepEqual(
+  tabBar.list.map((item) => item.text),
+  ['首页', '消息', '攒局', '我的'],
+  'tabBar 文案对齐校友圈：首页/消息/攒局/我的',
 );
 
-// 原生标题页（新 tab）：搜索/消息保留系统导航栏与标题
+const customTabBarTemplate = readFileSync(resolve(root, 'custom-tab-bar/index.wxml'), 'utf8');
+assert.match(customTabBarTemplate, /catchtap="goPublish"/u, 'custom tabBar 必须保留中间发帖槽（直进发帖页）');
+assert.match(customTabBarTemplate, /index === 1/u, '中间发帖槽必须位于第 3 槽（首页/消息之后）');
+
+const customTabBarSource = readFileSync(resolve(root, 'custom-tab-bar/index.ts'), 'utf8');
+assert.match(customTabBarSource, /goPublish\(\)\s*\{\s*wx\.navigateTo\(\{ url: '\/pages\/post-create\/index' \}\);/u, '发帖槽点击必须直接进入发帖页');
+assert.doesNotMatch(customTabBarSource, /pages\/content-search\/index/u, '搜索不得继续作为 tabBar 项');
+assert.match(customTabBarSource, /text: '首页'/u, '首页槽文案');
+assert.match(customTabBarSource, /text: '攒局'/u, '攒局槽文案');
+
+// 原生标题页（非 tab 普通页）：搜索/消息保留系统导航栏与标题
 for (const [pagePath, title] of [
   ['pages/content-search/index', '搜索'],
   ['pages/notifications/index', '消息中心'],
@@ -31,9 +47,10 @@ for (const [pagePath, title] of [
 assert.match(titleRule, /font-size:\s*34rpx;/u, '共享页头标题必须使用 34rpx 标题字号');
 assert.match(titleRule, /font-weight:\s*400;/u, '共享页头标题必须使用 400 常规字重');
 
-// custom 导航页：广场/我的（tab 页）+ 表白墙/树洞/兼职（降级页，须带返回按钮）
+// custom 导航页：首页/攒局/我的（tab 页）+ 表白墙/树洞/兼职（降级页，须带返回按钮）
 for (const [pagePath, title, back] of [
   ['pages/square/index', null, false],
+  ['pages/party/index', '攒局', false],
   ['pages/confession/index', '表白墙', true],
   ['pages/treehole/index', '树洞', true],
   ['pages/job/index', '兼职', true],

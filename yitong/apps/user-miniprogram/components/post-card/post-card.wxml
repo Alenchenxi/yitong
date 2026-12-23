@@ -34,7 +34,8 @@
       </view>
     </block>
   </view>
-  <view class="content">{{post.content}}</view>
+  <view class="content">{{displayContent}}</view>
+  <view class="content-toggle" wx:if="{{needsExpand}}" catchtap="toggleExpand">{{expanded ? '收起' : '展开'}}</view>
   <!-- P0-30 版块名标签（仅表白墙帖有 boardName；树洞匿名卡不渲染） -->
   <view class="tags" wx:if="{{!anonymous && post.boardName}}">
     <text class="tag tag-board">{{post.boardName}}</text>
@@ -57,7 +58,7 @@
     <text class="tag tag-loc">📍{{post.locationCity}}{{post.locationDistrict ? ' · ' + post.locationDistrict : ''}}</text>
   </view>
   <view class="tags" wx:if="{{!anonymous && post.tags.length}}">
-    <text class="tag" wx:for="{{post.tags}}" wx:key="*this">#{{item}}</text>
+    <text class="tag tag-topic" wx:for="{{post.tags}}" wx:key="*this">#{{item}}</text>
   </view>
   <!-- P2-83 视频对匿名帖开放（树洞视频帖）；图片/视频互斥由发布端与服务端保证 -->
   <video wx:if="{{post.videoUrl}}" class="video" src="{{post.videoUrl}}" poster="{{post.videoCover}}" object-fit="cover" controls></video>

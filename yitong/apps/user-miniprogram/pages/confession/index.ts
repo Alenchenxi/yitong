@@ -1,7 +1,6 @@
 import type { AppInstance } from '../../app';
 import { feed, toggleLike, type PostVo } from '../../services/confession';
 import { listAnnouncements, type AnnouncementVo } from '../../services/announcement';
-import { syncCustomTabBar } from '../../utils/custom-tabbar';
 import {
   bindAnonymousContentVisibility,
   unbindAnonymousContentVisibility,
@@ -59,7 +58,6 @@ Page({
   },
 
   async onShow() {
-    syncCustomTabBar(this, '/pages/confession/index');
     if (isSinglePageMode()) {
       this.setData({ singlePage: true });
       return;

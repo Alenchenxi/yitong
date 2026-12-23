@@ -1,4 +1,5 @@
 import { request } from './request';
+import { listBoardGroups, getBoardGroupBoards } from './board';
 import type { PostVo } from './confession';
 import type { AnonPostVo } from './treehole';
 import type { JobPostVo } from './job';
@@ -24,6 +25,50 @@ export interface SquareFeedResult {
 export type TodayHitItem = FeedItemVo & { viewCount: number };
 export interface SquareTodayHitResult {
   list: TodayHitItem[];
+}
+
+// duoduo playground 动态话题标签 tagClassifyList 形态：
+// 主标签 = 最新 + 服务端下发的版块分区（BoardGroup）；子标签 = 分区下版块（Board）。
+// 复用既有 /board/groups 与 /board/groups/:id/boards，无 schema 变更。
+export interface SquareTagSubVo {
+  id: string;
+  name: string;
+}
+
+export interface SquareTagClassifyVo {
+  id: string;
+  name: string;
+  classList: SquareTagSubVo[];
+}
+
+// 分区 ID -> 广场 feed group 白名单（服务端 square/feed?group= 仅接受四个固定分区）
+export function feedGroupForTagId(tagId: string): SquareFeedGroup | null {
+  const key = tagId.startsWith('bg_') ? tagId.slice(3) : tagId;
+  return key === 'tougao' || key === 'qiuzhu' || key === 'zhaopin' || key === 'xianzhi'
+    ? key
+    : null;
+}
+
+/** 动态话题标签横滑数据：最新 + 分区/版块两级（招聘分区仅保留「全部」，子标签过滤由岗位流承载） */
+export async function listSquareTagClassify(communityId?: string): Promise<SquareTagClassifyVo[]> {
+  const groups = await listBoardGroups();
+  const boardResults = await Promise.all(
+    groups.map((g) => getBoardGroupBoards(g.id, communityId).catch(() => null)),
+  );
+  const items: SquareTagClassifyVo[] = [
+    { id: '', name: '最新', classList: [{ id: '', name: '全部' }] },
+  ];
+  groups.forEach((g, index) => {
+    const classList: SquareTagSubVo[] = [{ id: '', name: '全部' }];
+    const result = boardResults[index];
+    if (result && g.id !== 'bg_zhaopin') {
+      for (const board of result.boards) {
+        classList.push({ id: board.id, name: board.name });
+      }
+    }
+    items.push({ id: g.id, name: g.name, classList });
+  });
+  return items;
 }
 
 // 组装 x-anon-token 头（双 token：access 走全局 Authorization，anon 走额外 header）

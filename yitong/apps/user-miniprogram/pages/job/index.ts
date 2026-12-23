@@ -9,7 +9,6 @@ import {
   type JobPostVo,
   type Settlement,
 } from '../../services/job';
-import { syncCustomTabBar } from '../../utils/custom-tabbar';
 import { bindJobModulePageGuard, requireJobModuleVisibility } from '../../utils/job-module';
 
 type Tab = 'recommend' | 'latest' | 'urgent' | 'nearest';
@@ -54,7 +53,6 @@ Page({
   },
 
   async onShow() {
-    syncCustomTabBar(this, '/pages/job/index');
     if (!(await requireJobModuleVisibility())) return;
     const app = getApp<AppInstance>();
     const isMerchant = app.globalData.currentRole === 'MERCHANT';

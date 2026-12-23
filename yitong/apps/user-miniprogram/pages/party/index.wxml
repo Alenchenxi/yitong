@@ -1,0 +1,12 @@
+<tab-page-header title="攒局" />
+
+<view class="page">
+  <view class="placeholder-card">
+    <view class="placeholder-icon">🎯</view>
+    <view class="placeholder-title">攒局即将上线</view>
+    <view class="placeholder-desc">发起或加入校园攒局，敬请期待</view>
+  </view>
+</view>
+
+<!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->
+<update-modal />

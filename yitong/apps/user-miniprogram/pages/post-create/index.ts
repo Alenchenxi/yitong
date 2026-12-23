@@ -455,7 +455,7 @@ Page({
       this.clearBoard();
       wx.switchTab({ url: '/pages/square/index' });
     } else if (kind === 'help') {
-      wx.switchTab({ url: '/pages/content-search/index' });
+      wx.navigateTo({ url: '/pages/content-search/index' });
     }
   },
 
