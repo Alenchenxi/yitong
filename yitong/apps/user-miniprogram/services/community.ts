@@ -77,14 +77,20 @@ export function listMyCommunitiesAll(): Promise<MyCommunitiesAll> {
   return request<MyCommunitiesAll>({ url: '/community/mine/all' });
 }
 
+/** 请求层静默选项：silent 不弹错误 toast，silentBizCodes 指定的业务错误码由调用方处理 */
+export interface CommunityRequestOptions {
+  silent?: boolean;
+  silentBizCodes?: number[];
+}
+
 /** 当前圈子（未加入任何圈子 → null，由广场引导到加入页） */
-export function getActiveCommunity(): Promise<CommunityVo | null> {
-  return request<CommunityVo | null>({ url: '/community/active' });
+export function getActiveCommunity(options: CommunityRequestOptions = {}): Promise<CommunityVo | null> {
+  return request<CommunityVo | null>({ url: '/community/active', ...options });
 }
 
 /** 圈子详情 */
-export function getCommunity(id: string): Promise<CommunityVo> {
-  return request<CommunityVo>({ url: `/community/${id}` });
+export function getCommunity(id: string, options: CommunityRequestOptions = {}): Promise<CommunityVo> {
+  return request<CommunityVo>({ url: `/community/${id}`, ...options });
 }
 /** 生成圈子邀请小程序码（仅圈友可用） */
 export interface CommunityInviteCodeVo {
@@ -113,8 +119,15 @@ export function joinCommunity(id: string): Promise<{ id: string }> {
 }
 
 /** 分享邀请幂等入圈：已是圈友时直接切换，不重复增加圈友数。 */
-export function acceptCommunityInvite(id: string): Promise<{ id: string; joined: boolean }> {
-  return request<{ id: string; joined: boolean }>({ url: `/community/${id}/invite-join`, method: 'POST' });
+export function acceptCommunityInvite(
+  id: string,
+  options: CommunityRequestOptions = {},
+): Promise<{ id: string; joined: boolean }> {
+  return request<{ id: string; joined: boolean }>({
+    url: `/community/${id}/invite-join`,
+    method: 'POST',
+    ...options,
+  });
 }
 
 /** 退出圈子（圈主不可退） */

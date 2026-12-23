@@ -31,11 +31,7 @@ import {
 } from '../../utils/job-module';
 
 // 广场（圈子首页）：树洞能力由全局匿名内容开关控制，兼职 tab 由兼职板块开关控制。
-const WZU_COMMUNITY_ID = 'cm_default';
-const WZU_COMMUNITY_NAME = '温州大学校园墙';
-function brandCommunity(c: CommunityVo): CommunityVo {
-  return { ...c, name: WZU_COMMUNITY_NAME };
-}
+const WZU_COMMUNITY_ID = 'cm_wzu_wall';
 
 type PlazaTab = 'dynamic' | 'confession' | 'treehole' | 'job' | 'activity';
 type RawPageFeedItemVo = FeedItemVo | { kind: 'job_post'; data: JobPostVo } | { kind: 'activity'; data: { id: string; title: string; coverImage: string; approvedCount: number; scope: string; communityName: string | null } };
@@ -195,18 +191,16 @@ Page({
     setCustomTabBarHidden(this, false);
   },
 
-  // 当前圈子：固定加入 cm_default 并显示为「温州大学校园墙」，落 globalData 供发帖作用域
+  // 当前圈子：默认按 ID 命中/自动加入「温州大学校园墙」圈子，展示服务端返回数据，落 globalData 供发帖作用域
   async ensureCommunity() {
     const app = getApp<AppInstance>();
     let c: CommunityVo | null = null;
     try {
-      c = await getActiveCommunity();
+      c = await getActiveCommunity({ silent: true });
     } catch (error) {
       const cid = app.globalData.activeCommunityId;
       console.warn('getActiveCommunity failed, fallback to cached community', error);
-      if (cid === WZU_COMMUNITY_ID) {
-        this.setData({ community: { id: cid, name: WZU_COMMUNITY_NAME } as CommunityVo });
-      } else if (cid) {
+      if (cid) {
         this.setData({ community: { id: cid } as CommunityVo });
       } else {
         this.setData({ community: null });
@@ -215,22 +209,22 @@ Page({
     }
     if (c && c.id === WZU_COMMUNITY_ID) {
       app.globalData.activeCommunityId = c.id;
-      this.setData({ community: brandCommunity(c) });
+      this.setData({ community: c });
       void this.prepareTimelinePoster(c);
       return;
     }
     try {
       try {
-        await acceptCommunityInvite(WZU_COMMUNITY_ID);
+        await acceptCommunityInvite(WZU_COMMUNITY_ID, { silent: true, silentBizCodes: [80012] });
       } catch (error) {
         const code = error && typeof error === 'object' && 'code' in error
           ? Number((error as { code?: unknown }).code)
           : NaN;
         if (code !== 80012) throw error;
       }
-      const full = await getCommunity(WZU_COMMUNITY_ID);
+      const full = await getCommunity(WZU_COMMUNITY_ID, { silent: true });
       app.globalData.activeCommunityId = full.id;
-      this.setData({ community: brandCommunity(full) });
+      this.setData({ community: full });
       void this.prepareTimelinePoster(full);
       return;
     } catch (error) {
@@ -275,7 +269,7 @@ Page({
       ctx.setTextAlign('center');
       ctx.setTextBaseline('middle');
       ctx.setFontSize(21);
-      const title = WZU_COMMUNITY_NAME;
+      const title = community.name;
       ctx.fillText(title.length > 18 ? title.slice(0, 18) + '…' : title, width / 2, 62);
       ctx.setFillStyle('#F5F6F8');
       ctx.fillRect(94, 90, 187, 187);

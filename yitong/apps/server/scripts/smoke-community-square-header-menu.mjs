@@ -98,7 +98,7 @@ assert(
 );
 assert(
   onShowFn.includes('await this.ensureCommunity()') &&
-    ensureCommunityFn.includes('await getActiveCommunity()'),
+    ensureCommunityFn.includes('await getActiveCommunity('),
   '每次页面展示都通过当前圈子接口刷新圈子信息与动态数',
 );
 assert(ts.includes('leaveCommunity(community.id)'), '退出圈子按钮调用退出接口');
