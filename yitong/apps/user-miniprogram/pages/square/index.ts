@@ -16,12 +16,10 @@ import { isJobListCursorExpired } from '../../services/job';
 import { getActivityPublishScope } from '../../services/activity';
 import {
   acceptCommunityInvite,
-  FEATURED_COMMUNITY_NAME,
   getActiveCommunity,
   getCommunity,
   getCommunityInviteCode,
   listBanners,
-  listCommunities,
   type CommunityVo,
   type BannerVo,
 } from '../../services/community';
@@ -40,11 +38,8 @@ import { connectIm, getImToken, getImStatus, isLoggedIn } from '../../services/i
 
 // 家教小程序入口：外部小程序 AppID（不传 path，打开家教小程序首页）
 const TUTOR_MINI_PROGRAM_APPID = 'wx360d1d10e789017a';
-// 广场首页固定展示「温州大学校园墙」圈子（品牌名与圈子名同源）
-const WZU_COMMUNITY_NAME = FEATURED_COMMUNITY_NAME;
-function brandCommunity(c: CommunityVo): CommunityVo {
-  return { ...c, name: WZU_COMMUNITY_NAME };
-}
+// 广场首页默认圈子 ID：名称/头像/简介/背景图等均由管理端写库，前端直接展示服务端返回数据
+const WZU_COMMUNITY_ID = 'cm_wzu_wall';
 
 // 广场（圈子首页）：树洞能力由全局匿名内容开关控制，兼职分区由兼职板块开关控制。
 // P0-29 duoduo playground 形态：主区由 5 内部 tab 改为分区筛选 chips（全部/投稿/求助/招聘/闲置交易）；
@@ -224,7 +219,7 @@ Page({
     setCustomTabBarHidden(this, false);
   },
 
-  // 当前圈子：首页固定自动加入并展示「温州大学校园墙」圈子，落 globalData 供发帖作用域
+  // 当前圈子：首页默认按 ID 选择「温州大学校园墙」圈子并自动加入，落 globalData 供发帖作用域
   async ensureCommunity() {
     const app = getApp<AppInstance>();
     let c: CommunityVo | null = null;
@@ -237,28 +232,25 @@ Page({
       else this.setData({ community: null });
       return;
     }
-    if (c && c.name === WZU_COMMUNITY_NAME) {
+    if (c && c.id === WZU_COMMUNITY_ID) {
       app.globalData.activeCommunityId = c.id;
-      this.setData({ community: brandCommunity(c) });
+      this.setData({ community: c });
       void this.prepareTimelinePoster(c);
       return;
     }
     try {
-      const list = await listCommunities(undefined, { silent: true });
-      const featured = list.find((item) => item.name === WZU_COMMUNITY_NAME);
-      if (!featured) throw new Error('featured community not found');
       try {
-        await acceptCommunityInvite(featured.id, { silent: true, silentBizCodes: [80012] });
+        await acceptCommunityInvite(WZU_COMMUNITY_ID, { silent: true, silentBizCodes: [80012] });
       } catch (error) {
         if (inviteErrorCode(error) !== 80012) throw error;
       }
-      const full = await getCommunity(featured.id, { silent: true });
+      const full = await getCommunity(WZU_COMMUNITY_ID, { silent: true });
       app.globalData.activeCommunityId = full.id;
-      this.setData({ community: brandCommunity(full) });
+      this.setData({ community: full });
       void this.prepareTimelinePoster(full);
       return;
     } catch (error) {
-      console.warn('auto join featured community failed, fallback to previous community', error);
+      console.warn('auto join default community failed, fallback to previous community', error);
     }
     if (c) {
       app.globalData.activeCommunityId = c.id;
@@ -299,9 +291,7 @@ Page({
       ctx.setTextAlign('center');
       ctx.setTextBaseline('middle');
       ctx.setFontSize(21);
-      const title = community.name === WZU_COMMUNITY_NAME
-        ? WZU_COMMUNITY_NAME
-        : '温州大学校园墙-' + community.name;
+      const title = community.name;
       ctx.fillText(title.length > 18 ? title.slice(0, 18) + '…' : title, width / 2, 62);
       ctx.setFillStyle('#F5F6F8');
       ctx.fillRect(94, 90, 187, 187);
