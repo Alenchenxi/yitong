@@ -3,6 +3,9 @@ import {
   switchRole as switchRoleUtil,
   restoreAuth,
   clearAuth,
+  clearManualLogout,
+  isManualLogout,
+  markManualLogout,
   type UserInfo,
 } from './utils/auth';
 import { getAnonymousToken } from './services/treehole';
@@ -34,6 +37,7 @@ const cachedAnonymousContentEnabled = readAnonymousContentVisibilityCache();
 const cachedJobModuleEnabled = readJobModuleVisibilityCache();
 const ANONYMOUS_CONTENT_RETRY_DELAYS_MS = [250, 750] as const;
 const ADMIN_ACCESS_STORAGE_KEY = 'yitong_admin_access';
+const ROLE_SELECT_PATH = '/pages/role-select/index';
 const cachedAdminAccess = wx.getStorageSync(ADMIN_ACCESS_STORAGE_KEY) as AdminAccessVo | '';
 
 function delay(ms: number): Promise<void> {
@@ -80,22 +84,26 @@ App({
     activeCommunityId: '', // 圈子：当前圈子 id（广场头卡/作用域；切换后更新）
     joinGate: false, // 圈子：加入页门闩（其它社区页仍读写）
     activityArrivalsShown: false, // 活动上新弹窗：冷启动门闩（内存态，冷启动自动复位）
+    pendingReferralCode: '', // 分享落地携带的邀请码，自动登录时使用（仅新用户首次注册生效）
   },
 
   onLaunch() {
     // P2-78 版本更新监听：新包下载完成后弹窗，确认即 applyUpdate 以新包重启（等效重新进入）
     setupUpdateManager();
-    // 从 storage 恢复登录态；有 token 则按当前角色直进对应端首页
-    if (restoreAuth(this)) {
-      this.globalData.loginReady = true;
-      this.routeToRoleHome(this.globalData.currentRole);
+    // 仅用户主动退出登录后才允许停留在角色选择页
+    if (isManualLogout()) {
+      wx.reLaunch({ url: ROLE_SELECT_PATH });
       return;
     }
-    // 无缓存 token → 首次进入小程序，自动以 user 身份登录直进广场
-    // 失败静默留在 role-select 页（pages[0]），用户可手动选角色
-    this.loginWithRole('user').then(() => {
-      this.routeToRoleHome('user');
-    }).catch(() => {});
+    this.captureLaunchReferralCode();
+    // 从 storage 恢复登录态；用户端不再按上次角色进商家/管理端，统一以 user 身份进广场
+    if (restoreAuth(this)) {
+      this.globalData.loginReady = true;
+      void this.enterUserHomeAfterRestore();
+      return;
+    }
+    // 无缓存 token（首次进入/被清态）→ 自动以 user 身份登录直进广场，失败带退避重试
+    void this.ensureUserLogin();
   },
 
   onShow(options) {
@@ -121,6 +129,68 @@ App({
     }
   },
 
+  // 启动参数里的分享邀请码（新用户自动以 user 登录时携带）
+  captureLaunchReferralCode() {
+    try {
+      const options = wx.getLaunchOptionsSync?.();
+      const referralCode = (options?.query as Record<string, string | undefined> | undefined)?.referralCode;
+      if (typeof referralCode === 'string' && referralCode) {
+        this.globalData.pendingReferralCode = referralCode;
+      }
+    } catch {
+      // 拿不到启动参数不影响登录
+    }
+  },
+
+  // 有缓存 token 启动：用户端统一落地广场；缓存角色为商家/管理时尽力切回 user（失败不阻断）
+  async enterUserHomeAfterRestore() {
+    if (this.globalData.currentRole.toLowerCase() !== 'user') {
+      try {
+        await this.switchRole('user');
+      } catch {
+        // 切换失败不阻断，仍按用户端进入广场（后续鉴权失效会走自动重登）
+      }
+    }
+    this.globalData.loginReady = true;
+    this.routeToRoleHome('user');
+  },
+
+  // 自动用户登录（同一时刻只有一个在途 Promise；失败按退避重试，直到成功或主动退出）
+  ensureUserLogin(): Promise<boolean> {
+    if (this._autoLoginPromise) return this._autoLoginPromise;
+    const promise = this.runAutoUserLogin().finally(() => {
+      if (this._autoLoginPromise === promise) this._autoLoginPromise = null;
+    });
+    this._autoLoginPromise = promise;
+    return promise;
+  },
+
+  async runAutoUserLogin(): Promise<boolean> {
+    const epoch = this._authEpoch;
+    const cancelled = () => epoch !== this._authEpoch || isManualLogout();
+    const backoff = [500, 1500, 3000, 5000] as const;
+    let attempt = 0;
+    for (;;) {
+      if (cancelled()) return false;
+      try {
+        const referralCode = this.globalData.pendingReferralCode || undefined;
+        // 首次失败由 loginWithRole 弹提示；重试保持静默，避免反复 toast
+        await this.loginWithRole('user', referralCode, attempt > 0, cancelled);
+        // 在途期间用户主动退出/会话代次变化：丢弃本次结果，保持退出态，不再路由
+        if (cancelled()) return false;
+        this.globalData.pendingReferralCode = '';
+        clearManualLogout();
+        this.routeToRoleHome('user');
+        return true;
+      } catch {
+        if (cancelled()) return false;
+        const wait = backoff[attempt] ?? 5000;
+        attempt += 1;
+        await delay(wait);
+      }
+    }
+  },
+
   // 按角色跳转对应端首页：user 表白墙(tabBar) / merchant 招聘列表(商家首页) / admin 管理端
   // onLaunch 恢复登录态（currentRole 为后端 Role 枚举大写）+ role-select 登录成功（传小写 role）共用此逻辑，统一 toLowerCase 兼容
   routeToRoleHome(role: string) {
@@ -135,8 +205,13 @@ App({
     }
   },
 
-  async loginWithRole(role: 'user' | 'merchant' | 'admin', referralCode?: string) {
-    await loginWithRoleUtil(role, this, referralCode);
+  async loginWithRole(
+    role: 'user' | 'merchant' | 'admin',
+    referralCode?: string,
+    silent = false,
+    isCancelled?: () => boolean,
+  ) {
+    await loginWithRoleUtil(role, this, referralCode, silent, isCancelled);
     this.globalData.loginReady = true;
     if (role === 'user' && await this.getAnonymousContentVisibility()) {
       getAnonymousToken().catch(() => {});
@@ -279,17 +354,25 @@ App({
   },
 
   logout() {
+    // 会话代次 +1：让在途自动登录结果失效（迟到响应不得覆盖主动退出）
+    this._authEpoch += 1;
+    // 唯一进入角色选择页的合法入口：先写主动退出标记
+    markManualLogout();
     clearAuth(this);
     this.globalData.adminAccess = null;
     wx.removeStorageSync(ADMIN_ACCESS_STORAGE_KEY);
     this.globalData.loginReady = false;
-    wx.reLaunch({ url: '/pages/role-select/index' });
+    wx.reLaunch({ url: ROLE_SELECT_PATH });
   },
 
-  // 页面调用：若无 token 跳角色选择页，返回 false
+  // 页面调用：有 token 返回 true；无 token 时主动退出回角色选择页，否则触发自动用户登录并返回 false
   requireAuth(): boolean {
     if (this.globalData.token) return true;
-    wx.reLaunch({ url: '/pages/role-select/index' });
+    if (isManualLogout()) {
+      wx.reLaunch({ url: ROLE_SELECT_PATH });
+      return false;
+    }
+    void this.ensureUserLogin();
     return false;
   },
 
@@ -300,6 +383,8 @@ App({
   _jobModuleRefreshVersion: 0,
   _jobModuleListeners: [] as Array<(enabled: boolean) => void>,
   _adminAccessRefreshPromise: null as Promise<AdminAccessVo | null> | null,
+  _autoLoginPromise: null as Promise<boolean> | null,
+  _authEpoch: 0,
 });
 
 export type AppInstance = WechatMiniprogram.App.Instance<{
@@ -318,11 +403,13 @@ export type AppInstance = WechatMiniprogram.App.Instance<{
     jobModuleEnabled: boolean;
     adminAccess: AdminAccessVo | null;
     activityArrivalsShown: boolean; // 活动上新弹窗：每次冷启动最多展示一次
+    pendingReferralCode: string;
   };
-  loginWithRole: (role: 'user' | 'merchant' | 'admin', referralCode?: string) => Promise<void>;
+  loginWithRole: (role: 'user' | 'merchant' | 'admin', referralCode?: string, silent?: boolean, isCancelled?: () => boolean) => Promise<void>;
   switchRole: (role: 'user' | 'merchant' | 'admin') => Promise<void>;
   logout: () => void;
   requireAuth: () => boolean;
+  ensureUserLogin: () => Promise<boolean>;
   routeToRoleHome: (role: string) => void;
   setAnonymousContentVisibility: (enabled: boolean) => void;
   refreshAnonymousContentVisibility: () => Promise<boolean>;

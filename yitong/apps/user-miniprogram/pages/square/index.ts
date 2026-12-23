@@ -90,7 +90,10 @@ Page({
     canPublish: false,
   } as PageData,
 
-  onLoad() {
+  onLoad(options: { referralCode?: string }) {
+    if (typeof options?.referralCode === 'string' && options.referralCode) {
+      getApp<AppInstance>().globalData.pendingReferralCode = options.referralCode;
+    }
     wx.showShareMenu({
       menus: ['shareAppMessage', 'shareTimeline'],
     });

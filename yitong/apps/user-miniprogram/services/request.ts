@@ -13,7 +13,7 @@ interface AppGlobalData {
 }
 
 // 统一请求封装：注入 token、统一错误提示（与 API 设计规范 §2 对齐）
-// 鉴权失败（10001 未登录/用户不存在、10002 登录已过期/token 无效）→ 清登录态 + 跳 role-select
+// 鉴权失败（10001 未登录/用户不存在、10002 登录已过期/token 无效）→ 清登录态 + 自动以 user 重登（主动退出才回 role-select）
 // silent: true 时不弹 wx.showToast(用于前端需要静默降级的场景,如 reverse geocode 失败要让用户无感)
 export function request<T>(opts: {
   url: string;
@@ -25,6 +25,7 @@ export function request<T>(opts: {
   timeout?: number; // 请求超时毫秒数（透传 wx.request；不传走微信默认超时）
 }): Promise<T> {
   const app = getApp<{ globalData: AppGlobalData }>();
+  const requestToken = app.globalData.token;
   return new Promise((resolve, reject) => {
     wx.request({
       url: `${app.globalData.apiBase}${opts.url}`,
@@ -44,7 +45,7 @@ export function request<T>(opts: {
           if (!opts.silent && !opts.silentBizCodes?.includes(body.code)) {
             wx.showToast({ title: body.message, icon: 'none' });
           }
-          handleResponseAuth(body);
+          handleResponseAuth(body, requestToken);
           reject(body);
         }
       },

@@ -1,7 +1,7 @@
 {
   "pages": [
-    "pages/role-select/index",
     "pages/square/index",
+    "pages/role-select/index",
     "pages/confession/index",
     "pages/treehole/index",
     "pages/job/index",

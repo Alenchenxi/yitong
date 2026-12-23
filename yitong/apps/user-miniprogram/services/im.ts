@@ -307,6 +307,7 @@ function request<T>(
   data: unknown,
   method: 'GET' | 'POST',
 ): Promise<T> {
+  const requestToken = app.globalData.token;
   return new Promise((resolve, reject) => {
     wx.request({
       url: `${app.globalData.apiBase}${url}`,
@@ -322,7 +323,7 @@ function request<T>(
           resolve(b.data as T);
         } else {
           wx.showToast({ title: b.message ?? '请求失败', icon: 'none' });
-          handleResponseAuth(b);
+          handleResponseAuth(b, requestToken);
           reject(new Error(b.message ?? 'fail'));
         }
       },

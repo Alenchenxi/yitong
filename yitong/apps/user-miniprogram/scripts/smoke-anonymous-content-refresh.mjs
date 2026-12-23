@@ -54,6 +54,8 @@ const sandbox = {
   wx: {
     getAccountInfoSync: () => ({ miniProgram: { envVersion: 'release' } }),
     getStorageSync: () => '',
+    setStorageSync: () => {},
+    removeStorageSync: () => {},
     reLaunch: () => {},
   },
   require(id) {
@@ -67,6 +69,9 @@ const sandbox = {
           return true;
         },
         clearAuth: () => {},
+        isManualLogout: () => false,
+        markManualLogout: () => {},
+        clearManualLogout: () => {},
       };
     }
     if (id === './services/treehole') {

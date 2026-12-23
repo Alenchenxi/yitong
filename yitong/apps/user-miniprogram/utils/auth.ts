@@ -24,6 +24,32 @@ interface LoginResp {
 }
 
 const STORAGE_KEY = 'yitong_auth';
+// 主动退出登录标记：仅 logout() 写入，是进入/停留角色选择页的唯一合法条件
+const MANUAL_LOGOUT_KEY = 'yt_manual_logout';
+
+export function isManualLogout(): boolean {
+  try {
+    return !!wx.getStorageSync(MANUAL_LOGOUT_KEY);
+  } catch {
+    return false;
+  }
+}
+
+export function markManualLogout(): void {
+  try {
+    wx.setStorageSync(MANUAL_LOGOUT_KEY, '1');
+  } catch {
+    // 容错：storage 写入失败不阻断退出
+  }
+}
+
+export function clearManualLogout(): void {
+  try {
+    wx.removeStorageSync(MANUAL_LOGOUT_KEY);
+  } catch {
+    // 容错：storage 清理失败不阻断登录
+  }
+}
 
 interface AppLike {
   globalData: {
@@ -59,6 +85,8 @@ export function restoreAuth(app: AppLike): boolean {
 }
 
 function persist(app: AppLike, data: LoginResp) {
+  // 任意角色登录/切换成功即视为重新建立会话，清除主动退出标记
+  clearManualLogout();
   app.globalData.token = data.accessToken;
   app.globalData.refreshToken = data.refreshToken;
   app.globalData.user = data.user;
@@ -79,17 +107,26 @@ export function loginWithRole(
   role: 'user' | 'merchant' | 'admin',
   app: AppLike,
   referralCode?: string,
+  silent = false,
+  isCancelled?: () => boolean,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     wx.login({
       success: async (lr) => {
         if (!lr.code) {
-          wx.showToast({ title: '微信登录失败', icon: 'none' });
+          if (!silent) wx.showToast({ title: '微信登录失败', icon: 'none' });
           reject(new Error('no code'));
           return;
         }
         try {
-          const data = await post<LoginResp>(app, '/auth/wx-login', { code: lr.code, role, referralCode }, false);
+          const data = await post<LoginResp>(app, '/auth/wx-login', { code: lr.code, role, referralCode }, false, silent);
+          // 在途期间已主动退出/会话代次变更：丢弃结果，不持久化（不清退出标记、不写 token）
+          if (isCancelled?.()) {
+            const error = new Error('login cancelled') as Error & { code: number };
+            error.code = -1;
+            reject(error);
+            return;
+          }
           persist(app, data);
           resolve();
         } catch (e) {
@@ -164,7 +201,7 @@ export function formatTime(iso: string): string {
 }
 
 // 内部 POST：返回 data；auth=true 带 Bearer
-function post<T>(app: AppLike, url: string, body: unknown, auth: boolean): Promise<T> {
+function post<T>(app: AppLike, url: string, body: unknown, auth: boolean, silent = false): Promise<T> {
   return new Promise((resolve, reject) => {
     const header: Record<string, string> = { 'Content-Type': 'application/json' };
     if (auth && app.globalData.token) header.Authorization = `Bearer ${app.globalData.token}`;
@@ -178,14 +215,14 @@ function post<T>(app: AppLike, url: string, body: unknown, auth: boolean): Promi
         if (b.code === 0 && b.data !== undefined) {
           resolve(b.data as T);
         } else {
-          wx.showToast({ title: b.message ?? '请求失败', icon: 'none' });
+          if (!silent) wx.showToast({ title: b.message ?? '请求失败', icon: 'none' });
           const error = new Error(b.message ?? 'failed') as Error & { code: number };
           error.code = b.code;
           reject(error);
         }
       },
       fail: () => {
-        wx.showToast({ title: '网络异常', icon: 'none' });
+        if (!silent) wx.showToast({ title: '网络异常', icon: 'none' });
         reject(new Error('network'));
       },
     });
