@@ -35,10 +35,11 @@ page {
   font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
 }
 
-/* ===== 主题体系骨架（duoduo 式 light/dark 双主题）：--color-* 变量 + .theme-dark 覆盖 =====
- * --color-theme 固定燚桐品牌黄 #F9C801（不用 duoduo 珊瑚红）；
- * 与上方 --yt-* 体系并存互不影响；各业务页面从 --yt-* 迁移到 --color-* 由后续主题化任务逐步处理。
- * 页面接入方式：根节点 class="page theme-{{theme}}"（app.globalData.theme 提供）。 */
+/* ===== 主题体系（duoduo 对齐）：--color-* 变量 + --yt-* 别名 + .theme-light/.theme-dark + .theme-color-* =====
+ * 主题来源 stores/theme.ts：9 纯色（每日随机，默认黄 #F9C801）+ 个性/VIP 主题 + 亮/暗（手动/跟随微信）。
+ * 页面接入方式：根节点挂 class="page theme-{{theme}} theme-color-{{themeColorName}}"；
+ * 两套变量（--yt-* 与 --color-*）在主题类上同时覆写，既有页面无需逐条改样式即可跟随主题；
+ * 默认 page 变量保持浅色品牌黄，未接主题的页面观感不变（不破坏既有功能）。 */
 page {
   --color-theme: #F9C801;
   --color-bg: #F6F7FB;
@@ -55,7 +56,38 @@ page {
   --color-mask: rgba(0, 0, 0, 0.45);
 }
 
+.theme-light {
+  --color-theme: #F9C801;
+  --color-bg: #F6F7FB;
+  --color-bg-1: #FFFFFF;
+  --color-bg-2: #F2F3F5;
+  --color-bg-3: #E9EBEF;
+  --color-text-base: #1D2129;
+  --color-text-desc: #86909C;
+  --color-text-disabled: #C9CDD4;
+  --color-text-link: #2F80ED;
+  --color-text-like: #F53F3F;
+  --color-text-warning: #FFB020;
+  --color-border: #E5E6EB;
+  --color-mask: rgba(0, 0, 0, 0.45);
+  --yt-primary: #F9C801;
+  --yt-primary-dark: #C59A00;
+  --yt-primary-light: #FFF7D1;
+  --yt-primary-lighter: #FFFBEA;
+  --yt-bg: #F6F7FB;
+  --yt-card: #FFFFFF;
+  --yt-text-main: #1D2129;
+  --yt-text-body: #4E5969;
+  --yt-text-sub: #86909C;
+  --yt-text-weak: #C9CDD4;
+  --yt-border: #E5E6EB;
+  --yt-mask: rgba(0, 0, 0, 0.45);
+  --yt-disabled-bg: #F2F3F5;
+  --yt-disabled-text: #C9CDD4;
+}
+
 .theme-dark {
+  --color-theme: #5E4421;
   --color-bg: #10101C;
   --color-bg-1: #1A1A2A;
   --color-bg-2: #222233;
@@ -65,8 +97,90 @@ page {
   --color-text-disabled: #5A5A6A;
   --color-text-link: #7A9CFF;
   --color-text-like: #F08A86;
+  --color-text-warning: #FFB020;
   --color-border: #2E2E40;
+  --color-mask: rgba(0, 0, 0, 0.6);
+  --yt-primary: #5E4421;
+  --yt-primary-dark: #3F2D14;
+  --yt-primary-light: rgba(249, 200, 1, 0.18);
+  --yt-primary-lighter: rgba(249, 200, 1, 0.08);
+  --yt-bg: #10101C;
+  --yt-card: #1A1A2A;
+  --yt-text-main: #E8E8F0;
+  --yt-text-body: #B8B8C6;
+  --yt-text-sub: #9A9AA8;
+  --yt-text-weak: #5A5A6A;
+  --yt-border: #2E2E40;
+  --yt-mask: rgba(0, 0, 0, 0.6);
+  --yt-success: #4CD263;
+  --yt-info: #7A9CFF;
+  --yt-warning: #FFB020;
+  --yt-danger: #F08A86;
+  --yt-disabled-bg: #222233;
+  --yt-disabled-text: #5A5A6A;
 }
+
+/* 主题色（classPrefix 与 stores/theme.ts 一一对应；暗色模式取 darkColor） */
+.theme-color-pink { --color-theme: #EC7A77; --yt-primary: #EC7A77; --yt-primary-dark: #B15C59; --yt-primary-light: #FCECEC; --yt-primary-lighter: #FEF7F7; }
+.theme-dark.theme-color-pink { --color-theme: #5E3130; --yt-primary: #5E3130; --yt-primary-dark: #4D2827; --yt-primary-light: rgba(236, 122, 119, 0.18); --yt-primary-lighter: rgba(236, 122, 119, 0.08); }
+.theme-color-blue { --color-theme: #5D81D0; --yt-primary: #5D81D0; --yt-primary-dark: #46619C; --yt-primary-light: #E8EDF8; --yt-primary-lighter: #F5F7FC; }
+.theme-dark.theme-color-blue { --color-theme: #253453; --yt-primary: #253453; --yt-primary-dark: #1E2B44; --yt-primary-light: rgba(93, 129, 208, 0.18); --yt-primary-lighter: rgba(93, 129, 208, 0.08); }
+.theme-color-orange { --color-theme: #F3764C; --yt-primary: #F3764C; --yt-primary-dark: #B65939; --yt-primary-light: #FDECE6; --yt-primary-lighter: #FEF7F4; }
+.theme-dark.theme-color-orange { --color-theme: #612F1E; --yt-primary: #612F1E; --yt-primary-dark: #502719; --yt-primary-light: rgba(243, 118, 76, 0.18); --yt-primary-lighter: rgba(243, 118, 76, 0.08); }
+.theme-color-yellow { --color-theme: #F9C801; --yt-primary: #F9C801; --yt-primary-dark: #C59A00; --yt-primary-light: #FFF7D1; --yt-primary-lighter: #FFFBEA; }
+.theme-dark.theme-color-yellow { --color-theme: #5E4421; --yt-primary: #5E4421; --yt-primary-dark: #3F2D14; --yt-primary-light: rgba(249, 200, 1, 0.18); --yt-primary-lighter: rgba(249, 200, 1, 0.08); }
+.theme-color-green { --color-theme: #01A968; --yt-primary: #01A968; --yt-primary-dark: #017F4E; --yt-primary-light: #DBF3EA; --yt-primary-lighter: #F0FAF6; }
+.theme-dark.theme-color-green { --color-theme: #00442A; --yt-primary: #00442A; --yt-primary-dark: #003822; --yt-primary-light: rgba(1, 169, 104, 0.18); --yt-primary-lighter: rgba(1, 169, 104, 0.08); }
+.theme-color-cyan { --color-theme: #41B8B3; --yt-primary: #41B8B3; --yt-primary-dark: #318A86; --yt-primary-light: #E4F5F4; --yt-primary-lighter: #F4FBFA; }
+.theme-dark.theme-color-cyan { --color-theme: #1A4A48; --yt-primary: #1A4A48; --yt-primary-dark: #153D3B; --yt-primary-light: rgba(65, 184, 179, 0.18); --yt-primary-lighter: rgba(65, 184, 179, 0.08); }
+.theme-color-navy { --color-theme: #006BA9; --yt-primary: #006BA9; --yt-primary-dark: #00507F; --yt-primary-light: #DBEAF3; --yt-primary-lighter: #F0F6FA; }
+.theme-dark.theme-color-navy { --color-theme: #002B44; --yt-primary: #002B44; --yt-primary-dark: #002136; --yt-primary-light: rgba(0, 107, 169, 0.18); --yt-primary-lighter: rgba(0, 107, 169, 0.08); }
+.theme-color-purple { --color-theme: #564D5E; --yt-primary: #564D5E; --yt-primary-dark: #413A47; --yt-primary-light: #E7E6E8; --yt-primary-lighter: #F5F4F5; }
+.theme-dark.theme-color-purple { --color-theme: #221F26; --yt-primary: #221F26; --yt-primary-dark: #19171C; --yt-primary-light: rgba(86, 77, 94, 0.18); --yt-primary-lighter: rgba(86, 77, 94, 0.08); }
+.theme-color-black { --color-theme: #30363E; --yt-primary: #30363E; --yt-primary-dark: #24292F; --yt-primary-light: #E2E3E4; --yt-primary-lighter: #F3F3F3; }
+.theme-dark.theme-color-black { --color-theme: #30363E; --yt-primary: #30363E; --yt-primary-dark: #272C33; --yt-primary-light: rgba(48, 54, 62, 0.18); --yt-primary-lighter: rgba(48, 54, 62, 0.08); }
+.theme-color-icecream { --color-theme: #5EB7E8; --yt-primary: #5EB7E8; --yt-primary-dark: #4789AE; --yt-primary-light: #E8F5FC; --yt-primary-lighter: #F5FBFE; }
+.theme-dark.theme-color-icecream { --color-theme: #26495D; --yt-primary: #26495D; --yt-primary-dark: #1F3C4C; --yt-primary-light: rgba(94, 183, 232, 0.18); --yt-primary-lighter: rgba(94, 183, 232, 0.08); }
+.theme-color-seaside { --color-theme: #099CDD; --yt-primary: #099CDD; --yt-primary-dark: #0775A6; --yt-primary-light: #E1F3FB; --yt-primary-lighter: #F3FAFE; }
+.theme-dark.theme-color-seaside { --color-theme: #06648D; --yt-primary: #06648D; --yt-primary-dark: #055073; --yt-primary-light: rgba(9, 156, 221, 0.18); --yt-primary-lighter: rgba(9, 156, 221, 0.08); }
+.theme-color-halloween { --color-theme: #430056; --yt-primary: #430056; --yt-primary-dark: #320041; --yt-primary-light: #E4DDDF; --yt-primary-lighter: #F4F2F5; }
+.theme-dark.theme-color-halloween { --color-theme: #1B0022; --yt-primary: #1B0022; --yt-primary-dark: #14001B; --yt-primary-light: rgba(67, 0, 86, 0.18); --yt-primary-lighter: rgba(67, 0, 86, 0.08); }
+.theme-color-zoo { --color-theme: #FF8F27; --yt-primary: #FF8F27; --yt-primary-dark: #BF6B1D; --yt-primary-light: #FFF1E1; --yt-primary-lighter: #FFF9F3; }
+.theme-dark.theme-color-zoo { --color-theme: #663910; --yt-primary: #663910; --yt-primary-dark: #4E2B0C; --yt-primary-light: rgba(255, 143, 39, 0.18); --yt-primary-lighter: rgba(255, 143, 39, 0.08); }
+.theme-color-vending { --color-theme: #7557CB; --yt-primary: #7557CB; --yt-primary-dark: #584198; --yt-primary-light: #EEEAFA; --yt-primary-lighter: #F8F6FD; }
+.theme-dark.theme-color-vending { --color-theme: #2f2351; --yt-primary: #2f2351; --yt-primary-dark: #231a3d; --yt-primary-light: rgba(117, 87, 203, 0.18); --yt-primary-lighter: rgba(117, 87, 203, 0.08); }
+.theme-color-green_field { --color-theme: #46922B; --yt-primary: #46922B; --yt-primary-dark: #356E20; --yt-primary-light: #E5F1E0; --yt-primary-lighter: #F4F9F2; }
+.theme-dark.theme-color-green_field { --color-theme: #1c3a11; --yt-primary: #1c3a11; --yt-primary-dark: #142b0d; --yt-primary-light: rgba(70, 146, 43, 0.18); --yt-primary-lighter: rgba(70, 146, 43, 0.08); }
+.theme-color-nut { --color-theme: #B9522A; --yt-primary: #B9522A; --yt-primary-dark: #8B3E20; --yt-primary-light: #F5E8E3; --yt-primary-lighter: #FAF4F1; }
+.theme-dark.theme-color-nut { --color-theme: #4a2111; --yt-primary: #4a2111; --yt-primary-dark: #37190d; --yt-primary-light: rgba(185, 82, 42, 0.18); --yt-primary-lighter: rgba(185, 82, 42, 0.08); }
+.theme-color-animal { --color-theme: #EA6868; --yt-primary: #EA6868; --yt-primary-dark: #AF4E4E; --yt-primary-light: #FDE9E9; --yt-primary-lighter: #FEF6F6; }
+.theme-dark.theme-color-animal { --color-theme: #5e2a2a; --yt-primary: #5e2a2a; --yt-primary-dark: #462020; --yt-primary-light: rgba(234, 104, 104, 0.18); --yt-primary-lighter: rgba(234, 104, 104, 0.08); }
+.theme-color-pixel { --color-theme: #BC6574; --yt-primary: #BC6574; --yt-primary-dark: #8D4C57; --yt-primary-light: #F6E9EB; --yt-primary-lighter: #FBF5F6; }
+.theme-dark.theme-color-pixel { --color-theme: #4b282e; --yt-primary: #4b282e; --yt-primary-dark: #381e23; --yt-primary-light: rgba(188, 101, 116, 0.18); --yt-primary-lighter: rgba(188, 101, 116, 0.08); }
+.theme-color-eve { --color-theme: #E74A43; --yt-primary: #E74A43; --yt-primary-dark: #AD3832; --yt-primary-light: #FCE8E7; --yt-primary-lighter: #FEF5F5; }
+.theme-dark.theme-color-eve { --color-theme: #5c1e1b; --yt-primary: #5c1e1b; --yt-primary-dark: #451614; --yt-primary-light: rgba(231, 74, 67, 0.18); --yt-primary-lighter: rgba(231, 74, 67, 0.08); }
+.theme-color-neon { --color-theme: #4A515A; --yt-primary: #4A515A; --yt-primary-dark: #373D44; --yt-primary-light: #E2E4E6; --yt-primary-lighter: #F2F3F3; }
+.theme-dark.theme-color-neon { --color-theme: #1e2024; --yt-primary: #1e2024; --yt-primary-dark: #16181b; --yt-primary-light: rgba(74, 81, 90, 0.18); --yt-primary-lighter: rgba(74, 81, 90, 0.08); }
+.theme-color-cyberpunk { --color-theme: #416984; --yt-primary: #416984; --yt-primary-dark: #304F63; --yt-primary-light: #E3EAEE; --yt-primary-lighter: #F2F6F8; }
+.theme-dark.theme-color-cyberpunk { --color-theme: #1a2a35; --yt-primary: #1a2a35; --yt-primary-dark: #132028; --yt-primary-light: rgba(65, 105, 132, 0.18); --yt-primary-lighter: rgba(65, 105, 132, 0.08); }
+.theme-color-cute { --color-theme: #F7B95C; --yt-primary: #F7B95C; --yt-primary-dark: #BA8B45; --yt-primary-light: #FEF4E6; --yt-primary-lighter: #FFFBF4; }
+.theme-dark.theme-color-cute { --color-theme: #634a25; --yt-primary: #634a25; --yt-primary-dark: #4b381c; --yt-primary-light: rgba(247, 185, 92, 0.18); --yt-primary-lighter: rgba(247, 185, 92, 0.08); }
+.theme-color-game { --color-theme: #706E6E; --yt-primary: #706E6E; --yt-primary-dark: #545252; --yt-primary-light: #E8E8E8; --yt-primary-lighter: #F5F5F5; }
+.theme-dark.theme-color-game { --color-theme: #2d2c2c; --yt-primary: #2d2c2c; --yt-primary-dark: #222121; --yt-primary-light: rgba(112, 110, 110, 0.18); --yt-primary-lighter: rgba(112, 110, 110, 0.08); }
+.theme-color-simple_warm { --color-theme: #EC9B9E; --yt-primary: #EC9B9E; --yt-primary-dark: #B17477; --yt-primary-light: #FCEEEF; --yt-primary-lighter: #FEF8F8; }
+.theme-dark.theme-color-simple_warm { --color-theme: #5e3e3f; --yt-primary: #5e3e3f; --yt-primary-dark: #462f2f; --yt-primary-light: rgba(236, 155, 158, 0.18); --yt-primary-lighter: rgba(236, 155, 158, 0.08); }
+.theme-color-simple_cold { --color-theme: #8A9BAC; --yt-primary: #8A9BAC; --yt-primary-dark: #687481; --yt-primary-light: #ECEEF0; --yt-primary-lighter: #F7F8F9; }
+.theme-dark.theme-color-simple_cold { --color-theme: #373e45; --yt-primary: #373e45; --yt-primary-dark: #292f34; --yt-primary-light: rgba(138, 155, 172, 0.18); --yt-primary-lighter: rgba(138, 155, 172, 0.08); }
+.theme-color-milk { --color-theme: #65AADE; --yt-primary: #65AADE; --yt-primary-dark: #4C80A7; --yt-primary-light: #E8F3FA; --yt-primary-lighter: #F5FAFD; }
+.theme-dark.theme-color-milk { --color-theme: #284459; --yt-primary: #284459; --yt-primary-dark: #1e3343; --yt-primary-light: rgba(101, 170, 222, 0.18); --yt-primary-lighter: rgba(101, 170, 222, 0.08); }
+.theme-color-break { --color-theme: #EC7A78; --yt-primary: #EC7A78; --yt-primary-dark: #B15C5A; --yt-primary-light: #FCECEC; --yt-primary-lighter: #FEF7F7; }
+.theme-dark.theme-color-break { --color-theme: #5e3130; --yt-primary: #5e3130; --yt-primary-dark: #472524; --yt-primary-light: rgba(236, 122, 120, 0.18); --yt-primary-lighter: rgba(236, 122, 120, 0.08); }
+.theme-color-sihua { --color-theme: #A06749; --yt-primary: #A06749; --yt-primary-dark: #784D37; --yt-primary-light: #F1E9E5; --yt-primary-lighter: #F9F5F3; }
+.theme-dark.theme-color-sihua { --color-theme: #40291d; --yt-primary: #40291d; --yt-primary-dark: #301f16; --yt-primary-light: rgba(160, 103, 73, 0.18); --yt-primary-lighter: rgba(160, 103, 73, 0.08); }
+.theme-color-hamburger { --color-theme: #5F0906; --yt-primary: #5F0906; --yt-primary-dark: #470705; --yt-primary-light: #E2DCDC; --yt-primary-lighter: #F2EFEF; }
+.theme-dark.theme-color-hamburger { --color-theme: #260402; --yt-primary: #260402; --yt-primary-dark: #1c0302; --yt-primary-light: rgba(95, 9, 6, 0.18); --yt-primary-lighter: rgba(95, 9, 6, 0.08); }
+.theme-color-sushi { --color-theme: #2A366B; --yt-primary: #2A366B; --yt-primary-dark: #202950; --yt-primary-light: #E1E3EA; --yt-primary-lighter: #F2F3F6; }
+.theme-dark.theme-color-sushi { --color-theme: #11162B; --yt-primary: #11162B; --yt-primary-dark: #0E1223; --yt-primary-light: rgba(42, 54, 107, 0.18); --yt-primary-lighter: rgba(42, 54, 107, 0.08); }
 
 /* 主题化页面容器（页面根节点挂 theme-{{theme}} 后铺满遮盖 page 底色） */
 .page-theme-root {
@@ -75,6 +189,16 @@ page {
   background: var(--color-bg);
   color: var(--color-text-base);
 }
+
+/* 通用主题工具类（供主题页与后续 UI 阶段复用） */
+.color-text-base { color: var(--color-text-base); }
+.color-text-desc { color: var(--color-text-desc); }
+.color-text-disabled { color: var(--color-text-disabled); }
+.color-text-white { color: #FFFFFF; }
+.color-text-link { color: var(--color-text-link); }
+.bg-1 { background: var(--color-bg-1); }
+.bg-2 { background: var(--color-bg-2); }
+.color-border { border-color: var(--color-border); }
 
 /* 去按钮默认边框 */
 button::after { border: none; }

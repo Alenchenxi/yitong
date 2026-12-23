@@ -55,6 +55,9 @@ Component({
     selectedPath: '',
     hidden: false,
     theme: 'light' as 'light' | 'dark',
+    themeColorName: 'yellow',
+    themeColor: '#F9C801',
+    accentStyle: '',
     items: TAB_ITEMS,
     unreadBadge: '',
   },
@@ -62,10 +65,15 @@ Component({
   lifetimes: {
     attached() {
       const app = getApp<AppInstance>();
-      this.setData({ theme: app.globalData.theme });
       // 全局主题订阅（订阅时先回放当前值）；句柄挂在当前实例上，互不覆盖
-      const unsubscribe = app.subscribeTheme((theme) => {
-        this.setData({ theme });
+      const unsubscribe = app.subscribeThemeState((state) => {
+        this.setData({
+          theme: state.theme,
+          themeColorName: state.themeColorName,
+          themeColor: state.themeColor,
+          // 暗色下改用组件样式表内对比度更高的 --tb-accent（themeColor 为暗色变体偏暗，不直接注入）
+          accentStyle: state.onDark ? '' : `--tb-accent: ${state.themeColor};`,
+        });
       });
       themeUnsubscribers.set(this, unsubscribe);
       // 消息 tab 未读角标：复用未读总数广播，按实例存退订句柄防多实例互踩

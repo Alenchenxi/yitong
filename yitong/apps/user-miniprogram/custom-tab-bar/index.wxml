@@ -1,4 +1,4 @@
-<view wx:if="{{!hidden}}" class="tabbar {{theme === 'dark' ? 'theme-dark' : ''}}">
+<view wx:if="{{!hidden}}" class="tabbar {{theme === 'dark' ? 'theme-dark' : ''}}" style="{{accentStyle}}">
   <block wx:for="{{items}}" wx:key="pagePath">
     <view
       class="tabbar-item"

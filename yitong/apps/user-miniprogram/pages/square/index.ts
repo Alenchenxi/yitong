@@ -41,6 +41,7 @@ import {
   unbindJobModuleVisibility,
 } from '../../utils/job-module';
 import { connectIm, getImToken, getImStatus, isLoggedIn } from '../../services/im';
+import { bindThemePage, themePageInitData, type ThemePageData } from '../../stores/theme';
 
 // 家教小程序入口：外部小程序 AppID（不传 path，打开家教小程序首页）
 const TUTOR_MINI_PROGRAM_APPID = 'wx360d1d10e789017a';
@@ -89,7 +90,7 @@ function inviteErrorCode(error: unknown): number | null {
   const code = Number((error as { code?: unknown }).code);
   return Number.isFinite(code) ? code : null;
 }
-interface PageData {
+interface PageData extends ThemePageData {
   community: CommunityVo | null;
   banners: BannerVo[];
   todayHit: PageTodayHitItem[];
@@ -118,6 +119,7 @@ interface PageData {
 
 Page({
   data: {
+    ...themePageInitData(),
     community: null,
     banners: [],
     todayHit: [],
@@ -144,7 +146,10 @@ Page({
     canPublish: false,
   } as PageData,
 
+  themeUnsubscribe: null as (() => void) | null,
+
   onLoad(options: { referralCode?: string } & Record<string, string | undefined>) {
+    this.themeUnsubscribe = bindThemePage(this);
     if (typeof options?.referralCode === 'string' && options.referralCode) {
       const app = getApp<AppInstance>();
       // 已登录态打开邀请链接不保留邀请码（仅新用户注册生效），避免后续自动重登复用旧码
@@ -172,6 +177,8 @@ Page({
   },
 
   onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
     unbindAnonymousContentVisibility(this);
     unbindJobModuleVisibility(this);
   },
@@ -220,6 +227,7 @@ Page({
     setCustomTabBarHidden(this, false);
     syncCustomTabBar(this, '/pages/square/index');
     const app = getApp<AppInstance>();
+    app.syncThemeChrome();
     if (!app.requireAuth()) return;
     void this.loadHotKeywords();
     // 关键词订阅命中推送依赖全局 WS：进入广场时经 services/im.ts 单连接幂等接入（不影响聊天 handler）

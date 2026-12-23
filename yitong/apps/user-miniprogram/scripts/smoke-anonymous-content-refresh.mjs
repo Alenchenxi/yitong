@@ -109,6 +109,32 @@ const sandbox = {
     if (id === './services/admin') {
       return { getAdminAccess: async () => null };
     }
+    if (id === './stores/theme') {
+      return {
+        advanceDailyRandomIfNeeded: () => null,
+        applyThemeChrome: () => {},
+        buildThemeState: () => ({
+          theme: 'light',
+          onDark: false,
+          themeColorName: 'yellow',
+          themeColor: '#F9C801',
+          themeColorText: '左牵黄',
+          themeIndex: 0,
+          rootBackgroundColor: '#F6F7FB',
+          settingThemeType: 'manual',
+          settingThemeManualValue: 'light',
+          randomThemeFlag: false,
+          isVip: true,
+        }),
+        getThemeIndex: () => 0,
+        getThemeOption: () => undefined,
+        isVipUser: () => true,
+        readThemePrefs: () => ({ settingType: 'manual', manualValue: 'light', colorName: 'yellow', randomFlag: false }),
+        resolveSystemTheme: () => 'light',
+        startRandomTheme: () => 'yellow',
+        writeThemePrefs: () => {},
+      };
+    }
     throw new Error(`Unexpected module: ${id}`);
   },
 };

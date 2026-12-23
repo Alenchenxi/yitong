@@ -1,4 +1,4 @@
-<view class="page theme-{{theme}}">
+<view class="page theme-{{theme}}" style="--color-theme: {{themeColor}}; --yt-primary: {{themeColor}};">
   <block wx:if="{{!pageReady}}">
     <view class="center">
       <view class="hint">正在加载...</view>

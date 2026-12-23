@@ -1,11 +1,13 @@
 import type { AppInstance } from '../../app';
 import { getAccount, updateAccount, deleteAccount } from '../../services/account';
 import { updateCachedUser } from '../../utils/auth';
+import { bindThemePage, themePageInitData } from '../../stores/theme';
 
 const GENDERS = ['male', 'female', 'other'];
 
 Page({
   data: {
+    ...themePageInitData(),
     nickname: '',
     genderLabels: ['男', '女', '其他'],
     genderIndex: -1,
@@ -16,8 +18,20 @@ Page({
     showCancel: false,
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
+  onLoad() {
+    this.themeUnsubscribe = bindThemePage(this);
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
+  },
+
   async onShow() {
     const app = getApp<AppInstance>();
+    app.syncThemeChrome();
     if (!app.requireAuth()) return;
     try {
       const a = await getAccount();

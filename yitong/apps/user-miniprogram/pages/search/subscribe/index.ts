@@ -40,6 +40,8 @@ function decodeQuery(raw: string): string {
 Page({
   data: {
     theme: 'light' as Theme,
+    themeColorName: 'yellow',
+    themeColor: '#F9C801',
     mode: 'list' as ViewMode,
     loading: false,
     subscriptions: [] as SearchSubscriptionVo[],
@@ -66,7 +68,11 @@ Page({
   onLoad(options: Record<string, string | undefined>) {
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
-    this.themeUnsubscribe = app.subscribeTheme((theme) => this.setData({ theme }));
+    this.themeUnsubscribe = app.subscribeTheme((theme) => {
+      const themeState = app.getThemeState();
+      this.setData({ theme, themeColorName: themeState.themeColorName, themeColor: themeState.themeColor });
+      app.syncThemeChrome();
+    });
 
     const id = options?.id ? decodeQuery(options.id) : '';
     if (!id) return;

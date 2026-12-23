@@ -4,6 +4,7 @@
   --tb-border: #e5e6eb;
   --tb-text: #86909c;
   --tb-text-selected: #1d2129;
+  --tb-accent: #f9c801;
 
   position: fixed;
   right: 0;
@@ -23,6 +24,8 @@
   --tb-border: #2e2e40;
   --tb-text: #9a9aa8;
   --tb-text-selected: #e8e8f0;
+  /* 暗色底上提高对比度：中亮金对 #1a1a2a 约 5.3:1，白色加号约 3.2:1（原 #5e4421 仅约 1.9:1） */
+  --tb-accent: #b8862b;
 }
 
 .tabbar-item {
@@ -83,9 +86,9 @@
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: var(--yt-primary, #f9c801);
+  background: var(--tb-accent);
   border: 6rpx solid var(--tb-bg);
-  box-shadow: 0 8rpx 20rpx rgba(249, 200, 1, 0.35);
+  box-shadow: 0 8rpx 20rpx rgba(0, 0, 0, 0.18);
   box-sizing: border-box;
 }
 
@@ -119,6 +122,11 @@
   margin-top: -3rpx;
 }
 
+.tabbar.theme-dark .tabbar-publish-plus::before,
+.tabbar.theme-dark .tabbar-publish-plus::after {
+  background: #ffffff;
+}
+
 /* 中间发帖槽文字（duoduo 5 槽：首页/消息/发帖/攒局/我的） */
 .tabbar-publish-text {
   position: absolute;
@@ -139,5 +147,9 @@
 }
 
 .tabbar-text.selected {
+  color: var(--tb-accent);
+}
+
+.tabbar.theme-dark .tabbar-text.selected {
   color: var(--tb-text-selected);
 }

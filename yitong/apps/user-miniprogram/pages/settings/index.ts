@@ -1,6 +1,38 @@
 import type { AppInstance } from '../../app';
+import { themePageInitData } from '../../stores/theme';
 
 Page({
+  data: {
+    ...themePageInitData(),
+    themeName: '左牵黄',
+  },
+
+  themeUnsubscribe: null as (() => void) | null,
+
+  onLoad() {
+    const app = getApp<AppInstance>();
+    this.themeUnsubscribe = app.subscribeThemeState((state) => {
+      this.setData({
+        theme: state.theme,
+        onDark: state.onDark,
+        themeColorName: state.themeColorName,
+        themeColor: state.themeColor,
+        rootBackgroundColor: state.rootBackgroundColor,
+        themeName: state.themeColorText,
+      });
+    });
+  },
+
+  onShow() {
+    const app = getApp<AppInstance>();
+    app.syncThemeChrome();
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
+  },
+
   goAgreement() {
     wx.navigateTo({ url: '/pages/agreement/index' });
   },

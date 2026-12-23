@@ -158,6 +158,8 @@ function buildHistoryItems(
 Page({
   data: {
     theme: 'light' as Theme,
+    themeColorName: 'yellow',
+    themeColor: '#F9C801',
     // 顶部吸顶三段锚点（原版 areaList：图标+名称，选中态下划线/加粗；图标用简单字符代替原版网络图）
     areaList: [
       { id: 'hotTen', icon: '★', name: '校内十大' },
@@ -209,7 +211,11 @@ Page({
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
     // P0-25 主题骨架：跟随全局主题（切主题广播实时刷新）
-    this.themeUnsubscribe = app.subscribeTheme((theme) => this.setData({ theme }));
+    this.themeUnsubscribe = app.subscribeTheme((theme) => {
+      const themeState = app.getThemeState();
+      this.setData({ theme, themeColorName: themeState.themeColorName, themeColor: themeState.themeColor });
+      app.syncThemeChrome();
+    });
 
     // 已读记录（原版 hotReadSnsId：点击过的帖子在榜单中置灰）
     this.loadReadIds();

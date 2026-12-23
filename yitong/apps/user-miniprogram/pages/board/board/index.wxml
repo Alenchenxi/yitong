@@ -1,4 +1,4 @@
-<view class="page theme-{{theme}}">
+<view class="page theme-{{theme}}" style="--color-theme: {{themeColor}}; --yt-primary: {{themeColor}};">
   <!-- 版块头部：排序切换 + 分享/发帖 + 介绍 + 子版块 chips（返回与标题由原生导航栏提供） -->
   <view class="board-header">
     <view class="board-header-row">

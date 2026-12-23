@@ -11,6 +11,7 @@ import {
   bindJobModuleVisibility,
   unbindJobModuleVisibility,
 } from '../../utils/job-module';
+import { bindThemePage, themePageInitData } from '../../stores/theme';
 
 // P2-72 切换角色入口格子：实时权限渲染（与管理端 profile panel 同口径）
 // guide=true 为「去入驻」引导态（未入驻商家，点击进商家端由 shell 探测跳入驻页）
@@ -68,6 +69,7 @@ async function countVisibleUnreadNotifications(anonymousContentEnabled: boolean)
 
 Page({
   data: {
+    ...themePageInitData(),
     user: null as { nickname: string; avatarUrl: string | null; introduction?: string | null; roles: string[] } | null,
     avatarChar: '?',
     currentRole: '',
@@ -80,7 +82,10 @@ Page({
     jobModuleEnabled: false,
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
   onLoad() {
+    this.themeUnsubscribe = bindThemePage(this);
     bindAnonymousContentVisibility(this, (enabled) => {
       this.updateAnonymousContentVisibility(enabled);
     });
@@ -90,6 +95,8 @@ Page({
   },
 
   onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
     unbindAnonymousContentVisibility(this);
     unbindJobModuleVisibility(this);
   },
@@ -111,6 +118,7 @@ Page({
   async onShow() {
     syncCustomTabBar(this, '/pages/profile/index');
     const app = getApp<AppInstance>();
+    app.syncThemeChrome();
     if (!app.requireAuth()) return;
     const u = app.globalData.user;
     const currentRole = app.globalData.currentRole;

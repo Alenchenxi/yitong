@@ -1,4 +1,4 @@
-<view class="page theme-{{theme}}">
+<view class="page theme-{{theme}}" style="--color-theme: {{themeColor}}; --yt-primary: {{themeColor}};">
   <!-- 顶部分区切换（duoduo sec-scroll 形态） -->
   <view class="group-bar">
     <scroll-view class="group-scroll" scroll-x enhanced show-scrollbar="{{false}}">

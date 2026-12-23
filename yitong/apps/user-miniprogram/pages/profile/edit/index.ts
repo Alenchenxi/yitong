@@ -2,6 +2,7 @@ import type { AppInstance } from '../../../app';
 import { getAccount, updateAccount } from '../../../services/account';
 import { uploadImage } from '../../../services/upload';
 import { updateCachedUser } from '../../../utils/auth';
+import { bindThemePage } from '../../../stores/theme';
 
 // P0-26 资料编辑页（duoduo pages/user/userInfo 形态）：头像/昵称/介绍/标签/相册，
 // 保存统一走 PUT /auth/account；头像与相册图先上传 COS/MinIO 再随保存落库
@@ -29,9 +30,22 @@ Page({
     saving: false,
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
+  onLoad() {
+    // 双主题跟随全局（明暗切换广播实时刷新；根节点类名保持 smoke 契约不变）
+    this.themeUnsubscribe = bindThemePage(this);
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
+  },
+
   async onShow() {
     const app = getApp<AppInstance>();
     this.setData({ theme: app.globalData.theme });
+    app.syncThemeChrome();
     if (!app.requireAuth()) return;
     try {
       const a = await getAccount();

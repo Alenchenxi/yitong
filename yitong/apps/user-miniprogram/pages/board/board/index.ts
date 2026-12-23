@@ -20,6 +20,8 @@ interface SubChipVo {
 Page({
   data: {
     theme: 'light' as 'light' | 'dark', // P0-25 主题骨架
+    themeColorName: 'yellow',
+    themeColor: '#F9C801',
     boardId: '',
     boardName: '版块',
     board: null as BoardDetailVo | null,
@@ -58,7 +60,11 @@ Page({
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
     // P0-25 主题骨架：跟随全局主题（切主题广播实时刷新）
-    this.themeUnsubscribe = app.subscribeTheme((theme) => this.setData({ theme }));
+    this.themeUnsubscribe = app.subscribeTheme((theme) => {
+      const themeState = app.getThemeState();
+      this.setData({ theme, themeColorName: themeState.themeColorName, themeColor: themeState.themeColor });
+      app.syncThemeChrome();
+    });
     if (boardId) {
       void this.loadDetail();
       void this.reloadPosts();

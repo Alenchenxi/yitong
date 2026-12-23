@@ -45,6 +45,7 @@ const MODULES = {
   'utils/auth': compiled('utils/auth.ts'),
   'services/auth-error': compiled('services/auth-error.ts'),
   'services/request': compiled('services/request.ts'),
+  'stores/theme': compiled('stores/theme.ts'),
   'pages/role-select/index': compiled('pages/role-select/index.ts'),
 };
 

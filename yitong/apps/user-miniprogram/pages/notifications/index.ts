@@ -1,4 +1,5 @@
 import type { AppInstance } from '../../app';
+import { bindThemePage, themePageInitData } from '../../stores/theme';
 
 interface NotificationsViewInstance {
   refresh?: () => Promise<void> | void;
@@ -7,7 +8,21 @@ interface NotificationsViewInstance {
 // 消息页薄壳：列表逻辑在 components/notifications-view，宿主 onShow/onReady 调 refresh。
 // 首次进入 onShow 与 onReady 都可能触发刷新，重叠调用复用同一在途 promise，避免重复请求/竞态。
 Page({
+  data: { ...themePageInitData() },
+
+  themeUnsubscribe: null as (() => void) | null,
+
+  onLoad() {
+    this.themeUnsubscribe = bindThemePage(this);
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
+  },
+
   onShow() {
+    getApp<AppInstance>().syncThemeChrome();
     void this.refreshNotifications();
   },
   onReady() {

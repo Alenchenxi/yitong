@@ -22,6 +22,21 @@ import {
 import { getAdminAccess, type AdminAccessVo } from './services/admin';
 import { onSubscriptionWord } from './services/im';
 import { refreshUpdateModalLogs, setupUpdateManager } from './utils/update';
+import {
+  advanceDailyRandomIfNeeded,
+  applyThemeChrome,
+  buildThemeState,
+  getThemeIndex,
+  getThemeOption,
+  isVipUser,
+  readThemePrefs,
+  resolveSystemTheme,
+  startRandomTheme,
+  writeThemePrefs,
+  type ThemeMode,
+  type ThemeSettingType,
+  type ThemeState,
+} from './stores/theme';
 
 // 按小程序运行环境自动选 apiBase：develop=开发者工具(连本机 dev)，trial/release=体验/正式版(连生产)
 // FORCE_PRODUCTION 开关：true=开发者工具(develop)也强制连生产 yitongjiajiao.cn（本地不跑 server 调试真数据用）；
@@ -40,9 +55,9 @@ const ANONYMOUS_CONTENT_RETRY_DELAYS_MS = [250, 750] as const;
 const ADMIN_ACCESS_STORAGE_KEY = 'yitong_admin_access';
 const cachedAdminAccess = wx.getStorageSync(ADMIN_ACCESS_STORAGE_KEY) as AdminAccessVo | '';
 const ROLE_SELECT_PATH = '/pages/role-select/index';
-// 主题（duoduo 式 light/dark 双主题骨架）：Storage 持久化，全局 globalData + 订阅广播
-const THEME_STORAGE_KEY = 'yt_theme';
-const cachedTheme = (wx.getStorageSync(THEME_STORAGE_KEY) as 'light' | 'dark' | '') || 'light';
+// 主题系统（duoduo 对齐）：9 纯色（每日随机）+ 个性/VIP + 亮/暗（手动/跟随微信），
+// 状态与持久化见 stores/theme.ts；这里维护 globalData 缓存与订阅广播。
+const initialThemeState = buildThemeState(readThemePrefs(), resolveSystemTheme(), null);
 // 关键词订阅命中弹窗：已读游标 + 已弹 postId 去重（本地 Storage，避免重复弹窗/多订阅词命中同一帖弹多次）
 const SUBSCRIBE_LAST_READ_KEY = 'subscribe_last_read_sns_id';
 const SUBSCRIBE_NOTIFIED_KEY = 'subscribe_notified_post_ids';
@@ -91,11 +106,19 @@ App({
     activeCommunityId: '', // 圈子：当前圈子 id（广场头卡/作用域；切换后更新）
     joinGate: false, // 圈子：加入页门闩（其它社区页仍读写）
     activityArrivalsShown: false, // 活动上新弹窗：冷启动门闩（内存态，冷启动自动复位）
-    theme: cachedTheme, // 主题骨架：'light' | 'dark'，Storage 持久化，主题页切换
+    theme: initialThemeState.theme, // 解析后的亮/暗：'light' | 'dark'，Storage 持久化
+    onDark: initialThemeState.onDark,
+    themeColorName: initialThemeState.themeColorName, // 当前主题色 classPrefix（默认 yellow）
+    themeColor: initialThemeState.themeColor, // 当前生效主题色（暗色模式取 darkColor）
+    rootBackgroundColor: initialThemeState.rootBackgroundColor,
+    settingThemeType: initialThemeState.settingThemeType, // 'manual' | 'system'
+    settingThemeManualValue: initialThemeState.settingThemeManualValue,
+    randomThemeFlag: initialThemeState.randomThemeFlag,
     pendingReferralCode: '', // 分享落地携带的邀请码，自动登录时使用（仅新用户首次注册生效）
   },
 
   onLaunch() {
+    this.initThemeSystem();
     // P2-78 版本更新监听：新包下载完成后弹窗，确认即 applyUpdate 以新包重启（等效重新进入）
     setupUpdateManager();
     // 关键词订阅命中推送（WS subscription_word）→ 原版弹窗提醒；确认跳帖子详情
@@ -141,6 +164,8 @@ App({
     void this.refreshAnonymousContentVisibility();
     void this.refreshJobModuleVisibility();
     void this.refreshMpReleaseNotes();
+    // 跨天回到小程序时推进「每日随机」主题
+    this.refreshThemeState(true);
     if (this.globalData.currentRole === 'admin' && this.globalData.token) {
       void this.refreshAdminAccess();
     }
@@ -247,6 +272,8 @@ App({
     await loginWithRoleUtil(role, this, referralCode, silent, isCancelled);
     // 登录完成即消费掉待用邀请码，避免后续自动重登复用旧码
     this.globalData.pendingReferralCode = '';
+    // 用户信息就绪后重算主题（VIP 字段变化时回退/恢复 VIP 皮肤）
+    this.refreshThemeState();
     this.globalData.loginReady = true;
     if (role === 'user' && await this.getAnonymousContentVisibility()) {
       getAnonymousToken().catch(() => {});
@@ -256,6 +283,7 @@ App({
 
   async switchRole(role: 'user' | 'merchant' | 'admin') {
     await switchRoleUtil(role, this);
+    this.refreshThemeState();
     if (role === 'user' && await this.getAnonymousContentVisibility()) {
       getAnonymousToken().catch(() => {});
     }
@@ -400,18 +428,151 @@ App({
     wx.reLaunch({ url: ROLE_SELECT_PATH });
   },
 
-  // 主题骨架：切换 light/dark；写 globalData + Storage，广播订阅者（自定义 tabbar 等）
-  setTheme(theme: 'light' | 'dark') {
-    this.globalData.theme = theme;
-    wx.setStorageSync(THEME_STORAGE_KEY, theme);
-    for (const listener of this._themeListeners) listener(theme);
+  // ===== 主题系统（stores/theme.ts 持久化，globalData 缓存 + 订阅广播）=====
+
+  // 启动初始化：监听系统深色切换（仅「跟随微信」生效）+ 首次解析主题（含跨天每日随机）
+  initThemeSystem() {
+    try {
+      if (typeof wx.onThemeChange === 'function') {
+        wx.onThemeChange((res) => {
+          if (this.globalData.settingThemeType !== 'system') return;
+          const systemTheme: ThemeMode = res.theme === 'dark' ? 'dark' : 'light';
+          this.applyResolvedSystemTheme(systemTheme);
+        });
+      }
+    } catch {
+      // 低版本基础库无 onThemeChange，不阻断启动
+    }
+    this.refreshThemeState(true);
   },
 
+  getThemeState(): ThemeState {
+    const option = getThemeOption(this.globalData.themeColorName);
+    return {
+      theme: this.globalData.theme,
+      onDark: this.globalData.onDark,
+      themeColorName: this.globalData.themeColorName,
+      themeColor: this.globalData.themeColor,
+      themeColorText: option ? option.name : '',
+      themeIndex: getThemeIndex(this.globalData.themeColorName),
+      rootBackgroundColor: this.globalData.rootBackgroundColor,
+      settingThemeType: this.globalData.settingThemeType,
+      settingThemeManualValue: this.globalData.settingThemeManualValue,
+      randomThemeFlag: this.globalData.randomThemeFlag,
+      isVip: isVipUser(this.globalData.user),
+    };
+  },
+
+  // 从 Storage 重算主题状态并广播；checkDailyRandom=true 时同时推进「每日随机」跨天轮换
+  refreshThemeState(checkDailyRandom = false): ThemeState {
+    const prefs = readThemePrefs();
+    let colorName = prefs.colorName;
+    if (prefs.randomFlag && checkDailyRandom) {
+      const picked = advanceDailyRandomIfNeeded();
+      if (picked && getThemeOption(picked)) colorName = picked;
+    }
+    const state = buildThemeState({ ...prefs, colorName }, resolveSystemTheme(), this.globalData.user);
+    // 持久化只写用户原选择 / 每日随机算出的 colorName；VIP 皮肤回退仅影响运行时，不落盘覆盖用户选择
+    writeThemePrefs({
+      settingType: prefs.settingType,
+      manualValue: prefs.manualValue,
+      colorName,
+      randomFlag: prefs.randomFlag,
+    });
+    this.applyThemeState(state);
+    return state;
+  },
+
+  // 跟随系统模式下仅按系统明暗重算（不重跑每日随机）
+  applyResolvedSystemTheme(systemTheme: ThemeMode) {
+    const prefs = readThemePrefs();
+    const state = buildThemeState(prefs, systemTheme, this.globalData.user);
+    this.applyThemeState(state);
+  },
+
+  applyThemeState(state: ThemeState) {
+    this.globalData.theme = state.theme;
+    this.globalData.onDark = state.onDark;
+    this.globalData.themeColorName = state.themeColorName;
+    this.globalData.themeColor = state.themeColor;
+    this.globalData.rootBackgroundColor = state.rootBackgroundColor;
+    this.globalData.settingThemeType = state.settingThemeType;
+    this.globalData.settingThemeManualValue = state.settingThemeManualValue;
+    this.globalData.randomThemeFlag = state.randomThemeFlag;
+    try {
+      wx.setStorageSync('yt_theme', state.theme);
+    } catch {
+      // 容错：Storage 失败不阻断切换
+    }
+    for (const listener of this._themeListeners) listener(state.theme);
+    for (const listener of this._themeStateListeners) listener(state);
+    applyThemeChrome(state);
+  },
+
+  // 供页面 onShow 调用：同步当前页导航栏/窗口背景
+  syncThemeChrome() {
+    applyThemeChrome(this.getThemeState());
+  },
+
+  // 亮/暗模式：手动选择浅色/深色（同时切为手动模式）
+  setTheme(theme: 'light' | 'dark') {
+    this.setThemeManual(theme);
+  },
+
+  setThemeManual(theme: ThemeMode) {
+    if (theme !== 'light' && theme !== 'dark') return;
+    const prefs = readThemePrefs();
+    writeThemePrefs({ ...prefs, settingType: 'manual', manualValue: theme });
+    this.refreshThemeState();
+  },
+
+  // 切换方式：手动 / 跟随微信（duoduo generalsettings setThemeType）
+  setThemeSettingType(settingType: ThemeSettingType) {
+    if (settingType !== 'manual' && settingType !== 'system') return;
+    const prefs = readThemePrefs();
+    writeThemePrefs({
+      ...prefs,
+      settingType,
+      manualValue: settingType === 'manual' ? this.globalData.theme : prefs.manualValue,
+    });
+    this.refreshThemeState();
+  },
+
+  // 选择主题色（纯色 / 个性）：成功返回 true；VIP 皮肤未授权返回 false
+  selectThemeColor(name: string): boolean {
+    const option = getThemeOption(name);
+    if (!option) return false;
+    if (option.vip && !isVipUser(this.globalData.user)) return false;
+    const prefs = readThemePrefs();
+    writeThemePrefs({ ...prefs, colorName: name, randomFlag: false });
+    this.refreshThemeState();
+    return true;
+  },
+
+  // 开启「每日随机」：重洗纯色池并立即应用第 1 个
+  selectRandomTheme(): string {
+    const picked = startRandomTheme();
+    const prefs = readThemePrefs();
+    writeThemePrefs({ ...prefs, colorName: picked, randomFlag: true });
+    this.refreshThemeState();
+    return picked;
+  },
+
+  // 兼容旧订阅：任何主题状态变化（明暗/主题色/随机）都会回调当前 light/dark
   subscribeTheme(listener: (theme: 'light' | 'dark') => void) {
     this._themeListeners.push(listener);
     listener(this.globalData.theme);
     return () => {
       this._themeListeners = this._themeListeners
+        .filter((candidate) => candidate !== listener);
+    };
+  },
+
+  subscribeThemeState(listener: (state: ThemeState) => void) {
+    this._themeStateListeners.push(listener);
+    listener(this.getThemeState());
+    return () => {
+      this._themeStateListeners = this._themeStateListeners
         .filter((candidate) => candidate !== listener);
     };
   },
@@ -435,6 +596,7 @@ App({
   _jobModuleListeners: [] as Array<(enabled: boolean) => void>,
   _adminAccessRefreshPromise: null as Promise<AdminAccessVo | null> | null,
   _themeListeners: [] as Array<(theme: 'light' | 'dark') => void>,
+  _themeStateListeners: [] as Array<(state: ThemeState) => void>,
   _autoLoginPromise: null as Promise<boolean> | null,
   _authEpoch: 0,
 });
@@ -455,7 +617,14 @@ export type AppInstance = WechatMiniprogram.App.Instance<{
     jobModuleEnabled: boolean;
     adminAccess: AdminAccessVo | null;
     activityArrivalsShown: boolean; // 活动上新弹窗：每次冷启动最多展示一次
-    theme: 'light' | 'dark'; // 主题骨架：Storage 持久化
+    theme: 'light' | 'dark'; // 解析后的亮/暗：Storage 持久化
+    onDark: boolean;
+    themeColorName: string;
+    themeColor: string;
+    rootBackgroundColor: string;
+    settingThemeType: ThemeSettingType;
+    settingThemeManualValue: ThemeMode;
+    randomThemeFlag: boolean;
     pendingReferralCode: string;
   };
   loginWithRole: (role: 'user' | 'merchant' | 'admin', referralCode?: string, silent?: boolean, isCancelled?: () => boolean) => Promise<void>;
@@ -465,7 +634,16 @@ export type AppInstance = WechatMiniprogram.App.Instance<{
   ensureUserLogin: (options?: { silent?: boolean }) => Promise<boolean>;
   routeToRoleHome: (role: string) => void;
   setTheme: (theme: 'light' | 'dark') => void;
+  setThemeManual: (theme: ThemeMode) => void;
+  setThemeSettingType: (settingType: ThemeSettingType) => void;
+  selectThemeColor: (name: string) => boolean;
+  selectRandomTheme: () => string;
+  getThemeState: () => ThemeState;
+  refreshThemeState: (checkDailyRandom?: boolean) => ThemeState;
+  initThemeSystem: () => void;
+  syncThemeChrome: () => void;
   subscribeTheme: (listener: (theme: 'light' | 'dark') => void) => () => void;
+  subscribeThemeState: (listener: (state: ThemeState) => void) => () => void;
   setAnonymousContentVisibility: (enabled: boolean) => void;
   refreshAnonymousContentVisibility: () => Promise<boolean>;
   getAnonymousContentVisibility: () => Promise<boolean>;

@@ -1,39 +1,310 @@
 import type { AppInstance } from '../../../app';
+import {
+  PERSONALITY_THEMES,
+  PURE_THEMES,
+  getThemeOption,
+  isVipUser,
+  themePageInitData,
+  type ThemeColorOption,
+  type ThemeMode,
+  type ThemeState,
+} from '../../../stores/theme';
 
-interface ThemeOption {
-  key: 'light' | 'dark';
+// 主题设置页（对齐 duoduo packagesA/themeSetting + packagesMy/generalsettings 主题段）：
+// 1) 亮/暗模式：浅色/深色预览 + 切换方式（手动 / 跟随微信）；
+// 2) 纯色主题：每日随机 + 9 种纯色（默认平台主色 #F9C801），点选即全局生效；
+// 3) 个性主题：预览卡网格（VIP 角标 + 使用中蒙层），点击进预览浮层（swiper + 圆点 + 使用主题按钮）。
+// 逆向原版为独立详情页 detail；本项目不改 app.json 注册新页，预览浮层在本页内实现，交互与结构对齐。
+// WXML 限制：所有视图态（选中/使用中/描边色）均在 TS 预计算，模板零方法调用、零数组/对象字面量。
+
+interface ThemeItemView {
+  classPrefix: string;
   name: string;
   color: string;
-  desc: string;
+  darkColor: string;
+  swatchColor: string;
+  isSelected: boolean;
 }
 
-// 主题切换页（duoduo pages/user/theme 交互形态）：light/dark 预览 + 点选即全局生效
-const THEME_OPTIONS: ThemeOption[] = [
-  { key: 'light', name: '浅色', color: '#ffffff', desc: '默认主题' },
-  { key: 'dark', name: '深色', color: '#10101c', desc: '夜间模式' },
-];
+interface VipItemView {
+  classPrefix: string;
+  name: string;
+  color: string;
+  darkColor: string;
+  vip: boolean;
+  isSelected: boolean;
+  previewStyle: string;
+  cardBg: string;
+}
+
+interface DetailSlide {
+  key: string;
+  label: string;
+  variant: string;
+  color: string;
+  darkColor: string;
+  previewStyle: string;
+  pageBg: string;
+  cardBg: string;
+  textColor: string;
+  strokeColor: string;
+  accentTextColor: string;
+}
+
+interface ManualOption {
+  key: ThemeMode;
+  name: string;
+  desc: string;
+  active: boolean;
+}
+
+function readableTextColor(hex: string): string {
+  const normalized = hex.replace('#', '');
+  if (normalized.length !== 6) return '#FFFFFF';
+  const r = parseInt(normalized.slice(0, 2), 16);
+  const g = parseInt(normalized.slice(2, 4), 16);
+  const b = parseInt(normalized.slice(4, 6), 16);
+  if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b)) return '#FFFFFF';
+  const luminance = 0.299 * r + 0.587 * g + 0.114 * b;
+  return luminance > 170 ? '#1D2129' : '#FFFFFF';
+}
+
+function buildThemeItems(state: ThemeState): ThemeItemView[] {
+  return PURE_THEMES.map((item) => {
+    const darkColor = item.darkColor || item.color;
+    return {
+      classPrefix: item.classPrefix,
+      name: item.name,
+      color: item.color,
+      darkColor,
+      swatchColor: state.onDark ? darkColor : item.color,
+      isSelected: !state.randomThemeFlag && item.classPrefix === state.themeColorName,
+    };
+  });
+}
+
+function buildVipItems(state: ThemeState): VipItemView[] {
+  const cardBg = state.onDark ? '#1A1A2A' : '#FFFFFF';
+  return PERSONALITY_THEMES.map((item) => {
+    const darkColor = item.darkColor || item.color;
+    return {
+      classPrefix: item.classPrefix,
+      name: item.name,
+      color: item.color,
+      darkColor,
+      vip: !!item.vip,
+      isSelected: item.classPrefix === state.themeColorName,
+      previewStyle: `linear-gradient(160deg, ${item.color} 0%, ${darkColor} 100%)`,
+      cardBg,
+    };
+  });
+}
+
+function buildManualOptions(state: ThemeState): ManualOption[] {
+  return [
+    { key: 'light', name: '浅色', desc: '默认外观', active: state.theme === 'light' },
+    { key: 'dark', name: '深色', desc: '夜间外观', active: state.theme === 'dark' },
+  ];
+}
+
+function buildDetailSlides(option: ThemeColorOption, onDark: boolean): DetailSlide[] {
+  const color = option.color;
+  const darkColor = option.darkColor || option.color;
+  const previewStyle = `linear-gradient(160deg, ${color} 0%, ${darkColor} 100%)`;
+  const pageBg = onDark ? '#10101C' : '#F6F7FB';
+  const cardBg = onDark ? '#1A1A2A' : '#FFFFFF';
+  const textColor = onDark ? '#E8E8F0' : '#1D2129';
+  const strokeColor = onDark ? '#2E2E40' : '#E5E6EB';
+  const accentTextColor = readableTextColor(color);
+  const defs = [
+    { key: 'home', label: '广场首页', variant: 'home' },
+    { key: 'detail', label: '帖子详情', variant: 'detail' },
+    { key: 'mine', label: '个人主页', variant: 'mine' },
+  ];
+  return defs.map((def) => ({
+    ...def,
+    color,
+    darkColor,
+    previewStyle,
+    pageBg,
+    cardBg,
+    textColor,
+    strokeColor,
+    accentTextColor,
+  }));
+}
 
 Page({
   data: {
-    theme: 'light' as 'light' | 'dark',
-    selected: 'light' as 'light' | 'dark',
-    themes: THEME_OPTIONS,
+    ...themePageInitData(),
+    randomThemeFlag: false,
+    themeList: [] as ThemeItemView[],
+    vipList: [] as VipItemView[],
+    settingThemeType: 'manual' as 'manual' | 'system',
+    themeTypeText: '手动',
+    settingThemeManualValue: 'light' as ThemeMode,
+    manualOptions: [
+      { key: 'light', name: '浅色', desc: '默认外观', active: true },
+      { key: 'dark', name: '深色', desc: '夜间外观', active: false },
+    ] as ManualOption[],
+    detailVisible: false,
+    detailName: '',
+    detailText: '',
+    detailIsUsing: false,
+    detailIsVip: false,
+    detailCurIndex: 0,
+    detailSlides: [] as DetailSlide[],
+    detailBtnStyle: '',
   },
+
+  themeUnsubscribe: null as (() => void) | null,
 
   onLoad() {
     const app = getApp<AppInstance>();
-    this.setData({ theme: app.globalData.theme, selected: app.globalData.theme });
+    this.themeUnsubscribe = app.subscribeThemeState((state) => this.syncThemeView(state));
   },
 
-  onSelect(e: WechatMiniprogram.TouchEvent) {
-    const key = e.currentTarget.dataset.key as 'light' | 'dark';
-    if (!key || key === this.data.selected) return;
+  onShow() {
     const app = getApp<AppInstance>();
-    app.setTheme(key);
-    this.setData({ theme: key, selected: key });
-    wx.showToast({
-      title: '已切换' + (key === 'dark' ? '深色' : '浅色') + '主题',
-      icon: 'none',
+    app.syncThemeChrome();
+    this.syncThemeView(app.getThemeState());
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
+  },
+
+  syncThemeView(state: ThemeState) {
+    const update: Record<string, unknown> = {
+      theme: state.theme,
+      onDark: state.onDark,
+      themeColorName: state.themeColorName,
+      themeColor: state.themeColor,
+      rootBackgroundColor: state.rootBackgroundColor,
+      randomThemeFlag: state.randomThemeFlag,
+      themeList: buildThemeItems(state),
+      vipList: buildVipItems(state),
+      settingThemeType: state.settingThemeType,
+      themeTypeText: state.settingThemeType === 'system' ? '跟随微信' : '手动',
+      settingThemeManualValue: state.settingThemeManualValue,
+      manualOptions: buildManualOptions(state),
+    };
+    if (this.data.detailVisible && this.data.detailName) {
+      const option = getThemeOption(this.data.detailName);
+      if (option) {
+        Object.assign(update, this.buildDetailUpdate(this.data.detailName, option, state));
+      }
+    }
+    this.setData(update);
+  },
+
+  buildDetailUpdate(name: string, option: ThemeColorOption, state: ThemeState) {
+    const isUsing = state.themeColorName === name;
+    const buttonColor = state.onDark && option.darkColor ? option.darkColor : option.color;
+    return {
+      detailName: name,
+      detailText: option.name,
+      detailIsUsing: isUsing,
+      detailIsVip: !!option.vip,
+      detailSlides: buildDetailSlides(option, state.onDark),
+      detailBtnStyle: isUsing ? '' : `background: ${buttonColor}; color: ${readableTextColor(buttonColor)};`,
+    };
+  },
+
+  openDetail(name: string) {
+    const option = getThemeOption(name);
+    if (!option) return;
+    const app = getApp<AppInstance>();
+    const state = app.getThemeState();
+    this.setData({
+      detailVisible: true,
+      detailCurIndex: 0,
+      ...this.buildDetailUpdate(name, option, state),
     });
+  },
+
+  showVipTip() {
+    wx.showModal({
+      title: 'VIP 专享主题',
+      content: '该主题为 VIP 专享，开通 VIP 后即可使用',
+      showCancel: false,
+      confirmText: '知道了',
+    });
+  },
+
+  // 纯色主题：点选即切换（同时关闭每日随机）
+  onThemeTap(e: WechatMiniprogram.TouchEvent) {
+    const name = String((e.currentTarget.dataset as { name?: string }).name || '');
+    if (!name) return;
+    const app = getApp<AppInstance>();
+    if (!app.selectThemeColor(name)) this.showVipTip();
+  },
+
+  // 每日随机：重洗纯色池并立即应用，跨天自动轮换
+  onRandomTap() {
+    const app = getApp<AppInstance>();
+    app.selectRandomTheme();
+  },
+
+  // 亮/暗手动切换
+  onManualTap(e: WechatMiniprogram.TouchEvent) {
+    const theme = String((e.currentTarget.dataset as { theme?: string }).theme || '');
+    if (theme !== 'light' && theme !== 'dark') return;
+    if (this.data.settingThemeType === 'manual' && this.data.theme === theme) return;
+    const app = getApp<AppInstance>();
+    app.setThemeManual(theme);
+  },
+
+  // 切换方式：手动 / 跟随微信
+  onThemeTypeTap() {
+    wx.showActionSheet({
+      itemList: ['手动', '跟随微信'],
+      success: (res) => {
+        const app = getApp<AppInstance>();
+        if (res.tapIndex === 0) {
+          app.setThemeSettingType('manual');
+        } else if (res.tapIndex === 1) {
+          app.setThemeSettingType('system');
+        }
+      },
+    });
+  },
+
+  // 个性主题：打开预览浮层（对应 duoduo themeSetting/detail）
+  onVipTap(e: WechatMiniprogram.TouchEvent) {
+    const name = String((e.currentTarget.dataset as { name?: string }).name || '');
+    if (!name) return;
+    this.openDetail(name);
+  },
+
+  onDetailChange(e: WechatMiniprogram.CustomEvent) {
+    const current = Number((e.detail as { current?: number }).current);
+    this.setData({ detailCurIndex: Number.isFinite(current) ? current : 0 });
+  },
+
+  onDetailConfirm() {
+    if (this.data.detailIsUsing) return;
+    const name = this.data.detailName;
+    if (!name) return;
+    const app = getApp<AppInstance>();
+    const option = getThemeOption(name);
+    if (option?.vip && !isVipUser(app.globalData.user)) {
+      this.showVipTip();
+      return;
+    }
+    if (!app.selectThemeColor(name)) {
+      this.showVipTip();
+      return;
+    }
+    wx.showToast({ title: '已切换主题', icon: 'none' });
+  },
+
+  onCloseDetail() {
+    this.setData({ detailVisible: false });
+  },
+
+  noop() {
+    // 阻止预览浮层触摸穿透到页面滚动
   },
 });

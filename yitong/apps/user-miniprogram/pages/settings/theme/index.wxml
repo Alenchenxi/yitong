@@ -1,23 +1,218 @@
-<view class="page-theme-root theme-{{theme}}">
-  <view class="yt-page">
-    <view class="tip">选择外观主题，选择后全应用立即生效并保存</view>
-
-    <view class="theme-list yt-card">
+<page-meta backgroundColor="{{rootBackgroundColor}}" backgroundColorBottom="{{rootBackgroundColor}}" backgroundColorTop="{{rootBackgroundColor}}" backgroundTextStyle="{{onDark ? 'light' : 'dark'}}" rootBackgroundColor="{{rootBackgroundColor}}" />
+<view class="page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <!-- 亮/暗模式（对齐 duoduo generalsettings 主题段：浅色/深色 + 切换方式 手动/跟随微信） -->
+  <view class="section">
+    <view class="section-title color-text-base">外观模式</view>
+    <view class="manual-grid">
       <view
-        wx:for="{{themes}}"
+        wx:for="{{manualOptions}}"
         wx:key="key"
-        class="theme-item"
-        data-key="{{item.key}}"
-        bindtap="onSelect"
+        catchtap="onManualTap"
+        data-theme="{{item.key}}"
+        class="manual-item {{item.active ? 'manual-active' : ''}}"
       >
-        <view class="theme-preview" style="background: {{item.color}};" />
-        <view class="theme-info">
-          <view class="theme-name">{{item.name}}</view>
-          <view class="theme-desc">{{item.desc}}</view>
+        <view class="manual-preview manual-preview-{{item.key}}">
+          <view class="manual-preview-bar"></view>
+          <view class="manual-preview-line"></view>
+          <view class="manual-preview-line short"></view>
         </view>
-        <view class="theme-check {{selected === item.key ? 'active' : ''}}">
-          {{selected === item.key ? '✓' : ''}}
+        <view class="manual-name color-text-base">{{item.name}}</view>
+        <view class="manual-radio {{item.active ? 'manual-radio-on' : ''}}"></view>
+      </view>
+    </view>
+    <view class="type-row" catchtap="onThemeTypeTap">
+      <view class="type-label color-text-base">切换方式</view>
+      <view class="type-value color-text-desc">{{themeTypeText}} ›</view>
+    </view>
+  </view>
+
+  <!-- 纯色主题：每日随机 + 9 种纯色（默认平台主色 #F9C801） -->
+  <view class="section">
+    <view class="section-title color-text-base">纯色主题</view>
+    <scroll-view class="theme-wrapper" scroll-x enhanced show-scrollbar="{{false}}">
+      <view class="theme-row">
+        <view catchtap="onRandomTap" class="theme-item">
+          <view class="color-square flex-center">
+            <view class="quarter-square q-tl"></view>
+            <view class="quarter-square q-tr"></view>
+            <view class="quarter-square q-bl"></view>
+            <view class="quarter-square q-br"></view>
+            <view wx:if="{{randomThemeFlag}}" class="select-icon">✓</view>
+          </view>
+          <view class="theme-name color-text-base">每日随机</view>
         </view>
+        <view
+          wx:for="{{themeList}}"
+          wx:key="classPrefix"
+          catchtap="onThemeTap"
+          class="theme-item"
+          data-name="{{item.classPrefix}}"
+        >
+          <view class="color-square flex-center" style="background-color: {{item.swatchColor}};">
+            <view wx:if="{{item.isSelected}}" class="select-icon">✓</view>
+          </view>
+          <view class="theme-name color-text-base">{{item.name}}</view>
+        </view>
+      </view>
+    </scroll-view>
+  </view>
+
+  <!-- 个性 / VIP 主题：预览卡网格（VIP 角标 + 使用中蒙层） -->
+  <view class="section">
+    <view class="section-title color-text-base">个性主题</view>
+    <view class="vip-wrap">
+      <view
+        wx:for="{{vipList}}"
+        wx:key="classPrefix"
+        catchtap="onVipTap"
+        class="single-item"
+        data-name="{{item.classPrefix}}"
+      >
+        <view class="preview-box" style="background: {{item.previewStyle}};">
+          <view class="preview-mock">
+            <view class="preview-nav" style="background: {{item.color}};"></view>
+            <view class="preview-card" style="background: {{item.cardBg}};"></view>
+            <view class="preview-card short" style="background: {{item.cardBg}};"></view>
+          </view>
+          <view wx:if="{{item.vip}}" class="vip-logo">VIP</view>
+          <view wx:if="{{item.isSelected}}" class="item-inner-fill active">
+            <view class="tag-box">使用中</view>
+          </view>
+        </view>
+        <view class="theme-name color-text-base">{{item.name}}</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="bottom-space"></view>
+</view>
+
+<!-- 主题预览浮层（对应 duoduo themeSetting/detail：swiper + 圆点 + 使用主题按钮） -->
+<view wx:if="{{detailVisible}}" class="detail-mask" catchtouchmove="noop">
+  <view class="detail-panel theme-{{theme}} theme-color-{{themeColorName}}">
+    <view class="detail-nav">
+      <view class="detail-back" catchtap="onCloseDetail">‹</view>
+      <view class="detail-title color-text-base">{{detailText}}</view>
+      <view class="detail-nav-space"></view>
+    </view>
+    <swiper
+      class="swiper-box"
+      current="{{detailCurIndex}}"
+      next-margin="105rpx"
+      previous-margin="105rpx"
+      bindchange="onDetailChange"
+    >
+      <swiper-item wx:for="{{detailSlides}}" wx:key="key" class="swiper-slide">
+        <view class="swiper-item {{detailCurIndex !== index ? 'scale-img' : ''}}" style="background: {{item.pageBg}};">
+          <view class="mock-status" style="background: {{item.color}};"></view>
+          <view class="mock-head" style="background: {{item.color}};">
+            <view class="mock-head-title" style="color: {{item.accentTextColor}};">{{item.label}}</view>
+            <view class="mock-head-dots">
+              <view class="mock-head-dot" style="background: {{item.accentTextColor}};"></view>
+              <view class="mock-head-dot" style="background: {{item.accentTextColor}};"></view>
+            </view>
+          </view>
+
+          <view wx:if="{{item.variant === 'home'}}" class="mock-body" style="background: {{item.pageBg}};">
+            <view class="mock-banner" style="background: {{item.previewStyle}};"></view>
+            <view class="mock-tiles">
+              <view class="mock-tile" style="background: {{item.cardBg}}; border-color: {{item.strokeColor}};">
+                <view class="mock-tile-icon" style="background: {{item.color}};"></view>
+                <view class="mock-tile-line" style="background: {{item.textColor}};"></view>
+              </view>
+              <view class="mock-tile" style="background: {{item.cardBg}}; border-color: {{item.strokeColor}};">
+                <view class="mock-tile-icon" style="background: {{item.color}};"></view>
+                <view class="mock-tile-line" style="background: {{item.textColor}};"></view>
+              </view>
+              <view class="mock-tile" style="background: {{item.cardBg}}; border-color: {{item.strokeColor}};">
+                <view class="mock-tile-icon" style="background: {{item.color}};"></view>
+                <view class="mock-tile-line" style="background: {{item.textColor}};"></view>
+              </view>
+              <view class="mock-tile" style="background: {{item.cardBg}}; border-color: {{item.strokeColor}};">
+                <view class="mock-tile-icon" style="background: {{item.color}};"></view>
+                <view class="mock-tile-line" style="background: {{item.textColor}};"></view>
+              </view>
+            </view>
+            <view class="mock-post" style="background: {{item.cardBg}}; border-color: {{item.strokeColor}};">
+              <view class="mock-avatar" style="background: {{item.color}};"></view>
+              <view class="mock-post-lines">
+                <view class="mock-line" style="background: {{item.textColor}};"></view>
+                <view class="mock-line short" style="background: {{item.strokeColor}};"></view>
+              </view>
+            </view>
+            <view class="mock-post" style="background: {{item.cardBg}}; border-color: {{item.strokeColor}};">
+              <view class="mock-avatar" style="background: {{item.color}};"></view>
+              <view class="mock-post-lines">
+                <view class="mock-line" style="background: {{item.textColor}};"></view>
+                <view class="mock-line short" style="background: {{item.strokeColor}};"></view>
+              </view>
+            </view>
+          </view>
+
+          <view wx:elif="{{item.variant === 'detail'}}" class="mock-body" style="background: {{item.pageBg}};">
+            <view class="mock-big" style="background: {{item.previewStyle}};"></view>
+            <view class="mock-post" style="background: {{item.cardBg}}; border-color: {{item.strokeColor}};">
+              <view class="mock-avatar" style="background: {{item.color}};"></view>
+              <view class="mock-post-lines">
+                <view class="mock-line" style="background: {{item.textColor}};"></view>
+                <view class="mock-line" style="background: {{item.textColor}};"></view>
+                <view class="mock-line short" style="background: {{item.strokeColor}};"></view>
+              </view>
+            </view>
+            <view class="mock-comment" style="background: {{item.cardBg}}; border-color: {{item.strokeColor}};">
+              <view class="mock-avatar small" style="background: {{item.color}};"></view>
+              <view class="mock-post-lines">
+                <view class="mock-line" style="background: {{item.textColor}};"></view>
+                <view class="mock-line short" style="background: {{item.strokeColor}};"></view>
+              </view>
+            </view>
+            <view class="mock-comment" style="background: {{item.cardBg}}; border-color: {{item.strokeColor}};">
+              <view class="mock-avatar small" style="background: {{item.color}};"></view>
+              <view class="mock-post-lines">
+                <view class="mock-line" style="background: {{item.textColor}};"></view>
+                <view class="mock-line short" style="background: {{item.strokeColor}};"></view>
+              </view>
+            </view>
+          </view>
+
+          <view wx:else class="mock-body" style="background: {{item.pageBg}};">
+            <view class="mock-mine-card" style="background: {{item.previewStyle}};">
+              <view class="mock-mine-avatar"></view>
+              <view class="mock-mine-name"></view>
+              <view class="mock-mine-desc"></view>
+            </view>
+            <view class="mock-menu" style="background: {{item.cardBg}}; border-color: {{item.strokeColor}};">
+              <view class="mock-menu-row">
+                <view class="mock-avatar small" style="background: {{item.color}};"></view>
+                <view class="mock-line" style="background: {{item.textColor}};"></view>
+              </view>
+              <view class="mock-menu-row">
+                <view class="mock-avatar small" style="background: {{item.color}};"></view>
+                <view class="mock-line" style="background: {{item.textColor}};"></view>
+              </view>
+              <view class="mock-menu-row">
+                <view class="mock-avatar small" style="background: {{item.color}};"></view>
+                <view class="mock-line" style="background: {{item.textColor}};"></view>
+              </view>
+            </view>
+          </view>
+        </view>
+      </swiper-item>
+    </swiper>
+    <view class="dot-box">
+      <view
+        wx:for="{{detailSlides}}"
+        wx:key="key"
+        class="dot-item {{detailCurIndex === index ? 'dot-active' : ''}}"
+      ></view>
+    </view>
+    <view class="detail-footer">
+      <view
+        catchtap="onDetailConfirm"
+        class="btn-box {{detailIsUsing ? 'btn-using' : ''}}"
+        style="{{detailBtnStyle}}"
+      >
+        {{detailIsUsing ? '正在使用' : '使用主题'}}
       </view>
     </view>
   </view>
