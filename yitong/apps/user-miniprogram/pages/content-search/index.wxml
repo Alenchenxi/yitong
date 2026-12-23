@@ -1,23 +1,36 @@
 <view class="page">
   <view class="search-bar">
-    <input class="input" placeholder="{{anonymousContentEnabled ? '搜索表白墙 / 树洞 / 兼职' : '搜索表白墙 / 兼职'}}" value="{{q}}" bindinput="onInput" bindconfirm="onConfirm" confirm-type="search" focus="{{true}}" />
-    <text class="search-btn" bindtap="runSearch">搜索</text>
-  </view>
-  <view class="tabs">
-    <text class="tab {{tab === item.key ? 'active' : ''}}" wx:for="{{tabs}}" wx:key="key" data-tab="{{item.key}}" catchtap="switchTab">{{item.label}}</text>
+    <input class="input" placeholder="输入搜索文字" value="{{q}}" bindinput="onInput" bindconfirm="onConfirm" confirm-type="search" focus="{{true}}" />
+    <text class="search-btn" catchtap="onConfirm">搜索</text>
   </view>
 
-  <!-- 表白墙结果媒体/交易筛选（单选；切换重置游标重新搜索） -->
-  <view class="filter-bar" wx:if="{{tab === 'confession'}}">
-    <text class="filter-chip {{filter === item.key ? 'active' : ''}}" wx:for="{{filters}}" wx:key="key" data-filter="{{item.key}}" catchtap="switchFilter">{{item.label}}</text>
+  <!-- P5 8 类型横滑条（帖子/闲置/攒局/媒体/招聘/社团/文件/羊毛团；匿名内容开启时附加树洞） -->
+  <scroll-view scroll-x class="type-scroll" enhanced show-scrollbar="{{false}}">
+    <view class="tabs">
+      <view class="tab {{type === item.key ? 'active' : ''}}" wx:for="{{types}}" wx:key="key" data-key="{{item.key}}" catchtap="switchType">
+        <text>{{item.label}}</text>
+        <text wx:if="{{type === item.key && filterChanged}}" class="tab-filter-flag">▾</text>
+      </view>
+    </view>
+  </scroll-view>
+
+  <!-- 筛选入口（排序依据 / 搜索范围，按当前类型动态展示） -->
+  <view class="filter-entry" wx:if="{{currentHasFilter}}">
+    <text class="filter-toggle {{filterChanged ? 'active' : ''}}" catchtap="toggleFilterPanel">筛选{{filterChanged ? ' · 已选' : ''}}{{filterVisible ? ' ▴' : ' ▾'}}</text>
+  </view>
+  <view class="filter-panel" wx:if="{{filterVisible && currentHasFilter}}">
+    <view class="filter-group" wx:for="{{currentFilterGroups}}" wx:key="name" wx:for-item="group">
+      <text class="filter-group-title">{{group.text}}</text>
+      <view class="filter-options">
+        <text class="filter-chip {{opt.active ? 'active' : ''}}" wx:for="{{group.options}}" wx:for-item="opt" wx:key="value" data-group="{{group.name}}" data-value="{{opt.value}}" catchtap="tapFilterOption">{{opt.text}}</text>
+      </view>
+    </view>
+    <view class="filter-actions">
+      <text class="filter-action" catchtap="resetFilter">重置</text>
+    </view>
   </view>
 
-  <!-- 表白墙结果排序：最新 / 热度 -->
-  <view class="sort-bar" wx:if="{{hasSearched && tab === 'confession'}}">
-    <text class="sort-item {{sort === item.key ? 'active' : ''}}" wx:for="{{sorts}}" wx:key="key" data-sort="{{item.key}}" catchtap="switchSort">{{item.label}}</text>
-  </view>
-
-  <!-- 无搜索：热搜 + 历史 -->
+  <!-- 无搜索：热搜 + 历史（历史支持单条删除） -->
   <block wx:if="{{!hasSearched}}">
     <view class="section" wx:if="{{hotWords.length}}">
       <view class="section-head">
@@ -30,41 +43,54 @@
     <view class="section" wx:if="{{history.length}}">
       <view class="section-head">
         <text class="section-title">历史搜索</text>
-        <text class="section-action" bindtap="clearHistoryTap">清空</text>
+        <text class="section-action" catchtap="clearHistoryTap">清空</text>
       </view>
       <view class="chips">
-        <text class="chip" wx:for="{{history}}" wx:key="*this" data-kw="{{item}}" catchtap="tapHistory">{{item}}</text>
+        <view class="chip" wx:for="{{history}}" wx:key="*this">
+          <text class="chip-text" data-kw="{{item}}" catchtap="tapHistory">{{item}}</text>
+          <text class="chip-del" data-kw="{{item}}" catchtap="deleteHistoryTap">×</text>
+        </view>
       </view>
     </view>
   </block>
 
-  <!-- 表白墙结果 -->
-  <block wx:elif="{{tab === 'confession'}}">
-    <view class="post" wx:for="{{postResults}}" wx:key="id" data-id="{{item.id}}" catchtap="openPost">
-      <view class="post-content"><text wx:if="{{item.platformPublished}}" class="yt-platform-badge">平台发布</text><text wx:for="{{item.contentSegments}}" wx:for-item="seg" wx:key="k" class="{{seg.hit ? 'seg-hit' : ''}}">{{seg.text}}</text></view>
-      <view class="post-meta">{{item.authorNickname}} · {{item.timeText}} · ♥ {{item.likeCount}} · 💬 {{item.commentCount}}</view>
-    </view>
-    <view class="empty" wx:if="{{!loading && postResults.length === 0}}">无结果</view>
-    <view class="list-end" wx:if="{{loadingMore}}">加载中…</view>
-    <view class="list-end" wx:elif="{{hasSearched && postResults.length > 0 && !hasMore}}">没有更多了</view>
-  </block>
+  <!-- 搜索结果 -->
+  <block wx:elif="{{hasSearched}}">
+    <!-- 待上线类型提示 -->
+    <view class="empty" wx:if="{{resultKind === 'pending'}}">{{pendingHint}}</view>
 
-  <block wx:elif="{{anonymousContentEnabled && tab === 'treehole'}}">
-    <view class="post" wx:for="{{treeholeResults}}" wx:key="id" data-id="{{item.id}}" catchtap="openTreehole">
-      <view class="post-badge">匿名<text wx:if="{{item.platformPublished}}" class="yt-platform-badge">平台发布</text></view>
-      <view class="post-content"><text wx:for="{{item.contentSegments}}" wx:for-item="seg" wx:key="k" class="{{seg.hit ? 'seg-hit' : ''}}">{{seg.text}}</text></view>
-      <view class="post-meta">{{item.timeText}} · ♥ {{item.likeCount}} · 💬 {{item.commentCount}}</view>
-    </view>
-    <view class="empty" wx:if="{{!loading && treeholeResults.length === 0}}">无结果</view>
-  </block>
+    <!-- 帖子类结果（帖子/闲置/媒体） -->
+    <block wx:elif="{{resultKind === 'post'}}">
+      <view class="post" wx:for="{{postResults}}" wx:key="id" data-id="{{item.id}}" catchtap="openPost">
+        <view class="post-content"><text wx:if="{{item.platformPublished}}" class="yt-platform-badge">平台发布</text><text wx:for="{{item.contentSegments}}" wx:for-item="seg" wx:key="k" class="{{seg.hit ? 'seg-hit' : ''}}">{{seg.text}}</text></view>
+        <view class="post-meta">{{item.authorNickname}} · {{item.timeText}} · ♥ {{item.likeCount}} · 💬 {{item.commentCount}}</view>
+      </view>
+      <view class="empty" wx:if="{{!loading && postResults.length === 0}}">{{pendingHint ? pendingHint : '没有找到对应的搜索内容'}}</view>
+      <view class="list-end" wx:if="{{loadingMore}}">加载中…</view>
+      <view class="list-end" wx:elif="{{hasSearched && postResults.length > 0 && !hasMore}}">已经到底了</view>
+    </block>
 
-  <!-- 兼职结果 -->
-  <block wx:else>
-    <view class="job" wx:for="{{jobResults}}" wx:key="id" data-id="{{item.id}}" catchtap="openJob">
-      <view class="job-title"><text wx:if="{{item.platformPublished}}" class="yt-platform-badge">平台发布</text><text wx:for="{{item.titleSegments}}" wx:for-item="seg" wx:key="k" class="{{seg.hit ? 'seg-hit' : ''}}">{{seg.text}}</text></view>
-      <view class="job-meta">{{item.merchantShopName}} · {{item.salary}} · {{item.location}}</view>
-    </view>
-    <view class="empty" wx:if="{{!loading && jobResults.length === 0}}">无结果</view>
+    <!-- 招聘结果 -->
+    <block wx:elif="{{resultKind === 'job'}}">
+      <view class="job" wx:for="{{jobResults}}" wx:key="id" data-id="{{item.id}}" catchtap="openJob">
+        <view class="job-title"><text wx:if="{{item.platformPublished}}" class="yt-platform-badge">平台发布</text><text wx:for="{{item.titleSegments}}" wx:for-item="seg" wx:key="k" class="{{seg.hit ? 'seg-hit' : ''}}">{{seg.text}}</text></view>
+        <view class="job-desc"><text wx:for="{{item.descSegments}}" wx:for-item="seg" wx:key="k" class="{{seg.hit ? 'seg-hit' : ''}}">{{seg.text}}</text></view>
+        <view class="job-meta">{{item.merchantShopName}} · {{item.salary}} · {{item.location}}</view>
+      </view>
+      <view class="empty" wx:if="{{!loading && jobResults.length === 0}}">{{pendingHint ? pendingHint : '没有找到对应的搜索内容'}}</view>
+      <view class="list-end" wx:if="{{loadingMore}}">加载中…</view>
+      <view class="list-end" wx:elif="{{hasSearched && jobResults.length > 0 && !hasMore}}">已经到底了</view>
+    </block>
+
+    <!-- 树洞结果（既有能力保留） -->
+    <block wx:elif="{{resultKind === 'treehole'}}">
+      <view class="post" wx:for="{{treeholeResults}}" wx:key="id" data-id="{{item.id}}" catchtap="openTreehole">
+        <view class="post-badge">匿名<text wx:if="{{item.platformPublished}}" class="yt-platform-badge">平台发布</text></view>
+        <view class="post-content"><text wx:for="{{item.contentSegments}}" wx:for-item="seg" wx:key="k" class="{{seg.hit ? 'seg-hit' : ''}}">{{seg.text}}</text></view>
+        <view class="post-meta">{{item.timeText}} · ♥ {{item.likeCount}} · 💬 {{item.commentCount}}</view>
+      </view>
+      <view class="empty" wx:if="{{!loading && treeholeResults.length === 0}}">{{pendingHint ? pendingHint : '没有找到对应的搜索内容'}}</view>
+    </block>
   </block>
 
   <view class="loading" wx:if="{{loading}}">搜索中…</view>

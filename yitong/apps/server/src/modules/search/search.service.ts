@@ -1,10 +1,18 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { CommunityStatus, JobPostStatus, JobVisibilityScope, Prisma, PublicationScope } from '@prisma/client';
 import { BizException } from '../../common/exceptions/biz.exception';
 import { PrismaService } from '../../prisma/prisma.service';
+import { CommunityService } from '../community/community.service';
 import { ConfessionService } from '../confession/confession.service';
 import type { PostVo } from '../confession/types';
+import { JobVisibilityPolicyService } from '../job-visibility/job-visibility.service';
 import { ModerationService } from '../moderation/moderation.service';
+import type {
+  SearchResultQueryDto,
+  SearchResultRange,
+  SearchResultSort,
+  SearchResultType,
+} from './dto';
 
 // 搜索关键词订阅：
 // - 每用户上限 10 条关键词，keyword trim 后 1~30 字；重复关键词幂等返回已有条目
@@ -30,13 +38,192 @@ export interface SubscriptionTimelineResult {
   hasMore: boolean;
 }
 
+// P5 搜索聚合：兼职结果卡片（不返回联系方式等敏感字段，点进详情页走详情接口）
+export interface SearchJobItemVo {
+  id: string;
+  title: string;
+  description: string;
+  salary: string;
+  location: string;
+  merchantShopName: string;
+  updatedAt: string;
+  // P5 回归修复：平台发布岗位徽标（与 job 列表/详情同口径）
+  platformPublished: boolean;
+}
+
+export interface SearchResultVo {
+  type: SearchResultType;
+  sort: SearchResultSort;
+  range: SearchResultRange;
+  keyword: string;
+  list: PostVo[] | SearchJobItemVo[];
+  nextCursor: string | null;
+  hasMore: boolean;
+  // 尚未上线模块的类型（攒局 P10 / 社团 P11 / 文件 / 羊毛团）：返回空列表 + 文案提示
+  pending?: boolean;
+  hint?: string;
+}
+
+// 待上线类型提示文案（用户侧搜索空态展示）
+const PENDING_HINTS: Partial<Record<SearchResultType, string>> = {
+  party: '攒局功能即将上线，暂不支持搜索',
+  society: '社团功能即将上线，暂不支持搜索',
+  file: '暂不支持文件搜索',
+  ymt: '暂不支持羊毛团搜索',
+};
+
+// 帖子类搜索类型 → 过滤条件（闲置=交易分区；媒体=带图/视频）
+const POST_FILTERS: Partial<
+  Record<SearchResultType, { mediaOnly?: boolean; tradeOnly?: boolean }>
+> = {
+  timeline: {},
+  trade: { tradeOnly: true },
+  media: { mediaOnly: true },
+};
+
+function encodeJobCursor(updatedAt: Date, id: string): string {
+  return Buffer.from(JSON.stringify({ s: 'job', t: updatedAt.toISOString(), id }), 'utf8').toString(
+    'base64url',
+  );
+}
+
+function decodeJobCursor(cursor: string): { updatedAt: Date; id: string } | null {
+  try {
+    const parsed = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')) as {
+      t?: unknown;
+      id?: unknown;
+    };
+    if (typeof parsed.t !== 'string' || typeof parsed.id !== 'string' || !parsed.id) return null;
+    const updatedAt = new Date(parsed.t);
+    if (Number.isNaN(updatedAt.getTime())) return null;
+    return { updatedAt, id: parsed.id };
+  } catch {
+    return null;
+  }
+}
+
 @Injectable()
 export class SearchService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly moderation: ModerationService,
     private readonly confession: ConfessionService,
+    private readonly community: CommunityService,
+    private readonly jobVisibility: JobVisibilityPolicyService,
   ) {}
+
+  // P5 搜索聚合入口：8 类型（timeline/trade/party/media/job/society/file/ymt）
+  // + 4 排序（time/hot/favor/comment_count）+ 范围（local 只看本校 / all 全网）
+  async searchResult(uid: string, query: SearchResultQueryDto): Promise<SearchResultVo> {
+    const keyword = (query.q ?? '').trim();
+    const type = query.type ?? 'timeline';
+    const range = query.range ?? 'local';
+    const limit = Math.min(50, Math.max(1, query.limit ?? 20));
+    const rawSort = query.sort ?? 'time';
+    // 帖子类只接受 4 排序；其余（download_count/rate）按最新处理
+    const sort: SearchResultSort =
+      type === 'file' ? rawSort : rawSort === 'download_count' || rawSort === 'rate' ? 'time' : rawSort;
+    const base: Pick<SearchResultVo, 'type' | 'sort' | 'range' | 'keyword'> = {
+      type,
+      sort,
+      range,
+      keyword,
+    };
+    if (!keyword) {
+      return { ...base, list: [], nextCursor: null, hasMore: false };
+    }
+    const postFilters = POST_FILTERS[type];
+    if (postFilters) {
+      const result = await this.confession.searchPostsForAggregate(uid, keyword, limit, {
+        range,
+        sort:
+          sort === 'hot' || sort === 'favor' || sort === 'comment_count' ? sort : 'time',
+        cursor: query.cursor,
+        communityId: query.communityId,
+        mediaOnly: postFilters.mediaOnly,
+        tradeOnly: postFilters.tradeOnly,
+      });
+      return { ...base, ...result };
+    }
+    if (type === 'job') {
+      return { ...base, ...(await this.searchJobs(uid, keyword, limit, range, query.cursor)) };
+    }
+    const hint = PENDING_HINTS[type] ?? '暂无相关内容';
+    return { ...base, list: [], nextCursor: null, hasMore: false, pending: true, hint };
+  }
+
+  // 兼职搜索：复用岗位可见性策略（过期过滤 + 圈子范围）；排序固定按更新时间倒序（对齐逆向 job 无筛选）
+  private async searchJobs(
+    uid: string,
+    keyword: string,
+    limit: number,
+    range: SearchResultRange,
+    cursor?: string,
+  ): Promise<{ list: SearchJobItemVo[]; nextCursor: string | null; hasMore: boolean }> {
+    const now = new Date();
+    const andFilters: Prisma.JobPostWhereInput[] = [];
+    if (range === 'local') {
+      const communityId = await this.community.resolveFeedCommunityId(uid);
+      andFilters.push(...this.jobVisibility.buildFilters(communityId, now));
+    } else {
+      // 全网：不限归属圈子，仅要求圈子有效 + 未过期
+      andFilters.push(
+        {
+          OR: [
+            { visibilityScope: JobVisibilityScope.ALL_COMMUNITIES },
+            {
+              visibilityScope: JobVisibilityScope.COMMUNITY,
+              community: { is: { status: CommunityStatus.ACTIVE } },
+            },
+          ],
+        },
+        { OR: [{ expireAt: null }, { expireAt: { gt: now } }] },
+      );
+    }
+    const jobCursor = cursor ? decodeJobCursor(cursor) : null;
+    if (jobCursor) {
+      andFilters.push({
+        OR: [
+          { updatedAt: { lt: jobCursor.updatedAt } },
+          { updatedAt: jobCursor.updatedAt, id: { lt: jobCursor.id } },
+        ],
+      });
+    }
+    const posts = await this.prisma.jobPost.findMany({
+      where: {
+        status: JobPostStatus.PUBLISHED,
+        deletedAt: null,
+        OR: [
+          { title: { contains: keyword, mode: 'insensitive' } },
+          { description: { contains: keyword, mode: 'insensitive' } },
+          { customCategory: { contains: keyword, mode: 'insensitive' } },
+        ],
+        AND: andFilters,
+      },
+      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
+      include: { merchant: { select: { shopName: true } } },
+    });
+    const hasMore = posts.length > limit;
+    const slice = hasMore ? posts.slice(0, limit) : posts;
+    const last = slice[slice.length - 1];
+    const nextCursor = hasMore && last ? encodeJobCursor(last.updatedAt, last.id) : null;
+    void this.confession.recordSearchKeyword(uid, keyword).catch(() => undefined);
+    return {
+      list: slice.map((p) => ({
+        id: p.id,
+        title: p.title,
+        description: p.description,
+        salary: p.salary,
+        location: p.location,
+        merchantShopName: p.publisherName ?? p.merchant?.shopName ?? '',
+        updatedAt: p.updatedAt.toISOString(),
+        platformPublished: p.publisherScope === PublicationScope.PLATFORM,
+      })),
+      nextCursor,
+      hasMore,
+    };
+  }
 
   async listSubscriptions(uid: string): Promise<{ list: SearchSubscriptionVo[] }> {
     const rows = await this.prisma.searchSubscription.findMany({

@@ -6,6 +6,9 @@ export const JOB_MODULE_ENABLED_KEY = 'job.enabled';
 export const MERCHANT_REVIEW_ENABLED_KEY = 'merchant.need_review';
 export const MP_RELEASE_NOTES_KEY = 'mp.release_notes';
 export const MP_RELEASE_NOTES_MAX_LENGTH = 300;
+// P5 关键词订阅模板 ID：AppConfig 覆盖项（优先于 env WX_SUBSCRIBE_SEARCH_TEMPLATE_ID，改后免重启即可生效）
+export const SEARCH_SUBSCRIBE_TEMPLATE_KEY = 'search.subscribe_template_id';
+export const SEARCH_SUBSCRIBE_TEMPLATE_MAX_LENGTH = 128;
 
 export interface AnonymousContentVisibility {
   anonymousContentEnabled: boolean;

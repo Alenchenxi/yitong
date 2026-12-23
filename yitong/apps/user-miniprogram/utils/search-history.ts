@@ -32,3 +32,15 @@ export function clearHistory() {
     /* ignore */
   }
 }
+
+// P5 单条历史：删除指定关键词（不影响其他历史条目）
+export function removeHistory(keyword: string) {
+  const kw = keyword.trim();
+  if (!kw) return;
+  const list = getHistory().filter((x) => x !== kw);
+  try {
+    wx.setStorageSync(KEY, list);
+  } catch {
+    /* ignore */
+  }
+}

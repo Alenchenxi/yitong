@@ -25,6 +25,8 @@ import {
   MERCHANT_REVIEW_ENABLED_KEY,
   MP_RELEASE_NOTES_KEY,
   MP_RELEASE_NOTES_MAX_LENGTH,
+  SEARCH_SUBSCRIBE_TEMPLATE_KEY,
+  SEARCH_SUBSCRIBE_TEMPLATE_MAX_LENGTH,
 } from '../app-config/app-config.service';
 import { AdminAccessService, type AdminAccessContext } from './admin-access.service';
 import {
@@ -2509,6 +2511,7 @@ export class AdminService {
     TUTOR_SYNC_ENABLED_KEY,
     TUTOR_SYNC_BATCH_SIZE_KEY,
     MP_RELEASE_NOTES_KEY,
+    SEARCH_SUBSCRIBE_TEMPLATE_KEY,
   ] as const;
 
   async getSettings() {
@@ -2522,16 +2525,20 @@ export class AdminService {
           ? TUTOR_SYNC_DEFAULT_ENABLED
           : key === MP_RELEASE_NOTES_KEY
             ? ''
-            : key === MERCHANT_REVIEW_ENABLED_KEY
-              ? true
-              : false;
+            : key === SEARCH_SUBSCRIBE_TEMPLATE_KEY
+              ? ''
+              : key === MERCHANT_REVIEW_ENABLED_KEY
+                ? true
+                : false;
       const value = key === TUTOR_SYNC_BATCH_SIZE_KEY
         ? (parseTutorSyncBatchSize(row?.value) ?? defaultValue)
         : key === MP_RELEASE_NOTES_KEY
           ? (typeof row?.value === 'string' ? row.value : '')
-          : key === MERCHANT_REVIEW_ENABLED_KEY
-            ? row?.value !== false
-            : row?.value === true;
+          : key === SEARCH_SUBSCRIBE_TEMPLATE_KEY
+            ? (typeof row?.value === 'string' ? row.value : '')
+            : key === MERCHANT_REVIEW_ENABLED_KEY
+              ? row?.value !== false
+              : row?.value === true;
       return {
         key,
         value,
@@ -2556,6 +2563,23 @@ export class AdminService {
         throw new BizException(
           40003,
           `版本更新说明最多 ${MP_RELEASE_NOTES_MAX_LENGTH} 字`,
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+      normalizedValue = trimmed;
+    } else if (key === SEARCH_SUBSCRIBE_TEMPLATE_KEY) {
+      // P5 关键词订阅模板 ID：字符串 trim 后非空且不超长（空串/超长拒绝，避免误下发无效模板）
+      if (typeof value !== 'string') {
+        throw new BizException(40003, '订阅消息模板 ID 必须为字符串', HttpStatus.BAD_REQUEST);
+      }
+      const trimmed = value.trim();
+      if (!trimmed) {
+        throw new BizException(40003, '订阅消息模板 ID 不能为空', HttpStatus.BAD_REQUEST);
+      }
+      if (trimmed.length > SEARCH_SUBSCRIBE_TEMPLATE_MAX_LENGTH) {
+        throw new BizException(
+          40003,
+          `订阅消息模板 ID 最多 ${SEARCH_SUBSCRIBE_TEMPLATE_MAX_LENGTH} 字`,
           HttpStatus.BAD_REQUEST,
         );
       }

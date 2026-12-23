@@ -165,6 +165,46 @@ export interface TagSearchResult { list: TagSearchItem[]; }
 export interface HotKeyword { keyword: string; count: number; }
 export interface HotKeywordsResult { list: HotKeyword[]; }
 
+// P5 搜索聚合（对齐校友圈 8 类型 / 4 排序 / 本校-全网范围）
+export type SearchAggregateType =
+  | 'timeline'
+  | 'trade'
+  | 'party'
+  | 'media'
+  | 'job'
+  | 'society'
+  | 'file'
+  | 'ymt';
+export type SearchAggregateSort =
+  | 'time'
+  | 'hot'
+  | 'favor'
+  | 'comment_count'
+  | 'download_count'
+  | 'rate';
+export type SearchAggregateRange = 'local' | 'all';
+export interface SearchJobItem {
+  id: string;
+  title: string;
+  description: string;
+  salary: string;
+  location: string;
+  merchantShopName: string;
+  updatedAt: string;
+  platformPublished: boolean;
+}
+export interface SearchAggregateResult<T = PostVo | SearchJobItem> {
+  type: SearchAggregateType;
+  sort: SearchAggregateSort;
+  range: SearchAggregateRange;
+  keyword: string;
+  list: T[];
+  nextCursor: string | null;
+  hasMore: boolean;
+  pending?: boolean;
+  hint?: string;
+}
+
 // P1-01 跳转定位结果
 export interface LocateResult {
   threadRootId: string;
@@ -418,6 +458,30 @@ export function searchTags(q: string, limit = 20) {
 }
 export function hotKeywords() {
   return request<HotKeywordsResult>({ url: '/search/hot' });
+}
+
+// P5 8 类型聚合搜索：type 8 类型 / sort 4 排序（file 另有 download_count/rate）/ range local|all
+export function searchAggregate<T = PostVo | SearchJobItem>(
+  q: string,
+  params: {
+    type: SearchAggregateType;
+    sort?: SearchAggregateSort;
+    range?: SearchAggregateRange;
+    communityId?: string;
+    cursor?: string;
+    limit?: number;
+  },
+) {
+  const parts = [
+    `q=${encodeURIComponent(q)}`,
+    `type=${encodeURIComponent(params.type)}`,
+    `limit=${params.limit ?? 20}`,
+  ];
+  if (params.sort) parts.push(`sort=${encodeURIComponent(params.sort)}`);
+  if (params.range) parts.push(`range=${encodeURIComponent(params.range)}`);
+  if (params.communityId) parts.push(`communityId=${encodeURIComponent(params.communityId)}`);
+  if (params.cursor) parts.push(`cursor=${encodeURIComponent(params.cursor)}`);
+  return request<SearchAggregateResult<T>>({ url: `/search/result?${parts.join('&')}` });
 }
 
 // 搜索补齐 阶段4：关键词订阅（列表 / 新增 / 删除）与订阅词命中帖流（游标分页）

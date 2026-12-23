@@ -107,11 +107,30 @@ console.log('== 4. 帖子搜索媒体/交易过滤 ==');
 check('DTO 布尔校验 mediaOnly/tradeOnly', /mediaOnly/.test(searchPostsDto) && /tradeOnly/.test(searchPostsDto) && /@IsBoolean\(\)/.test(searchPostsDto));
 check('service：mediaOnly（images/video）+ tradeOnly（bg_xianzhi 分区）', /mediaOnly/.test(confessionService) && /tradeOnly/.test(confessionService) && /TRADE_GROUP_ID = 'bg_xianzhi'/.test(confessionService));
 
-console.log('== 5. 前端：搜索页过滤 + 高亮 ==');
-check('content-search 整合 services/confession.searchPosts（带 mediaOnly/tradeOnly）', /import \{[^}]*searchPosts[^}]*\} from '\.\.\/\.\.\/services\/confession'/.test(contentSearchTs) && /mediaOnly: filter === 'media'/.test(contentSearchTs) && /tradeOnly: filter === 'trade'/.test(contentSearchTs));
-check('content-search 筛选 chips（全部/媒体/交易）', contentSearchWxml.includes('filter-bar') && contentSearchWxml.includes('filter-chip') && contentSearchWxml.includes('switchFilter') && /label: '媒体'/.test(contentSearchTs) && /label: '交易'/.test(contentSearchTs));
+console.log('== 5. 前端：搜索页 8 类型 + 4 排序 + 范围 + 单条历史 ==');
+check('services/confession 导出 searchAggregate + 8 类型/4 排序/2 范围类型', /export function searchAggregate/.test(miniConfessionService) && ['timeline', 'trade', 'party', 'media', 'job', 'society', 'file', 'ymt'].every((t) => miniConfessionService.includes(`'${t}'`)) && ['time', 'hot', 'favor', 'comment_count'].every((s) => miniConfessionService.includes(`'${s}'`)) && /SearchAggregateRange = 'local' \| 'all'/.test(miniConfessionService));
+check('services/confession searchAggregate 走 /search/result 且支持 sort/range/communityId/cursor', miniConfessionService.includes('/search/result?') && miniConfessionService.includes('sort=${encodeURIComponent(params.sort)}') && miniConfessionService.includes('range=${encodeURIComponent(params.range)}') && miniConfessionService.includes('cursor=${encodeURIComponent(params.cursor)}'));
+check('content-search 接入 searchAggregate 且 8 类型 label 齐全', contentSearchTs.includes('searchAggregate') && ['帖子', '闲置', '攒局', '媒体', '招聘', '社团', '文件', '羊毛团'].every((label) => contentSearchTs.includes(`label: '${label}'`)));
+check('content-search 4 排序选项 + 范围（只看本校/全网搜索）', ['最新', '最热', '最多点赞', '最多评论'].every((t) => contentSearchTs.includes(`text: '${t}'`)) && contentSearchTs.includes("text: '只看本校'") && contentSearchTs.includes("text: '全网搜索'") && contentSearchTs.includes('value: \'all\'') && contentSearchTs.includes('value: \'local\''));
+check('content-search 筛选面板（排序依据/搜索范围 + 重置 + 选中态 active）', contentSearchTs.includes("text: '排序依据'") && contentSearchTs.includes("text: '搜索范围'") && contentSearchWxml.includes('filter-panel') && contentSearchWxml.includes('tapFilterOption') && contentSearchWxml.includes('resetFilter') && contentSearchWxml.includes('filter-chip') && contentSearchWxml.includes('opt.active'));
+check('content-search 类型切换 + 媒体/闲置过滤保留（postFilter trade/media）', contentSearchTs.includes('switchType') && contentSearchTs.includes("postFilter: 'trade'") && contentSearchTs.includes("postFilter: 'media'") && contentSearchTs.includes("key: 'media'") && contentSearchTs.includes("key: 'trade'"));
+check('content-search 游标翻页（loadMore 帖子+招聘）', contentSearchTs.includes('async loadMore') && contentSearchTs.includes('cursor,') && contentSearchWxml.includes('list-end'));
 check('关键词高亮（seg-hit 样式 + 分段渲染）', contentSearchWxml.includes('seg-hit') && contentSearchTs.includes('contentSegments') && contentSearchWxss.includes('.seg-hit'));
-check('services/confession searchPosts 支持 mediaOnly/tradeOnly 参数', /searchPosts\([\s\S]*?filters\?: \{ mediaOnly\?: boolean; tradeOnly\?: boolean \}/.test(miniConfessionService) && miniConfessionService.includes('mediaOnly=true') && miniConfessionService.includes('tradeOnly=true'));
+check('单条历史删除（removeHistory + deleteHistoryTap + × 按钮）', /export function removeHistory/.test(await read(miniRoot, 'utils/search-history.ts')) && contentSearchTs.includes('removeHistory') && contentSearchTs.includes('deleteHistoryTap') && contentSearchWxml.includes('chip-del') && contentSearchWxml.includes('catchtap="deleteHistoryTap"'));
+check('保留既有能力：匿名内容过滤 + 树洞搜索 + 兼职模块开关', contentSearchTs.includes('anonymousContentEnabled') && contentSearchTs.includes("key === 'treehole'") && contentSearchTs.includes('listTreeholePosts') && contentSearchTs.includes('jobModuleEnabled'));
+check('回归修复：兼职 tab 随 jobModuleEnabled 隐藏且关闭时重置 timeline/清空结果', /buildTypeViews\(anonymousEnabled: boolean, jobEnabled: boolean\)/.test(contentSearchTs) && contentSearchTs.includes("jobEnabled || t.key !== 'job'") && /updateJobModuleVisibility\(enabled: boolean\)[\s\S]*?resetJob[\s\S]*?resultKind: 'post'/.test(contentSearchTs));
+check('回归修复：关闭匿名重置 timeline 同步 resultKind post', /updateAnonymousContentVisibility\(enabled: boolean\)[\s\S]*?resetTreehole[\s\S]*?resultKind: 'post'/.test(contentSearchTs));
+check('回归修复：岗位卡平台发布徽标（wxml + wxss + 前后端 platformPublished 字段）', /job-title[\s\S]*?item\.platformPublished[\s\S]*?平台发布/.test(contentSearchWxml) && contentSearchWxss.includes('.job-title .yt-platform-badge') && searchService.includes('platformPublished: boolean') && miniConfessionService.includes('platformPublished: boolean'));
+check('services/confession 保留旧 searchPosts mediaOnly/tradeOnly 参数（向后兼容）', /searchPosts\([\s\S]*?filters\?: \{ mediaOnly\?: boolean; tradeOnly\?: boolean \}/.test(miniConfessionService) && miniConfessionService.includes('mediaOnly=true') && miniConfessionService.includes('tradeOnly=true'));
+
+console.log('== 5b. 后端：8 类型聚合搜索（/search/result） ==');
+check('DTO：8 类型 + 4 排序 + local/all 范围 + limit 1~50', /SEARCH_RESULT_TYPES = \[[\s\S]*?'timeline'[\s\S]*?'trade'[\s\S]*?'party'[\s\S]*?'media'[\s\S]*?'job'[\s\S]*?'society'[\s\S]*?'file'[\s\S]*?'ymt'/.test(searchDto) && /SEARCH_RESULT_SORTS = \[[\s\S]*?'time'[\s\S]*?'hot'[\s\S]*?'favor'[\s\S]*?'comment_count'/.test(searchDto) && /SEARCH_RESULT_RANGES = \['local', 'all'\]/.test(searchDto) && /class SearchResultQueryDto/.test(searchDto) && /@Max\(50\)/.test(searchDto));
+check('控制器：GET /search/result 挂在 SearchController', /@Controller\('search'\)/.test(searchController) && /@Get\('result'\)/.test(searchController) && /searchResult\(req\.user\?\.uid \?\? '', q\)/.test(searchController));
+check('service：8 类型分发（帖子类/兼职/待上线提示）', searchService.includes('async searchResult(') && searchService.includes('POST_FILTERS') && searchService.includes("trade: { tradeOnly: true }") && searchService.includes("media: { mediaOnly: true }") && searchService.includes('PENDING_HINTS') && ['party', 'society', 'file', 'ymt'].every((k) => searchService.includes(`${k}:`)) && searchService.includes('private async searchJobs('));
+check('service：搜索范围 local/all（兼职全网去掉圈子约束）+ 排序白名单', searchService.includes("range === 'local'") && searchService.includes('resolveFeedCommunityId') && searchService.includes('JobVisibilityScope.ALL_COMMUNITIES') && searchService.includes("sort === 'hot'") && searchService.includes("'comment_count'"));
+check('confession.service：searchPostsForAggregate（time/hot/favor/comment_count + local 圈子 + 旧过滤保留）', confessionService.includes('async searchPostsForAggregate(') && ["'time'", "'hot'", "'favor'", "'comment_count'"].every((s) => confessionService.includes(s)) && /sort === 'comment_count'[\s\S]*?comments: \{ _count: 'desc' \}/.test(confessionService) && /range === 'local'[\s\S]*?communityId: resolvedCommunityId/.test(confessionService) && confessionService.includes('mediaOnly') && confessionService.includes('tradeOnly'));
+check('confession.service：搜索游标带排序标记 s（切排序旧游标失效）', confessionService.includes('encodeSearchCursor') && confessionService.includes('decodeSearchCursor') && /rawCursor\.s === sort/.test(confessionService));
+check('search.module 引入 JobVisibilityModule（复用岗位可见性策略）', /JobVisibilityModule/.test(await read(serverRoot, 'src/modules/search/search.module.ts')));
 
 console.log('== 6. 前端：订阅页 + 全局弹窗 ==');
 check('app.json 注册 pages/search/subscribe/index', appJson.includes('"pages/search/subscribe/index"'));
@@ -138,6 +157,71 @@ check('job.service 四类兼职通知传 job.title', (jobService.match(/job: \{ 
 check('subscription-notify 传 search.keyword/snippet（树洞匿名同口径）', /search: \{ keyword: sub\.keyword, snippet \}/.test(subscriptionNotifyService));
 check('前端 SubscribeTemplates + requestSearchSubscription + searchSubscription 读取', /searchSubscription: string \| null/.test(miniSubscribeService) && miniSubscribeService.includes('requestSearchSubscription') && miniSubscribeService.includes("'searchSubscription'"));
 check('.env.example 含 WX_SUBSCRIBE_SEARCH_TEMPLATE_ID 与真实模板字段注释', serverEnvExample.includes('WX_SUBSCRIBE_SEARCH_TEMPLATE_ID=') && serverEnvExample.includes('thing4=工种、thing1=报名项目、time5=时间') && serverEnvExample.includes('thing5=工作名称、thing3=报名状态、thing7=温馨提示、time2=报名时间'));
+
+console.log('== 8. 订阅模板 ID 配置化 + 无 ID 降级 ==');
+const appConfigService = await read(serverRoot, 'src/modules/app-config/app-config.service.ts');
+const adminService = await read(serverRoot, 'src/modules/admin/admin.service.ts');
+check('AppConfig 新增 search.subscribe_template_id 覆盖项（env 兜底）', appConfigService.includes("SEARCH_SUBSCRIBE_TEMPLATE_KEY = 'search.subscribe_template_id'") && wxSubscribeService.includes('SEARCH_SUBSCRIBE_TEMPLATE_KEY') && !wxSubscribeService.includes("key: 'search.subscribe_template_id'") && wxSubscribeService.includes('getEffectiveTemplates') && wxSubscribeService.includes('resolveSearchTemplateOverride'));
+check('管理员配置白名单含 search.subscribe_template_id 且 updateSetting 校验空串/超长', adminService.includes('SEARCH_SUBSCRIBE_TEMPLATE_KEY') && /APP_CONFIG_KEYS = \[[\s\S]*?SEARCH_SUBSCRIBE_TEMPLATE_KEY/.test(adminService) && adminService.includes('订阅消息模板 ID 不能为空') && adminService.includes('SEARCH_SUBSCRIBE_TEMPLATE_MAX_LENGTH'));
+check('通知服务暴露 effective templates（AppConfig 覆盖 → env → null 降级）', /async getSubscribeTemplates\(\)[\s\S]*?getEffectiveTemplates\(\)/.test(notificationService) && /subscribeTemplates\(\)[\s\S]*?await this\.notification\.getSubscribeTemplates\(\)/.test(await read(serverRoot, 'src/modules/notification/notification.controller.ts')));
+check('无模板 ID 降级：tmplIds 过滤空值 + 发送返回 no_template + 前端无 ID 提示', /tmplIds: \[jobApply, jobStatus, activityRemind, searchSubscription\]\.filter\(/.test(wxSubscribeService) && wxSubscribeService.includes("errmsg: 'no_template'") && subscribeTs.includes('订阅消息模板暂未配置，站内与实时提醒仍会通知你') && miniSubscribeService.includes("templates?.searchSubscription ?? null"));
+check('无模板 ID 降级：订阅通知按钮不调用 requestSubscribeMessage 直接提示', /onSubscribeNotify[\s\S]*?if \(!tmplId\)[\s\S]*?return;[\s\S]*?wx\.requestSubscribeMessage/.test(subscribeTs));
+
+console.log('== 9. getEffectiveTemplates 行为级（mock 注入 AppConfig / env）==');
+try {
+  const ts = (await import('typescript')).default;
+  const transpiled = ts.transpileModule(wxSubscribeService, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2020,
+      experimentalDecorators: true,
+      emitDecoratorMetadata: false,
+    },
+  }).outputText;
+  const mockRequire = (id) => {
+    if (id === '@nestjs/common') {
+      return {
+        Injectable: () => (cls) => cls,
+        Logger: class { warn() {} error() {} log() {} },
+      };
+    }
+    if (id === '@nestjs/config') return {};
+    if (id === '../../prisma/prisma.service') return { PrismaService: class {} };
+    if (id === './wx-access-token.service') return { WxAccessTokenService: class {} };
+    if (id === '../../modules/app-config/app-config.service') {
+      return { SEARCH_SUBSCRIBE_TEMPLATE_KEY: 'search.subscribe_template_id' };
+    }
+    throw new Error(`unexpected require: ${id}`);
+  };
+  const mod = { exports: {} };
+  new Function('require', 'module', 'exports', transpiled)(mockRequire, mod, mod.exports);
+  const Service = mod.exports.WxSubscribeMessageService;
+  const makeService = ({ envSearch = undefined, row = null, fail = false } = {}) =>
+    new Service(
+      { get: (key) => (key === 'WX_SUBSCRIBE_SEARCH_TEMPLATE_ID' ? envSearch : undefined) },
+      {},
+      {
+        appConfig: {
+          findUnique: async () => {
+            if (fail) throw new Error('db down');
+            return row;
+          },
+        },
+      },
+    );
+  const override = await makeService({ envSearch: 'env-tmpl', row: { value: ' override-tmpl ' } }).getEffectiveTemplates();
+  check('行为：AppConfig 覆盖优先于 env（trim 后生效且进入 tmplIds）', override.searchSubscription === 'override-tmpl' && override.tmplIds.includes('override-tmpl') && !override.tmplIds.includes('env-tmpl'));
+  const fallback = await makeService({ envSearch: 'env-tmpl', row: null }).getEffectiveTemplates();
+  check('行为：AppConfig 缺省回退 env', fallback.searchSubscription === 'env-tmpl' && fallback.tmplIds.includes('env-tmpl'));
+  const blankRow = await makeService({ envSearch: 'env-tmpl', row: { value: '   ' } }).getEffectiveTemplates();
+  check('行为：AppConfig 空白值回退 env', blankRow.searchSubscription === 'env-tmpl');
+  const none = await makeService({ envSearch: undefined, row: null }).getEffectiveTemplates();
+  check('行为：两者均缺省返回 null 且 tmplIds 无空值', none.searchSubscription === null && none.tmplIds.every((id) => typeof id === 'string' && id.length > 0));
+  const dbFail = await makeService({ envSearch: 'env-tmpl', row: null, fail: true }).getEffectiveTemplates();
+  check('行为：AppConfig 读取异常回退 env 不阻断', dbFail.searchSubscription === 'env-tmpl');
+} catch (e) {
+  check(`行为级断言执行异常：${e instanceof Error ? e.message : String(e)}`, false);
+}
 
 console.log(`\nsearch-subscribe static smoke: ${pass} passed / ${fail} failed`);
 if (fail > 0) process.exitCode = 1;

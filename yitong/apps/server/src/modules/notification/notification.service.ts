@@ -167,8 +167,8 @@ export class NotificationService {
     });
   }
 
-  getSubscribeTemplates() {
-    return this.wxSubscribe.getTemplates();
+  async getSubscribeTemplates() {
+    return this.wxSubscribe.getEffectiveTemplates();
   }
 
   // M4-01 商家消息分类：按 type 映射到 category（不改 schema，查询时 in 过滤）

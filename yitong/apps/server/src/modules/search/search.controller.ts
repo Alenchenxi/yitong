@@ -1,10 +1,11 @@
 import { Body, Controller, Delete, Get, Param, Post, Query, Req } from '@nestjs/common';
 import { ok } from '../../common/dto/api-response';
 import type { AuthenticatedRequest } from '../auth/types';
-import { CreateSubscriptionDto, SubscriptionTimelineQueryDto } from './dto';
+import { CreateSubscriptionDto, SearchResultQueryDto, SubscriptionTimelineQueryDto } from './dto';
 import { SearchService } from './search.service';
 
-// 搜索关键词订阅接口（前缀 /api/v1/search，登录态 JWT，与 search/hot 等一致）：
+// 搜索聚合 + 关键词订阅接口（前缀 /api/v1/search）：
+// - GET    /search/result                     8 类型聚合搜索（type/sort/range/cursor/limit）
 // - GET    /search/subscriptions              订阅词列表
 // - POST   /search/subscriptions              新增订阅词（幂等；≤30 字；上限 10 条；走内容安全）
 // - DELETE /search/subscriptions/:id          删除订阅（仅本人）
@@ -12,6 +13,11 @@ import { SearchService } from './search.service';
 @Controller('search')
 export class SearchController {
   constructor(private readonly search: SearchService) {}
+
+  @Get('result')
+  async searchResult(@Query() q: SearchResultQueryDto, @Req() req: AuthenticatedRequest) {
+    return ok(await this.search.searchResult(req.user?.uid ?? '', q));
+  }
 
   @Get('subscriptions')
   async listSubscriptions(@Req() req: AuthenticatedRequest) {

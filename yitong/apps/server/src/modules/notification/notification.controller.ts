@@ -10,7 +10,7 @@ export class NotificationController {
 
   @Get('subscribe-templates')
   async subscribeTemplates() {
-    return ok(this.notification.getSubscribeTemplates());
+    return ok(await this.notification.getSubscribeTemplates());
   }
 
   // M4-01 各分类未读数（供前端 tab 角标）

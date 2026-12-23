@@ -1,6 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { PrismaService } from '../../prisma/prisma.service';
 import { WxAccessTokenService } from './wx-access-token.service';
+import { SEARCH_SUBSCRIBE_TEMPLATE_KEY } from '../../modules/app-config/app-config.service';
 
 export interface SubscribeTemplateConfig {
   jobApply: string | null;
@@ -55,7 +57,36 @@ export class WxSubscribeMessageService {
   constructor(
     private readonly config: ConfigService,
     private readonly wxToken: WxAccessTokenService,
+    private readonly prisma: PrismaService,
   ) {}
+
+  // P5：关键词订阅模板 ID 配置化 —— AppConfig `search.subscribe_template_id` 优先，
+  // 缺省回退 env WX_SUBSCRIBE_SEARCH_TEMPLATE_ID；两者均未配置时 searchSubscription=null（前端降级提示）
+  async getEffectiveTemplates(): Promise<SubscribeTemplateConfig> {
+    const templates = this.getTemplates();
+    const override = await this.resolveSearchTemplateOverride();
+    if (!override) return templates;
+    return {
+      ...templates,
+      searchSubscription: override,
+      tmplIds: [templates.jobApply, templates.jobStatus, templates.activityRemind, override].filter(
+        (id): id is string => !!id,
+      ),
+    };
+  }
+
+  private async resolveSearchTemplateOverride(): Promise<string | null> {
+    try {
+      const row = await this.prisma.appConfig.findUnique({
+        where: { key: SEARCH_SUBSCRIBE_TEMPLATE_KEY },
+        select: { value: true },
+      });
+      if (typeof row?.value === 'string' && row.value.trim()) return row.value.trim();
+    } catch {
+      // 读配置失败（如未迁移/连接异常）回退 env，不阻断发送流程
+    }
+    return null;
+  }
 
   getTemplates(): SubscribeTemplateConfig {
     const jobApply = this.config.get<string>('WX_SUBSCRIBE_JOB_APPLY_TEMPLATE_ID') || null;
@@ -80,7 +111,10 @@ export class WxSubscribeMessageService {
       return { sent: false, errcode: null, errmsg: 'mock_skip' };
     }
 
-    const templateId = this.templateIdFor(payload.type);
+    const templateId =
+      payload.type === 'search_subscription'
+        ? ((await this.resolveSearchTemplateOverride()) ?? this.templateIdFor(payload.type))
+        : this.templateIdFor(payload.type);
     if (!templateId) {
       this.logger.warn(`subscribe template not configured for notification type ${payload.type}`);
       return { sent: false, errcode: null, errmsg: 'no_template' };

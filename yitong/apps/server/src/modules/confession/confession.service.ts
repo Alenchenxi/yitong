@@ -126,6 +126,22 @@ function decodeCursor(
   }
 }
 
+// P5 搜索聚合游标：base64url JSON 对象（带排序标记 s），与旧 encodeCursor（分隔符/数组）区分
+function encodeSearchCursor(payload: Record<string, unknown>): string {
+  return Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+}
+
+function decodeSearchCursor(cursor: string): Record<string, unknown> | null {
+  try {
+    const parsed = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')) as unknown;
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 // P1-03 @用户：解析 content 中的 @昵称（中文/英文/数字/下划线，1-20 字符）
 const AT_RE = /@([一-龥A-Za-z0-9_]{1,20})/g;
 // 匿名展示昵称：词库随机组合，每帖独立、不可跨帖关联（真实 uid 仅后台按 authorId 追溯）
@@ -1892,6 +1908,163 @@ export class ConfessionService {
         : null;
     void this.recordSearch(uid, kw).catch(() => {});
     return { list: slice.map((p) => this.toPostVo(p)), nextCursor };
+  }
+
+  // P5 校友圈对齐：搜索聚合（4 排序 time/hot/favor/comment_count + 本校/全网范围）
+  // - range=local：仅当前圈子帖（含平台全圈发布帖）；range=all：不限归属圈子
+  // - sort=time：createdAt desc,id desc；hot：likeCount/viewCount/updatedAt/id；favor：likeCount/createdAt/id；
+  //   comment_count：评论数 desc（relation _count，游标使用 id 游标翻页）
+  // - cursor 为 base64url JSON，携带 s（排序标记），排序切换后旧游标忽略回首页
+  // - mediaOnly / tradeOnly 与旧 searchPosts 同口径（媒体 / 闲置交易分区 bg_xianzhi）
+  async searchPostsForAggregate(
+    uid: string,
+    q: string,
+    limit: number,
+    opts: {
+      range: 'local' | 'all';
+      sort: 'time' | 'hot' | 'favor' | 'comment_count';
+      cursor?: string;
+      communityId?: string;
+      mediaOnly?: boolean;
+      tradeOnly?: boolean;
+    },
+  ): Promise<{ list: PostVo[]; nextCursor: string | null; hasMore: boolean }> {
+    const kw = q.trim();
+    if (!kw) return { list: [] as PostVo[], nextCursor: null, hasMore: false };
+    const { range, sort } = opts;
+    const resolvedCommunityId =
+      range === 'local'
+        ? await this.community.resolveFeedCommunityId(uid, opts.communityId)
+        : undefined;
+    const rawCursor = opts.cursor ? decodeSearchCursor(opts.cursor) : null;
+    const matchedCursor = rawCursor && rawCursor.s === sort ? rawCursor : null;
+    const cursorTimeRaw = matchedCursor && typeof matchedCursor.t === 'string' ? new Date(matchedCursor.t) : null;
+    const cursorTime =
+      cursorTimeRaw && !Number.isNaN(cursorTimeRaw.getTime()) ? cursorTimeRaw : null;
+    const cursorId = matchedCursor && typeof matchedCursor.id === 'string' ? matchedCursor.id : null;
+    const cursorLc =
+      matchedCursor && typeof matchedCursor.lc === 'number' ? matchedCursor.lc : undefined;
+    const cursorVc =
+      matchedCursor && typeof matchedCursor.vc === 'number' ? matchedCursor.vc : undefined;
+
+    const andClauses: Prisma.PostWhereInput[] = [
+      this.publicationPolicy.postVisibilityFilter(resolvedCommunityId ?? ''),
+    ];
+    if (range === 'local' && resolvedCommunityId) {
+      andClauses.push({
+        OR: [
+          { communityId: resolvedCommunityId },
+          {
+            publisherScope: PublicationScope.PLATFORM,
+            visibilityScope: ContentVisibilityScope.ALL_COMMUNITIES,
+          },
+        ],
+      });
+    }
+    if (opts.mediaOnly) {
+      andClauses.push({
+        OR: [
+          { images: { isEmpty: false } },
+          { AND: [{ videoUrl: { not: null } }, { videoUrl: { not: '' } }] },
+        ],
+      });
+    }
+    if (opts.tradeOnly) {
+      andClauses.push({
+        board: {
+          groupId: TRADE_GROUP_ID,
+          status: BoardStatus.ENABLED,
+          group: { status: BoardStatus.ENABLED },
+        },
+      });
+    }
+    if (sort === 'time' && cursorTime && cursorId) {
+      andClauses.push({
+        OR: [{ createdAt: { lt: cursorTime } }, { createdAt: cursorTime, id: { lt: cursorId } }],
+      });
+    } else if (sort === 'hot' && cursorTime && cursorId && cursorLc !== undefined && cursorVc !== undefined) {
+      andClauses.push({
+        OR: [
+          { likeCount: { lt: cursorLc } },
+          { likeCount: cursorLc, viewCount: { lt: cursorVc } },
+          { likeCount: cursorLc, viewCount: cursorVc, updatedAt: { lt: cursorTime } },
+          { likeCount: cursorLc, viewCount: cursorVc, updatedAt: cursorTime, id: { lt: cursorId } },
+        ],
+      });
+    } else if (sort === 'favor' && cursorTime && cursorId && cursorLc !== undefined) {
+      andClauses.push({
+        OR: [
+          { likeCount: { lt: cursorLc } },
+          { likeCount: cursorLc, createdAt: { lt: cursorTime } },
+          { likeCount: cursorLc, createdAt: cursorTime, id: { lt: cursorId } },
+        ],
+      });
+    }
+    // comment_count 无冗余列：使用 Prisma id 游标（先确认游标帖仍存在，避免已删帖报错）
+    let commentCursorId: string | undefined;
+    if (sort === 'comment_count' && cursorId) {
+      const cursorPost = await this.prisma.post.findUnique({
+        where: { id: cursorId },
+        select: { id: true },
+      });
+      if (cursorPost) commentCursorId = cursorPost.id;
+    }
+
+    const orderBy: Prisma.PostOrderByWithRelationInput[] =
+      sort === 'hot'
+        ? [{ likeCount: 'desc' }, { viewCount: 'desc' }, { updatedAt: 'desc' }, { id: 'desc' }]
+        : sort === 'favor'
+          ? [{ likeCount: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }]
+          : sort === 'comment_count'
+            ? [{ comments: { _count: 'desc' } }, { createdAt: 'desc' }, { id: 'desc' }]
+            : [{ createdAt: 'desc' }, { id: 'desc' }];
+
+    const posts = await this.prisma.post.findMany({
+      where: {
+        status: PostStatus.APPROVED,
+        deletedAt: null,
+        visibility: 'PUBLIC',
+        content: { contains: kw, mode: 'insensitive' },
+        AND: andClauses,
+      },
+      orderBy,
+      take: limit + 1,
+      ...(commentCursorId ? { cursor: { id: commentCursorId }, skip: 1 } : {}),
+      include: postInclude(uid),
+    });
+    const hasMore = posts.length > limit;
+    const slice = hasMore ? posts.slice(0, limit) : posts;
+    const last = slice[slice.length - 1];
+    let nextCursor: string | null = null;
+    if (hasMore && last) {
+      if (sort === 'hot') {
+        nextCursor = encodeSearchCursor({
+          s: 'hot',
+          t: last.updatedAt.toISOString(),
+          id: last.id,
+          lc: last.likeCount,
+          vc: last.viewCount,
+        });
+      } else if (sort === 'favor') {
+        nextCursor = encodeSearchCursor({
+          s: 'favor',
+          t: last.createdAt.toISOString(),
+          id: last.id,
+          lc: last.likeCount,
+        });
+      } else if (sort === 'comment_count') {
+        nextCursor = encodeSearchCursor({ s: 'comment_count', id: last.id });
+      } else {
+        nextCursor = encodeSearchCursor({ s: 'time', t: last.createdAt.toISOString(), id: last.id });
+      }
+    }
+    void this.recordSearch(uid, kw).catch(() => {});
+    return { list: slice.map((p) => this.toPostVo(p)), nextCursor, hasMore };
+  }
+
+  // 供搜索聚合模块（兼职类型）记录搜索词与热搜热度
+  async recordSearchKeyword(uid: string, keyword: string): Promise<void> {
+    await this.recordSearch(uid, keyword);
   }
 
   // 搜索关键词订阅命中流：多关键词 OR 聚合（单关键词即数组长度 1）；
