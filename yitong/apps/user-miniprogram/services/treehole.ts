@@ -147,6 +147,7 @@ export function clearAnonToken() {
 export function getAnonymousToken(): Promise<AnonTokenResp> {
   return new Promise((resolve, reject) => {
     const app = getApp<AppLike>();
+    const requestToken = (getApp() as any).globalData.token;
     wx.request({
       url: `${app.globalData.apiBase}/treehole/anonymous-token`,
       method: 'POST',
@@ -161,7 +162,7 @@ export function getAnonymousToken(): Promise<AnonTokenResp> {
           resolve(b.data);
         } else {
           wx.showToast({ title: b.message ?? '匿名态获取失败', icon: 'none' });
-          handleResponseAuth(b);
+          handleResponseAuth(b, requestToken);
           reject(new Error(b.message ?? 'fail'));
         }
       },

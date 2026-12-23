@@ -54,6 +54,8 @@ const sandbox = {
   wx: {
     getAccountInfoSync: () => ({ miniProgram: { envVersion: 'release' } }),
     getStorageSync: () => '',
+    setStorageSync: () => {},
+    removeStorageSync: () => {},
     reLaunch: () => {},
   },
   require(id) {
@@ -67,10 +69,19 @@ const sandbox = {
           return true;
         },
         clearAuth: () => {},
+        isManualLogout: () => false,
+        markManualLogout: () => {},
+        clearManualLogout: () => {},
       };
     }
     if (id === './services/treehole') {
       return { getAnonymousToken: async () => {} };
+    }
+    if (id === './services/im') {
+      return { onSubscriptionWord: () => () => {} };
+    }
+    if (id === './utils/update') {
+      return { refreshUpdateModalLogs: () => {}, setupUpdateManager: () => {} };
     }
     if (id === './services/app-config') {
       return {
@@ -132,6 +143,12 @@ vm.runInNewContext(compiledPostCreate, {
         uploadImages: async () => [],
         uploadImage: async () => '',
         uploadVideo: async () => '',
+      };
+    }
+    if (id === '../../services/board') {
+      return {
+        listBoardGroups: async () => [],
+        getBoardGroupBoards: async () => [],
       };
     }
     if (id === '../../utils/anonymous-content') {

@@ -1,4 +1,5 @@
 import type { AppInstance } from '../../app';
+import { clearManualLogout, isManualLogout } from '../../utils/auth';
 import {
   bindAnonymousContentVisibility,
   unbindAnonymousContentVisibility,
@@ -28,6 +29,11 @@ Page({
   },
 
   async onLoad(options: { referralCode?: string }) {
+    // 兜底守卫：仅主动退出登录后才允许停留角色选择页，旧链接/缓存/分享误入统一回广场
+    if (!isManualLogout()) {
+      this.redirectToSquareOnce();
+      return;
+    }
     const applyDesc = (anonymousContentEnabled: boolean, jobModuleEnabled: boolean) => {
       this.setData({
         anonymousContentEnabled,
@@ -56,6 +62,22 @@ Page({
     }
   },
 
+  onShow() {
+    // 兜底守卫：非主动退出（含已登录后返回/切后台再回来）不滞留角色选择页
+    if (!isManualLogout()) {
+      this.redirectToSquareOnce();
+    }
+  },
+
+  // onLoad/onShow 可能都触发守卫，只允许一次 reLaunch 广场
+  redirectToSquareOnce() {
+    if (this._redirectingToSquare) return;
+    this._redirectingToSquare = true;
+    wx.reLaunch({ url: '/pages/square/index' });
+  },
+
+  _redirectingToSquare: false,
+
   onUnload() {
     unbindAnonymousContentVisibility(this);
     unbindJobModuleVisibility(this);
@@ -68,13 +90,9 @@ Page({
     const app = getApp<AppInstance>();
     try {
       await app.loginWithRole(role, this.data.referralCode || undefined);
-      if (app.globalData.pendingCommunityInviteId) {
-        // 邀请请求因登录过期回到本页时，登录成功后继续切回用户广场消费邀请。
-        app.routeCommunityInviteToSquare();
-      } else {
-        // 按角色分流落地页（与 onLaunch 恢复登录态共用 routeToRoleHome，避免逻辑漂移）
-        app.routeToRoleHome(role);
-      }
+      clearManualLogout();
+      // 按角色分流落地页（与 onLaunch 恢复登录态共用 routeToRoleHome，避免逻辑漂移）
+      app.routeToRoleHome(role);
     } catch (err) {
       // 商家资质未过审（60003）：与「我的」页「去入驻」引导同口径——改以用户身份登录后
       // 进商家端，由 shell「我的」tab 认证状态卡展示审核进度/驳回原因
@@ -82,6 +100,7 @@ Page({
       if (role === 'merchant' && (err as { code?: number })?.code === 60003) {
         try {
           await app.loginWithRole('user', this.data.referralCode || undefined);
+          clearManualLogout();
           wx.reLaunch({ url: '/pages/merchant/index?tab=profile' });
           return;
         } catch {

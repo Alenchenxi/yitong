@@ -50,7 +50,7 @@ Page({
     const code = this.data.code;
     return {
       title: '来温州大学校园墙找家教/兼职吧！输入我的邀请码 ' + code + ' 一起玩',
-      path: `/pages/role-select/index?referralCode=${code}`,
+      path: `/pages/square/index?referralCode=${code}`,
     };
   },
 

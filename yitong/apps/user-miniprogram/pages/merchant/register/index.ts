@@ -112,7 +112,7 @@ Page({
         // 商家接口只校验 merchants 行存在，不校验 JWT role，原 token 也能正常用 shell。
         wx.showToast({ title: '入驻成功', icon: 'success' });
         await app.switchRole('merchant').catch(() => {
-          /* 角色切换失败仍进商家端，下次冷启动由 role-select 重新登录纠正 */
+          /* 角色切换失败仍进商家端，下次冷启动自动以用户身份登录并进广场 */
         });
         setTimeout(() => wx.reLaunch({ url: '/pages/merchant/index' }), 800);
       } else {

@@ -96,7 +96,7 @@ for (const relativePath of ['pages/job/publish/index.ts', 'pages/job/post-create
   );
 }
 
-assert.match(read('pages/square/index.wxml'), /wx:if="{{jobModuleEnabled}}"[^>]*data-tab="job"/, '广场兼职 tab 必须由开关控制');
+assert.match(read('pages/square/index.wxml'), /wx:if="{{jobModuleEnabled}}"[^>]*data-path="\/pages\/job\/index"/, '广场兼职快捷入口必须由开关控制');
 assert.match(read('pages/profile/index.wxml'), /wx:if="{{jobModuleEnabled}}"[^>]*bindtap="goMyJobs"/, '我的兼职入口必须由开关控制');
 assert.match(read('pages/profile/index.wxml'), /wx:if="{{jobModuleEnabled}}"[^>]*bindtap="goResume"/, '我的简历入口必须由开关控制');
 assert.match(read('pages/favorites/index.wxml'), /wx:if="{{jobModuleEnabled}}"[^>]*data-tab="job_post"/, '收藏兼职 tab 必须由开关控制');

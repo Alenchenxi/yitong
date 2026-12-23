@@ -48,10 +48,16 @@ export function filterFeaturedCommunities(list: CommunityVo[]): CommunityVo[] {
   return list.filter((c) => c.name === FEATURED_COMMUNITY_NAME);
 }
 
+/** 圈子请求可选参数：静默/指定业务码不弹 toast（透传 request） */
+export interface CommunityRequestOptions {
+  silent?: boolean;
+  silentBizCodes?: number[];
+}
+
 /** 全部 ACTIVE 圈子 + 当前用户 isMember/myRole；可选按 category 过滤（广场左侧分类） */
-export function listCommunities(category?: string): Promise<CommunityVo[]> {
+export function listCommunities(category?: string, options?: CommunityRequestOptions): Promise<CommunityVo[]> {
   const query = category ? `?category=${encodeURIComponent(category)}` : '';
-  return request<CommunityVo[]>({ url: `/community/list${query}` });
+  return request<CommunityVo[]>({ url: `/community/list${query}`, ...options });
 }
 
 /** 发岗选圈整理结果：列表 + picker 展示名（与列表按下标对齐）+ 是否圈子管理员 */
@@ -92,13 +98,13 @@ export function listMyCommunitiesAll(): Promise<MyCommunitiesAll> {
 }
 
 /** 当前圈子（未加入任何圈子 → null，由广场引导到加入页） */
-export function getActiveCommunity(): Promise<CommunityVo | null> {
-  return request<CommunityVo | null>({ url: '/community/active' });
+export function getActiveCommunity(options?: CommunityRequestOptions): Promise<CommunityVo | null> {
+  return request<CommunityVo | null>({ url: '/community/active', ...options });
 }
 
 /** 圈子详情 */
-export function getCommunity(id: string): Promise<CommunityVo> {
-  return request<CommunityVo>({ url: `/community/${id}` });
+export function getCommunity(id: string, options?: CommunityRequestOptions): Promise<CommunityVo> {
+  return request<CommunityVo>({ url: `/community/${id}`, ...options });
 }
 /** 生成圈子邀请小程序码（仅圈友可用） */
 export interface CommunityInviteCodeVo {
@@ -127,8 +133,8 @@ export function joinCommunity(id: string): Promise<{ id: string }> {
 }
 
 /** 分享邀请幂等入圈：已是圈友时直接切换，不重复增加圈友数。 */
-export function acceptCommunityInvite(id: string): Promise<{ id: string; joined: boolean }> {
-  return request<{ id: string; joined: boolean }>({ url: `/community/${id}/invite-join`, method: 'POST' });
+export function acceptCommunityInvite(id: string, options?: CommunityRequestOptions): Promise<{ id: string; joined: boolean }> {
+  return request<{ id: string; joined: boolean }>({ url: `/community/${id}/invite-join`, method: 'POST', ...options });
 }
 
 /** 退出圈子（圈主不可退） */

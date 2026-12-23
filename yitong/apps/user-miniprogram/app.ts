@@ -3,6 +3,9 @@ import {
   switchRole as switchRoleUtil,
   restoreAuth,
   clearAuth,
+  clearManualLogout,
+  isManualLogout,
+  markManualLogout,
   type UserInfo,
 } from './utils/auth';
 import { getAnonymousToken } from './services/treehole';
@@ -36,6 +39,7 @@ const cachedJobModuleEnabled = readJobModuleVisibilityCache();
 const ANONYMOUS_CONTENT_RETRY_DELAYS_MS = [250, 750] as const;
 const ADMIN_ACCESS_STORAGE_KEY = 'yitong_admin_access';
 const cachedAdminAccess = wx.getStorageSync(ADMIN_ACCESS_STORAGE_KEY) as AdminAccessVo | '';
+const ROLE_SELECT_PATH = '/pages/role-select/index';
 // 主题（duoduo 式 light/dark 双主题骨架）：Storage 持久化，全局 globalData + 订阅广播
 const THEME_STORAGE_KEY = 'yt_theme';
 const cachedTheme = (wx.getStorageSync(THEME_STORAGE_KEY) as 'light' | 'dark' | '') || 'light';
@@ -71,20 +75,6 @@ async function fetchJobModuleVisibilityWithRetry(): Promise<boolean> {
   }
 }
 
-function parseCommunityInviteId(options: { query?: Record<string, string | undefined> }): string {
-  const direct = options.query?.inviteCommunityId;
-  if (direct) return direct;
-  const scene = options.query?.scene;
-  if (!scene) return '';
-  const decoded = decodeURIComponent(scene);
-  return decoded.startsWith('communityId=') ? decoded.slice('communityId='.length) : decoded;
-}
-function responseErrorCode(error: unknown): number | null {
-  if (!error || typeof error !== 'object' || !('code' in error)) return null;
-  const code = Number((error as { code?: unknown }).code);
-  return Number.isFinite(code) ? code : null;
-}
-
 App({
   globalData: {
     token: '',
@@ -99,14 +89,13 @@ App({
     anonToken: '', // CR-001 树洞匿名 token
     anonId: '',    // CR-001 当前 anonId
     activeCommunityId: '', // 圈子：当前圈子 id（广场头卡/作用域；切换后更新）
-    joinGate: false, // 圈子：加入页门闩（广场 onShow 未加入时只跳一次，返回不再无限跳）
-    pendingCommunityInviteId: '', // 分享邀请：冷/热启动先暂存，登录后由广场幂等消费
-    communityInviteRouting: false, // 分享邀请：角色切换/重进广场期间防止 onLaunch、onShow 重复路由
+    joinGate: false, // 圈子：加入页门闩（其它社区页仍读写）
     activityArrivalsShown: false, // 活动上新弹窗：冷启动门闩（内存态，冷启动自动复位）
     theme: cachedTheme, // 主题骨架：'light' | 'dark'，Storage 持久化，主题页切换
+    pendingReferralCode: '', // 分享落地携带的邀请码，自动登录时使用（仅新用户首次注册生效）
   },
 
-  onLaunch(options) {
+  onLaunch() {
     // P2-78 版本更新监听：新包下载完成后弹窗，确认即 applyUpdate 以新包重启（等效重新进入）
     setupUpdateManager();
     // 关键词订阅命中推送（WS subscription_word）→ 原版弹窗提醒；确认跳帖子详情
@@ -130,30 +119,22 @@ App({
         },
       });
     });
-    const inviteCommunityId = parseCommunityInviteId(options);
-    if (typeof inviteCommunityId === 'string' && inviteCommunityId) {
-      this.globalData.pendingCommunityInviteId = inviteCommunityId;
-    }
-    // 从 storage 恢复登录态；有 token 则按当前角色直进对应端首页
-    if (restoreAuth(this)) {
-      this.globalData.loginReady = true;
-      // 分享邀请优先落到用户广场；普通启动仍按上次角色进入对应首页。
-      if (this.globalData.pendingCommunityInviteId) {
-        this.routeCommunityInviteToSquare();
-        return;
-      }
-      this.routeToRoleHome(this.globalData.currentRole);
+    // 仅用户主动退出登录后才允许停留在角色选择页
+    if (isManualLogout()) {
+      wx.reLaunch({ url: ROLE_SELECT_PATH });
       return;
     }
-    // 无缓存 token → 首次进入小程序，自动以 user 身份登录直进广场
-    // 失败静默留在 role-select 页（pages[0]），用户可手动选角色
-    this.loginWithRole('user').then(() => {
-      if (this.globalData.pendingCommunityInviteId) {
-        this.routeCommunityInviteToSquare();
-      } else {
-        this.routeToRoleHome('user');
-      }
-    }).catch(() => {});
+    this.captureLaunchReferralCode();
+    // 从 storage 恢复登录态；用户端不再按上次角色进商家/管理端，统一以 user 身份进广场
+    if (restoreAuth(this)) {
+      // 已登录态：清掉启动参数携带的邀请码，避免后续自动重登误用旧码
+      this.globalData.pendingReferralCode = '';
+      this.globalData.loginReady = true;
+      void this.enterUserHomeAfterRestore();
+      return;
+    }
+    // 无缓存 token（首次进入/被清态）→ 自动以 user 身份登录直进广场，失败带退避重试
+    void this.ensureUserLogin();
   },
 
   onShow(options) {
@@ -162,13 +143,6 @@ App({
     void this.refreshMpReleaseNotes();
     if (this.globalData.currentRole === 'admin' && this.globalData.token) {
       void this.refreshAdminAccess();
-    }
-    const inviteCommunityId = parseCommunityInviteId(options);
-    if (typeof inviteCommunityId === 'string' && inviteCommunityId) {
-      this.globalData.pendingCommunityInviteId = inviteCommunityId;
-    }
-    if (this.globalData.pendingCommunityInviteId && this.globalData.token) {
-      this.routeCommunityInviteToSquare();
     }
   },
 
@@ -186,47 +160,67 @@ App({
     }
   },
 
-  // 分享邀请统一路由：用户热启动时重进广场；商家/管理角色先切回用户端。
-  // 邀请 id 由广场 onShow 幂等消费，路由层只负责确保用户到达正确页面。
-  async routeCommunityInviteToSquare() {
-    if (
-      !this.globalData.pendingCommunityInviteId
-      || !this.globalData.token
-      || this.globalData.communityInviteRouting
-    ) {
-      return;
-    }
-
-    const pages = getCurrentPages();
-    const currentRoute = pages.length ? pages[pages.length - 1]?.route : '';
-    const isUserRole = this.globalData.currentRole.toLowerCase() === 'user';
-    if (isUserRole && currentRoute === 'pages/square/index') {
-      return;
-    }
-
-    this.globalData.communityInviteRouting = true;
+  // 启动参数里的分享邀请码（新用户自动以 user 登录时携带）
+  captureLaunchReferralCode() {
     try {
-      if (!isUserRole) {
-        await switchRoleUtil('user', this);
+      const options = wx.getLaunchOptionsSync?.();
+      const referralCode = (options?.query as Record<string, string | undefined> | undefined)?.referralCode;
+      if (typeof referralCode === 'string' && referralCode) {
+        this.globalData.pendingReferralCode = referralCode;
       }
-      await new Promise<void>((resolve, reject) => {
-        wx.reLaunch({
-          url: '/pages/square/index',
-          success: () => resolve(),
-          fail: (err) => reject(err),
-        });
-      });
-    } catch (error) {
-      const code = responseErrorCode(error);
-      if (code === 10001 || code === 10002) {
-        // 商家/管理角色的缓存 token 已失效：保留邀请，仅清登录态并回登录页续接。
-        clearAuth(this);
-        this.globalData.loginReady = false;
-        wx.reLaunch({ url: '/pages/role-select/index' });
+    } catch {
+      // 拿不到启动参数不影响登录
+    }
+  },
+
+  // 有缓存 token 启动：用户端统一落地广场；缓存角色为商家/管理时尽力切回 user（失败不阻断）
+  async enterUserHomeAfterRestore() {
+    if (this.globalData.currentRole.toLowerCase() !== 'user') {
+      try {
+        await this.switchRole('user');
+      } catch {
+        // 切换失败不阻断，仍按用户端进入广场（后续鉴权失效会走自动重登）
       }
-      // 网络失败等可恢复错误保留 pendingCommunityInviteId，用户下次 onShow 可继续消费。
-    } finally {
-      this.globalData.communityInviteRouting = false;
+    }
+    this.globalData.loginReady = true;
+    this.routeToRoleHome('user');
+  },
+
+  // 自动用户登录（同一时刻只有一个在途 Promise；失败按退避重试，直到成功或主动退出）
+  // silent: true 时全程静默（鉴权失效触发的自动重登不弹 toast）
+  ensureUserLogin(options?: { silent?: boolean }): Promise<boolean> {
+    if (this._autoLoginPromise) return this._autoLoginPromise;
+    const silent = options?.silent === true;
+    const promise = this.runAutoUserLogin(silent).finally(() => {
+      if (this._autoLoginPromise === promise) this._autoLoginPromise = null;
+    });
+    this._autoLoginPromise = promise;
+    return promise;
+  },
+
+  async runAutoUserLogin(silent = false): Promise<boolean> {
+    const epoch = this._authEpoch;
+    const cancelled = () => epoch !== this._authEpoch || isManualLogout();
+    const backoff = [500, 1500, 3000, 5000] as const;
+    let attempt = 0;
+    for (;;) {
+      if (cancelled()) return false;
+      try {
+        const referralCode = this.globalData.pendingReferralCode || undefined;
+        // 静默模式（鉴权失效重登）全程不弹提示；否则首次失败由 loginWithRole 弹提示，重试保持静默
+        await this.loginWithRole('user', referralCode, silent || attempt > 0, cancelled);
+        // 在途期间用户主动退出/会话代次变化：丢弃本次结果，保持退出态，不再路由
+        if (cancelled()) return false;
+        this.globalData.pendingReferralCode = '';
+        clearManualLogout();
+        this.routeToRoleHome('user');
+        return true;
+      } catch {
+        if (cancelled()) return false;
+        const wait = backoff[attempt] ?? 5000;
+        attempt += 1;
+        await delay(wait);
+      }
     }
   },
 
@@ -244,8 +238,15 @@ App({
     }
   },
 
-  async loginWithRole(role: 'user' | 'merchant' | 'admin', referralCode?: string) {
-    await loginWithRoleUtil(role, this, referralCode);
+  async loginWithRole(
+    role: 'user' | 'merchant' | 'admin',
+    referralCode?: string,
+    silent = false,
+    isCancelled?: () => boolean,
+  ) {
+    await loginWithRoleUtil(role, this, referralCode, silent, isCancelled);
+    // 登录完成即消费掉待用邀请码，避免后续自动重登复用旧码
+    this.globalData.pendingReferralCode = '';
     this.globalData.loginReady = true;
     if (role === 'user' && await this.getAnonymousContentVisibility()) {
       getAnonymousToken().catch(() => {});
@@ -388,11 +389,15 @@ App({
   },
 
   logout() {
+    // 会话代次 +1：让在途自动登录结果失效（迟到响应不得覆盖主动退出）
+    this._authEpoch += 1;
+    // 唯一进入角色选择页的合法入口：先写主动退出标记
+    markManualLogout();
     clearAuth(this);
     this.globalData.adminAccess = null;
     wx.removeStorageSync(ADMIN_ACCESS_STORAGE_KEY);
     this.globalData.loginReady = false;
-    wx.reLaunch({ url: '/pages/role-select/index' });
+    wx.reLaunch({ url: ROLE_SELECT_PATH });
   },
 
   // 主题骨架：切换 light/dark；写 globalData + Storage，广播订阅者（自定义 tabbar 等）
@@ -411,10 +416,14 @@ App({
     };
   },
 
-  // 页面调用：若无 token 跳角色选择页，返回 false
+  // 页面调用：有 token 返回 true；无 token 时主动退出回角色选择页，否则触发自动用户登录并返回 false
   requireAuth(): boolean {
     if (this.globalData.token) return true;
-    wx.reLaunch({ url: '/pages/role-select/index' });
+    if (isManualLogout()) {
+      wx.reLaunch({ url: ROLE_SELECT_PATH });
+      return false;
+    }
+    void this.ensureUserLogin();
     return false;
   },
 
@@ -426,6 +435,8 @@ App({
   _jobModuleListeners: [] as Array<(enabled: boolean) => void>,
   _adminAccessRefreshPromise: null as Promise<AdminAccessVo | null> | null,
   _themeListeners: [] as Array<(theme: 'light' | 'dark') => void>,
+  _autoLoginPromise: null as Promise<boolean> | null,
+  _authEpoch: 0,
 });
 
 export type AppInstance = WechatMiniprogram.App.Instance<{
@@ -439,21 +450,20 @@ export type AppInstance = WechatMiniprogram.App.Instance<{
     anonId: string;
     activeCommunityId: string;
     joinGate: boolean;
-    pendingCommunityInviteId: string;
-    communityInviteRouting: boolean;
     loginReady: boolean;
     anonymousContentEnabled: boolean;
     jobModuleEnabled: boolean;
     adminAccess: AdminAccessVo | null;
     activityArrivalsShown: boolean; // 活动上新弹窗：每次冷启动最多展示一次
     theme: 'light' | 'dark'; // 主题骨架：Storage 持久化
+    pendingReferralCode: string;
   };
-  loginWithRole: (role: 'user' | 'merchant' | 'admin', referralCode?: string) => Promise<void>;
+  loginWithRole: (role: 'user' | 'merchant' | 'admin', referralCode?: string, silent?: boolean, isCancelled?: () => boolean) => Promise<void>;
   switchRole: (role: 'user' | 'merchant' | 'admin') => Promise<void>;
   logout: () => void;
   requireAuth: () => boolean;
+  ensureUserLogin: (options?: { silent?: boolean }) => Promise<boolean>;
   routeToRoleHome: (role: string) => void;
-  routeCommunityInviteToSquare: () => Promise<void>;
   setTheme: (theme: 'light' | 'dark') => void;
   subscribeTheme: (listener: (theme: 'light' | 'dark') => void) => () => void;
   setAnonymousContentVisibility: (enabled: boolean) => void;
