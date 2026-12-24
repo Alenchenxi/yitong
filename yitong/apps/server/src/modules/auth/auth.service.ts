@@ -476,6 +476,7 @@ export class AuthService {
     }
     return {
       id: user.id,
+      openid: user.openid, // P14 分享来源参数 shareFrom=openid（仅返回登录者本人）
       nickname: user.nickname,
       avatarUrl: user.avatarUrl,
       introduction: user.introduction, // P0-26 我的 tab 介绍行直读 globalData.user

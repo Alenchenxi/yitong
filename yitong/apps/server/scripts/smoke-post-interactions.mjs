@@ -197,10 +197,10 @@ check('投票交互：onVoteOption + votable 才可点', detailTs.includes('asyn
 check('TS 投票视图预计算（barStyle/percent 无 WXML 表达式）', detailTs.includes('barStyle: `width:${o.percent}%`'));
 check('notFound 状态页（已删除/下架）', detailWxml.includes('帖子不存在或已被删除') && detailTs.includes('notFound: true'));
 check('notFound 分流 20003', /code === 20003/.test(detailTs));
-check('弹层打开隐藏底部输入栏（全部弹层：点赞/赞赏）', /wx:if="\{\{!likersVisible && !admireSheetVisible\}\}"/.test(detailWxml));
+check('弹层打开隐藏底部输入栏（全部弹层：点赞/赞赏）', /\{\{(!singlePage && )?!likersVisible && !admireSheetVisible\}\}/.test(detailWxml));
 check('分享标题带作者昵称', detailTs.includes('${p.authorNickname}：${p.content.slice(0, 20)}'));
 check('分享 imageUrl 取首图/视频封面', /p\.images\[0\] \|\| p\.videoCover \|\| undefined/.test(detailTs));
-check('分享 path 沿用 id 参数（兼容）', /path: `\/pages\/post-detail\/index\?id=\$\{this\.postId\}`/.test(detailTs));
+check('分享 path 带 snsId+shareFrom=openid（P14，旧 id= 由 onLoad 兼容）', /path: buildPostSharePath\(this\.postId\)/.test(detailTs) && /const postId = options\?\.id \|\| options\?\.snsId \|\| ''/.test(detailTs));
 check('点赞后刷新点赞墙头像', detailTs.includes('refreshRecentLikers'));
 check('样式：点赞墙/投票卡/弹层/notFound 均有样式', ['.like-wall', '.vote-card', '.likers-panel', '.not-found'].every((c) => detailWxss.includes(c)));
 
@@ -239,7 +239,7 @@ const likersBlock = detailWxml.slice(detailWxml.indexOf('likers-mask'));
 check('点赞弹层 WXML 无方法调用', !/\.(indexOf|map|filter|slice|trim|join)\(/.test(likersBlock));
 const createVoteBlock = createWxml.slice(createWxml.indexOf('发起投票'), createWxml.indexOf('<!-- 匿名 -->'));
 check('发帖投票区块 WXML 无方法调用', !/\.(indexOf|map|filter|slice|trim|join)\(/.test(createVoteBlock));
-check('详情页底栏弹层互斥（几何防穿透补充）', /wx:if="\{\{!likersVisible && !admireSheetVisible\}\}"/.test(detailWxml));
+check('详情页底栏弹层互斥（几何防穿透补充）', /\{\{(!singlePage && )?!likersVisible && !admireSheetVisible\}\}/.test(detailWxml));
 
 console.log(`\n结果：${pass} 通过 / ${fail} 失败`);
 if (fail > 0) {

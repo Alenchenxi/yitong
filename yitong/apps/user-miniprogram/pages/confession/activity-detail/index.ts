@@ -1,5 +1,5 @@
 import type { AppInstance } from '../../../app';
-import { getActivityTopic, toggleLike, type PostVo } from '../../../services/confession';
+import { getActivityTopic, toggleLike, countPostShare, buildPostSharePath, type PostVo } from '../../../services/confession';
 import {
   bindAnonymousContentVisibility,
   unbindAnonymousContentVisibility,
@@ -84,13 +84,15 @@ Page({
     }
   },
 
-  // 转发给微信好友：post-card 转发按钮触发（data-id 定位），无 id 时 fallback 本页
+  // 转发给微信好友：post-card 转发按钮触发（data-id 定位）；P14 分享带 snsId+shareFrom=openid 并上报分享计数，无 id 时 fallback 本页
   onShareAppMessage(e: { target?: { dataset?: { id?: string } } }) {
     const id = e?.target?.dataset?.id ?? '';
-    return {
-      title: this.data.topic?.title ? `#${this.data.topic.title}#` : '活动专题',
-      path: id ? `/pages/post-detail/index?id=${id}` : `/pages/confession/activity-detail/index?id=${this.topicId}`,
-    };
+    const title = this.data.topic?.title ? `#${this.data.topic.title}#` : '活动专题';
+    if (id) {
+      void countPostShare(id).catch(() => undefined);
+      return { title, path: buildPostSharePath(id) };
+    }
+    return { title, path: `/pages/confession/activity-detail/index?id=${this.topicId}` };
   },
 
   // 分享到朋友圈：仅 Android 右上角入口，打开为单页模式

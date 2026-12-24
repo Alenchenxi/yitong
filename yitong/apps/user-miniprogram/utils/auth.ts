@@ -2,6 +2,7 @@
 
 export interface UserInfo {
   id: string;
+  openid?: string; // P14 分享来源参数 shareFrom=openid（登录 / /auth/me 返回本人 openid）
   nickname: string;
   avatarUrl: string | null;
   introduction?: string | null; // P0-26 个人介绍/签名（/auth/me 返回；我的 tab 介绍行直读）

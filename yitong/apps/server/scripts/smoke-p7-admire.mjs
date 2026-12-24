@@ -148,7 +148,7 @@ check('P6：LikeWall 点赞墙 + 评论排序三态 + 大字号', /like-wall-gri
 check('P6：评论图片 + 软删占位 + 长按菜单', /commentImageUrl/.test(detailTs) && /该评论已删除/.test(detailWxml) && /onCommentLongPress/.test(detailWxml));
 check('P4：主题根类 + 订阅；P3：投票卡 + 关闭评论；几何隔离骨架', /theme-\{\{theme\}\} theme-color-\{\{themeColorName\}\}/.test(detailWxml) && /subscribeTheme/.test(detailTs) && /vote-card/.test(detailWxml) && /作者已关闭评论/.test(detailWxml) && /scroll-view[\s\S]*?page-body/.test(detailWxml) && !/position:\s*fixed/.test(detailWxss.match(/\.bar\s*\{[^}]*\}/)?.[0] ?? ''));
 check('P1：回复分页/锚点/评论点赞/人品钩子', /loadMoreReplies/.test(detailTs) && /locateAnchor/.test(detailTs) && /onCommentLike/.test(detailTs) && /awardComment|awardPost|recordBrowse/.test(confessionService));
-check('弹层互斥（点赞弹层 / 赞赏弹层）隐藏底部输入栏', /wx:if="\{\{!likersVisible && !admireSheetVisible\}\}"/.test(detailWxml));
+check('弹层互斥（点赞弹层 / 赞赏弹层）隐藏底部输入栏', /\{\{(!singlePage && )?!likersVisible && !admireSheetVisible\}\}/.test(detailWxml));
 
 console.log('== 7. WXML 合规（新增块零方法调用/数组对象字面量） ==');
 const blocks = [

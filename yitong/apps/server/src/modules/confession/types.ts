@@ -26,6 +26,7 @@ export interface PostVo {
   videoUrl: string | null;
   videoCover: string | null;
   likeCount: number;
+  shareCount: number; // P14 分享次数（转发好友/朋友圈计数）
   liked: boolean; // 当前用户是否已赞
   commentCount: number;
   viewCount: number; // 累计浏览数（PV），详情接口 fire-and-forget 自增
@@ -185,4 +186,19 @@ export interface TopicVo {
   postCount: number;
   sortOrder: number;
   createdAt: string;
+}
+
+// P14 分享单页（scene 1154）公开内容结果：帖子（脱敏）+ 评论（脱敏，顶级评论第一页）
+export interface SharePostResult {
+  post: PostVo;
+  comments: CommentVo[];
+  total: number; // 顶级评论总数
+  page: number;
+  pageSize: number;
+}
+
+// P14 分享计数结果（对齐逆向 onTimelineShare 的 share_times_increment 语义）
+export interface ShareCountResult {
+  shareCount: number;
+  shareTimesIncrement: number;
 }

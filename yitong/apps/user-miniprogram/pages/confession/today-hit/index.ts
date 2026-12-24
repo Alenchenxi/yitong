@@ -1,5 +1,5 @@
 import type { AppInstance } from '../../../app';
-import { listTodayHit, toggleLike, type PostVo } from '../../../services/confession';
+import { listTodayHit, toggleLike, countPostShare, buildPostSharePath, type PostVo } from '../../../services/confession';
 import {
   bindAnonymousContentVisibility,
   unbindAnonymousContentVisibility,
@@ -104,13 +104,14 @@ Page({
     }
   },
 
-  // 转发给微信好友：post-card 转发按钮触发（data-id 定位），无 id 时 fallback 本页
+  // 转发给微信好友：post-card 转发按钮触发（data-id 定位）；P14 分享带 snsId+shareFrom=openid 并上报分享计数，无 id 时 fallback 本页
   onShareAppMessage(e: { target?: { dataset?: { id?: string } } }) {
     const id = e?.target?.dataset?.id ?? '';
-    return {
-      title: '今日上头 · 表白墙',
-      path: id ? `/pages/post-detail/index?id=${id}` : '/pages/confession/today-hit/index',
-    };
+    if (id) {
+      void countPostShare(id).catch(() => undefined);
+      return { title: '今日上头 · 表白墙', path: buildPostSharePath(id) };
+    }
+    return { title: '今日上头 · 表白墙', path: '/pages/confession/today-hit/index' };
   },
 
   // 分享到朋友圈：仅 Android 右上角入口，打开为单页模式

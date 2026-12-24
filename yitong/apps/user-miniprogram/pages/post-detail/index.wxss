@@ -367,6 +367,21 @@
   padding: 24rpx 0;
 }
 
+/* P14 单页评论授权墙（对齐逆向 timelineDetail comment-wrapper-login-btn） */
+.comment-login-wall {
+  display: flex;
+  justify-content: center;
+  padding: 36rpx 0 20rpx;
+}
+.comment-login-btn {
+  padding: 18rpx 44rpx;
+  border-radius: 999rpx;
+  background: var(--yt-primary, #F9C801);
+  color: #1D2129;
+  font-size: 26rpx;
+  font-weight: 600;
+}
+
 /* 底部输入栏（几何隔离骨架：普通布局常驻底部，不用 fixed） */
 .bar {
   flex-shrink: 0;

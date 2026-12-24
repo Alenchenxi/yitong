@@ -1,10 +1,16 @@
 <view class="post-detail-root theme-{{theme}} theme-color-{{themeColorName}}">
-<single-page-guide wx:if="{{singlePage}}" />
+<single-page-guide wx:if="{{singlePageGuide}}" />
 <!-- P0-31 分享深链进入已删除/下架帖：明确状态页（20003） -->
 <view class="not-found" wx:if="{{notFound}}">
   <view class="not-found-title">帖子不存在或已被删除</view>
   <view class="not-found-tip">该帖子可能已被作者删除或下架，去看看其他内容吧</view>
   <button class="not-found-btn" size="mini" bindtap="goConfession">逛逛表白墙</button>
+</view>
+<!-- P14 单页公开接口加载失败（非 20003）：错误态 + 重试按钮，避免页面空白 -->
+<view class="not-found" wx:if="{{loadError && !post}}">
+  <view class="not-found-title">加载失败</view>
+  <view class="not-found-tip">网络异常或内容暂时不可用，请稍后重试</view>
+  <button class="not-found-btn" size="mini" bindtap="retryLoadShare">重新加载</button>
 </view>
 <view class="page" wx:if="{{post}}">
   <!-- 几何隔离骨架（AGENTS §8）：内容区 scroll-view 内滚，评论底栏普通布局常驻底部，原生 input 不再穿透 -->
@@ -105,7 +111,7 @@
     <!-- P6 操作栏（对齐 duoduo timelineOperate：分享 / 收藏 / 马住 | 赞赏 / 点赞） -->
     <view class="operate-bar">
       <view class="op-group">
-        <button class="op-item op-share" open-type="share">↗ 分享</button>
+        <button class="op-item op-share" open-type="share">{{post.shareActionText}}</button>
         <view class="op-item {{post.favorited ? 'active' : ''}}" bindtap="onFavorite">{{post.favorited ? '★ 已收藏' : '☆ 收藏'}}</view>
         <view class="op-item {{post.tracked ? 'active' : ''}}" bindtap="onTrack">{{post.tracked ? '⚑ 已马住' : '⚐ 马住'}}</view>
       </view>
@@ -158,11 +164,12 @@
   <view class="comments {{bigFont ? 'big-font' : ''}}">
     <view class="comments-top">
       <text class="comments-title">共 {{post.commentCount}} 条评论</text>
-      <view class="sort-btn" bindtap="onClickSort" bindlongpress="onLongPressSort">
+      <view class="sort-btn" wx:if="{{!singlePage}}" bindtap="onClickSort" bindlongpress="onLongPressSort">
         <text>{{commentSortText}}</text>
         <text class="sort-arrow">▾</text>
       </view>
     </view>
+    <block wx:if="{{!hideComment}}">
     <view class="comment {{anchorId === item.id ? 'anchor' : ''}} {{item.deleted ? 'deleted' : ''}}" id="c-{{item.id}}" wx:for="{{commentList}}" wx:key="id" data-id="{{item.id}}" catchlongpress="onCommentLongPress">
       <view class="c-avatar" data-id="{{item.authorId}}" catchtap="openUserProfile">
         <text class="c-ph">{{item.authorNickname[0]}}</text>
@@ -213,12 +220,18 @@
       </view>
     </view>
     <view class="tip" wx:if="{{commentList.length === 0 && !loading}}">还没有评论，来说点什么吧</view>
+    <view class="tip" wx:if="{{!singlePage && !hasMore && commentList.length > 0}}">没有更多评论了</view>
+    </block>
+    <!-- P14 单页未登录且评论≥3：隐藏评论列表，展示授权墙（对齐逆向 hideComment / 查看全部评论须授权登录） -->
+    <view class="comment-login-wall" wx:if="{{hideComment}}">
+      <view class="comment-login-btn" catchtap="toLogin">查看全部评论须授权登录 &gt;</view>
+    </view>
     <view class="tip" wx:if="{{loading}}">加载中...</view>
-    <view class="tip" wx:elif="{{!hasMore && commentList.length > 0}}">没有更多评论了</view>
   </view>
   </scroll-view>
 
-  <view class="bar" wx:if="{{!likersVisible && !admireSheetVisible}}">
+  <!-- P14 单页模式隐藏评论输入底栏（对齐逆向 !isSinglePage） -->
+  <view class="bar" wx:if="{{!singlePage && !likersVisible && !admireSheetVisible}}">
     <!-- P3 开放评论：作者关闭评论时隐藏输入框，仅展示提示 -->
     <view class="bar-closed" wx:if="{{post.allowComment === false}}">
       <text>作者已关闭评论</text>

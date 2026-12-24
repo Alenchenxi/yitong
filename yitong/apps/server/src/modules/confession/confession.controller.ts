@@ -12,6 +12,7 @@ import {
 import type { Request } from 'express';
 import { Throttle } from '@nestjs/throttler';
 import { ok } from '../../common/dto/api-response';
+import { Public } from '../auth/public.decorator';
 import type { AuthenticatedRequest } from '../auth/types';
 import { ConfessionService } from './confession.service';
 import { CommentsQueryDto } from './dto/comments-query.dto';
@@ -164,6 +165,20 @@ export class ConfessionController {
   }
 
   // ===== 动态段路由 =====
+  // P14 分享单页公开内容（scene 1154 免登录）：只读公开已审核未删帖正文+评论（脱敏，不含作者/用户真实 ID）
+  @Public()
+  @Get('posts/:id/share')
+  async getSharePost(@Param('id') id: string) {
+    return ok(await this.confession.getSharePost(id));
+  }
+
+  // P14 分享计数（转发好友 / 朋友圈 onTimelineShare）：需登录，仅公开帖可计数
+  @Throttle({ default: { ttl: 60_000, limit: 10 } }) // 分享计数 10/min，防刷量
+  @Post('posts/:id/share')
+  async sharePost(@Param('id') id: string) {
+    return ok(await this.confession.incrementShareCount(id));
+  }
+
   @Get('posts/:id')
   async getPost(@Param('id') id: string, @Req() req: Request) {
     const uid = (req as AuthenticatedRequest).user!.uid;

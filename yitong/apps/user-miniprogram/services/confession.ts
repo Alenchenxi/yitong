@@ -32,6 +32,7 @@ export interface PostVo {
   videoUrl: string | null;
   videoCover: string | null;
   likeCount: number;
+  shareCount?: number; // P14 分享次数（转发好友/朋友圈计数）
   liked: boolean;
   commentCount: number;
   viewCount: number; // 累计浏览数（PV），详情接口 fire-and-forget 自增
@@ -260,6 +261,21 @@ export interface LikeResult {
   likeCount: number;
 }
 
+// P14 分享单页（scene 1154）公开内容结果：帖子（脱敏）+ 评论（脱敏）
+export interface SharePostResult {
+  post: PostVo;
+  comments: CommentVo[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+// P14 分享计数结果（onShareTimeline / onShareAppMessage）
+export interface ShareCountResult {
+  shareCount: number;
+  shareTimesIncrement: number;
+}
+
 // 圈子
 export function listCircles() {
   return request<Circle[]>({ url: '/circles' });
@@ -348,6 +364,35 @@ export function getTopic(id: string, page = 1, pageSize = 20) {
 // 帖子详情
 export function getPost(id: string) {
   return request<PostVo>({ url: `/posts/${id}` });
+}
+
+// P14 分享单页公开内容（scene 1154 免登录只读；后端复用 visibility，仅返回公开已审核未删帖且脱敏）
+export function getSharePost(id: string, shareFrom?: string) {
+  const qs = shareFrom ? `?shareFrom=${encodeURIComponent(shareFrom)}` : '';
+  return request<SharePostResult>({ url: `/posts/${id}/share${qs}`, silent: true });
+}
+
+// P14 分享计数（转发好友/朋友圈调用；返回最新总数与本次增量）
+export function countPostShare(id: string) {
+  return request<ShareCountResult>({ url: `/posts/${id}/share`, method: 'POST', silent: true });
+}
+
+// P14 分享来源参数：对齐逆向分享带 snsId + shareFrom=openid（无 share_token/public_info）
+export function getShareFromOpenid(): string {
+  try {
+    const app = getApp<{ globalData: { user?: { openid?: string } | null } }>();
+    return app?.globalData?.user?.openid ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export function buildPostSharePath(postId: string): string {
+  return `/pages/post-detail/index?snsId=${encodeURIComponent(postId)}&shareFrom=${encodeURIComponent(getShareFromOpenid())}`;
+}
+
+export function buildPostShareQuery(postId: string): string {
+  return `snsId=${encodeURIComponent(postId)}&shareFrom=${encodeURIComponent(getShareFromOpenid())}`;
 }
 
 // 点赞 toggle

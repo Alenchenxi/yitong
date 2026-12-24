@@ -38,6 +38,8 @@ import type {
   PostVoteVo,
   RecentLikerVo,
   RecentRewarderVo,
+  ShareCountResult,
+  SharePostResult,
   TopicVo,
 } from './types';
 
@@ -167,6 +169,8 @@ const RECENT_LIKERS_SIZE = 8;
 const RECENT_REWARDERS_SIZE = 8;
 // P7 人品赞赏墙最近头像 8 个
 const RECENT_ADMIRERS_SIZE = 8;
+// P14 分享单页公开评论第一页条数（对齐逆向 timelineDetail 单页拉正文+评论，评论≥3 时前端展示授权墙）
+const SHARE_COMMENT_PAGE_SIZE = 20;
 // 阶段2 搜索交易筛选：种子分区「闲置交易」固定 id bg_xianzhi（子版块同 groupId）
 const TRADE_GROUP_ID = 'bg_xianzhi';
 
@@ -533,6 +537,79 @@ export class ConfessionService {
           }
         : {}),
     };
+  }
+
+  // P14 分享单页公开内容（scene 1154 免登录）：只读且只返回公开已审核未删帖（复用 visibility 规则）；
+  // 不回传作者/点赞者/赞赏者/评论者真实用户 ID 与任何当前用户私有态，仅保留公开展示字段
+  async getSharePost(id: string): Promise<SharePostResult> {
+    const post = await this.prisma.post.findFirst({
+      where: {
+        id,
+        deletedAt: null,
+        status: PostStatus.APPROVED,
+        visibility: 'PUBLIC',
+        AND: [this.publicationPolicy.postVisibilityFilter('')],
+      },
+      include: postInclude(''),
+    });
+    if (!post) throw new BizException(20003, '帖子不存在', HttpStatus.NOT_FOUND);
+    const admireDetailPromise = this.points
+      ? this.points.getAdmireDetail('POST', id, '', RECENT_ADMIRERS_SIZE).catch(() => null)
+      : Promise.resolve(null);
+    const [voteVo, commentsResp, recentLikers, recentRewarders, admireDetail] = await Promise.all([
+      post.vote ? this.buildVoteVo(id, '') : Promise.resolve(null),
+      this.listComments('', id, 1, SHARE_COMMENT_PAGE_SIZE, 'hot'),
+      this.buildRecentLikers(id, ''),
+      this.buildRecentRewarders(id, ''),
+      admireDetailPromise,
+    ]);
+    const stripComment = (c: CommentVo): CommentVo => ({
+      ...c,
+      authorId: '',
+      liked: false,
+      admired: false,
+      replies: c.replies.map((r) => ({ ...r, authorId: '', liked: false, admired: false })),
+    });
+    return {
+      post: {
+        ...this.toPostVo(post),
+        authorId: '', // 公开单页不暴露作者真实 uid（匿名帖本已置空）
+        liked: false,
+        vote: voteVo,
+        recentLikers: recentLikers.map((l) => ({ ...l, userId: '', isMe: false })),
+        recentRewarders: recentRewarders.map((r) => ({ ...r, userId: '', isMe: false })),
+        isAuthor: false,
+        ...(admireDetail
+          ? {
+              admireCount: admireDetail.count,
+              admireTotal: admireDetail.total,
+              admired: false,
+              recentAdmirers: admireDetail.recentAdmirers.map((a) => ({ ...a, userId: '', isMe: false })),
+            }
+          : { admireCount: 0, admireTotal: 0, admired: false, recentAdmirers: [] }),
+      },
+      comments: commentsResp.list.map(stripComment),
+      total: commentsResp.total,
+      page: 1,
+      pageSize: SHARE_COMMENT_PAGE_SIZE,
+    };
+  }
+
+  // P14 分享计数（转发好友/朋友圈）：仅公开已审核未删帖可计数；返回最新总数与本次增量
+  async incrementShareCount(postId: string): Promise<ShareCountResult> {
+    const updated = await this.prisma.post.updateMany({
+      where: {
+        id: postId,
+        deletedAt: null,
+        status: PostStatus.APPROVED,
+        visibility: 'PUBLIC',
+        AND: [this.publicationPolicy.postVisibilityFilter('')],
+      },
+      data: { shareCount: { increment: 1 } },
+    });
+    if (updated.count === 0) throw new BizException(20003, '帖子不存在', HttpStatus.NOT_FOUND);
+    const row = await this.prisma.post.findUnique({ where: { id: postId }, select: { shareCount: true } });
+    return { shareCount: row?.shareCount ?? 1, shareTimesIncrement: 1 };
   }
 
   // 累计浏览数自增（fire-and-forget；updateMany 避免并发删帖 P2025）
@@ -1393,6 +1470,7 @@ export class ConfessionService {
       videoUrl: post.videoUrl,
       videoCover: post.videoCover,
       likeCount: post.likeCount,
+      shareCount: post.shareCount, // P14 分享次数
       liked: post.postLikes.length > 0,
       commentCount: post._count.comments,
       viewCount: post.viewCount,

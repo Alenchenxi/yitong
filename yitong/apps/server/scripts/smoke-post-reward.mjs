@@ -233,7 +233,7 @@ check('自定义金额二次确认「确认赞赏 X 人品?」', /确认赞赏 \
 check('赞赏请求幂等 requestId + 防连点（admiring 守卫）', /admireRequestId/.test(detailTs) && /if \(this\.data\.admiring\) return/.test(detailTs) && /admiring: true/.test(detailTs));
 check('赞赏成功后就地更新目标已赞态与 number + 刷新帖子', /applyAdmireResult/.test(detailTs) && /admireTotal: result\.total/.test(detailTs) && /refreshPost\(\)/.test(detailTs));
 check('人民币赞赏前端入口已移除（无 ¥ 档位 / 不可退款 / wx.requestPayment）', !/¥\{\{item\.price\}\}/.test(detailWxml) && !/不可退款/.test(detailWxml) && !/wx\.requestPayment/.test(detailTs) && !/rewardPlans/.test(detailTs));
-check('弹层打开隐藏底部输入栏（原生 input 穿透规避）', /!likersVisible && !admireSheetVisible/.test(detailWxml));
+check('弹层打开隐藏底部输入栏（原生 input 穿透规避）', /!singlePage && !likersVisible && !admireSheetVisible/.test(detailWxml));
 check('赞赏样式（admire-wall/admire-preset/rw-avatar/c-admire）', /\.admire-wall \{/.test(detailWxss) && /\.admire-preset \{/.test(detailWxss) && /\.rw-avatar \{/.test(detailWxss) && /\.c-admire \{/.test(detailWxss));
 
 console.log('== 11. 管理端 ops 面板（历史档位配置保留不破坏） ==');

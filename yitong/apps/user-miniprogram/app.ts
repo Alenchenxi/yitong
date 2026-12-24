@@ -22,6 +22,7 @@ import {
 import { getAdminAccess, type AdminAccessVo } from './services/admin';
 import { onSubscriptionWord } from './services/im';
 import { refreshUpdateModalLogs, setupUpdateManager } from './utils/update';
+import { isSinglePageMode } from './utils/single-page';
 import {
   advanceDailyRandomIfNeeded,
   applyThemeChrome,
@@ -142,6 +143,11 @@ App({
         },
       });
     });
+    // P14 朋友圈单页模式（scene 1154）：未登录只读上下文，跳过自动登录/落地广场（避免单页被路由走或误建登录态）
+    if (isSinglePageMode()) {
+      this.globalData.loginReady = true;
+      return;
+    }
     // 仅用户主动退出登录后才允许停留在角色选择页
     if (isManualLogout()) {
       wx.reLaunch({ url: ROLE_SELECT_PATH });
@@ -153,6 +159,7 @@ App({
       // 已登录态：清掉启动参数携带的邀请码，避免后续自动重登误用旧码
       this.globalData.pendingReferralCode = '';
       this.globalData.loginReady = true;
+      void this.refreshOpenidIfMissing();
       void this.enterUserHomeAfterRestore();
       return;
     }
@@ -198,9 +205,37 @@ App({
     }
   },
 
+  // P14：旧缓存登录态可能不含 openid（分享 shareFrom=openid 需要），静默补拉 /auth/me 回填并落 storage
+  async refreshOpenidIfMissing(): Promise<void> {
+    if (!this.globalData.token || this.globalData.user?.openid) return;
+    try {
+      const body = await new Promise<{ code?: number; data?: { openid?: string } }>((resolve) => {
+        wx.request({
+          url: `${this.globalData.apiBase}/auth/me`,
+          method: 'GET',
+          header: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${this.globalData.token}`,
+          },
+          success: (res) => resolve((res.data ?? {}) as { code?: number; data?: { openid?: string } }),
+          fail: () => resolve({ code: -1 }),
+        });
+      });
+      const openid = body.code === 0 ? body.data?.openid : '';
+      if (!openid || !this.globalData.user) return;
+      this.globalData.user.openid = openid;
+      const cached = wx.getStorageSync('yitong_auth') as { user?: { openid?: string } } | '';
+      if (cached && cached.user) {
+        cached.user.openid = openid;
+        wx.setStorageSync('yitong_auth', cached);
+      }
+    } catch {
+      // 静默失败：分享时 shareFrom 兜底空串，不影响分享主流程
+    }
+  },
+
   // 有缓存 token 启动：用户端统一落地广场；缓存角色为商家/管理时尽力切回 user（失败不阻断）
-  async enterUserHomeAfterRestore() {
-    if (this.globalData.currentRole.toLowerCase() !== 'user') {
+  async enterUserHomeAfterRestore() {    if (this.globalData.currentRole.toLowerCase() !== 'user') {
       try {
         await this.switchRole('user');
       } catch {

@@ -21,6 +21,10 @@ import {
   type PostVoteVo,
   type RecentLikerVo,
   type RecentAdmirerVo,
+  getSharePost,
+  countPostShare,
+  buildPostSharePath,
+  buildPostShareQuery,
 } from '../../services/confession';
 import {
   ADMIRE_PRESETS,
@@ -76,6 +80,7 @@ type PostVoView = Omit<PostVo, 'vote'> & {
   recentAdmirers: RecentAdmirerVo[]; // P7 人品赞赏墙最近头像（后端已带 isMe）
   admireSummaryText: string; // P7 「N 人已赞赏 · 共获得 X 人品赞赏」（WXML 零表达式，TS 预计算）
   admireActionText: string; // P7 操作栏「已赞赏 X / 赞赏 X / 赞赏」
+  shareActionText: string; // P14 操作栏分享数（>0 显示数量，否则「↗ 分享」）
 };
 
 // P1-01 回复分页：replyPage=下一个待加载页（1=尚未展开，先拉第 1 页替换预览）；replyLoading=展开加载中
@@ -130,7 +135,11 @@ interface PageData {
   reply: ReplyState | null;
   anchorId: string; // P1-01 定位高亮的评论/回复 id
   isAuthor: boolean; // P1-10 当前用户是否为帖子作者
+  singlePage: boolean; // P14 朋友圈单页模式（scene 1154）：免登录只读正文
   notFound: boolean; // P0-31 分享进入的帖子已删除/下架（20003）明确状态
+  singlePageGuide: boolean; // P14 单页模式缺少 snsId/id 时的兜底引导
+  hideComment: boolean; // P14 单页未登录且评论≥3：隐藏评论列表显示「查看全部评论须授权登录」授权墙
+  loadError: boolean; // P14 单页公开接口非 20003 加载失败：展示错误态与重试按钮
   likersVisible: boolean; // P0-31 点赞用户列表半屏弹层
   likersList: RecentLikerVo[];
   likersTotal: number;
@@ -238,7 +247,13 @@ function toPostView(p: PostVo, favorited?: boolean, tracked?: boolean): PostVoVi
     recentAdmirers: p.recentAdmirers ?? [], // P7 人品赞赏墙最近头像
     admireActionText: buildAdmireActionText(p.admireTotal ?? 0, p.admired === true),
     admireSummaryText: buildAdmireSummaryText(p.admireCount ?? 0, p.admireTotal ?? 0),
+    shareActionText: buildShareActionText(p.shareCount ?? 0),
   };
+}
+
+// P14 分享计数展示（对齐逆向 timelineOperate：shareTimes > 0 显示数字，否则「分享」）
+function buildShareActionText(count: number): string {
+  return count > 0 ? `↗ ${count}` : '↗ 分享';
 }
 
 // P7 人品赞赏操作/汇总文案（WXML 零表达式，TS 预计算）
@@ -290,7 +305,10 @@ Page({
     reply: null,
     anchorId: '',
     isAuthor: false,
-    singlePage: false, // 朋友圈单页模式（scene 1154）：展示兜底引导
+    singlePage: false, // 朋友圈单页模式（scene 1154）：免登录只读正文
+    singlePageGuide: false, // 单页模式缺少 snsId/id 的兜底引导
+    hideComment: false, // 单页未登录且评论≥3 授权墙
+    loadError: false, // 单页加载失败错误态
     notFound: false,
     likersVisible: false,
     likersList: [] as RecentLikerVo[],
@@ -323,6 +341,7 @@ Page({
 
   postId: '',
   anchorCommentId: '',
+  shareFrom: '', // P14 分享来源 openid（分享参数 shareFrom，仅单页公开接口透传）
   themeUnsubscribe: null as (() => void) | null,
   currentScrollTop: 0,
   myUserId: '',
@@ -331,7 +350,7 @@ Page({
   commentSortSeq: 0,
   admireRequestId: '', // P7 赞赏幂等键（同一笔提交重试复用；金额/目标变更或成功后重置）
 
-  onLoad(options: { id?: string; focus?: string; commentId?: string }) {
+  onLoad(options: { id?: string; snsId?: string; shareFrom?: string; focus?: string; commentId?: string }) {
     wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
     const app = getApp<AppInstance>();
     // P4 主题骨架：跟随全局主题（切主题广播实时刷新）
@@ -340,15 +359,25 @@ Page({
       this.setData({ theme, themeColorName: themeState.themeColorName, themeColor: themeState.themeColor });
       app.syncThemeChrome();
     });
+    // P14 保留既有 id= 链接兼容，同时接受分享新参数 snsId（+shareFrom=openid）
+    const postId = options?.id || options?.snsId || '';
+    this.shareFrom = options?.shareFrom ?? '';
     if (isSinglePageMode()) {
+      // P14 朋友圈单页模式（scene 1154）：未登录只读拉正文，评论≥3 时展示授权墙
       this.setData({ singlePage: true });
+      if (!postId) {
+        this.setData({ singlePageGuide: true });
+        return;
+      }
+      this.postId = postId;
+      void this.loadShare();
       return;
     }
-    if (!options?.id) {
+    if (!postId) {
       wx.showToast({ title: '参数错误', icon: 'none' });
       return;
     }
-    this.postId = options.id;
+    this.postId = postId;
     this.requestedSort = this.data.commentSort;
     if (options.focus === '1') {
       this.setData({ focus: true });
@@ -365,6 +394,7 @@ Page({
 
   // P1-10 作者编辑帖子
   onEdit() {
+    if (this.guardSinglePage()) return;
     const p = this.data.post;
     if (!p) return;
     wx.setStorageSync('yitong_edit_post_draft', { ...p });
@@ -373,6 +403,7 @@ Page({
 
   // 内容推广：作者提升曝光（付费置顶）
   onBoost() {
+    if (this.guardSinglePage()) return;
     const p = this.data.post;
     if (!p) return;
     wx.navigateTo({ url: `/pages/boost/index?type=post&id=${p.id}` });
@@ -380,6 +411,7 @@ Page({
 
   // P1-10 作者删除帖子（软删）
   onDelete() {
+    if (this.guardSinglePage()) return;
     const p = this.data.post;
     if (!p) return;
     wx.showModal({
@@ -400,12 +432,63 @@ Page({
   },
 
   async onShow() {
+    if (this.data.singlePage) return; // P14 单页模式只读免登录，不走鉴权与常规刷新
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
     if (this.postId && this.data.post) {
       // 返回时刷新点赞/评论数
       this.refreshPost();
     }
+  },
+
+  // P14 分享单页公开内容（scene 1154）：免登录只读拉正文+评论；
+  // 单页上下文视为未登录：评论≥3 时隐藏评论列表并展示「查看全部评论须授权登录」授权墙（对齐逆向 hideComment）
+  async loadShare() {
+    this.setData({ loading: true, loadError: false });
+    try {
+      const resp = await getSharePost(this.postId, this.shareFrom);
+      const comments = (resp.comments ?? []).map(toCommentView);
+      this.setData({
+        post: toPostView(resp.post, false, false),
+        commentList: comments,
+        total: resp.total ?? comments.length,
+        page: 1,
+        hasMore: false,
+        isAuthor: false,
+        myUserId: '',
+        hideComment: comments.length >= 3,
+        loadError: false,
+      });
+    } catch (e) {
+      const code = e && typeof e === 'object' && 'code' in e ? Number((e as { code?: unknown }).code) : null;
+      if (code === 20003) {
+        this.setData({ notFound: true });
+      } else {
+        // 非 20003（网络/服务异常）：展示错误态 + 重试按钮，避免单页空白
+        this.setData({ loadError: true });
+      }
+    } finally {
+      this.setData({ loading: false });
+    }
+  },
+
+  // P14 单页加载失败重试
+  retryLoadShare() {
+    if (this.data.loading) return;
+    void this.loadShare();
+  },
+
+  // P14 单页模式交互守卫：单页不支持登录与页面跳转（对齐逆向单页 toast）
+  guardSinglePage(): boolean {
+    if (!this.data.singlePage) return false;
+    wx.showToast({ title: '请点击右下角“前往小程序”使用完整服务', icon: 'none' });
+    return true;
+  },
+
+  // P14 单页授权墙点击：单页无法登录，引导前往小程序
+  toLogin() {
+    if (this.guardSinglePage()) return;
+    getApp<AppInstance>().requireAuth();
   },
 
   async load() {
@@ -507,6 +590,7 @@ Page({
 
   // P1-01 回复分页：查看全部 / 展开更多回复
   async loadMoreReplies(e: WechatMiniprogram.TouchEvent) {
+    if (this.guardSinglePage()) return;
     const { id } = e.currentTarget.dataset as { id: string };
     const thread = this.data.commentList.find((c) => c.id === id);
     if (!thread || thread.replyLoading) return;
@@ -567,6 +651,7 @@ Page({
   },
 
   async loadMore() {
+    if (this.guardSinglePage()) return;
     if (this.data.loading || !this.data.hasMore || this.data.sending) return;
     const seq = this.commentSortSeq;
     const sort = this.data.commentSort;
@@ -590,6 +675,7 @@ Page({
   },
 
   onReachBottom() {
+    if (this.data.singlePage) return; // 单页只读不翻页，避免触底误弹单页提示
     this.loadMore();
   },
 
@@ -625,6 +711,7 @@ Page({
 
   // P0-10 回复：点"回复"设回复态（parentId=顶级评论；回复某条回复时带 replyToId）
   startReply(e: WechatMiniprogram.TouchEvent) {
+    if (this.guardSinglePage()) return;
     const { parentId, replyToId, nickname } = e.currentTarget.dataset as {
       parentId: string;
       replyToId?: string;
@@ -637,6 +724,7 @@ Page({
   },
 
   async sendComment() {
+    if (this.guardSinglePage()) return;
     const text = this.data.commentText.trim();
     const image = this.data.commentImageUrl;
     if ((!text && !image) || this.data.sending) return;
@@ -698,6 +786,7 @@ Page({
   // ===== P6 评论图片 =====
 
   chooseCommentImage() {
+    if (this.guardSinglePage()) return;
     if (this.data.uploadingCommentImage) return;
     wx.chooseMedia({
       count: 1,
@@ -743,6 +832,7 @@ Page({
   // ===== P6 评论排序 / 大字号 / 长按菜单 =====
 
   onClickSort() {
+    if (this.guardSinglePage()) return;
     if (Date.now() - this.sortLongPressedAt < 600) return; // 长按切换大字号后不弹排序面板
     const options: Array<{ label: string; sort: CommentSort; text: string }> = [
       { label: '热门排序', sort: 'hot', text: '热门' },
@@ -764,6 +854,7 @@ Page({
 
   // 长按排序按钮：切换大字号评论模式（对齐 duoduo onLongClickSort）
   onLongPressSort() {
+    if (this.guardSinglePage()) return;
     this.sortLongPressedAt = Date.now();
     const bigFont = !this.data.bigFont;
     this.setData({ bigFont });
@@ -805,6 +896,7 @@ Page({
 
   // 评论/回复长按菜单：回复 / 复制 / 赞赏 / 举报 / 删除（本人）/ 置顶（帖子作者 + 顶级评论）
   onCommentLongPress(e: WechatMiniprogram.TouchEvent) {
+    if (this.guardSinglePage()) return;
     const id = (e.currentTarget.dataset as { id?: string }).id;
     if (!id) return;
     const comment = this.data.commentList.find((c) => c.id === id);
@@ -813,6 +905,7 @@ Page({
   },
 
   onReplyLongPress(e: WechatMiniprogram.TouchEvent) {
+    if (this.guardSinglePage()) return;
     const id = (e.currentTarget.dataset as { id?: string }).id;
     if (!id) return;
     for (const c of this.data.commentList) {
@@ -845,6 +938,7 @@ Page({
   },
 
   async handleCommentAction(key: string, comment: CommentView, parent: CommentView | null) {
+    if (this.guardSinglePage()) return;
     switch (key) {
       case 'reply':
         if (parent && parent.deleted) {
@@ -953,6 +1047,7 @@ Page({
 
   // P0-31 notFound 状态页：逛逛表白墙
   goConfession() {
+    if (this.guardSinglePage()) return;
     wx.navigateTo({ url: '/pages/confession/index' });
   },
 
@@ -960,6 +1055,7 @@ Page({
 
   // 点赞墙「查看全部」：打开半屏弹层并拉第一页
   async openLikers() {
+    if (this.guardSinglePage()) return;
     const p = this.data.post;
     if (!p) return;
     this.setData({ likersVisible: true, likersList: [], likersTotal: p.likeCount, likersHasMore: false, likersNextCursor: '' });
@@ -1001,6 +1097,7 @@ Page({
 
   // 帖子操作栏「赞赏」入口
   async openPostAdmire() {
+    if (this.guardSinglePage()) return;
     const p = this.data.post;
     if (!p || this.data.isAuthor) return; // 自己帖不展示/不赞赏（服务端 81006 双保险）
     await this.openAdmireSheet('POST', p.id);
@@ -1008,6 +1105,7 @@ Page({
 
   // 评论操作行 / 长按菜单「赞赏」入口
   async openCommentAdmire(e: WechatMiniprogram.TouchEvent) {
+    if (this.guardSinglePage()) return;
     const id = (e.currentTarget.dataset as { id?: string }).id;
     if (!id) return;
     const target = this.findCommentById(id);
@@ -1191,6 +1289,7 @@ Page({
 
   // 帖子赞赏墙：跳转独立赞赏墙页（反面/评论由 targetType 区分）
   goPostAdmireWall() {
+    if (this.guardSinglePage()) return;
     wx.navigateTo({
       url: `/pages/post-detail/admire-wall?targetType=POST&targetId=${encodeURIComponent(this.postId)}`,
     });
@@ -1198,6 +1297,7 @@ Page({
 
   // 弹层右上角「赞赏墙 ＞」：按当前赞赏目标进入独立赞赏墙页
   goAdmireWallFromSheet() {
+    if (this.guardSinglePage()) return;
     const { admireTargetType, admireTargetId } = this.data;
     if (!admireTargetId) return;
     wx.navigateTo({
@@ -1208,6 +1308,7 @@ Page({
   // 投一票（P3：单选点击即投；多选先勾选再点「确认投票」）；votable 才可点；成功后用服务端最新 VO 替换渲染
   // 批2阶段5：失败/响应丢失走 refreshVote 刷新结果（含加载/重试态）
   async onVoteOption(e: WechatMiniprogram.TouchEvent) {
+    if (this.guardSinglePage()) return;
     const post = this.data.post;
     if (!post || !post.vote || !post.vote.votable) return;
     const idx = Number((e.currentTarget.dataset as { index?: unknown }).index);
@@ -1224,6 +1325,7 @@ Page({
 
   /** 多选确认投票 */
   async onVoteConfirm() {
+    if (this.guardSinglePage()) return;
     const post = this.data.post;
     if (!post || !post.vote || !post.vote.votable || this.data.voting) return;
     const selected = post.vote.options.filter((o) => o.selected).map((o) => o.index);
@@ -1250,6 +1352,7 @@ Page({
 
   // 批2阶段5 刷新投票结果（投后刷新 / 失败重试 / 投票卡加载不出来时重新拉取详情）
   async refreshVote() {
+    if (this.guardSinglePage()) return;
     if (this.data.voteRefreshing) return;
     this.setData({ voteRefreshing: true, voteRefreshFailed: false } as Partial<PageData>);
     try {
@@ -1273,6 +1376,7 @@ Page({
   },
 
   async onLike() {
+    if (this.guardSinglePage()) return;
     if (!this.data.post) return;
     const p = this.data.post;
     const nextLiked = !p.liked;
@@ -1307,6 +1411,7 @@ Page({
 
   // P1-02 评论点赞（含回复）。乐观更新 + 失败回滚
   async onCommentLike(e: WechatMiniprogram.TouchEvent) {
+    if (this.guardSinglePage()) return;
     const { id } = e.currentTarget.dataset as { id: string };
     const list = this.data.commentList;
     const update = (arr: CommentView[]): { next: CommentView[]; found: { liked: boolean; likeCount: number } | null } => {
@@ -1359,6 +1464,7 @@ Page({
   },
 
   async onFavorite() {
+    if (this.guardSinglePage()) return;
     if (!this.data.post) return;
     const p = this.data.post;
     try {
@@ -1372,6 +1478,7 @@ Page({
 
   // P6 马住（Favorite 表 post_track kind，独立于收藏）
   async onTrack() {
+    if (this.guardSinglePage()) return;
     if (!this.data.post) return;
     const p = this.data.post;
     try {
@@ -1384,6 +1491,7 @@ Page({
   },
 
   async onFollow() {
+    if (this.guardSinglePage()) return;
     if (!this.data.post || !this.data.post.authorId) return;
     try {
       const r = await toggleFollow(this.data.post.authorId);
@@ -1395,6 +1503,7 @@ Page({
   },
 
   openUserProfile(e: WechatMiniprogram.TouchEvent) {
+    if (this.guardSinglePage()) return;
     const userId = e.currentTarget.dataset.id as string;
     if (!userId) return;
     wx.navigateTo({
@@ -1403,6 +1512,7 @@ Page({
   },
 
   onReport() {
+    if (this.guardSinglePage()) return;
     wx.showModal({
       title: '举报',
       editable: true,
@@ -1422,7 +1532,7 @@ Page({
   },
 
   // P0-31 分享标题带上下文：{作者昵称}：{内容前 20 字}（匿名帖 authorNickname 即匿名昵称）；
-  // 卡片图取帖子首图（视频帖取封面，无图不传走微信默认截图）；path 沿用 id 参数保持兼容
+  // 卡片图取帖子首图（视频帖取封面，无图不传走微信默认截图）
   sharePayload() {
     const p = this.data.post;
     const title = p ? `${p.authorNickname}：${p.content.slice(0, 20)}` : '温州大学校园墙';
@@ -1430,22 +1540,42 @@ Page({
     return { title, imageUrl };
   },
 
-  // 转发给微信好友：详情页转发按钮 + 右上角菜单分享都走这里
+  // P14 分享计数（对齐逆向 onTimelineShare / timelineAddShareTimes）：静默上报，成功后就地更新操作栏分享数
+  async addShareTimes() {
+    if (!this.postId || this.data.singlePage) return;
+    if (!getApp<AppInstance>().globalData.token) return;
+    try {
+      const r = await countPostShare(this.postId);
+      const p = this.data.post;
+      if (p && p.id === this.postId) {
+        this.setData({
+          post: { ...p, shareCount: r.shareCount, shareActionText: buildShareActionText(r.shareCount) },
+        });
+      }
+    } catch {
+      // 分享计数失败不影响分享主流程
+    }
+  },
+
+  // P14 转发给微信好友：分享带 snsId + shareFrom=openid（对齐逆向 timelineOnShareAppMessage），并上报分享计数；
+  // 旧 id= 链接仍由 onLoad 兼容
   onShareAppMessage() {
     const { title, imageUrl } = this.sharePayload();
+    if (this.data.post) void this.addShareTimes();
     return {
       title,
-      path: `/pages/post-detail/index?id=${this.postId}`,
+      path: buildPostSharePath(this.postId),
       imageUrl,
     };
   },
 
-  // 分享到朋友圈：仅 Android 右上角入口，打开为单页模式
+  // P14 分享到朋友圈：仅 Android 右上角入口，打开为单页模式（scene 1154）；同样带 snsId+shareFrom 并计数
   onShareTimeline() {
     const { title, imageUrl } = this.sharePayload();
+    if (this.data.post) void this.addShareTimes();
     return {
       title,
-      query: `id=${this.postId}`,
+      query: buildPostShareQuery(this.postId),
       imageUrl,
     };
   },

@@ -321,6 +321,7 @@ model Post {
   videoUrl            String?                @map("video_url")
   videoCover          String?                @map("video_cover")
   likeCount           Int                    @default(0) @map("like_count")
+  shareCount          Int                    @default(0) @map("share_count") // P14 分享次数（转发好友/朋友圈 onTimelineShare 计数）
   viewCount           Int                    @default(0) @map("view_count") // 累计浏览数（PV）：详情接口 fire-and-forget 自增；与 circle 计划 ContentView（今日上头去重）并存
   status              PostStatus             @default(PENDING)
   publisherScope      PublicationScope       @default(COMMUNITY) @map("publisher_scope")

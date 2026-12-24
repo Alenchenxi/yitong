@@ -311,6 +311,7 @@ export class BoardService {
     videoUrl: string | null;
     videoCover: string | null;
     likeCount: number;
+    shareCount?: number; // P14 分享次数（存量调用方可能未带字段）
     viewCount: number;
     publisherScope: PublicationScope;
     visibility: PostVisibility;
@@ -345,6 +346,7 @@ export class BoardService {
       videoUrl: post.videoUrl,
       videoCover: post.videoCover,
       likeCount: post.likeCount,
+      shareCount: post.shareCount ?? 0,
       liked: post.postLikes.length > 0,
       commentCount: post._count.comments,
       viewCount: post.viewCount,
