@@ -18,10 +18,10 @@
   font-weight: 600;
 }
 
-/* 顶部三张分类大卡（报名 / 系统 / 订单） */
+/* 顶部四张分类大卡（报名 / 系统 / 订单 / 互动） */
 .category-cards {
   display: flex;
-  gap: 16rpx;
+  gap: 12rpx;
   margin-top: 16rpx;
 }
 .category-card {
@@ -31,7 +31,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 28rpx 12rpx;
+  padding: 24rpx 8rpx;
   background: var(--yt-card);
   border: 1rpx solid var(--yt-border);
   border-radius: 16rpx;
@@ -44,13 +44,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 80rpx;
-  height: 80rpx;
-  margin-bottom: 12rpx;
+  width: 72rpx;
+  height: 72rpx;
+  margin-bottom: 10rpx;
   border-radius: 50%;
   background: var(--yt-primary-light);
   color: var(--yt-text-main);
-  font-size: 32rpx;
+  font-size: 30rpx;
   font-weight: 600;
 }
 .category-card-active .category-icon {
@@ -159,3 +159,110 @@
 .empty { text-align: center; padding-top: 200rpx; color: var(--yt-text-sub); }
 .empty-emoji { font-size: 80rpx; margin-bottom: 16rpx; }
 .empty-text { font-size: 28rpx; }
+
+/* P9 互动消息：分组 tab（评论 / 赞·赞赏 / 攒局消息 / 帖子动态） */
+.interact-tabs {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-top: 20rpx;
+  padding: 8rpx;
+  background: var(--yt-card);
+  border: 1rpx solid var(--yt-border);
+  border-radius: 16rpx;
+}
+.interact-tab {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14rpx 4rpx;
+  border-radius: 12rpx;
+  color: var(--yt-text-sub);
+  font-size: 24rpx;
+}
+.interact-tab-active {
+  background: var(--yt-primary-light);
+  color: var(--yt-text-main);
+  font-weight: 600;
+}
+.interact-tab-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.interact-tab-badge {
+  position: absolute;
+  top: 2rpx;
+  right: 6rpx;
+  min-width: 28rpx;
+  height: 28rpx;
+  line-height: 28rpx;
+  padding: 0 6rpx;
+  border-radius: 14rpx;
+  background: var(--yt-danger);
+  color: #fff;
+  font-size: 18rpx;
+  text-align: center;
+  box-sizing: border-box;
+}
+.interact-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--yt-text-main);
+}
+
+/* P9 帖子动态列表（追踪/马住帖） */
+.track-list { margin-top: 4rpx; }
+.track-item {
+  position: relative;
+  background: var(--yt-card);
+  border-radius: 16rpx;
+  padding: 24rpx;
+  margin-bottom: 16rpx;
+}
+.track-top {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--yt-text-sub);
+  margin-bottom: 16rpx;
+}
+.track-top-new { color: var(--yt-danger); }
+.track-body { display: flex; align-items: center; }
+.track-image {
+  width: 130rpx;
+  height: 130rpx;
+  border-radius: 12rpx;
+  margin-right: 20rpx;
+  flex-shrink: 0;
+  background: var(--yt-border);
+}
+.track-content {
+  flex: 1;
+  min-width: 0;
+  font-size: 28rpx;
+  line-height: 40rpx;
+  color: var(--yt-text-body);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.track-content-wide { width: 100%; }
+.track-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 20rpx;
+}
+.track-untrack {
+  padding: 10rpx 24rpx;
+  border-radius: 999rpx;
+  background: var(--yt-primary-light);
+  color: var(--yt-text-main);
+  font-size: 24rpx;
+  font-weight: 600;
+}
+.track-time { font-size: 22rpx; color: var(--yt-text-weak); }

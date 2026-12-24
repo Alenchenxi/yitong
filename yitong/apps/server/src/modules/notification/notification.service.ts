@@ -1,8 +1,12 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Prisma, PostStatus, PostVisibility } from '@prisma/client';
 import { WxSubscribeMessageService } from '../../common/wx/wx-subscribe-message.service';
 import type { SubscribeNotificationPayload, SubscribeSendOutcome } from '../../common/wx/wx-subscribe-message.service';
 import { PrismaService } from '../../prisma/prisma.service';
+import { PublicationPolicyService } from '../publication/publication-policy.service';
+
+export type NotificationCategory = 'apply' | 'system' | 'order' | 'interact';
+export type InteractGroup = 'comment' | 'like' | 'party';
 
 export interface NotificationVo {
   id: string;
@@ -15,6 +19,20 @@ export interface NotificationVo {
   targetAnonymous: boolean;
   read: boolean;
   createdAt: string;
+  // P9 互动消息分组（评论 / 赞·赞赏 / 攒局消息；非互动消息为 null）
+  interactGroup: InteractGroup | null;
+}
+
+export interface TrackedPostVo {
+  favoriteId: string;
+  postId: string;
+  content: string;
+  image: string | null;
+  targetAnonymous: boolean;
+  commentCount: number; // 追踪后新增评论数
+  hasNew: boolean;
+  lastCommentAt: string | null;
+  trackedAt: string;
 }
 
 // 通知类型常量
@@ -33,10 +51,14 @@ export const NotificationType = {
   POST_FOLLOW: 'post_follow',
   // P0-32 帖子赞赏（支付成功履约后通知作者；自己帖不能赞赏，天然非自通知）
   POST_REWARD: 'post_reward',
+  // P7/P9 评论人品赞赏（赞赏成功后通知评论作者）
+  COMMENT_REWARD: 'comment_reward',
   // P1-02 评论点赞
   COMMENT_LIKE: 'comment_like',
   // P1-03 @用户
   COMMENT_MENTION: 'comment_mention',
+  // P9/P10 攒局消息（事件随 P10 接入；所有 party_ 前缀 type 均归入互动消息-攒局消息）
+  PARTY_MESSAGE: 'party_message',
   // P1-12 封禁 / 禁言
   USER_BANNED: 'user_banned',
   USER_MUTED: 'user_muted',
@@ -72,7 +94,12 @@ export class NotificationService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly wxSubscribe: WxSubscribeMessageService,
+    @Optional() private readonly publicationPolicy?: PublicationPolicyService,
   ) {}
+
+  private get publication(): PublicationPolicyService {
+    return this.publicationPolicy ?? new PublicationPolicyService(this.prisma);
+  }
 
   // 内部调用：创建通知（供其他 service 注入使用）
   async create(params: {
@@ -171,8 +198,23 @@ export class NotificationService {
     return this.wxSubscribe.getEffectiveTemplates();
   }
 
+  // P9 互动消息分组：评论 / 赞·赞赏 / 攒局消息（party_ 前缀，事件随 P10 接入）
+  static readonly PARTY_TYPE_PREFIX = 'party_';
+  static readonly INTERACT_GROUP_TYPES: Record<'comment' | 'like', readonly string[]> = {
+    comment: ['post_comment', 'comment_reply', 'comment_mention'],
+    like: ['post_like', 'comment_like', 'post_reward', 'comment_reward'],
+  };
+
+  static interactGroupOf(type: string): InteractGroup | null {
+    if (type.startsWith(NotificationService.PARTY_TYPE_PREFIX)) return 'party';
+    if ((NotificationService.INTERACT_GROUP_TYPES.comment as readonly string[]).includes(type)) return 'comment';
+    if ((NotificationService.INTERACT_GROUP_TYPES.like as readonly string[]).includes(type)) return 'like';
+    return null;
+  }
+
   // M4-01 商家消息分类：按 type 映射到 category（不改 schema，查询时 in 过滤）
-  private static CATEGORY_TYPE_MAP: Record<string, string[]> = {
+  // P9：互动类（评论/点赞/赞赏/攒局）从 system 拆出为独立 interact 分类，四卡互斥不重复计入未读
+  private static CATEGORY_TYPE_MAP: Record<NotificationCategory, string[]> = {
     apply: [
       'job_apply',
       'job_accept',
@@ -182,13 +224,7 @@ export class NotificationService {
       'job_apply_reminder', // M4-02 报名处理提醒
     ],
     system: [
-      'post_like',
-      'post_comment',
-      'comment_reply',
       'post_follow',
-      'post_reward', // P0-32 帖子赞赏
-      'comment_like',
-      'comment_mention',
       'post_takedown',
       'user_banned',
       'user_muted',
@@ -200,28 +236,44 @@ export class NotificationService {
     ],
     // order 类：E4 支付成功通知（退款通知待退款闭环接入后补）
     order: ['payment_paid'],
+    interact: [
+      ...NotificationService.INTERACT_GROUP_TYPES.comment,
+      ...NotificationService.INTERACT_GROUP_TYPES.like,
+    ],
   };
 
-  static readonly CATEGORIES = ['apply', 'system', 'order'] as const;
+  static readonly CATEGORIES = ['apply', 'system', 'order', 'interact'] as const;
 
-  // 列表（分页 + 未读数，M4-01 支持 category 筛选）
+  // 分类 -> Prisma where 片段（interact 额外匹配 party_ 前缀）
+  private static categoryWhere(category: NotificationCategory): Prisma.NotificationWhereInput {
+    if (category === 'interact') {
+      return {
+        OR: [
+          { type: { in: NotificationService.CATEGORY_TYPE_MAP.interact } },
+          { type: { startsWith: NotificationService.PARTY_TYPE_PREFIX } },
+        ],
+      };
+    }
+    const types = NotificationService.CATEGORY_TYPE_MAP[category];
+    if (types && types.length > 0) {
+      return { type: { in: types } };
+    }
+    // order 类暂无 type，返回空
+    return { type: { in: ['__none__'] } };
+  }
+
+  // 列表（分页 + 未读数，M4-01 支持 category 筛选；P9 支持 interact）
   async list(
     userId: string,
     unreadOnly: boolean,
     page: number,
     pageSize: number,
-    category?: 'apply' | 'system' | 'order',
+    category?: NotificationCategory,
   ) {
     const where: Prisma.NotificationWhereInput = { userId };
     if (unreadOnly) where.read = false;
     if (category) {
-      const types = NotificationService.CATEGORY_TYPE_MAP[category];
-      if (types && types.length > 0) {
-        where.type = { in: types };
-      } else {
-        // order 类暂无 type，返回空
-        where.type = { in: ['__none__'] };
-      }
+      Object.assign(where, NotificationService.categoryWhere(category));
     }
 
     const [list, total, unreadCount] = await Promise.all([
@@ -254,21 +306,88 @@ export class NotificationService {
     };
   }
 
-  // M4-01 各分类未读数（供前端 tab 角标）
+  // M4-01 各分类未读数（供前端 tab 角标；P9 新增 interact）
   async unreadCountByCategory(userId: string) {
     const entries = await Promise.all(
       NotificationService.CATEGORIES.map(async (cat) => {
-        const types = NotificationService.CATEGORY_TYPE_MAP[cat] ?? [];
-        const count =
-          types.length > 0
-            ? await this.prisma.notification.count({
-                where: { userId, read: false, type: { in: types } },
-              })
-            : 0;
+        const where: Prisma.NotificationWhereInput = {
+          userId,
+          read: false,
+          ...NotificationService.categoryWhere(cat),
+        };
+        const count = await this.prisma.notification.count({ where });
         return [cat, count] as const;
       }),
     );
-    return Object.fromEntries(entries) as Record<'apply' | 'system' | 'order', number>;
+    return Object.fromEntries(entries) as Record<NotificationCategory, number>;
+  }
+
+  // P9 帖子动态列表：用户「马住」的帖子 + 追踪后新增评论数（复用 Favorite targetType=post_track，不新增表）
+  // 返工（P0 越权）：仅返回可见公开帖（未删 + 已审核 + PUBLIC + 圈子可见性口径），total 为可见帖口径；
+  // 返工（P1-2）：评论数改单次 findMany 后按每条追踪时间分桶计数，避免逐条 comment.count 的 N+1。
+  async listTrackedPosts(userId: string, page: number, pageSize: number) {
+    const allFavorites = await this.prisma.favorite.findMany({
+      where: { userId, targetType: 'post_track' },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, targetId: true, createdAt: true },
+    });
+    if (allFavorites.length === 0) return { list: [], total: 0, page, pageSize };
+    const allPostIds = [...new Set(allFavorites.map((f) => f.targetId))];
+    const posts = await this.prisma.post.findMany({
+      where: {
+        id: { in: allPostIds },
+        status: PostStatus.APPROVED,
+        visibility: PostVisibility.PUBLIC,
+        deletedAt: null,
+        AND: [this.publication.postVisibilityFilter('')],
+      },
+      select: { id: true, content: true, images: true, isAnonymous: true },
+    });
+    const postMap = new Map(posts.map((p) => [p.id, p]));
+    const visibleFavorites = allFavorites.filter((f) => postMap.has(f.targetId));
+    const total = visibleFavorites.length;
+    const pageFavorites = visibleFavorites.slice((page - 1) * pageSize, page * pageSize);
+    if (pageFavorites.length === 0) return { list: [], total, page, pageSize };
+
+    const minTrackAt = new Date(Math.min(...pageFavorites.map((f) => f.createdAt.getTime())));
+    const comments = await this.prisma.comment.findMany({
+      where: {
+        postId: { in: pageFavorites.map((f) => f.targetId) },
+        deletedAt: null,
+        createdAt: { gt: minTrackAt },
+      },
+      select: { postId: true, createdAt: true },
+    });
+    const favByPost = new Map(pageFavorites.map((f) => [f.targetId, f]));
+    const buckets = new Map<string, { count: number; last: Date | null }>();
+    for (const c of comments) {
+      const fav = favByPost.get(c.postId);
+      if (!fav || c.createdAt <= fav.createdAt) continue;
+      const bucket = buckets.get(c.postId) ?? { count: 0, last: null };
+      bucket.count += 1;
+      if (!bucket.last || c.createdAt > bucket.last) bucket.last = c.createdAt;
+      buckets.set(c.postId, bucket);
+    }
+    const list: TrackedPostVo[] = [];
+    for (const f of pageFavorites) {
+      const post = postMap.get(f.targetId);
+      if (!post) continue;
+      const bucket = buckets.get(f.targetId);
+      const count = bucket?.count ?? 0;
+      const last = bucket?.last ?? null;
+      list.push({
+        favoriteId: f.id,
+        postId: post.id,
+        content: post.content,
+        image: post.images[0] ?? null,
+        targetAnonymous: post.isAnonymous,
+        commentCount: count,
+        hasNew: count > 0,
+        lastCommentAt: last ? last.toISOString() : null,
+        trackedAt: f.createdAt.toISOString(),
+      });
+    }
+    return { list, total, page, pageSize };
   }
 
   async markRead(id: string, userId: string) {
@@ -280,9 +399,11 @@ export class NotificationService {
     return { id, read: true };
   }
 
-  async markAllRead(userId: string) {
+  async markAllRead(userId: string, category?: NotificationCategory) {
+    const where: Prisma.NotificationWhereInput = { userId, read: false };
+    if (category) Object.assign(where, NotificationService.categoryWhere(category));
     const result = await this.prisma.notification.updateMany({
-      where: { userId, read: false },
+      where,
       data: { read: true },
     });
     return { updated: result.count };
@@ -313,6 +434,7 @@ export class NotificationService {
         || (n.targetType === 'post' && !!n.targetId && anonymousPostIds.has(n.targetId)),
       read: n.read,
       createdAt: n.createdAt.toISOString(),
+      interactGroup: NotificationService.interactGroupOf(n.type),
     };
   }
 

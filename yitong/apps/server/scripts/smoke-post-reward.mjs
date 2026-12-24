@@ -206,7 +206,7 @@ check('listRewarders 帖子不可见 20003', /listRewarders[\s\S]*?BizException\
 
 console.log('== 7. 通知 ==');
 check('NotificationType.POST_REWARD', /POST_REWARD: 'post_reward'/.test(notificationService));
-check('post_reward 归入 system 分类', /'post_reward', \/\/ P0-32[\s\S]*?'comment_like'/.test(notificationService));
+check('post_reward 归入互动消息（赞·赞赏）分组', /like: \['post_like', 'comment_like', 'post_reward', 'comment_reward'\]/.test(notificationService));
 
 console.log('== 8. 种子 ==');
 check('RewardPlan 种子 3 档（REWARD_1/5/10 = 1/5/10 元）', /REWARD_1[\s\S]*?REWARD_5[\s\S]*?REWARD_10/.test(seedTs) && /reward plans ensured/.test(seedTs));

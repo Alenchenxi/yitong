@@ -1,13 +1,21 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { HttpStatus, Injectable, Optional } from '@nestjs/common';
+import { Prisma, PostStatus, PostVisibility } from '@prisma/client';
 import { BizException } from '../../common/exceptions/biz.exception';
 import { PrismaService } from '../../prisma/prisma.service';
+import { PublicationPolicyService } from '../publication/publication-policy.service';
 import type { FavoriteTargetType } from './dto/toggle-favorite.dto';
 
 // 错误码 7xxxx 收藏段：70001 目标类型不支持 / 70002 目标不存在 / 70003 收藏不存在
 @Injectable()
 export class FavoriteService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly publicationPolicy?: PublicationPolicyService,
+  ) {}
+
+  private get publication(): PublicationPolicyService {
+    return this.publicationPolicy ?? new PublicationPolicyService(this.prisma);
+  }
 
   // toggle：存在则删除（favorited=false），不存在则创建（favorited=true）
   // target 跨表存在性校验（post / anon_post / job_post），避免收藏悬空目标
@@ -105,12 +113,23 @@ export class FavoriteService {
   }
 
   // 跨表存在性校验
+  // P9 返工（P0 越权）：post / post_track 仅允许可见公开帖（未删 + 已审核 + PUBLIC + 圈子可见性口径），
+  // 防止通过收藏/马住探测或收藏私密、待审、已删、不可见圈子的帖子；不可见统一抛 70002。
   private async assertTargetExists(targetType: FavoriteTargetType, targetId: string) {
     let exists: { id: string } | null = null;
     switch (targetType) {
       case 'post':
       case 'post_track': // P6 马住：目标同为表白墙帖
-        exists = await this.prisma.post.findUnique({ where: { id: targetId }, select: { id: true } });
+        exists = await this.prisma.post.findFirst({
+          where: {
+            id: targetId,
+            status: PostStatus.APPROVED,
+            visibility: PostVisibility.PUBLIC,
+            deletedAt: null,
+            AND: [this.publication.postVisibilityFilter('')],
+          },
+          select: { id: true },
+        });
         break;
       case 'anon_post':
         exists = await this.prisma.anonymousPost.findUnique({ where: { id: targetId }, select: { id: true } });

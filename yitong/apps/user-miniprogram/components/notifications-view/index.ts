@@ -1,13 +1,16 @@
 import type { AppInstance } from '../../app';
 import {
   listNotifications,
+  listTrackedPosts,
   markNotificationRead,
   markAllNotificationsRead,
   getUnreadCounts,
   type NotificationVo,
   type NotificationCategory,
   type UnreadCounts,
+  type InteractGroup,
 } from '../../services/notification';
+import { toggleFavorite } from '../../services/favorite';
 import { requestJobApplySubscribe, requestJobStatusSubscribe } from '../../services/subscribe-message';
 import { checkApplyReminder } from '../../services/merchant';
 import { formatTime } from '../../utils/auth';
@@ -17,23 +20,67 @@ import {
 } from '../../utils/anonymous-content';
 import { setNotificationUnreadTotal } from './unread-store';
 
-// 顶部三张分类大卡（沿用现有 apply/system/order 三分法）
+// 顶部四张分类大卡（P9：保留 apply/system/order，新增 interact 互动消息）
 const CATEGORY_CARDS: Array<{ value: NotificationCategory; label: string; iconText: string }> = [
   { value: 'apply', label: '报名', iconText: '报' },
   { value: 'system', label: '系统', iconText: '系' },
   { value: 'order', label: '订单', iconText: '单' },
+  { value: 'interact', label: '互动', iconText: '动' },
 ];
 
 const CATEGORY_LABELS: Record<NotificationCategory, string> = {
   apply: '报名',
   system: '系统',
   order: '订单',
+  interact: '互动',
+};
+
+// P9 互动消息分组（对齐逆向：评论 / 赞·赞赏 / 攒局消息 + 帖子动态）
+type InteractTabValue = 'comment' | 'like' | 'party' | 'track';
+
+const INTERACT_TABS: Array<{ value: InteractTabValue; label: string }> = [
+  { value: 'comment', label: '评论' },
+  { value: 'like', label: '赞·赞赏' },
+  { value: 'party', label: '攒局消息' },
+  { value: 'track', label: '帖子动态' },
+];
+
+const INTERACT_TAB_LABELS: Record<InteractTabValue, string> = {
+  comment: '评论',
+  like: '赞·赞赏',
+  party: '攒局消息',
+  track: '帖子动态',
+};
+
+const INTERACT_EMPTY_TEXTS: Record<InteractTabValue, string> = {
+  comment: '暂无评论',
+  like: '暂无赞·赞赏',
+  party: '暂无攒局消息',
+  track: '暂无追踪的帖子',
+};
+
+const INTERACT_AVATAR_TEXTS: Record<InteractGroup, string> = {
+  comment: '评',
+  like: '赞',
+  party: '局',
+};
+
+const INTERACT_GROUP_LABELS: Record<InteractGroup, string> = {
+  comment: '评论',
+  like: '赞·赞赏',
+  party: '攒局消息',
 };
 
 interface CategoryCard {
   value: NotificationCategory;
   label: string;
   iconText: string;
+  badgeText: string;
+}
+
+interface InteractTab {
+  value: InteractTabValue;
+  label: string;
   badgeText: string;
 }
 
@@ -50,6 +97,17 @@ interface NotificationDisplayItem extends NotificationVo {
   nickname: string;
 }
 
+interface TrackedPostDisplayItem {
+  favoriteId: string;
+  postId: string;
+  content: string;
+  image: string | null;
+  targetAnonymous: boolean;
+  hasNew: boolean;
+  timeText: string;
+  countText: string;
+}
+
 function formatBadge(count: number): string {
   if (count <= 0) return '';
   return count > 99 ? '99+' : String(count);
@@ -60,6 +118,43 @@ function buildCategoryCards(unreadCounts: UnreadCounts): CategoryCard[] {
     ...card,
     badgeText: formatBadge(unreadCounts[card.value] ?? 0),
   }));
+}
+
+function sumUnreadCounts(counts: UnreadCounts): number {
+  return CATEGORY_CARDS.reduce((sum, card) => sum + (counts[card.value] ?? 0), 0);
+}
+
+function emptyUnreadCounts(): UnreadCounts {
+  return { apply: 0, system: 0, order: 0, interact: 0 };
+}
+
+// 兼容未下发 interactGroup 的旧接口：按 type 兜底推断分组
+function interactGroupForType(type: string): InteractGroup | null {
+  if (type.indexOf('party_') === 0) return 'party';
+  if (['post_comment', 'comment_reply', 'comment_mention'].indexOf(type) >= 0) return 'comment';
+  if (['post_like', 'comment_like', 'post_reward', 'comment_reward'].indexOf(type) >= 0) return 'like';
+  return null;
+}
+
+function groupOfNotification(n: NotificationVo): InteractGroup {
+  return n.interactGroup ?? interactGroupForType(n.type) ?? 'comment';
+}
+
+function buildInteractTabs(
+  items: NotificationVo[],
+  activeTab: InteractTabValue,
+  trackedNewCount: number,
+): InteractTab[] {
+  return INTERACT_TABS.map((tab) => {
+    let badgeText = '';
+    if (tab.value === 'track') {
+      badgeText = formatBadge(trackedNewCount);
+    } else {
+      const count = items.filter((n) => !n.read && groupOfNotification(n) === tab.value).length;
+      badgeText = formatBadge(count);
+    }
+    return { ...tab, badgeText };
+  });
 }
 
 function isVisibleNotification(notification: NotificationVo): boolean {
@@ -103,10 +198,18 @@ Component({
 
   data: {
     activeCategory: '' as '' | NotificationCategory,
-    categoryCards: buildCategoryCards({ apply: 0, system: 0, order: 0 }),
+    categoryCards: buildCategoryCards(emptyUnreadCounts()),
     notifications: [] as NotificationDisplayItem[],
+    interactNotifications: [] as NotificationDisplayItem[],
+    interactTab: 'comment' as InteractTabValue,
+    interactTabLabel: INTERACT_TAB_LABELS.comment,
+    interactEmptyText: INTERACT_EMPTY_TEXTS.comment,
+    interactTabs: buildInteractTabs([], 'comment', 0),
+    interactUnread: 0,
+    trackedPosts: [] as TrackedPostDisplayItem[],
+    trackedLoading: false,
     unreadCount: 0,
-    unreadCounts: { apply: 0, system: 0, order: 0 } as UnreadCounts,
+    unreadCounts: emptyUnreadCounts(),
     loading: false,
     isMerchant: false,
     anonymousContentEnabled: false,
@@ -118,15 +221,26 @@ Component({
         const notifications = enabled
           ? this.data.notifications
           : this.data.notifications.filter(isVisibleNotification);
+        const interactNotifications = enabled
+          ? this.data.interactNotifications
+          : this.data.interactNotifications.filter(isVisibleNotification);
+        const trackedPosts = enabled
+          ? this.data.trackedPosts
+          : this.data.trackedPosts.filter((post) => !post.targetAnonymous);
         this.setData({
           anonymousContentEnabled: enabled,
           ...(!enabled
             ? {
                 notifications,
+                interactNotifications,
+                trackedPosts,
                 unreadCount: notifications.filter((notification) => !notification.read).length,
               }
             : {}),
         });
+        if (this.data.activeCategory === 'interact') {
+          this.applyInteractView(interactNotifications, trackedPosts);
+        }
       });
     },
     detached() {
@@ -152,6 +266,10 @@ Component({
     async load() {
       this.setData({ loading: true });
       try {
+        if (this.data.activeCategory === 'interact') {
+          await this.loadInteract();
+          return;
+        }
         if (this.data.anonymousContentEnabled) {
           const response = await listNotifications(
             false,
@@ -180,17 +298,85 @@ Component({
       }
     },
 
+    // P9 互动消息：拉取评论/赞·赞赏/攒局消息，再按当前分组筛选
+    async loadInteract() {
+      try {
+        const all = await listVisibleNotifications(false, 'interact', this.data.anonymousContentEnabled);
+        const items = all.map((notification) => this.toDisplayItem(notification));
+        this.setData({ interactNotifications: items });
+        this.applyInteractView(items);
+        if (this.data.interactTab === 'track') {
+          await this.loadTrackedPosts();
+        }
+      } catch {
+        /* toast */
+      } finally {
+        this.setData({ loading: false });
+      }
+    },
+
+    // 根据互动消息全集 + 当前分组刷新可见列表 / 未读数 / 分组角标
+    applyInteractView(
+      items?: NotificationDisplayItem[],
+      trackedPosts?: TrackedPostDisplayItem[],
+    ) {
+      const all = items ?? this.data.interactNotifications;
+      const tracked = trackedPosts ?? this.data.trackedPosts;
+      const tab = this.data.interactTab;
+      const unread = all.filter((notification) => !notification.read).length;
+      const visible = tab === 'track'
+        ? []
+        : all.filter((notification) => groupOfNotification(notification) === tab);
+      const trackedNewCount = tracked.filter((post) => post.hasNew).length;
+      this.setData({
+        notifications: visible,
+        interactUnread: unread,
+        unreadCount: unread,
+        interactTabs: buildInteractTabs(all, tab, trackedNewCount),
+        interactTabLabel: INTERACT_TAB_LABELS[tab],
+        interactEmptyText: INTERACT_EMPTY_TEXTS[tab],
+      });
+    },
+
+    async loadTrackedPosts() {
+      this.setData({ trackedLoading: true });
+      try {
+        const response = await listTrackedPosts(1, 50);
+        const trackedPosts: TrackedPostDisplayItem[] = response.list
+          .filter((post) => this.data.anonymousContentEnabled || !post.targetAnonymous)
+          .map((post) => ({
+            favoriteId: post.favoriteId,
+            postId: post.postId,
+            content: post.content,
+            image: post.image,
+            targetAnonymous: post.targetAnonymous,
+            hasNew: post.hasNew,
+            timeText: formatTime(post.lastCommentAt || post.trackedAt),
+            countText: post.commentCount > 0
+              ? `新增 ${post.commentCount} 条评论`
+              : '暂无新评论',
+          }));
+        this.setData({ trackedPosts });
+        this.applyInteractView(undefined, trackedPosts);
+      } catch {
+        /* 忽略 */
+      } finally {
+        this.setData({ trackedLoading: false });
+      }
+    },
+
     toDisplayItem(notification: NotificationVo): NotificationDisplayItem {
       const category = this.categoryForType(notification.type);
       const label = CATEGORY_LABELS[category];
       const sender = notification as NotificationWithSender;
+      const group = category === 'interact' ? groupOfNotification(notification) : null;
       const nickname = (sender.nickname ?? '').trim();
       return {
         ...notification,
         timeText: formatTime(notification.createdAt),
-        avatarText: label.slice(0, 1),
+        avatarText: group ? INTERACT_AVATAR_TEXTS[group] : label.slice(0, 1),
         avatarUrl: sender.avatarUrl ?? '',
-        nickname: nickname || `${label}通知`,
+        nickname: nickname || (group ? `${INTERACT_GROUP_LABELS[group]}通知` : `${label}通知`),
       };
     },
 
@@ -199,7 +385,7 @@ Component({
         unreadCounts: counts,
         categoryCards: buildCategoryCards(counts),
       });
-      setNotificationUnreadTotal(counts.apply + counts.system + counts.order);
+      setNotificationUnreadTotal(sumUnreadCounts(counts));
     },
 
     async loadUnreadCounts() {
@@ -215,9 +401,7 @@ Component({
           ] as const),
         );
         const counts = {
-          apply: 0,
-          system: 0,
-          order: 0,
+          ...emptyUnreadCounts(),
           ...Object.fromEntries(entries),
         } as UnreadCounts;
         this.applyUnreadCounts(counts);
@@ -239,26 +423,41 @@ Component({
       await this.load();
     },
 
+    async onInteractTabTap(e: WechatMiniprogram.TouchEvent) {
+      const value = e.currentTarget.dataset.value as InteractTabValue;
+      if (value === this.data.interactTab) return;
+      this.setData({ interactTab: value });
+      this.applyInteractView();
+      if (value === 'track') await this.loadTrackedPosts();
+    },
+
     async tapNotification(e: WechatMiniprogram.TouchEvent) {
       const id = e.currentTarget.dataset.id as string;
       const item = this.data.notifications.find((n) => n.id === id);
       if (item && !item.read) {
         await markNotificationRead(id);
-        const newUnread = Math.max(0, this.data.unreadCount - 1);
         const cat = this.categoryForType(item.type);
+        const newUnread = Math.max(0, this.data.unreadCount - 1);
         const unreadCounts = {
           ...this.data.unreadCounts,
-          [cat]: Math.max(0, this.data.unreadCounts[cat] - 1),
+          [cat]: Math.max(0, (this.data.unreadCounts[cat] ?? 0) - 1),
         } as UnreadCounts;
+        const notifications = this.data.notifications.map((n) =>
+          n.id === id ? { ...n, read: true } : n,
+        );
+        const interactNotifications = this.data.interactNotifications.map((n) =>
+          n.id === id ? { ...n, read: true } : n,
+        );
         this.setData({
-          notifications: this.data.notifications.map((n) =>
-            n.id === id ? { ...n, read: true } : n,
-          ),
+          notifications,
+          interactNotifications,
           unreadCount: newUnread,
           unreadCounts,
           categoryCards: buildCategoryCards(unreadCounts),
         });
-        setNotificationUnreadTotal(unreadCounts.apply + unreadCounts.system + unreadCounts.order);
+        // 返工（P1-1）：仅互动视图下重算互动分组；「全部」视图必须保持原列表与 unreadCount-1
+        if (this.data.activeCategory === 'interact') this.applyInteractView(interactNotifications);
+        setNotificationUnreadTotal(sumUnreadCounts(unreadCounts));
       }
       if (item?.targetType && item.targetId) {
         this.goTarget(item.targetType, item.targetId, item.extraId);
@@ -271,6 +470,9 @@ Component({
       }
       if (type === 'payment_paid') {
         return 'order';
+      }
+      if (interactGroupForType(type)) {
+        return 'interact';
       }
       return 'system';
     },
@@ -297,20 +499,90 @@ Component({
         this.triggerEvent('opencandidates');
       } else if (targetType === 'activity') {
         wx.navigateTo({ url: `/pages/activity/detail/index?id=${targetId}` });
+      } else if (targetType === 'party' || targetType === 'party_message') {
+        // P9 预留攒局消息跳转（P10 攒局详情页接入）
+        wx.navigateTo({ url: `/pages/party/detail/index?id=${targetId}` });
       }
     },
 
-    async readAll() {
-      if (this.data.unreadCount === 0) return;
-      await markAllNotificationsRead();
-      const unreadCounts: UnreadCounts = { apply: 0, system: 0, order: 0 };
-      this.setData({
-        notifications: this.data.notifications.map((n) => ({ ...n, read: true })),
-        unreadCount: 0,
-        unreadCounts,
-        categoryCards: buildCategoryCards(unreadCounts),
+    // P9 帖子动态：点击进入帖子详情
+    onTrackedPostTap(e: WechatMiniprogram.TouchEvent) {
+      const postId = e.currentTarget.dataset.postId as string;
+      if (!postId) return;
+      wx.navigateTo({ url: `/pages/post-detail/index?id=${postId}` });
+    },
+
+    // P9 帖子动态：长按 / 点击取消追踪（复用 P6 马住 post_track）
+    onTrackedPostLongPress(e: WechatMiniprogram.TouchEvent) {
+      const postId = e.currentTarget.dataset.postId as string;
+      this.confirmUntrack(postId);
+    },
+
+    onUntrackTap(e: WechatMiniprogram.TouchEvent) {
+      const postId = e.currentTarget.dataset.postId as string;
+      this.confirmUntrack(postId);
+    },
+
+    confirmUntrack(postId: string) {
+      if (!postId) return;
+      wx.showModal({
+        title: '取消追踪',
+        content: '取消追踪后会清除该消息，确认取消追踪么？\n注：该条提醒只会出现一次！',
+        confirmText: '确定',
+        cancelText: '取消',
+        success: async (res) => {
+          if (!res.confirm) return;
+          try {
+            await toggleFavorite({ targetType: 'post_track', targetId: postId });
+            const trackedPosts = this.data.trackedPosts.filter((post) => post.postId !== postId);
+            this.setData({ trackedPosts });
+            this.applyInteractView(undefined, trackedPosts);
+            wx.showToast({ title: '已取消追踪', icon: 'success' });
+          } catch {
+            /* toast 已弹 */
+          }
+        },
       });
-      setNotificationUnreadTotal(0);
+    },
+
+    async readAll() {
+      const category = this.data.activeCategory || undefined;
+      const hasUnread = category
+        ? (this.data.unreadCounts[category] ?? 0) > 0
+        : this.data.unreadCount > 0;
+      if (!hasUnread) return;
+      await markAllNotificationsRead(category);
+      if (!category) {
+        const unreadCounts: UnreadCounts = emptyUnreadCounts();
+        const notifications = this.data.notifications.map((n) => ({ ...n, read: true }));
+        const interactNotifications = this.data.interactNotifications.map((n) => ({ ...n, read: true }));
+        this.setData({
+          notifications,
+          interactNotifications,
+          unreadCount: 0,
+          unreadCounts,
+          categoryCards: buildCategoryCards(unreadCounts),
+        });
+        setNotificationUnreadTotal(0);
+      } else {
+        const unreadCounts = {
+          ...this.data.unreadCounts,
+          [category]: 0,
+        } as UnreadCounts;
+        const notifications = this.data.notifications.map((n) => ({ ...n, read: true }));
+        this.setData({
+          notifications,
+          unreadCount: 0,
+          unreadCounts,
+          categoryCards: buildCategoryCards(unreadCounts),
+        });
+        if (category === 'interact') {
+          const interactNotifications = this.data.interactNotifications.map((n) => ({ ...n, read: true }));
+          this.setData({ interactNotifications });
+          this.applyInteractView(interactNotifications);
+        }
+        setNotificationUnreadTotal(sumUnreadCounts(unreadCounts));
+      }
       wx.showToast({ title: '全部已读', icon: 'success' });
     },
 

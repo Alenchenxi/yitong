@@ -52,7 +52,8 @@ export function refreshNotificationUnreadTotal(): Promise<number> {
     silent: true,
   })
     .then((counts) => {
-      const total = (counts.apply ?? 0) + (counts.system ?? 0) + (counts.order ?? 0);
+      const total =
+        (counts.apply ?? 0) + (counts.system ?? 0) + (counts.order ?? 0) + (counts.interact ?? 0);
       if (startVersion === localWriteVersion) setNotificationUnreadTotal(total);
       return cachedUnreadTotal;
     })

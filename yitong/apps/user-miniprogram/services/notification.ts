@@ -1,5 +1,7 @@
 import { request } from './request';
 
+export type InteractGroup = 'comment' | 'like' | 'party';
+
 export interface NotificationVo {
   id: string;
   type: string;
@@ -11,6 +13,7 @@ export interface NotificationVo {
   targetAnonymous: boolean;
   read: boolean;
   createdAt: string;
+  interactGroup?: InteractGroup | null; // P9 互动消息分组
 }
 
 export interface NotificationListResult {
@@ -21,9 +24,29 @@ export interface NotificationListResult {
   pageSize: number;
 }
 
-export type NotificationCategory = 'apply' | 'system' | 'order';
+export type NotificationCategory = 'apply' | 'system' | 'order' | 'interact';
 
 export type UnreadCounts = Record<NotificationCategory, number>;
+
+// P9 帖子动态（追踪/马住帖 + 追踪后新增评论数）
+export interface TrackedPostVo {
+  favoriteId: string;
+  postId: string;
+  content: string;
+  image: string | null;
+  targetAnonymous: boolean;
+  commentCount: number;
+  hasNew: boolean;
+  lastCommentAt: string | null;
+  trackedAt: string;
+}
+
+export interface TrackedPostListResult {
+  list: TrackedPostVo[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
 
 export function listNotifications(
   unreadOnly = false,
@@ -38,10 +61,19 @@ export function getUnreadCounts() {
   return request<UnreadCounts>({ url: '/notifications/unread-counts' });
 }
 
+export function listTrackedPosts(page = 1, pageSize = 50) {
+  return request<TrackedPostListResult>({
+    url: `/notifications/tracked-posts?page=${page}&pageSize=${pageSize}`,
+  });
+}
+
 export function markNotificationRead(id: string) {
   return request({ url: `/notifications/${id}/read`, method: 'POST' });
 }
 
-export function markAllNotificationsRead() {
-  return request({ url: '/notifications/read-all', method: 'POST' });
+export function markAllNotificationsRead(category?: NotificationCategory) {
+  return request({
+    url: `/notifications/read-all${category ? `?category=${category}` : ''}`,
+    method: 'POST',
+  });
 }

@@ -47,12 +47,16 @@ function assertEq(actual, expected, msg) {
 }
 
 // 类型 -> 期望分类映射（与 notification.service.ts CATEGORY_TYPE_MAP 对齐）
+// P9：互动类（评论/点赞/赞赏）从 system 拆出到 interact，四卡互斥
 const APPLY_TYPES = ['job_apply', 'job_accept', 'job_complete', 'job_reject', 'job_review_from_merchant'];
 const SYSTEM_TYPES = [
-  'post_like', 'post_comment', 'comment_reply', 'post_follow', 'comment_like',
-  'comment_mention', 'post_takedown', 'user_banned', 'user_muted', 'report_result', 'ticket_reply',
+  'post_follow', 'post_takedown', 'user_banned', 'user_muted', 'report_result', 'ticket_reply',
 ];
-const ALL_TEST_TYPES = [...APPLY_TYPES, ...SYSTEM_TYPES];
+const INTERACT_TYPES = [
+  'post_comment', 'comment_reply', 'comment_mention', 'post_like', 'comment_like',
+  'post_reward', 'comment_reward',
+];
+const ALL_TEST_TYPES = [...APPLY_TYPES, ...SYSTEM_TYPES, ...INTERACT_TYPES];
 
 const created = { userIds: [], notificationIds: [] };
 let prismaRef = null;
@@ -111,7 +115,8 @@ async function cleanup(prisma) {
     // 期望未读数（从实际插入记录计算，避免全局/局部索引奇偶偏移导致期望算错）
     const expectApplyUnread = notifs.filter((n) => APPLY_TYPES.includes(n.type) && !n.read).length;
     const expectSystemUnread = notifs.filter((n) => SYSTEM_TYPES.includes(n.type) && !n.read).length;
-    console.log(`  期望未读 apply=${expectApplyUnread} system=${expectSystemUnread} order=0`);
+    const expectInteractUnread = notifs.filter((n) => INTERACT_TYPES.includes(n.type) && !n.read).length;
+    console.log(`  期望未读 apply=${expectApplyUnread} system=${expectSystemUnread} interact=${expectInteractUnread} order=0`);
 
     // 3) 验证点 1：category=apply 只返回 apply 类型
     const rApply = await call('GET', '/notifications?category=apply', U.accessToken);
@@ -129,6 +134,16 @@ async function cleanup(prisma) {
     const systemTypes = systemList.map((n) => n.type);
     assert(systemList.length === SYSTEM_TYPES.length, `category=system 返回 ${SYSTEM_TYPES.length} 条 got=${systemList.length}`);
     assert(systemTypes.every((t) => SYSTEM_TYPES.includes(t)), 'category=system 全部为 system 类型');
+
+    // 4b) 验证点 1c：category=interact 只返回互动消息类型（评论/点赞/赞赏），与 system 互斥
+    const rInteract = await call('GET', '/notifications?category=interact', U.accessToken);
+    assert(rInteract.body.code === 0, 'category=interact code=0');
+    const interactList = rInteract.body.data.list;
+    const interactTypes = interactList.map((n) => n.type);
+    assert(interactList.length === INTERACT_TYPES.length, `category=interact 返回 ${INTERACT_TYPES.length} 条 got=${interactList.length}`);
+    assert(interactTypes.every((t) => INTERACT_TYPES.includes(t)), 'category=interact 全部为互动类型');
+    assert(!interactTypes.some((t) => SYSTEM_TYPES.includes(t)), 'category=interact 不含 system 类型');
+    assert(interactList.every((n) => n.interactGroup === 'comment' || n.interactGroup === 'like'), 'category=interact 返回 interactGroup');
 
     // 5) 验证点 4：category=order 返回空列表
     const rOrder = await call('GET', '/notifications?category=order', U.accessToken);
@@ -150,6 +165,7 @@ async function cleanup(prisma) {
     const counts = rCounts.body.data;
     assertEq(counts.apply, expectApplyUnread, `unread-counts.apply=${expectApplyUnread}`);
     assertEq(counts.system, expectSystemUnread, `unread-counts.system=${expectSystemUnread}`);
+    assertEq(counts.interact, expectInteractUnread, `unread-counts.interact=${expectInteractUnread}`);
     assertEq(counts.order, 0, 'unread-counts.order=0');
 
     // 8) 验证点 5：unreadOnly=1 只返回未读
@@ -157,7 +173,11 @@ async function cleanup(prisma) {
     assert(rUnread.body.code === 0, 'unreadOnly=1 code=0');
     const unreadList = rUnread.body.data.list;
     assert(unreadList.every((n) => n.read === false), 'unreadOnly=1 全部 read=false');
-    assertEq(rUnread.body.data.total, expectApplyUnread + expectSystemUnread, `unreadOnly=1 total=${expectApplyUnread + expectSystemUnread}`);
+    assertEq(
+      rUnread.body.data.total,
+      expectApplyUnread + expectSystemUnread + expectInteractUnread,
+      `unreadOnly=1 total=${expectApplyUnread + expectSystemUnread + expectInteractUnread}`,
+    );
 
     // 9) 组合：category=apply&unreadOnly=1 -> 仅未读 apply
     const rApplyUnread = await call('GET', '/notifications?category=apply&unreadOnly=1', U.accessToken);

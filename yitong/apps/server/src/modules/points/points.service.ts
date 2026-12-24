@@ -2,6 +2,7 @@ import { HttpStatus, Injectable, Optional } from '@nestjs/common';
 import { PointSource, PostStatus, Prisma } from '@prisma/client';
 import { BizException } from '../../common/exceptions/biz.exception';
 import { PrismaService } from '../../prisma/prisma.service';
+import { NotificationService, NotificationType } from '../notification/notification.service';
 import { PublicationPolicyService } from '../publication/publication-policy.service';
 import {
   ADMIRE_AMOUNT_MAX,
@@ -243,6 +244,7 @@ export class PointsService {
   constructor(
     private readonly prisma: PrismaService,
     @Optional() private readonly publication?: PublicationPolicyService,
+    @Optional() private readonly notification?: NotificationService,
   ) {}
 
   private get publicationPolicy(): PublicationPolicyService {
@@ -881,6 +883,25 @@ export class PointsService {
       this.getAdmireStatsForTarget(target.bizType, target.bizId, uid),
       res.already ? this.getBalance(uid) : Promise.resolve(res.fromBalance),
     ]);
+    // P9 互动消息：赞赏成功（非幂等重放）写入互动消息-赞·赞赏（帖子 post_reward / 评论 comment_reward）
+    if (!res.already && this.notification) {
+      const isPost = target.bizType === ADMIRE_BIZ_TYPE.POST;
+      void this.notification
+        .createFromActor({
+          actorUid: uid,
+          targetUid: target.authorId,
+          type: isPost ? NotificationType.POST_REWARD : NotificationType.COMMENT_REWARD,
+          title: isPost ? '表白墙 · 新赞赏' : '表白墙 · 评论赞赏',
+          content: (a) =>
+            isPost
+              ? `${a} 赞赏了你的帖子（${amount} 人品）`
+              : `${a} 赞赏了你的评论（${amount} 人品）`,
+          targetType: 'post',
+          targetId: isPost ? target.bizId : target.postId,
+          extraId: isPost ? undefined : target.bizId,
+        })
+        .catch(() => undefined);
+    }
     return {
       targetType,
       targetId: target.bizId,
@@ -1050,7 +1071,7 @@ export class PointsService {
   private async resolveAdmireTarget(
     targetType: AdmireTargetType,
     targetId: string,
-  ): Promise<{ authorId: string; bizType: string; bizId: string; communityId: string }> {
+  ): Promise<{ authorId: string; bizType: string; bizId: string; communityId: string; postId: string }> {
     const bizType = this.admireBizType(targetType);
     const bizId = (targetId ?? '').trim();
     if (!bizId) throw new BizException(20003, '赞赏目标不存在', HttpStatus.NOT_FOUND);
@@ -1076,7 +1097,7 @@ export class PointsService {
       if (!visible || post.author.deletedAt) {
         throw new BizException(20003, '帖子不存在', HttpStatus.NOT_FOUND);
       }
-      return { authorId: post.authorId, bizType, bizId: post.id, communityId: post.communityId };
+      return { authorId: post.authorId, bizType, bizId: post.id, communityId: post.communityId, postId: post.id };
     }
     const comment = await this.prisma.comment.findFirst({
       where: { id: bizId, deletedAt: null },
@@ -1112,6 +1133,7 @@ export class PointsService {
       bizType,
       bizId: comment.id,
       communityId: comment.post.communityId,
+      postId: comment.post.id,
     };
   }
 
