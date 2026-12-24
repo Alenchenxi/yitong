@@ -196,7 +196,7 @@ Page({
     treeholeResults: [] as Array<AnonPostVo & { timeText: string; contentSegments: HighlightSeg[] }>,
   },
 
-  onLoad() {
+  onLoad(options?: { keyword?: string }) {
     bindAnonymousContentVisibility(this, (enabled) => {
       const changed = enabled !== this.data.anonymousContentEnabled;
       this.updateAnonymousContentVisibility(enabled);
@@ -209,6 +209,19 @@ Page({
       if (changed && this.data.hasSearched && (wasJobTab || this.data.type === 'job')) void this.runSearch();
     });
     this.syncFilterView(this.data.type);
+    // P17：版块/分区页搜索入口预填关键词并直接查询
+    const rawKeyword = options?.keyword || '';
+    if (rawKeyword) {
+      let keyword = rawKeyword;
+      try {
+        keyword = decodeURIComponent(rawKeyword);
+      } catch {
+        keyword = rawKeyword;
+      }
+      this.setData({ q: keyword }, () => {
+        void this.runSearch();
+      });
+    }
   },
 
   onUnload() {

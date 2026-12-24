@@ -1,6 +1,8 @@
 {
-  "navigationBarTitleText": "版块分类",
+  "navigationStyle": "custom",
+  "navigationBarTitleText": "版块",
   "enablePullDownRefresh": true,
   "backgroundTextStyle": "dark",
+  "backgroundColor": "#F6F7FB",
   "usingComponents": {}
 }

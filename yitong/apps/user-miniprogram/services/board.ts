@@ -11,6 +11,8 @@ export interface BoardGroupVo {
   name: string;
   intro: string | null;
   sortOrder: number;
+  /** P17：分区下全部启用版块帖子总数（getBoardGroupBoards 返回） */
+  postCount?: number;
 }
 
 /** 子版块项（第三级） */
@@ -36,12 +38,15 @@ export interface BoardGroupBoardsVo {
   boards: BoardVo[];
 }
 
-/** 单个版块详情（介绍弹窗用） */
+/** 单个版块详情（版块页头部） */
 export interface BoardDetailVo extends BoardVo {
   groupId: string;
   groupName: string;
   parentId: string | null;
   parentName: string | null;
+  /** P17 关注（Favorite targetType=board_follow） */
+  followed: boolean;
+  userCount: number;
 }
 
 /** 分区列表（顶部分区切换条） */
@@ -91,6 +96,8 @@ export interface ListBoardPostsOptions {
   sort?: BoardPostsSort;
   /** 子版块 ID；缺省 = 版块自身 + 全部启用子版块聚合，传值 = 仅该子版块 */
   childId?: string;
+  /** P17 只看本校（默认 true；false = 全网） */
+  onlyLocal?: boolean;
 }
 
 /**
@@ -101,9 +108,60 @@ export function listBoardPosts(
   boardId: string,
   options: ListBoardPostsOptions = {},
 ): Promise<BoardPostsResult> {
-  const { cursor, limit = 20, communityId, sort = 'hot', childId } = options;
-  const qs = `?limit=${limit}&sort=${sort}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}${
-    childId ? `&childId=${encodeURIComponent(childId)}` : ''
-  }${communityId ? `&communityId=${encodeURIComponent(communityId)}` : ''}`;
+  const { cursor, limit = 20, communityId, sort = 'hot', childId, onlyLocal = true } = options;
+  const qs = `?limit=${limit}&sort=${sort}&onlyLocal=${onlyLocal ? 'true' : 'false'}${
+    cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''
+  }${childId ? `&childId=${encodeURIComponent(childId)}` : ''}${
+    communityId ? `&communityId=${encodeURIComponent(communityId)}` : ''
+  }`;
   return request<BoardPostsResult>({ url: `/board/${encodeURIComponent(boardId)}/posts${qs}` });
+}
+
+/** P17 分区帖子流查询参数（blockGroupIndex：分区/版块/子版块聚合） */
+export interface ListBoardGroupPostsOptions {
+  cursor?: string;
+  limit?: number;
+  communityId?: string;
+  /** 排序：latest（默认，对齐 blockGroupIndex）| hot */
+  sort?: BoardPostsSort;
+  /** 版块（话题）ID；缺省 = 分区下全部启用版块 */
+  topicId?: string;
+  /** 子版块（子话题）ID，须属于 topicId */
+  subTopicId?: string;
+  /** 只看本校（默认 true） */
+  onlyLocal?: boolean;
+}
+
+/** P17 分区帖子流（GET /board/groups/:id/posts） */
+export function listBoardGroupPosts(
+  groupId: string,
+  options: ListBoardGroupPostsOptions = {},
+): Promise<BoardPostsResult> {
+  const {
+    cursor,
+    limit = 20,
+    communityId,
+    sort = 'latest',
+    topicId,
+    subTopicId,
+    onlyLocal = true,
+  } = options;
+  const qs = `?limit=${limit}&sort=${sort}&onlyLocal=${onlyLocal ? 'true' : 'false'}${
+    cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''
+  }${topicId ? `&topicId=${encodeURIComponent(topicId)}` : ''}${
+    subTopicId ? `&subTopicId=${encodeURIComponent(subTopicId)}` : ''
+  }${communityId ? `&communityId=${encodeURIComponent(communityId)}` : ''}`;
+  return request<BoardPostsResult>({
+    url: `/board/groups/${encodeURIComponent(groupId)}/posts${qs}`,
+  });
+}
+
+/** P17 版块关注/取消关注 */
+export function toggleBoardFollow(
+  boardId: string,
+): Promise<{ followed: boolean; userCount: number }> {
+  return request<{ followed: boolean; userCount: number }>({
+    url: `/board/${encodeURIComponent(boardId)}/follow`,
+    method: 'POST',
+  });
 }

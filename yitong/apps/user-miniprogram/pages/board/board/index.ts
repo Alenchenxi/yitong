@@ -1,53 +1,105 @@
 import type { AppInstance } from '../../../app';
-import { getBoardDetail, listBoardPosts, type BoardDetailVo, type BoardPostsSort } from '../../../services/board';
-import { toggleLike } from '../../../services/confession';
-import type { PostVo } from '../../../services/confession';
+import {
+  getBoardDetail,
+  listBoardPosts,
+  toggleBoardFollow,
+  type BoardDetailVo,
+  type BoardPostsSort,
+} from '../../../services/board';
+import { toggleLike, type PostVo } from '../../../services/confession';
+import { getNavigationLayout } from '../../../utils/navigation';
+import {
+  bindAnonymousContentVisibility,
+  unbindAnonymousContentVisibility,
+} from '../../../utils/anonymous-content';
 
-// P0-29 版块页（duoduo pages/classify/board 版式，做实 P0-28 骨架的帖子列表占位）：
-// 版块名/介绍/帖子数头部 + 版块帖子流（GET /board/:id/posts，含子版块聚合，游标分页），
-// 下拉刷新 + 触底分页 + 空态；帖子卡与广场同款 post-card（内部 onTap 跳表白墙详情）。
-// 一致性批 2（阶段 4）：头部「热门/最新」排序（默认热门）、子版块「全部」chips 原位切换
-// （setData 重拉，不 redirectTo 跳页）、版块介绍展开/收起、右上角分享（onShareAppMessage）；
-// 保留原生导航栏与「＋发帖」入口。
-// 表白墙匿名帖（isAnonymous）沿用广场「全部」流口径：PostVo 原样交给 post-card 渲染，
-// 匿名内容开关由各独立页控制，本页不重复过滤（服务端只回公开可见帖）。
-// 页面根节点 theme-{{theme}}，样式只用 --color-* 变量；无底部固定操作栏（普通页面滚动）。
-interface SubChipVo {
+// P17 版块页（严格对齐逆向 packagesBlock/blockIndex）：
+// 沉浸式封面 + 透明导航（返回/分享/搜索）+ 圆形 logo 叠封面 + 版块名/关注按钮/帖子数+关注数/简介两行折叠展开 +
+// 吸顶筛选条（热门/最新、只看本校 switch + 提示气泡、子版块 chips 含「全部」）+ 列表/瀑布流（闲置交易分组）+ 空态/加载 +
+// 底部居中上凸 FAB（发帖）。关注复用 Favorite(targetType=board_follow)；只看本校走 onlyLocal 参数。
+type ChipVo = { id: string; name: string };
+
+interface WaterfallPostView {
   id: string;
-  name: string;
+  cover: string;
+  hasCover: boolean;
+  content: string;
+  avatarUrl: string;
+  hasAvatar: boolean;
+  avatarText: string;
+  nickname: string;
+  commentCount: number;
+  isAnonymous: boolean;
+}
+
+function toWaterfallView(post: PostVo): WaterfallPostView {
+  const isAnon = !!post.isAnonymous;
+  const nickname = post.authorNickname || '匿名用户';
+  const avatarUrl = isAnon ? '' : (post.authorAvatarUrl || '');
+  const cover = post.images && post.images.length > 0
+    ? post.images[0]!
+    : (post.videoCover || '');
+  return {
+    id: post.id,
+    cover,
+    hasCover: !!cover,
+    content: post.content || '',
+    avatarUrl,
+    hasAvatar: !!avatarUrl,
+    avatarText: nickname.slice(0, 1) || '?',
+    nickname,
+    commentCount: post.commentCount || 0,
+    isAnonymous: isAnon,
+  };
 }
 
 Page({
   data: {
-    theme: 'light' as 'light' | 'dark', // P0-25 主题骨架
+    theme: 'light' as 'light' | 'dark',
     themeColorName: 'yellow',
     themeColor: '#F9C801',
+    navTop: 0,
+    navHeight: 44,
+    navRight: 12,
+    coverHeightPx: 160,
     boardId: '',
     boardName: '版块',
     board: null as BoardDetailVo | null,
-    loading: false,
-    loadFailed: false,
-    // 排序 / 子版块过滤 / 介绍展开
-    sort: 'hot' as BoardPostsSort,
-    selectedChildId: '', // '' = 全部（版块 + 全部启用子版块聚合）
-    subChips: [] as SubChipVo[],
+    groupId: '',
+    groupName: '',
+    logoText: '版',
     introHasMore: false,
     introExpanded: false,
-    // P0-29 帖子流状态
+    followed: false,
+    userCount: 0,
+    followLoading: false,
+    // 筛选
+    sort: 'hot' as BoardPostsSort,
+    onlyLocal: true,
+    showLocalTip: false,
+    selectedChildId: '',
+    subChips: [] as ChipVo[],
+    waterFull: false,
+    // 帖子流
     posts: [] as PostVo[],
+    waterfallPosts: [] as WaterfallPostView[],
     nextCursor: null as string | null,
     hasMore: true,
     postsLoading: false,
-    postsEmpty: false, // 首屏成功且无帖
-    postsFailed: false, // 首屏失败
+    postsFailed: false,
+    loading: false,
+    loadFailed: false,
+    anonymousContentEnabled: false,
   },
 
   themeUnsubscribe: null as (() => void) | null,
   _postsRequestSeq: 0,
+  _tipTimer: null as ReturnType<typeof setTimeout> | null,
+  _followTipTimer: null as ReturnType<typeof setTimeout> | null,
+  _localTipShown: false,
 
-  onLoad(options: { boardId?: string; boardName?: string }) {
+  onLoad(options: { boardId?: string; boardName?: string; groupId?: string }) {
     const boardId = options.boardId || '';
-    // 畸形编码参数兜底：decode 失败退回原始字符串 / 默认「版块」，不抛错中断页面
     const rawBoardName = options.boardName || '';
     let boardName = '版块';
     try {
@@ -55,26 +107,70 @@ Page({
     } catch {
       boardName = rawBoardName || '版块';
     }
-    this.setData({ boardId, boardName });
-    wx.setNavigationBarTitle && wx.setNavigationBarTitle({ title: boardName });
+    const layout = getNavigationLayout();
+    this.setData({
+      ...layout,
+      coverHeightPx: layout.navTop + layout.navHeight + 80,
+      boardId,
+      boardName,
+      logoText: boardName.slice(0, 1) || '版',
+      groupId: options.groupId || '',
+      waterFull: (options.groupId || '') === 'bg_xianzhi' || boardId.startsWith('bd_xz_'),
+    });
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
-    // P0-25 主题骨架：跟随全局主题（切主题广播实时刷新）
     this.themeUnsubscribe = app.subscribeTheme((theme) => {
       const themeState = app.getThemeState();
       this.setData({ theme, themeColorName: themeState.themeColorName, themeColor: themeState.themeColor });
       app.syncThemeChrome();
     });
     if (boardId) {
+      // P1-3 匿名内容开关：绑定动态刷新 + 拉取最新开关状态
+      bindAnonymousContentVisibility(this, (enabled) => {
+        const changed = enabled !== this.data.anonymousContentEnabled;
+        this.updateAnonymousContentVisibility(enabled);
+        if (changed) void this.reloadPosts();
+      });
+      void app.getAnonymousContentVisibility().then((enabled) => {
+        const changed = enabled !== this.data.anonymousContentEnabled;
+        this.updateAnonymousContentVisibility(enabled);
+        if (changed) void this.reloadPosts();
+      }).catch(() => {});
       void this.loadDetail();
       void this.reloadPosts();
     }
   },
 
+  onShow() {
+    this.scheduleFollowTip();
+  },
+
+  onHide() {
+    this.clearFollowTipTimer();
+    if (this._tipTimer) {
+      clearTimeout(this._tipTimer);
+      this._tipTimer = null;
+    }
+    if (this.data.showLocalTip) this.setData({ showLocalTip: false });
+  },
+
   onUnload() {
-    // P0-25 主题订阅解绑
     this.themeUnsubscribe?.();
     this.themeUnsubscribe = null;
+    unbindAnonymousContentVisibility(this);
+    if (this._tipTimer) {
+      clearTimeout(this._tipTimer);
+      this._tipTimer = null;
+    }
+    this.clearFollowTipTimer();
+  },
+
+  updateAnonymousContentVisibility(enabled: boolean) {
+    const posts = enabled ? this.data.posts : this.data.posts.filter((post) => !post.isAnonymous);
+    const waterfallPosts = enabled
+      ? this.data.waterfallPosts
+      : this.data.waterfallPosts.filter((post) => !post.isAnonymous);
+    this.setData({ anonymousContentEnabled: enabled, posts, waterfallPosts });
   },
 
   onPullDownRefresh() {
@@ -88,12 +184,11 @@ Page({
     void this.loadMorePosts();
   },
 
-  /** 版块分享：分享当前版块页（右上角菜单 + 页内分享按钮） */
   onShareAppMessage() {
     const name = this.data.boardName || '版块';
     const boardId = this.data.boardId;
     return {
-      title: `${name} - 温州大学校园墙`,
+      title: `温州大学校园墙-${name}版`,
       path: boardId
         ? `/pages/board/board/index?boardId=${encodeURIComponent(boardId)}&boardName=${encodeURIComponent(name)}`
         : '/pages/square/index',
@@ -107,20 +202,26 @@ Page({
     this.setData({ loading: true, loadFailed: false });
     try {
       const board = await getBoardDetail(this.data.boardId, communityId);
-      const intro = board.intro || '';
-      // 子版块 chips：首位固定「全部」（id 为空 = 不传 childId，服务端聚合全部启用子版块）
-      const subChips: SubChipVo[] = [{ id: '', name: '全部' }].concat(
+      const rawIntro = board.intro || '';
+      const subChips: ChipVo[] = [{ id: '', name: '全部' }].concat(
         board.children.map((c) => ({ id: c.id, name: c.name })),
       );
+      const waterFull = board.groupId === 'bg_xianzhi' || board.id.startsWith('bd_xz_');
       this.setData({
         board,
         boardName: board.name,
+        groupId: board.groupId,
+        groupName: board.groupName,
+        logoText: board.name.slice(0, 1) || '版',
         loading: false,
         subChips,
-        introHasMore: intro.includes('\n') || intro.length > 60,
+        followed: board.followed,
+        userCount: board.userCount,
+        introHasMore: rawIntro.includes('\n') || rawIntro.length > 32,
         introExpanded: false,
+        waterFull,
       });
-      wx.setNavigationBarTitle && wx.setNavigationBarTitle({ title: board.name });
+      this.scheduleFollowTip();
     } catch {
       this.setData({ loading: false, loadFailed: true });
     }
@@ -131,15 +232,13 @@ Page({
     void this.reloadPosts();
   },
 
-  /** 帖子流：复位重拉（切换排序 / 子版块时原位调用，不跳页） */
   async reloadPosts() {
-    // 使在途请求失效，并复位 loading 以便立即发起新请求
     this._postsRequestSeq += 1;
     this.setData({
       posts: [],
+      waterfallPosts: [],
       nextCursor: null,
       hasMore: true,
-      postsEmpty: false,
       postsFailed: false,
       postsLoading: false,
     });
@@ -159,26 +258,90 @@ Page({
         communityId,
         sort: this.data.sort,
         childId: this.data.selectedChildId || undefined,
+        onlyLocal: this.data.onlyLocal,
       });
-      // 竞态守卫：只提交最新请求结果（下拉刷新与触底 / 切换排序并发时丢弃过期响应）
       if (seq !== this._postsRequestSeq) return;
+      const visibleList = this.data.anonymousContentEnabled
+        ? res.list
+        : res.list.filter((post) => !post.isAnonymous);
       this.setData({
-        posts: [...this.data.posts, ...res.list],
+        posts: [...this.data.posts, ...visibleList],
+        waterfallPosts: [...this.data.waterfallPosts, ...visibleList.map(toWaterfallView)],
         nextCursor: res.nextCursor,
         hasMore: res.hasMore,
-        postsEmpty: this.data.posts.length === 0 && res.list.length === 0,
         postsFailed: false,
       });
+      this.maybeShowLocalTip();
     } catch {
       if (seq !== this._postsRequestSeq) return;
-      // 首页失败展示失败空态；翻页失败保留已有列表（下次触底重试）
       if (this.data.posts.length === 0) this.setData({ postsFailed: true, hasMore: false });
     } finally {
       if (seq === this._postsRequestSeq) this.setData({ postsLoading: false });
     }
   },
 
-  /** 排序切换：热门 / 最新（默认热门），原位重拉帖子流 */
+  maybeShowLocalTip() {
+    if (this._localTipShown) return;
+    this._localTipShown = true;
+    try {
+      if (wx.getStorageSync('yt_board_local_tip_shown')) return;
+      wx.setStorageSync('yt_board_local_tip_shown', 1);
+    } catch {
+      // ignore
+    }
+    this.setData({ showLocalTip: true });
+    this._tipTimer = setTimeout(() => {
+      this._tipTimer = null;
+      this.setData({ showLocalTip: false });
+    }, 6000);
+  },
+
+  closeLocalTip() {
+    if (this._tipTimer) {
+      clearTimeout(this._tipTimer);
+      this._tipTimer = null;
+    }
+    this.setData({ showLocalTip: false });
+  },
+
+  /** 首次进入 10s 未关注提示（duoduo blockIndex setTipTimer；7 小时内只提示一次） */
+  scheduleFollowTip() {
+    if (this._followTipTimer || !this.data.board || this.data.followed) return;
+    let last = 0;
+    try {
+      last = Number(wx.getStorageSync('boardTipTime') || 0);
+    } catch {
+      last = 0;
+    }
+    if (Date.now() - last < 7 * 60 * 60 * 1000) return;
+    this._followTipTimer = setTimeout(() => {
+      this._followTipTimer = null;
+      if (this.data.followed) return;
+      try {
+        wx.setStorageSync('boardTipTime', Date.now());
+      } catch {
+        // ignore
+      }
+      wx.showModal({
+        content: '关注本版块，可以避免错过精彩的内容哦',
+        confirmText: '关注',
+        cancelText: '放弃',
+        confirmColor: this.data.themeColor || '#F9C801',
+        success: (res) => {
+          if (res.confirm) void this.onToggleFollow();
+        },
+      });
+    }, 10000);
+  },
+
+  clearFollowTipTimer() {
+    if (this._followTipTimer) {
+      clearTimeout(this._followTipTimer);
+      this._followTipTimer = null;
+    }
+  },
+
+  /** 排序切换：热门 / 最新（默认热门） */
   onChangeSort(e: WechatMiniprogram.TouchEvent) {
     const { sort } = e.currentTarget.dataset as { sort?: string };
     if (sort !== 'hot' && sort !== 'latest') return;
@@ -188,7 +351,6 @@ Page({
     void this.reloadPosts();
   },
 
-  /** 子版块 chip：本页内原位切换（含「全部」，不跳页不重进） */
   onTapSubBoard(e: WechatMiniprogram.TouchEvent) {
     const { id } = e.currentTarget.dataset as { id?: string };
     const nextId = id || '';
@@ -198,12 +360,54 @@ Page({
     void this.reloadPosts();
   },
 
-  /** 版块介绍展开 / 收起 */
+  onToggleOnlyLocal() {
+    this.closeLocalTip();
+    this.setData({ onlyLocal: !this.data.onlyLocal });
+    wx.pageScrollTo({ scrollTop: 0, duration: 200 });
+    void this.reloadPosts();
+  },
+
   toggleIntro() {
     this.setData({ introExpanded: !this.data.introExpanded });
   },
 
-  /** 点赞：表白墙口径（乐观更新 + 失败回滚，与广场 onLike 同构） */
+  /** P17 关注/取消关注（Favorite targetType=board_follow） */
+  async onToggleFollow() {
+    if (!this.data.boardId || this.data.followLoading) return;
+    this.setData({ followLoading: true });
+    try {
+      const res = await toggleBoardFollow(this.data.boardId);
+      this.setData({ followed: res.followed, userCount: res.userCount, followLoading: false });
+      if (res.followed) this.clearFollowTipTimer();
+      wx.showToast({ title: res.followed ? '已关注' : '已取消关注', icon: 'none' });
+    } catch {
+      this.setData({ followLoading: false });
+      wx.showToast({ title: '操作失败，请稍后重试', icon: 'none' });
+    }
+  },
+
+  onBack() {
+    if (getCurrentPages().length > 1) {
+      wx.navigateBack();
+      return;
+    }
+    wx.switchTab({ url: '/pages/square/index' });
+  },
+
+  onSearch() {
+    const keyword = this.data.boardName && this.data.boardName !== '版块' ? this.data.boardName : '';
+    wx.navigateTo({
+      url: keyword
+        ? `/pages/content-search/index?keyword=${encodeURIComponent(keyword)}`
+        : '/pages/content-search/index',
+    });
+  },
+
+  onTapPost(e: WechatMiniprogram.TouchEvent) {
+    const id = e.currentTarget.dataset.id as string;
+    if (id) wx.navigateTo({ url: `/pages/post-detail/index?id=${encodeURIComponent(id)}` });
+  },
+
   async onLike(e: WechatMiniprogram.CustomEvent) {
     const { id } = e.detail as { id: string };
     const idx = this.data.posts.findIndex((p) => p.id === id);
@@ -225,7 +429,6 @@ Page({
     }
   },
 
-  /** P0-30/P3 版块页发布入口：带 boardId 进发帖页（预选本版块；选中子版块时带子版块 id） */
   onPublish() {
     if (!this.data.boardId) return;
     const childId = this.data.selectedChildId;

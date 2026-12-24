@@ -1,8 +1,8 @@
-import { Controller, Get, Param, Query, Req } from '@nestjs/common';
+import { Controller, Get, Param, Post, Query, Req } from '@nestjs/common';
 import { ok } from '../../common/dto/api-response';
 import type { AuthenticatedRequest } from '../auth/types';
 import { BoardService } from './board.service';
-import { BoardCommunityQueryDto, BoardPostsQueryDto } from './dto';
+import { BoardCommunityQueryDto, BoardGroupPostsQueryDto, BoardPostsQueryDto } from './dto';
 
 // P0-28 版块体系用户侧接口（duoduo classify/board 数据源）：
 // 鉴权走全局 JwtAuthGuard（与 square 同策略：强制 access token）；
@@ -28,13 +28,29 @@ export class BoardController {
     return ok(await this.board.getGroupBoards(id, req.user!.uid, q.communityId));
   }
 
+  /** P17 分区帖子流（blockGroupIndex 同构：分区/版块/子版块聚合，热门/最新，只看本校） */
+  @Get('groups/:id/posts')
+  async groupPosts(
+    @Param('id') id: string,
+    @Req() req: AuthenticatedRequest,
+    @Query() q: BoardGroupPostsQueryDto,
+  ) {
+    return ok(await this.board.listGroupPosts(id, req.user!.uid, q));
+  }
+
   /** P3 发帖器版块选择页：全部分区 + 版块（含子版块，不含帖子计数）；注意须声明在 :id 之前 */
   @Get('topics')
   async releaseTopics() {
     return ok(await this.board.listReleaseTopics());
   }
 
-  /** 单个版块详情（介绍弹窗用） */
+  /** P17 版块关注/取消关注（复用 Favorite targetType=board_follow） */
+  @Post(':id/follow')
+  async toggleFollow(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
+    return ok(await this.board.toggleFollow(req.user!.uid, id));
+  }
+
+  /** 单个版块详情（版块页头部；含关注态/关注数） */
   @Get(':id')
   async boardDetail(
     @Param('id') id: string,

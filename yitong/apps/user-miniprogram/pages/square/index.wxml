@@ -1,26 +1,42 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
-  <!-- 圈子动态上方统一为一个沉浸式容器；背景图来自当前圈子 -->
+  <!-- P17 固定顶栏：TopSearchBar（热词竖向轮播胶囊）+ 关键词订阅（搜索由 tab 移入顶栏） -->
+  <view class="top-nav" style="padding-top: {{navTop}}px;">
+    <view class="top-nav-inner" style="height: {{navHeight}}px; padding-right: {{navRight}}px;">
+      <view class="nav-search" bindtap="goSearch">
+        <text class="search-icon">⌕</text>
+        <swiper wx:if="{{topHotWords.length > 0}}" class="search-hot-swiper" vertical autoplay circular interval="{{3000}}">
+          <swiper-item wx:for="{{topHotWords}}" wx:key="*this">
+            <text class="search-hot-word">{{item}}</text>
+          </swiper-item>
+        </swiper>
+        <text wx:else class="search-ph">搜索圈内内容</text>
+        <text class="search-btn-text">搜索</text>
+      </view>
+      <view class="subscribe-btn" bindtap="goSubscribe" aria-role="button" aria-label="关键词订阅">订阅</view>
+    </view>
+  </view>
+  <view style="height: {{navTop + navHeight}}px;"></view>
+
+  <!-- P17 固定顶栏：十大竖向 ticker / 时光机入口（duoduo playground tab_container） -->
+  <view class="top-ticker" style="top: {{navTop + navHeight}}px;">
+    <view class="ticker-ten-badge" bindtap="goHotPage">十大</view>
+    <swiper wx:if="{{hotTen.length > 0}}" class="ticker-swiper" vertical autoplay circular interval="{{3500}}">
+      <swiper-item wx:for="{{hotTen}}" wx:key="id">
+        <view class="ticker-item" data-id="{{item.id}}" bindtap="goHotItem">
+          <text class="ticker-rank">{{item.rankText}}</text>
+          <text class="ticker-content">{{item.content}}</text>
+        </view>
+      </swiper-item>
+    </swiper>
+    <view wx:else class="ticker-time-machine" bindtap="goHotPage">
+      <text>搭乘时光机，带你回到过去 ›</text>
+    </view>
+  </view>
+  <view class="ticker-placeholder"></view>
+
+  <!-- 圈子动态上方统一沉浸式容器；背景图来自当前圈子 -->
   <view class="community-header {{community.backgroundImage ? 'has-background' : ''}}">
     <image wx:if="{{community.backgroundImage}}" class="community-background" src="{{community.backgroundImage}}" mode="aspectFill" />
-
-    <!-- 自定义导航：TopSearchBar（热搜词轮播搜索框）占用原标题区域，并避开微信胶囊 -->
-    <view class="topbar" style="padding-top: {{navTop}}px;">
-      <view class="topbar-actions" style="height: {{navHeight}}px; padding-right: {{navRight}}px;">
-        <view class="header-actions">
-          <view class="search-box" bindtap="goSearch">
-            <text class="search-icon">⌕</text>
-            <swiper wx:if="{{topHotWords.length > 0}}" class="search-hot-swiper" vertical autoplay circular interval="3000">
-              <swiper-item wx:for="{{topHotWords}}" wx:key="*this">
-                <text class="search-hot-word">{{item}}</text>
-              </swiper-item>
-            </swiper>
-            <text wx:else class="search-ph">搜索圈内内容</text>
-            <text class="search-btn-text">搜索</text>
-          </view>
-          <view class="subscribe-btn" bindtap="goSubscribe" aria-role="button" aria-label="关键词订阅">订阅</view>
-        </view>
-      </view>
-    </view>
 
     <view class="community-header-content">
       <!-- 当前圈子信息 -->
@@ -37,7 +53,7 @@
         </view>
       </view>
 
-      <!-- 二级快捷入口（duoduo quick-entries 形态）：表白墙/树洞/兼职/活动/版块从 tab 降级为宫格入口 -->
+      <!-- 二级快捷入口（duoduo quick-entries 形态）：表白墙/树洞/兼职/活动/版块/热榜/家教 -->
       <view class="quick-entries">
         <view class="quick-item" data-path="/pages/confession/index" bindtap="goQuickEntry">
           <view class="quick-icon"><image class="quick-icon-img" src="/assets/tabbar/confession.png" mode="aspectFit" /></view>
@@ -45,7 +61,7 @@
         </view>
         <view wx:if="{{anonymousContentEnabled}}" class="quick-item" data-path="/pages/treehole/index" bindtap="goQuickEntry">
           <view class="quick-icon"><image class="quick-icon-img" src="/assets/tabbar/treehole.png" mode="aspectFit" /></view>
-          <text class="quick-text">树洞</text>
+          <text class="quick-text">秘密校园</text>
         </view>
         <view wx:if="{{jobModuleEnabled}}" class="quick-item" data-path="/pages/job/index" bindtap="goQuickEntry">
           <view class="quick-icon"><image class="quick-icon-img" src="/assets/tabbar/job.png" mode="aspectFit" /></view>
@@ -69,44 +85,59 @@
         </view>
       </view>
 
-      <!-- 公告、Banner、今日上头均在同一大容器内，不再使用独立纯色卡片 -->
+      <!-- 公告 -->
       <view class="announce-bar" wx:if="{{announcements.length > 0}}">
-        <swiper class="announce-swiper" autoplay circular interval="4000" vertical>
+        <swiper class="announce-swiper" autoplay circular interval="{{4000}}" vertical>
           <swiper-item wx:for="{{announcements}}" wx:key="id">
             <text class="announce-text">公告 · {{item.title}}：{{item.content}}</text>
           </swiper-item>
         </swiper>
       </view>
 
-      <!-- 十大横滑条 / 时光机入口（duoduo playground 顶部固定条形态）：位于 Banner/今日上头之前 -->
-      <view class="ten-bar">
-        <view class="ten-label" bindtap="goHotPage">十大</view>
-        <scroll-view class="ten-scroll" scroll-x enhanced show-scrollbar="{{false}}">
-          <view class="ten-row">
-            <view wx:if="{{hotTen.length === 0}}" class="ten-empty">暂无热帖</view>
-            <view
-              class="ten-item"
-              wx:for="{{hotTen}}"
-              wx:key="id"
-              data-id="{{item.id}}"
-              bindtap="goHotItem"
-            >
-              <text class="ten-rank">{{item.rankText}}</text>
-              <text class="ten-content">{{item.content}}</text>
+      <!-- P17 话题切换入口（全屏遮罩弹层）：当前选中主题标签 -->
+      <view class="tag-trigger-row">
+        <view class="tag-trigger" bindtap="openTags">
+          <text class="tag-trigger-label">切换主题 · {{activeTagLabel}}</text>
+          <text class="tag-trigger-arrow">▾</text>
+        </view>
+      </view>
+
+      <!-- P17 十大卡 + Banner 24 栅格多尺寸宫格（duoduo playground top-card-box） -->
+      <view class="top-card-box" wx:if="{{hotTen.length > 0 || bannerCards.length > 0}}">
+        <view wx:if="{{hotTen.length > 0}}" class="top-hot-card-wrap" bindtap="goHotPage">
+          <view class="top-hot-cover">
+            <text class="top-hot-cover-top">TOP</text>
+            <text class="top-hot-cover-main">十大</text>
+          </view>
+          <swiper class="top-hot-swiper" vertical autoplay circular interval="{{4000}}">
+            <swiper-item wx:for="{{hotTen}}" wx:key="id">
+              <view class="top-hot-item" data-id="{{item.id}}" catchtap="goHotItem">
+                <view class="top-hot-line">
+                  <text class="top-hot-index">{{item.rankText}}</text>
+                  <text class="top-hot-content">{{item.content}}</text>
+                </view>
+                <text class="top-hot-reading">{{item.viewCount}} 人阅读</text>
+              </view>
+            </swiper-item>
+          </swiper>
+        </view>
+        <view wx:if="{{bannerCards.length > 0}}" class="top-banner-box">
+          <view
+            wx:for="{{bannerCards}}"
+            wx:key="id"
+            class="banner-item-wrap {{item.sizeClass}}"
+            data-banner="{{item}}"
+            bindtap="onBannerTap"
+          >
+            <image class="banner-item-img" src="{{item.imageUrl}}" mode="aspectFill" />
+            <view wx:if="{{item.title}}" class="banner-item-mask">
+              <text class="banner-item-title">{{item.title}}</text>
             </view>
           </view>
-        </scroll-view>
-        <view class="time-machine-entry" bindtap="goHotPage">时光机 ›</view>
+        </view>
       </view>
 
-      <view class="banner-wrap" wx:if="{{banners.length > 0}}">
-        <swiper class="banner-swiper" autoplay circular interval="4000" indicator-dots indicator-color="rgba(255,255,255,0.4)" indicator-active-color="#ffffff">
-          <swiper-item wx:for="{{banners}}" wx:key="id">
-            <image class="banner-img" src="{{item.imageUrl}}" mode="aspectFill" data-banner="{{item}}" bindtap="onBannerTap" />
-          </swiper-item>
-        </swiper>
-      </view>
-
+      <!-- 今日上头（yitong 既有入口保留） -->
       <view class="hot-section" wx:if="{{todayHit.length > 0}}">
         <view class="hot-title">今日上头</view>
         <scroll-view class="hot-scroll" scroll-x enhanced show-scrollbar="{{false}}">
@@ -120,7 +151,7 @@
           >
             <view class="hot-rank">{{index + 1}}</view>
             <view class="hot-info">
-              <view class="hot-badge">{{item.kind === 'anon_post' ? '树洞' : '表白墙'}}</view>
+              <view class="hot-badge">{{item.kind === 'anon_post' ? '秘密校园' : '表白墙'}}</view>
               <view class="hot-content">{{item.data.content}}</view>
               <view class="hot-views">浏览 {{item.viewCount}}</view>
             </view>
@@ -130,43 +161,33 @@
     </view>
   </view>
 
-  <!-- 动态话题标签 tagClassifyList（duoduo playground 主题切换）：主标签横滑 + 展开子标签 -->
-  <view class="tag-bar" style="top: {{navTop + navHeight}}px;">
-    <scroll-view class="tag-scroll" scroll-x enhanced show-scrollbar="{{false}}">
-      <view class="tag-row">
-        <view
-          wx:for="{{tagClassifyList}}"
-          wx:key="name"
-          class="tag-main {{selectTagMain === index ? 'active' : ''}}"
-          data-index="{{index}}"
-          bindtap="onTagMainTap"
-        >
-          <text>{{item.name}}</text>
-          <text wx:if="{{item.classList.length > 1}}" class="tag-arrow">{{selectTagMain === index && subTagsOpen ? '▴' : '▾'}}</text>
+  <!-- P17 置顶帖区（duoduo top-timeline-container） -->
+  <view class="pinned-section" wx:if="{{pinnedPostView}}">
+    <view class="top-timeline-container bg-1" bindtap="goPinnedDetail">
+      <view class="top-timeline-icon">置顶</view>
+      <view class="pinned-avatar-wrap">
+        <image wx:if="{{pinnedPostView.hasAvatar}}" class="pinned-avatar" src="{{pinnedPostView.avatarUrl}}" mode="aspectFill" />
+        <view wx:else class="pinned-avatar pinned-avatar-ph">{{pinnedPostView.avatarText}}</view>
+      </view>
+      <view class="top-timeline-right">
+        <view class="pinned-nickname-row">
+          <text class="pinned-nickname">{{pinnedPostView.nickname}}</text>
+          <text wx:if="{{pinnedPostView.isAnon}}" class="anon-badge">匿名</text>
+        </view>
+        <view class="top-timeline-content">{{pinnedPostView.content}}</view>
+        <view class="top-timeline-bottom">
+          <text>{{pinnedPostView.timeText}}</text>
+          <text>{{pinnedPostView.commentCount}} 条评论</text>
         </view>
       </view>
-    </scroll-view>
-    <view class="tag-sub-wrap" wx:if="{{subTagsOpen && subTagList.length > 1}}">
-      <scroll-view class="tag-sub-scroll" scroll-x enhanced show-scrollbar="{{false}}">
-        <view class="tag-sub-row">
-          <view
-            wx:for="{{subTagList}}"
-            wx:key="name"
-            class="tag-sub {{selectTagSub === index ? 'active' : ''}}"
-            data-index="{{index}}"
-            bindtap="onTagSubTap"
-          >{{item.name}}</view>
-        </view>
-      </scroll-view>
     </view>
   </view>
 
-  <!-- 混合流 / 分区列表：按 kind 分发 -->
-  <view class="list" wx:if="{{items.length > 0}}">
+  <!-- P17 平铺无边距时间线流（duoduo timelineContent 列表形态） -->
+  <view class="feed-list" wx:if="{{items.length > 0}}">
     <block wx:for="{{items}}" wx:key="feedKey">
-      <!-- 表白墙帖：post-card 内部 onTap 跳详情 -->
       <view wx:if="{{item.kind === 'post'}}" class="feed-item">
-        <post-card post="{{item.data}}" bind:like="onLike"></post-card>
+        <post-card post="{{item.data}}" flat="{{true}}" bind:like="onLike"></post-card>
       </view>
       <view
         wx:elif="{{anonymousContentEnabled && item.kind === 'anon_post'}}"
@@ -177,24 +198,33 @@
         <post-card
           post="{{item.data}}"
           anonymous="{{true}}"
+          flat="{{true}}"
           disabled="{{!anonTokenReady}}"
-          disabledReason="请前往树洞签发匿名身份后互动"
+          disabledReason="请前往秘密校园签发匿名身份后互动"
           bind:like="onLike"
           bind:author="goAnonAuthor"
         ></post-card>
       </view>
-      <!-- 兼职岗（招聘分区）：job-card 内部 onTap 跳岗位详情 -->
-      <view wx:elif="{{item.kind === 'job_post'}}" class="feed-item">
+      <view wx:elif="{{item.kind === 'job_post'}}" class="feed-item feed-item-job">
         <job-card job="{{item.data}}"></job-card>
       </view>
     </block>
-    <view class="loading-tip" wx:if="{{loading}}">加载中...</view>
-    <view class="loading-tip" wx:elif="{{!hasMore}}">没有更多了</view>
+  </view>
+  <view class="list-bottom-placeholder" wx:if="{{items.length > 0 && loading}}">加载中...</view>
+  <view class="list-bottom-placeholder" wx:elif="{{items.length > 0 && !hasMore}}">没有更多了</view>
+
+  <!-- 空态插画 -->
+  <view class="list-empty-placeholder" wx:if="{{!loading && items.length === 0}}">
+    <view class="empty-illustration">
+      <text class="empty-emoji">📭</text>
+    </view>
+    <text class="empty-text">暂无帖子</text>
   </view>
 
-  <view class="yt-empty" wx:elif="{{!loading}}">
-    <view class="yt-empty-emoji">📭</view>
-    <view class="yt-empty-text">还没有内容，去发第一条吧</view>
+  <!-- 右下搜索胶囊（duoduo playground search-container） -->
+  <view class="search-capsule" bindtap="goSearch">
+    <view class="search-capsule-icon"><text>⌕</text></view>
+    <text class="search-capsule-text">搜索与版块</text>
   </view>
 
   <!-- 悬浮发帖 -->
@@ -202,6 +232,39 @@
     <text class="fab-plus">＋</text>
   </view>
   <canvas canvas-id="squareInvitePoster" class="timeline-invite-poster" width="375" height="375"></canvas>
+
+  <!-- P17 话题切换全屏遮罩弹层（duoduo playground tagsOpen）：四列换行宫格 + 选中子标签面板 -->
+  <view wx:if="{{tagsOpen}}" class="tag-overlay" style="top: {{navTop + navHeight}}px;" bindtap="closeTags" catchtouchmove="noop">
+    <view class="tag-panel" catchtap="noop">
+      <view class="tag-overlay-head">
+        <text class="tag-overlay-title">切换主题</text>
+        <view class="tag-overlay-close" catchtap="closeTags"><text>×</text></view>
+      </view>
+      <view class="tag-grid">
+        <view wx:for="{{tagClassifyList}}" wx:key="name" class="tag-cell">
+          <view
+            class="tag-pill {{selectTagMain === index ? 'active' : ''}}"
+            data-index="{{index}}"
+            catchtap="onTagOverlayMainTap"
+          >
+            <text>{{item.name}}</text>
+            <view wx:if="{{tagSubOpen && selectTagMain === index}}" class="tag-pill-arrow"></view>
+          </view>
+        </view>
+      </view>
+      <view wx:if="{{tagSubOpen}}" class="tag-sub-panel" style="top: {{tagSubTop}}rpx;">
+        <view class="tag-sub-grid">
+          <view
+            wx:for="{{subTagList}}"
+            wx:key="name"
+            class="tag-sub-pill {{selectTagSub === index ? 'active' : ''}}"
+            data-index="{{index}}"
+            catchtap="onTagOverlaySubTap"
+          >{{item.name}}</view>
+        </view>
+      </view>
+    </view>
+  </view>
 </view>
 
 <!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->

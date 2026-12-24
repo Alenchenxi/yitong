@@ -61,8 +61,8 @@ export class FavoriteService {
     if (opts.targetType) {
       where.targetType = opts.targetType;
     } else {
-      // P6 马住（post_track）独立于收藏，不混入「全部收藏」列表
-      where.targetType = { not: 'post_track' };
+      // P6 马住（post_track）独立于收藏；P17 版块关注（board_follow）复用 Favorite 但同样不混入「全部收藏」列表
+      where.targetType = { notIn: ['post_track', 'board_follow'] };
     }
     const [items, total] = await this.prisma.$transaction([
       this.prisma.favorite.findMany({

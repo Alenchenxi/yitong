@@ -1,12 +1,25 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { BoardStatus, PostStatus, PostVisibility, Prisma, PublicationScope } from '@prisma/client';
+import { BoardStatus, CommunityStatus, PostStatus, PostVisibility, Prisma, PublicationScope } from '@prisma/client';
 import { BizException } from '../../common/exceptions/biz.exception';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CommunityService } from '../community/community.service';
 import { toPeizhenInfoVo } from '../confession/peizhen';
 import type { PostVo } from '../confession/types';
-import type { BoardDetailVo, BoardGroupBoardsVo, BoardGroupVo, SubBoardVo, BoardVo, BoardPostsResult } from './types';
-import type { BoardPostsQueryDto } from './dto';
+import type {
+  BoardDetailVo,
+  BoardFollowResult,
+  BoardGroupBoardsVo,
+  BoardGroupPostsResult,
+  BoardGroupVo,
+  SubBoardVo,
+  BoardVo,
+  BoardPostsResult,
+} from './types';
+import type { BoardGroupPostsQueryDto, BoardPostsQueryDto, BoardPostsSort } from './dto';
+
+// P17 版块关注：复用 Favorite 表（targetType='board_follow'），不新增 schema；
+// FavoriteService 默认收藏列表已排除该类型，不会混入「我的收藏」。
+const BOARD_FOLLOW_TARGET = 'board_follow';
 
 // P0-28 版块体系用户侧读服务：
 // - 分区/版块为全局数据（首版只有一个圈子），帖子计数按 Post.communityId 过滤；
@@ -112,22 +125,33 @@ export class BoardService {
       // 父版块计数包含子版块（duoduo 语义）
       for (const child of top.children) top.postCount += child.postCount;
     }
-    return { group, boards: tops };
+    // P17：分区帖子总数（分区下全部启用版块，含子版块；当前圈子口径）
+    const groupPostCount = [...counts.values()].reduce((sum, n) => sum + n, 0);
+    return { group: { ...group, postCount: groupPostCount }, boards: tops };
   }
 
-  /** 单个版块详情（介绍弹窗用；禁用版块按不存在处理） */
+  /** 单个版块详情（版块页头部；禁用版块按不存在处理） */
   async getBoardDetail(id: string, uid: string, communityId?: string): Promise<BoardDetailVo> {
     const board = await this.prisma.board.findFirst({
       where: { id, status: BoardStatus.ENABLED },
       include: { group: { select: { id: true, name: true } }, parent: { select: { id: true, name: true } } },
     });
     if (!board) throw new BizException(40021, '版块不存在', HttpStatus.NOT_FOUND);
-    const [selfCount, children] = await Promise.all([
+    const [selfCount, children, userCount, followRow] = await Promise.all([
       this.countBoardPosts([board.id], uid, communityId),
       this.prisma.board.findMany({
         where: { parentId: board.id, status: BoardStatus.ENABLED },
         orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
         select: { id: true, name: true, intro: true },
+      }),
+      this.prisma.favorite.count({
+        where: { targetType: BOARD_FOLLOW_TARGET, targetId: board.id },
+      }),
+      this.prisma.favorite.findUnique({
+        where: {
+          userId_targetType_targetId: { userId: uid, targetType: BOARD_FOLLOW_TARGET, targetId: board.id },
+        },
+        select: { id: true },
       }),
     ]);
     const childCounts = await this.postCountsByBoard(
@@ -153,7 +177,90 @@ export class BoardService {
       groupName: board.group.name,
       parentId: board.parent?.id ?? null,
       parentName: board.parent?.name ?? null,
+      followed: !!followRow,
+      userCount,
     };
+  }
+
+  /** P17 版块关注/取消关注（复用 Favorite targetType=board_follow；幂等 toggle） */
+  async toggleFollow(uid: string, boardId: string): Promise<BoardFollowResult> {
+    const board = await this.prisma.board.findFirst({
+      where: { id: boardId, status: BoardStatus.ENABLED },
+      select: { id: true },
+    });
+    if (!board) throw new BizException(40021, '版块不存在', HttpStatus.NOT_FOUND);
+    const existing = await this.prisma.favorite.findUnique({
+      where: {
+        userId_targetType_targetId: { userId: uid, targetType: BOARD_FOLLOW_TARGET, targetId: boardId },
+      },
+      select: { id: true },
+    });
+    let followed: boolean;
+    if (existing) {
+      try {
+        await this.prisma.favorite.delete({ where: { id: existing.id } });
+      } catch (e) {
+        if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2025')) throw e;
+      }
+      followed = false;
+    } else {
+      try {
+        await this.prisma.favorite.create({
+          data: { userId: uid, targetType: BOARD_FOLLOW_TARGET, targetId: boardId },
+        });
+        followed = true;
+      } catch (e) {
+        if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002')) throw e;
+        followed = true;
+      }
+    }
+    const userCount = await this.prisma.favorite.count({
+      where: { targetType: BOARD_FOLLOW_TARGET, targetId: boardId },
+    });
+    return { followed, userCount };
+  }
+
+  /**
+   * P17 分区帖子流（GET /board/groups/:id/posts，blockGroupIndex 同构）：
+   * 分区下全部启用版块（或指定版块 topicId + 其子版块 / 指定子版块 subTopicId）的公开帖；
+   * 支持热门/最新（默认最新）、只看本校（onlyLocal 默认 true）与游标分页。
+   */
+  async listGroupPosts(
+    groupId: string,
+    uid: string,
+    q: BoardGroupPostsQueryDto,
+  ): Promise<BoardGroupPostsResult> {
+    const limit = Math.min(50, Math.max(1, q.limit ?? 20));
+    const sort = q.sort ?? 'latest';
+    const group = await this.prisma.boardGroup.findFirst({
+      where: { id: groupId, status: BoardStatus.ENABLED },
+      select: { id: true },
+    });
+    if (!group) throw new BizException(40020, '分区不存在', HttpStatus.NOT_FOUND);
+
+    const boards = await this.prisma.board.findMany({
+      where: { groupId, status: BoardStatus.ENABLED },
+      select: { id: true, parentId: true },
+    });
+    let boardIds: string[];
+    if (q.topicId) {
+      const topic = boards.find((b) => b.id === q.topicId);
+      if (!topic) throw new BizException(40021, '版块不存在', HttpStatus.BAD_REQUEST);
+      const children = boards.filter((b) => b.parentId === topic.id);
+      if (q.subTopicId) {
+        const sub = children.find((b) => b.id === q.subTopicId);
+        if (!sub) throw new BizException(40021, '子版块不存在或已停用', HttpStatus.BAD_REQUEST);
+        boardIds = [sub.id];
+      } else {
+        boardIds = [topic.id, ...children.map((c) => c.id)];
+      }
+    } else {
+      if (q.subTopicId) throw new BizException(40021, '子版块不存在或已停用', HttpStatus.BAD_REQUEST);
+      boardIds = boards.map((b) => b.id);
+    }
+    if (boardIds.length === 0) return { list: [], nextCursor: null, hasMore: false };
+    const scope = q.onlyLocal === false ? undefined : await this.resolveScope(uid, q.communityId);
+    return this.queryPosts(boardIds, uid, sort, q.cursor, limit, scope);
   }
 
   /** 批量统计一批版块的帖子数（当前圈子、APPROVED/PUBLIC/未删除） */
@@ -236,8 +343,20 @@ export class BoardService {
       boardIds = [board.id, ...children.map((c) => c.id)];
     }
 
-    const scope = await this.resolveScope(uid, q.communityId);
-    const cur = q.cursor ? this.decodeCursor(q.cursor) : null;
+    const scope = q.onlyLocal === false ? undefined : await this.resolveScope(uid, q.communityId);
+    return this.queryPosts(boardIds, uid, sort, q.cursor, limit, scope);
+  }
+
+  /** P17 版块/分区帖子流共用查询：scope 为 undefined 表示全网（不按圈子过滤） */
+  private async queryPosts(
+    boardIds: string[],
+    uid: string,
+    sort: BoardPostsSort,
+    cursor: string | undefined,
+    limit: number,
+    scope: string | undefined,
+  ): Promise<BoardPostsResult> {
+    const cur = cursor ? this.decodeCursor(cursor) : null;
     const cursorWhere: Prisma.PostWhereInput[] = [];
     if (cur) {
       if (sort === 'hot') {
@@ -263,7 +382,9 @@ export class BoardService {
     }
     const where: Prisma.PostWhereInput = {
       boardId: { in: boardIds },
-      communityId: scope,
+      ...(scope
+        ? { communityId: scope }
+        : { community: { is: { status: CommunityStatus.ACTIVE, deletedAt: null } } }),
       status: PostStatus.APPROVED,
       visibility: PostVisibility.PUBLIC,
       deletedAt: null,

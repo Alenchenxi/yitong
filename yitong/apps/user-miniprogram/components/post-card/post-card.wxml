@@ -1,4 +1,4 @@
-<view class="card {{disabled ? 'card-disabled' : ''}}" wx:if="{{post}}" bindtap="onTap">
+<view class="card {{flat ? 'card-flat' : ''}} {{disabled ? 'card-disabled' : ''}}" wx:if="{{post}}" bindtap="onTap">
   <!-- P2-05 置顶/加精角标（匿名卡不展示运营角标）+ 内容推广角标（匿名/树洞同样展示） -->
   <view class="badges" wx:if="{{post.platformPublished || post.boosted || (!anonymous && (post.pinned || post.featured))}}">
     <text class="badge badge-platform" wx:if="{{post.platformPublished}}">平台发布</text>
@@ -15,8 +15,10 @@
           <view class="nickname">
             <text class="nickname-text">{{post.anonNickname || '匿名用户'}}</text>
             <text class="anon-badge">匿名</text>
+            <text wx:if="{{flat}}" class="flat-time">· {{timeText}}</text>
+            <text wx:if="{{flat && isUpdated}}" class="updated-tag">已更新</text>
           </view>
-          <view class="time">{{timeText}}<text wx:if="{{isUpdated}}" class="updated-tag">已更新</text></view>
+          <view class="time" wx:if="{{!flat}}">{{timeText}}<text wx:if="{{isUpdated}}" class="updated-tag">已更新</text></view>
         </view>
       </view>
     </block>
@@ -28,17 +30,19 @@
           <view class="nickname">
             <text class="nickname-text">{{post.authorNickname}}</text>
             <text class="anon-badge" wx:if="{{post.isAnonymous}}">匿名</text>
+            <text wx:if="{{flat}}" class="flat-time">· {{timeText}}</text>
+            <text wx:if="{{flat && isUpdated}}" class="updated-tag">已更新</text>
           </view>
-          <view class="time">{{timeText}}<text wx:if="{{isUpdated}}" class="updated-tag">已更新</text></view>
+          <view class="time" wx:if="{{!flat}}">{{timeText}}<text wx:if="{{isUpdated}}" class="updated-tag">已更新</text></view>
         </view>
       </view>
     </block>
   </view>
   <view class="content">{{displayContent}}</view>
   <view class="content-toggle" wx:if="{{needsExpand}}" catchtap="toggleExpand">{{expanded ? '收起' : '展开'}}</view>
-  <!-- P0-30 版块名标签（仅表白墙帖有 boardName；树洞匿名卡不渲染） -->
+  <!-- P0-30 版块名标签（仅表白墙帖有 boardName；树洞匿名卡不渲染）；P17 对齐逆向话题标签可点进版块页 -->
   <view class="tags" wx:if="{{!anonymous && post.boardName}}">
-    <text class="tag tag-board">{{post.boardName}}</text>
+    <text class="tag tag-board" catchtap="onBoardTag">{{post.boardName}}</text>
   </view>
   <!-- P0-31 投票小标识（仅表白墙实名帖带投票；树洞匿名卡不渲染） -->
   <view class="tags" wx:if="{{!anonymous && post.hasVote}}">

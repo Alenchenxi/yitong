@@ -1,7 +1,12 @@
-import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 
 export type BoardPostsSort = 'hot' | 'latest';
+
+// 查询串布尔转换（'true'/'1' -> true，其余 false；缺省字段走默认值）
+function toBoolean(value: unknown): boolean {
+  return value === true || value === 'true' || value === '1' || value === 1;
+}
 
 // P0-28 版块查询入参（帖子计数按圈子作用域）
 
@@ -39,4 +44,49 @@ export class BoardPostsQueryDto {
   @IsOptional()
   @IsString()
   childId?: string;
+
+  // P17 只看本校（duoduo onlyLocalGroup）：缺省 true = 当前圈子；false = 全网（不按圈子过滤）
+  @IsOptional()
+  @Transform(({ value }) => toBoolean(value))
+  @IsBoolean()
+  onlyLocal?: boolean = true;
+}
+
+// P17 版块分区页帖子流（blockGroupIndex 同构）：分区下全部/指定版块/指定子版块聚合，支持热门/最新与只看本校
+export class BoardGroupPostsQueryDto {
+  @IsOptional()
+  @IsString()
+  cursor?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  limit?: number = 20;
+
+  // 圈子（Community）作用域：缺省取用户当前圈子
+  @IsOptional()
+  @IsString()
+  communityId?: string;
+
+  // 排序：默认 latest（blockGroupIndex 默认最新）
+  @IsOptional()
+  @IsIn(['hot', 'latest'])
+  sort?: BoardPostsSort = 'latest';
+
+  // 话题（版块）筛选：缺省 = 分区下全部启用版块
+  @IsOptional()
+  @IsString()
+  topicId?: string;
+
+  // 子话题（子版块）筛选：须属于 topicId
+  @IsOptional()
+  @IsString()
+  subTopicId?: string;
+
+  @IsOptional()
+  @Transform(({ value }) => toBoolean(value))
+  @IsBoolean()
+  onlyLocal?: boolean = true;
 }

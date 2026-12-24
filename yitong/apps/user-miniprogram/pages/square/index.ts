@@ -10,7 +10,8 @@ import {
   type SquareTagSubVo,
   type TodayHitItem,
 } from '../../services/square';
-import { hotKeywords, toggleLike } from '../../services/confession';
+import { hotKeywords, toggleLike, type PostVo } from '../../services/confession';
+import { formatTime } from '../../utils/auth';
 import { getHotTen, type HotPostItemVo } from '../../services/hot';
 import { listBoardPosts } from '../../services/board';
 import {
@@ -66,6 +67,25 @@ interface HotTenDisplayItem {
   id: string;
   rankText: string;
   content: string;
+  viewCount: number;
+}
+
+// P17 Banner 24 栅格：按数量分配 small(span8)/medium(span12)/large(span24)
+interface BannerGridItem extends BannerVo {
+  sizeClass: 'small' | 'medium' | 'large';
+}
+
+// P17 置顶帖区（duoduo top-timeline-container）展示模型
+interface PinnedPostView {
+  id: string;
+  nickname: string;
+  avatarUrl: string | null;
+  avatarText: string;
+  hasAvatar: boolean;
+  isAnon: boolean;
+  content: string;
+  timeText: string;
+  commentCount: number;
 }
 
 interface ActiveTagFilter {
@@ -82,7 +102,44 @@ function buildHotTenItems(list: HotPostItemVo[]): HotTenDisplayItem[] {
     id: post.id,
     rankText: index < 9 ? `0${index + 1}` : `${index + 1}`,
     content: post.content || '',
+    viewCount: post.viewCount ?? 0,
   }));
+}
+
+function buildBannerCards(list: BannerVo[]): BannerGridItem[] {
+  if (list.length === 0) return [];
+  const sizeClass: BannerGridItem['sizeClass'] =
+    list.length === 1 ? 'large' : list.length === 2 ? 'medium' : 'small';
+  return list.map((banner) => ({ ...banner, sizeClass }));
+}
+
+function buildPinnedPostView(post: PostVo): PinnedPostView {
+  const isAnon = !!post.isAnonymous;
+  const nickname = post.authorNickname || '匿名用户';
+  const avatarUrl = isAnon ? null : (post.authorAvatarUrl || null);
+  return {
+    id: post.id,
+    nickname,
+    avatarUrl,
+    avatarText: nickname.slice(0, 1) || '?',
+    hasAvatar: !!avatarUrl,
+    isAnon,
+    content: post.content || '',
+    timeText: formatTime(post.createdAt || ''),
+    commentCount: post.commentCount || 0,
+  };
+}
+
+// 当前选中主题标签文案（主标签 + 非「全部」子标签）
+function buildTagLabel(
+  main: SquareTagClassifyVo | undefined,
+  subIndex: number,
+  subList: SquareTagSubVo[],
+): string {
+  if (!main) return '最新';
+  const sub = subIndex >= 0 ? subList[subIndex] : undefined;
+  if (sub && sub.id) return `${main.name} · ${sub.name}`;
+  return main.name;
 }
 
 function inviteErrorCode(error: unknown): number | null {
@@ -93,8 +150,10 @@ function inviteErrorCode(error: unknown): number | null {
 interface PageData extends ThemePageData {
   community: CommunityVo | null;
   banners: BannerVo[];
+  bannerCards: BannerGridItem[];
   todayHit: PageTodayHitItem[];
   items: PageFeedItemVo[];
+  pinnedPostView: PinnedPostView | null;
   nextCursor: string | null;
   hasMore: boolean;
   loading: boolean;
@@ -105,7 +164,10 @@ interface PageData extends ThemePageData {
   subTagList: SquareTagSubVo[];
   selectTagMain: number;
   selectTagSub: number;
-  subTagsOpen: boolean;
+  tagsOpen: boolean;
+  tagSubOpen: boolean;
+  tagSubTop: number;
+  activeTagLabel: string;
   announcements: AnnouncementVo[];
   anonymousContentEnabled: boolean;
   jobModuleEnabled: boolean;
@@ -122,8 +184,10 @@ Page({
     ...themePageInitData(),
     community: null,
     banners: [],
+    bannerCards: [],
     todayHit: [],
     items: [],
+    pinnedPostView: null,
     nextCursor: null,
     hasMore: true,
     loading: false,
@@ -134,7 +198,10 @@ Page({
     subTagList: DEFAULT_TAG_CLASSIFY[0]!.classList,
     selectTagMain: 0,
     selectTagSub: 0,
-    subTagsOpen: false,
+    tagsOpen: false,
+    tagSubOpen: false,
+    tagSubTop: 0,
+    activeTagLabel: '最新',
     announcements: [],
     anonymousContentEnabled: false,
     jobModuleEnabled: false,
@@ -193,6 +260,9 @@ Page({
               item.kind !== 'anon_post' && !(item.kind === 'post' && item.data.isAnonymous)),
             todayHit: this.data.todayHit.filter((item) =>
               item.kind !== 'anon_post' && !(item.kind === 'post' && item.data.isAnonymous)),
+            ...(this.data.pinnedPostView && this.data.pinnedPostView.isAnon
+              ? { pinnedPostView: null }
+              : {}),
           }
         : {}),
     });
@@ -217,6 +287,7 @@ Page({
       selectTagMain,
       selectTagSub,
       subTagList,
+      activeTagLabel: buildTagLabel(visibleTags[selectTagMain], selectTagSub, subTagList),
       ...(!enabled
         ? { items: this.data.items.filter((item) => item.kind !== 'job_post') }
         : {}),
@@ -271,6 +342,9 @@ Page({
 
   onHide() {
     setCustomTabBarHidden(this, false);
+    if (this.data.tagsOpen || this.data.tagSubOpen) {
+      this.setData({ tagsOpen: false, tagSubOpen: false });
+    }
   },
 
   // 当前圈子：首页默认按 ID 选择「温州大学校园墙」圈子并自动加入，落 globalData 供发帖作用域
@@ -435,13 +509,14 @@ Page({
       selectTagMain,
       selectTagSub,
       subTagList,
+      activeTagLabel: buildTagLabel(visibleTags[selectTagMain], selectTagSub, subTagList),
     });
   },
 
   getActiveTagFilter(): ActiveTagFilter {
     const mainItem = this.data.tagClassifyList[this.data.selectTagMain];
     if (!mainItem || !mainItem.id) return {};
-    const sub = mainItem.classList[this.data.selectTagSub];
+    const sub = this.data.selectTagSub >= 0 ? mainItem.classList[this.data.selectTagSub] : undefined;
     const feedGroup = feedGroupForTagId(mainItem.id);
     // 招聘分区走兼职岗位流（子标签不切岗位分类）
     if (feedGroup === 'zhaopin') return { feedGroup };
@@ -475,6 +550,7 @@ Page({
     this.setData({
       todayHit: hit.list.map(withFeedKey),
       banners,
+      bannerCards: buildBannerCards(banners),
       hotTen: buildHotTenItems(tenList),
     });
   },
@@ -484,6 +560,7 @@ Page({
     this._feedRequestSeq += 1;
     this.setData({
       items: [],
+      pinnedPostView: null,
       nextCursor: null,
       hasMore: true,
       cursorResetAttempted: false,
@@ -543,8 +620,21 @@ Page({
         if (!this.data.jobModuleEnabled) {
           list = list.filter((item) => item.kind !== 'job_post');
         }
+        const isFirstPage = !this.data.nextCursor && !this.data.pinnedPostView && this.data.items.length === 0;
+        let pinnedPostView = this.data.pinnedPostView;
+        if (isFirstPage) {
+          const pinnedIndex = list.findIndex((item) => item.kind === 'post' && item.data.pinned);
+          if (pinnedIndex >= 0) {
+            const pinnedItem = list[pinnedIndex];
+            if (pinnedItem && pinnedItem.kind === 'post') {
+              pinnedPostView = buildPinnedPostView(pinnedItem.data);
+              list = list.filter((_, idx) => idx !== pinnedIndex);
+            }
+          }
+        }
         this.setData({
           items: [...this.data.items, ...list.map(withFeedKey)],
+          pinnedPostView,
           nextCursor,
           hasMore,
         });
@@ -592,37 +682,91 @@ Page({
     this.loadMore();
   },
 
-  // 动态话题主标签点击（duoduo tagMainAndSubClick）：切主标签复位子标签并重拉；再点已选标签展开/收起子标签
-  onTagMainTap(e: WechatMiniprogram.TouchEvent) {
+  // P17 话题切换：全屏遮罩弹层 + 四列换行宫格 + 选中子标签面板（duoduo playground tagsOpen）
+  // 面板 top：头部 110rpx + 网格上边距 8rpx + 所选行高 (row+1)*92rpx
+  calcTagSubTop(index: number): number {
+    return 118 + (Math.floor(index / 4) + 1) * 92;
+  },
+
+  openTags() {
+    const item = this.data.tagClassifyList[this.data.selectTagMain];
+    const hasSubs = !!item && item.classList.length > 1;
+    this.setData({
+      tagsOpen: true,
+      tagSubOpen: hasSubs,
+      tagSubTop: this.calcTagSubTop(this.data.selectTagMain),
+    });
+  },
+
+  closeTags() {
+    this.setData({ tagsOpen: false, tagSubOpen: false });
+  },
+
+  /** 遮罩内容区 catchtap 占位，阻止冒泡关闭弹层 */
+  noop() {
+    // catchtap 占位
+  },
+
+  /** 弹层主标签点击（duoduo tagMainClick）：同标签切换子面板；有子标签保留弹层并展示子面板；无子标签直接切换并收起 */
+  onTagOverlayMainTap(e: WechatMiniprogram.TouchEvent) {
     const index = Number(e.currentTarget.dataset.index);
     const item = this.data.tagClassifyList[index];
     if (Number.isNaN(index) || !item) return;
     if (index === this.data.selectTagMain) {
-      this.setData({
-        subTagsOpen: item.classList.length > 1 ? !this.data.subTagsOpen : false,
-      });
+      if (item.classList.length > 1) {
+        this.setData({ tagSubOpen: !this.data.tagSubOpen, tagSubTop: this.calcTagSubTop(index) });
+      } else {
+        this.setData({ tagSubOpen: false });
+      }
       return;
     }
+    if (item.classList.length <= 1) {
+      this.setData({
+        selectTagMain: index,
+        selectTagSub: 0,
+        subTagList: item.classList,
+        tagsOpen: false,
+        tagSubOpen: false,
+        activeTagLabel: buildTagLabel(item, 0, item.classList),
+      });
+      void this.reloadFeed();
+      return;
+    }
+    // 切换主标签先按「全部」子标签刷新，子面板停留供继续细化
     this.setData({
       selectTagMain: index,
       selectTagSub: 0,
-      subTagsOpen: false,
       subTagList: item.classList,
+      tagSubOpen: true,
+      tagSubTop: this.calcTagSubTop(index),
+      activeTagLabel: buildTagLabel(item, 0, item.classList),
     });
     void this.reloadFeed();
   },
 
-  // 动态话题子标签点击（duoduo tagSubClick）：选中子标签立即重拉并收起子标签面板
-  onTagSubTap(e: WechatMiniprogram.TouchEvent) {
+  /** 弹层子标签点击（duoduo tagSubClick）：选中并收起；重复点击选中项收起弹层 */
+  onTagOverlaySubTap(e: WechatMiniprogram.TouchEvent) {
     const index = Number(e.currentTarget.dataset.index);
     const item = this.data.subTagList[index];
     if (Number.isNaN(index) || !item) return;
     if (index === this.data.selectTagSub) {
-      this.setData({ subTagsOpen: false });
+      this.setData({ tagsOpen: false, tagSubOpen: false });
       return;
     }
-    this.setData({ selectTagSub: index, subTagsOpen: false });
+    const main = this.data.tagClassifyList[this.data.selectTagMain];
+    this.setData({
+      selectTagSub: index,
+      tagsOpen: false,
+      tagSubOpen: false,
+      activeTagLabel: buildTagLabel(main, index, this.data.subTagList),
+    });
     void this.reloadFeed();
+  },
+
+  // P17 置顶帖区点击进详情
+  goPinnedDetail() {
+    const pinned = this.data.pinnedPostView;
+    if (pinned?.id) wx.navigateTo({ url: `/pages/post-detail/index?id=${encodeURIComponent(pinned.id)}` });
   },
 
   // 十大横滑条条目 → 帖子详情
@@ -768,10 +912,10 @@ Page({
       imageUrl: this.data.sharePosterPath || community.backgroundImage || community.logo || undefined,
     };
   },
-  // FAB：匿名内容开启时菜单含树洞；活动项仅圈管理员/平台管理员可见（与活动页 FAB 同口径）。
+  // FAB：匿名内容开启时菜单含秘密校园；活动项仅圈管理员/平台管理员可见（与活动页 FAB 同口径）。
   goCreate() {
     const anon = this.data.anonymousContentEnabled;
-    const items = anon ? ['表白墙', '树洞'] : ['表白墙'];
+    const items = anon ? ['表白墙', '秘密校园'] : ['表白墙'];
     const urls = anon ? ['/pages/post-create/index', '/pages/treehole/post/index'] : ['/pages/post-create/index'];
     if (this.data.canPublish) {
       items.push('活动');

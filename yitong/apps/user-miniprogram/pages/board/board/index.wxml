@@ -1,63 +1,141 @@
-<view class="page theme-{{theme}}" style="--color-theme: {{themeColor}}; --yt-primary: {{themeColor}};">
-  <!-- 版块头部：排序切换 + 分享/发帖 + 介绍 + 子版块 chips（返回与标题由原生导航栏提供） -->
-  <view class="board-header">
-    <view class="board-header-row">
-      <!-- 排序切换：热门 / 最新（默认热门） -->
-      <view class="sort-tabs">
-        <view class="sort-tab {{sort === 'hot' ? 'active' : ''}}" data-sort="hot" bindtap="onChangeSort">热门</view>
-        <view class="sort-tab {{sort === 'latest' ? 'active' : ''}}" data-sort="latest" bindtap="onChangeSort">最新</view>
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <!-- P17 透明导航：返回 + 分享胶囊 + 搜索胶囊（duoduo blockIndex temp-top） -->
+  <view class="temp-top" style="padding-top: {{navTop}}px;">
+    <view class="temp-top-inner" style="height: {{navHeight}}px; padding-right: {{navRight}}px;">
+      <view class="top-back-container">
+        <view class="nav-icon-btn" catchtap="onBack"><text class="nav-icon-glyph">‹</text></view>
+        <view class="nav-divider"></view>
+        <button class="nav-icon-btn nav-share-btn" open-type="share"><text class="nav-icon-glyph">↗</text></button>
       </view>
-      <view class="header-actions">
-        <!-- 分享：触发 Page.onShareAppMessage -->
-        <button class="share-btn" wx:if="{{boardId}}" open-type="share">分享</button>
-        <!-- P0-30 版块页发布入口：带 boardId 进发帖页（发帖页版块选择器预选本版块） -->
-        <view class="publish-btn" bindtap="onPublish" wx:if="{{boardId}}" aria-role="button" aria-label="发帖">＋ 发帖</view>
+      <view class="nav-search" catchtap="onSearch">
+        <text class="nav-search-icon">⌕</text>
+        <text class="nav-search-text">搜索{{boardName}}</text>
       </view>
     </view>
-    <block wx:if="{{board}}">
-      <view class="board-meta">
-        <text class="board-meta-group">{{board.groupName}}</text>
-        <block wx:if="{{board.parentName}}">
-          <text class="board-meta-dot"> · </text>
-          <text class="board-meta-group">{{board.parentName}}</text>
-        </block>
-        <text class="board-meta-count"> · {{board.postCount}} 条帖子</text>
+  </view>
+
+  <!-- 沉浸式封面（主题色渐变 + 版块名大字水印，对照逆向 fallback） -->
+  <view class="top-pic" style="height: {{coverHeightPx}}px;">
+    <view class="topic-big-name">{{boardName}}</view>
+  </view>
+  <view class="top-pic-placeholder" style="height: {{coverHeightPx}}px;"></view>
+
+  <!-- 圆形 logo 叠封面 + 版块名/关注 + 帖子数/关注数 + 简介内联折叠 -->
+  <view class="block-info-container bg-1 division-bottom">
+    <view class="block-avatar"><text class="block-avatar-text">{{logoText}}</text></view>
+    <view class="block-top-wrap color-text-base">
+      <view class="block-name">{{boardName}}</view>
+      <view class="block-operate-container" wx:if="{{boardId}}">
+        <view
+          catchtap="onToggleFollow"
+          class="follow-btn {{followed ? 'to-active-operate' : ''}} {{followLoading ? 'follow-loading' : ''}}"
+        >{{followed ? '已关注' : '＋关注'}}</view>
       </view>
-      <!-- 版块介绍：默认两行折叠，可展开/收起 -->
-      <view class="board-intro-wrap" wx:if="{{board.intro}}">
-        <view class="board-intro-bar {{introExpanded ? '' : 'is-collapsed'}}">{{board.intro}}</view>
-        <view class="board-intro-toggle" wx:if="{{introHasMore}}" bindtap="toggleIntro">{{introExpanded ? '收起' : '展开'}}</view>
+    </view>
+    <view class="block-middle-wrap color-text-base">
+      <view class="block-middle-title">
+        <text>帖子</text>
+        <text class="block-middle-num">{{board ? board.postCount : 0}}</text>
       </view>
-      <!-- 子版块 chips：首位「全部」= 版块聚合流；点击原位切换过滤 -->
-      <view class="board-subs" wx:if="{{subChips.length > 1}}">
+      <view class="block-middle-title">
+        <text>关注</text>
+        <text class="block-middle-num">{{userCount}}</text>
+      </view>
+    </view>
+    <view catch:tap="toggleIntro" class="block-bottom-wrap">
+      <text class="block-intro-text color-text-desc {{introExpanded ? '' : 'text-limit-line'}}">{{board && board.intro ? board.intro : '暂无简介'}}</text>
+      <view wx:if="{{!introExpanded && introHasMore}}" class="block-intro-toggle color-text-link">展开</view>
+    </view>
+  </view>
+
+  <!-- 吸顶筛选条：热门/最新 + 只看本校 + 子版块 chips（含「全部」） -->
+  <view class="tag-container bg-1 color-text-desc" style="top: {{navTop + navHeight}}px;">
+    <view class="select-sort-wrap">
+      <view class="sort-left">
+        <view
+          catchtap="onChangeSort"
+          data-sort="hot"
+          class="sort-item {{sort === 'hot' ? 'color-text-base font-bold sort-item-active' : 'color-text-desc'}}"
+        >热门</view>
+        <view
+          catchtap="onChangeSort"
+          data-sort="latest"
+          class="sort-item {{sort === 'latest' ? 'color-text-base font-bold sort-item-active' : 'color-text-desc'}}"
+        >最新</view>
+      </view>
+      <view catchtap="onToggleOnlyLocal" class="only-local-wrap">
+        <text>只看本校</text>
+        <view class="switch-wrapper {{onlyLocal ? 'on' : 'off'}}">
+          <view class="switch-bk"></view>
+          <view class="switch-btn"></view>
+        </view>
+        <view wx:if="{{showLocalTip}}" catchtap="closeLocalTip" class="blue-tip">
+          <text class="blue-tip-text">可以点击切换是否查看全网内容</text>
+          <text class="blue-tip-close">×</text>
+        </view>
+      </view>
+    </view>
+    <scroll-view wx:if="{{subChips.length > 1}}" scroll-x class="chip-scroll division-bottom" enhanced show-scrollbar="{{false}}">
+      <view class="sub-topic-wrap">
         <view
           wx:for="{{subChips}}"
-          wx:key="id"
-          class="board-sub-chip {{selectedChildId === item.id ? 'active' : ''}}"
+          wx:key="name"
+          catchtap="onTapSubBoard"
           data-id="{{item.id}}"
-          bindtap="onTapSubBoard"
+          class="sub-topic-item {{selectedChildId === item.id ? 'bg-2 color-text-base font-bold' : ''}}"
         >{{item.name}}</view>
       </view>
-    </block>
+    </scroll-view>
   </view>
 
-  <!-- 加载 / 失败重试 -->
-  <view class="load-tip" wx:if="{{loading}}">加载中...</view>
-  <view class="retry-btn" wx:if="{{loadFailed && !loading}}" bindtap="retryLoad">加载失败，点击重试</view>
-
-  <!-- P0-29 版块帖子流：与广场同款 post-card（内部 onTap 跳表白墙详情） -->
-  <view class="post-list" wx:if="{{posts.length > 0}}">
-    <view class="post-item" wx:for="{{posts}}" wx:key="id">
-      <post-card post="{{item}}" bind:like="onLike"></post-card>
+  <!-- 帖子流：闲置交易分组用双列瀑布流，其余默认列表（duoduo blockList layout） -->
+  <block wx:if="{{waterFull}}">
+    <view class="waterfall-container" wx:if="{{waterfallPosts.length > 0}}">
+      <view
+        wx:for="{{waterfallPosts}}"
+        wx:key="id"
+        class="waterfall-item bg-1"
+        data-id="{{item.id}}"
+        bindtap="onTapPost"
+      >
+        <image wx:if="{{item.hasCover}}" class="waterfall-cover" src="{{item.cover}}" mode="aspectFill" />
+        <view wx:else class="waterfall-text-cover">
+          <text class="waterfall-text-cover-content">{{item.content}}</text>
+        </view>
+        <view class="waterfall-body">
+          <view class="waterfall-content">{{item.content}}</view>
+          <view class="waterfall-bottom">
+            <image wx:if="{{item.hasAvatar}}" class="waterfall-avatar" src="{{item.avatarUrl}}" mode="aspectFill" />
+            <view wx:else class="waterfall-avatar waterfall-avatar-ph">{{item.avatarText}}</view>
+            <text class="waterfall-nickname">{{item.nickname}}</text>
+            <text wx:if="{{item.commentCount > 0}}" class="waterfall-desc">{{item.commentCount}} 评论</text>
+          </view>
+        </view>
+      </view>
     </view>
-    <view class="load-tip" wx:if="{{postsLoading}}">加载中...</view>
-    <view class="load-tip" wx:elif="{{!hasMore}}">没有更多了</view>
+  </block>
+  <block wx:else>
+    <view class="post-list" wx:if="{{posts.length > 0}}">
+      <post-card wx:for="{{posts}}" wx:key="id" post="{{item}}" flat="{{true}}" bind:like="onLike"></post-card>
+    </view>
+  </block>
+
+  <view class="list-bottom-placeholder color-text-disabled" wx:if="{{(loading && !board) || (postsLoading && posts.length === 0)}}">加载中...</view>
+  <view class="list-bottom-placeholder color-text-disabled" wx:elif="{{posts.length > 0 && hasMore}}">加载中...</view>
+
+  <view class="list-empty-placeholder" wx:if="{{!loading && !postsLoading && posts.length === 0 && !postsFailed && !loadFailed}}">
+    <view class="empty-icon-wrap"><text class="empty-icon">i</text></view>
+    <text class="empty-text color-text-desc">这里目前空空如也</text>
   </view>
 
-  <!-- 帖子空态（首屏加载完成且无帖） -->
-  <view class="post-empty" wx:if="{{!loading && !loadFailed && posts.length === 0 && !postsLoading}}">
-    <view class="post-empty-emoji">📭</view>
-    <view class="post-empty-text">{{postsFailed ? '加载失败，下拉重试' : '这个版块还没有帖子'}}</view>
-    <view class="post-empty-desc">{{postsFailed ? '网络异常或版块已下线' : '去广场发一条，做第一个发帖的人'}}</view>
+  <view class="list-empty-placeholder" wx:if="{{(loadFailed || postsFailed) && posts.length === 0}}">
+    <view class="empty-icon-wrap"><text class="empty-icon">!</text></view>
+    <text class="empty-text color-text-desc">加载失败</text>
+    <view class="retry-btn" catchtap="retryLoad">点击重试</view>
+  </view>
+
+  <!-- 底部居中上凸 FAB（duoduo button-release） -->
+  <view catch:tap="onPublish" class="button-release">
+    <view class="release-circle"><text class="release-plus">＋</text></view>
   </view>
 </view>

@@ -30,6 +30,11 @@ Component({
       type: Boolean,
       value: false,
     },
+    // P17 广场/版块平铺时间线样式（duoduo timelineContent 列表卡）：无卡片圆角边距，昵称与时间内联
+    flat: {
+      type: Boolean,
+      value: false,
+    },
   },
   data: {
     timeText: '',
@@ -169,6 +174,15 @@ Component({
     // 转发按钮 catchtap 吞冒泡：open-type=share 交给宿主页 onShareAppMessage，阻止冒泡到卡片 onTap 跳详情
     onShareTap() {
       // noop：仅阻止冒泡
+    },
+    // P17 版块标签 → 版块页（对齐逆向话题标签进版块）
+    onBoardTag() {
+      const post = this.data.post as { boardId?: string | null; boardName?: string | null } | null;
+      if (!post?.boardId) return;
+      const name = post.boardName || '版块';
+      wx.navigateTo({
+        url: `/pages/board/board/index?boardId=${encodeURIComponent(post.boardId)}&boardName=${encodeURIComponent(name)}`,
+      });
     },
     previewImage(e: WechatMiniprogram.TouchEvent) {
       const { src } = e.currentTarget.dataset as { src: string };

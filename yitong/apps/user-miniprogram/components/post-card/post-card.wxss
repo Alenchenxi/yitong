@@ -237,3 +237,50 @@
   font-size: 20rpx;
   color: #C59A00;
 }
+
+/* ===== P17 平铺时间线卡（duoduo timelineContent 列表形态） ===== */
+.card-flat {
+  margin: 0;
+  padding: 30rpx 30rpx 0;
+  border: none;
+  border-bottom: 1rpx solid var(--color-border);
+  border-radius: 0;
+  background: var(--color-bg-1);
+}
+.card-flat .header { margin-bottom: 0; align-items: flex-start; }
+.card-flat .avatar { width: 64rpx; height: 64rpx; margin-right: 16rpx; }
+.card-flat .anon-author-hit { align-items: flex-start; }
+.card-flat .meta { padding-top: 2rpx; }
+.card-flat .nickname { font-size: 28rpx; font-weight: 600; color: var(--color-text-base); }
+.flat-time {
+  margin-left: 10rpx;
+  font-size: 24rpx;
+  font-weight: 400;
+  color: var(--color-text-disabled);
+  white-space: nowrap;
+}
+.card-flat .content { margin: 12rpx 0 0 80rpx; font-size: 30rpx; line-height: 1.5; color: var(--color-text-base); }
+.card-flat .content-toggle { margin: 8rpx 0 0 80rpx; color: var(--color-text-link); font-size: 26rpx; }
+.card-flat .tags { margin: 14rpx 0 0 80rpx; gap: 8rpx; }
+.card-flat .tags .tag { border-radius: 20rpx; padding: 4rpx 12rpx; font-size: 22rpx; }
+.card-flat .images { margin: 16rpx 0 0 80rpx; gap: 8rpx; }
+.card-flat .images-one .img { width: 480rpx; height: 360rpx; border-radius: 4rpx; }
+.card-flat .images-two .img { height: 220rpx; border-radius: 4rpx; }
+.card-flat .images-three .img { height: 186rpx; border-radius: 4rpx; }
+.card-flat .video { margin: 16rpx 0 0 80rpx; border-radius: 4rpx; }
+.card-flat .peizhen-card { margin: 16rpx 0 0 80rpx; }
+.card-flat .actions {
+  gap: 0;
+  margin: 8rpx 0 0 80rpx;
+  padding: 0 0 8rpx;
+  border-top: none;
+}
+.card-flat .action {
+  padding: 22rpx 36rpx 22rpx 0;
+  font-size: 24rpx;
+  color: var(--color-text-desc);
+}
+.card-flat .icon { font-size: 30rpx; margin-right: 6rpx; }
+.card-flat .share-btn { font-size: 30rpx; line-height: 1; }
+.card-flat .badges { margin-bottom: 14rpx; }
+
