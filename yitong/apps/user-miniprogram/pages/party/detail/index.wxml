@@ -1,0 +1,339 @@
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <scroll-view
+    class="page-body"
+    scroll-y
+    scroll-into-view="{{scrollInto}}"
+    scroll-with-animation="{{true}}"
+    bindscrolltoupper="onChatScrollTop"
+  >
+    <block wx:if="{{detail}}">
+      <!-- 局情卡片 -->
+      <view class="hero-card">
+        <view class="hero-top">
+          <view class="tag-wrap">
+            <view class="tag-badge" style="background: {{detail.tagColor}};">{{detail.badge}}</view>
+            <text class="tag-name" style="color: {{detail.tagColor}};">{{detail.tagName}}</text>
+            <text class="state-pill state-{{detail.state}}">{{stateText}}</text>
+            <text wx:if="{{detail.genderFree}}" class="mode-pill">不限性别</text>
+          </view>
+          <view class="more-btn" bindtap="onMore">···</view>
+        </view>
+
+        <view class="hero-content">{{detail.content}}</view>
+
+        <view wx:if="{{detail.images.length > 0}}" class="hero-images">
+          <image
+            wx:for="{{detail.images}}"
+            wx:key="index"
+            class="hero-image"
+            src="{{item}}"
+            mode="aspectFill"
+            data-url="{{item}}"
+            bindtap="onPreviewImage"
+          />
+        </view>
+
+        <view wx:if="{{detail.locationName}}" class="location-row" bindtap="onOpenLocation">
+          <text class="location-icon">📍</text>
+          <view class="location-text-wrap">
+            <view class="location-name">{{detail.locationName}}</view>
+            <view wx:if="{{detail.addressDetail}}" class="location-address">{{detail.addressDetail}}</view>
+          </view>
+          <text class="location-arrow">›</text>
+        </view>
+
+        <view class="host-row" bindtap="onHostTap">
+          <image wx:if="{{detail.hostCard.avatarUrl}}" class="host-avatar" src="{{detail.hostCard.avatarUrl}}" mode="aspectFill" />
+          <view wx:else class="host-avatar host-avatar-text">{{hostAvatarText}}</view>
+          <view class="host-info">
+            <view class="host-name-row">
+              <text class="host-name">{{detail.hostCard.nickname}}</text>
+              <text class="host-gender">{{hostGenderSymbol}}</text>
+              <text class="host-tag">局长</text>
+            </view>
+            <view class="host-time">更新于 {{detail.timeText}}</view>
+          </view>
+          <view class="gather-info">
+            <text class="gather-num">{{detail.memberCount}}/{{detail.total}}</text>
+            <text class="gather-label">已攒人数</text>
+          </view>
+        </view>
+
+        <view wx:if="{{detail.state === 'DISBANDED'}}" class="state-tip">该攒局已解散</view>
+        <view wx:else class="action-bar">
+          <view wx:if="{{detail.flags.canJoin}}" class="action-btn action-primary" bindtap="onJoin">我想去</view>
+          <view wx:if="{{detail.flags.canRefresh && detail.missingTotal > 0}}" class="action-btn action-warn" bindtap="onRefresh">擦亮</view>
+          <view wx:if="{{detail.flags.canStart && detail.missingTotal <= 0}}" class="action-btn action-primary" bindtap="onStart">开始</view>
+          <view wx:if="{{detail.flags.canExit}}" class="action-btn action-danger" bindtap="onExit">退局</view>
+          <button class="action-btn action-share" open-type="share">分享</button>
+        </view>
+      </view>
+
+      <!-- 局内成员席位 -->
+      <view class="seats-card">
+        <view class="section-head">
+          <text class="section-title">局内成员</text>
+          <text class="section-sub">{{detail.memberCount}}/{{detail.total}} 人 · 空位 {{detail.missingTotal}}</text>
+        </view>
+        <view class="seats-grid">
+          <view
+            wx:for="{{detail.members}}"
+            wx:key="seatNo"
+            class="seat-item"
+            data-seat="{{item.seatNo}}"
+            bindtap="onSeatTap"
+          >
+            <block wx:if="{{item.hasSeat}}">
+              <image wx:if="{{item.avatarUrl}}" class="seat-avatar" src="{{item.avatarUrl}}" mode="aspectFill" />
+              <view wx:else class="seat-avatar seat-avatar-placeholder">{{item.avatarText}}</view>
+            </block>
+            <view wx:else class="seat-avatar seat-avatar-empty">＋</view>
+            <view class="seat-label seat-label-{{item.gender}}">{{item.seatText}}</view>
+          </view>
+        </view>
+        <view wx:if="{{!detail.isIn}}" class="privacy-tip">入局后可查看全部成员资料与局内私聊</view>
+      </view>
+
+      <!-- 公开讨论 / 局内私聊 -->
+      <view class="discuss-card">
+        <view class="tabs-row">
+          <view class="tab-btn {{tab === 'public' ? 'tab-btn-on' : ''}}" data-tab="public" bindtap="switchTab">公开讨论</view>
+          <view
+            wx:if="{{detail.isIn}}"
+            class="tab-btn {{tab === 'private' ? 'tab-btn-on' : ''}}"
+            data-tab="private"
+            bindtap="switchTab"
+          >局内私聊</view>
+        </view>
+
+        <!-- 公开讨论 -->
+        <block wx:if="{{tab === 'public'}}">
+          <view wx:if="{{comments.length === 0 && !commentsLoading}}" class="empty-tip">暂无讨论</view>
+          <block wx:for="{{comments}}" wx:key="id" wx:for-index="cIndex" wx:for-item="comment">
+            <view wx:if="{{!comment.deleted || comment.replies.length > 0}}" class="comment-item" id="comment-{{cIndex}}">
+              <view
+                class="comment-main"
+                data-comment-type="first"
+                data-first-index="{{cIndex}}"
+                bindtap="onCommentTap"
+              >
+                <block wx:if="{{comment.deleted}}">
+                  <view class="comment-avatar comment-avatar-placeholder">✲</view>
+                  <view class="comment-body">
+                    <view class="comment-deleted">✲✲ 该内容已被作者删除 ✲✲</view>
+                  </view>
+                </block>
+                <block wx:else>
+                  <image wx:if="{{comment.avatarUrl}}" class="comment-avatar" src="{{comment.avatarUrl}}" mode="aspectFill" />
+                  <view wx:else class="comment-avatar comment-avatar-placeholder">{{comment.avatarText}}</view>
+                  <view class="comment-body">
+                    <view class="comment-head">
+                      <text class="comment-name">{{comment.nickname}}</text>
+                      <text wx:if="{{comment.isHost}}" class="comment-host-tag">局长</text>
+                      <text class="comment-time">{{comment.timeText}}</text>
+                    </view>
+                    <view wx:if="{{comment.content}}" class="comment-content">{{comment.content}}</view>
+                    <view wx:if="{{comment.image}}" class="comment-image-wrap" data-url="{{comment.image}}" catchtap="onPreviewCommentImage">
+                      <image class="comment-image" src="{{comment.image}}" mode="aspectFill" />
+                    </view>
+                  </view>
+                </block>
+              </view>
+
+              <!-- 二级回复 -->
+              <view wx:if="{{comment.replies.length > 0}}" class="reply-list">
+                <view
+                  wx:for="{{comment.replies}}"
+                  wx:key="id"
+                  wx:for-index="rIndex"
+                  wx:for-item="reply"
+                  class="reply-item"
+                  data-comment-type="second"
+                  data-first-index="{{cIndex}}"
+                  data-second-index="{{rIndex}}"
+                  bindtap="onCommentTap"
+                >
+                  <block wx:if="{{reply.deleted}}">
+                    <view class="reply-deleted">✲✲ 该内容已被作者删除 ✲✲</view>
+                  </block>
+                  <block wx:else>
+                    <view class="reply-head">
+                      <text class="reply-name">{{reply.nickname}}</text>
+                      <text wx:if="{{reply.isHost}}" class="comment-host-tag">局长</text>
+                      <text wx:if="{{reply.replyNickname}}" class="reply-to"> 回复 @{{reply.replyNickname}}</text>
+                      <text class="comment-time">{{reply.timeText}}</text>
+                    </view>
+                    <view wx:if="{{reply.content}}" class="reply-content">{{reply.content}}</view>
+                    <view wx:if="{{reply.image}}" class="comment-image-wrap" data-url="{{reply.image}}" catchtap="onPreviewCommentImage">
+                      <image class="comment-image" src="{{reply.image}}" mode="aspectFill" />
+                    </view>
+                  </block>
+                </view>
+              </view>
+            </view>
+          </block>
+        </block>
+
+        <!-- 局内私聊 -->
+        <block wx:else>
+          <view wx:if="{{chatMessages.length === 0 && !chatLoading}}" class="empty-tip">暂无讨论</view>
+          <block wx:for="{{chatMessages}}" wx:key="id" wx:for-item="msg">
+            <view wx:if="{{msg.type === 'system'}}" class="chat-system">{{msg.content}}</view>
+            <view wx:elif="{{msg.isMine}}" class="chat-row chat-row-mine" id="msg-{{msg.id}}">
+              <view class="chat-bubble-wrap chat-bubble-wrap-mine">
+                <view class="chat-meta chat-meta-mine">
+                  <text class="chat-seat">{{msg.seatText}}</text>
+                  <text>{{msg.nickname}}</text>
+                </view>
+                <view class="chat-bubble chat-bubble-mine">
+                  <image
+                    wx:if="{{msg.type === 'image'}}"
+                    class="chat-image"
+                    src="{{msg.content}}"
+                    mode="widthFix"
+                    data-url="{{msg.content}}"
+                    catchtap="onPreviewChatImage"
+                  />
+                  <text wx:else>{{msg.content}}</text>
+                </view>
+                <view class="chat-time">{{msg.timeText}}</view>
+              </view>
+              <image wx:if="{{msg.avatarUrl}}" class="chat-avatar" src="{{msg.avatarUrl}}" mode="aspectFill" />
+              <view wx:else class="chat-avatar chat-avatar-placeholder">{{msg.avatarText}}</view>
+            </view>
+            <view wx:else class="chat-row" id="msg-{{msg.id}}">
+              <image wx:if="{{msg.avatarUrl}}" class="chat-avatar" src="{{msg.avatarUrl}}" mode="aspectFill" />
+              <view wx:else class="chat-avatar chat-avatar-placeholder">{{msg.avatarText}}</view>
+              <view class="chat-bubble-wrap">
+                <view class="chat-meta">
+                  <text class="chat-seat" wx:if="{{msg.seatText}}">{{msg.seatText}}</text>
+                  <text>{{msg.nickname}}</text>
+                </view>
+                <view class="chat-bubble">
+                  <image
+                    wx:if="{{msg.type === 'image'}}"
+                    class="chat-image"
+                    src="{{msg.content}}"
+                    mode="widthFix"
+                    data-url="{{msg.content}}"
+                    catchtap="onPreviewChatImage"
+                  />
+                  <text wx:else>{{msg.content}}</text>
+                </view>
+                <view class="chat-time">{{msg.timeText}}</view>
+              </view>
+            </view>
+          </block>
+          <view wx:if="{{chatLoading}}" class="list-loading">加载中…</view>
+        </block>
+      </view>
+
+      <view class="body-space"></view>
+    </block>
+    <view wx:else class="empty-tip">加载中…</view>
+  </scroll-view>
+
+  <!-- 底部输入区（几何隔离：普通布局常驻底部，不 fixed） -->
+  <view wx:if="{{detail && detail.state !== 'DISBANDED'}}" class="input-area" id="input-area">
+    <!-- @ 成员选择 -->
+    <view wx:if="{{showAtList}}" class="at-sheet">
+      <view class="at-sheet-head">
+        <text class="at-sheet-title">选择要 @ 的成员</text>
+        <text class="at-sheet-cancel" bindtap="onHideAt">取消</text>
+      </view>
+      <scroll-view scroll-y class="at-list">
+        <view
+          wx:for="{{atList}}"
+          wx:key="userId"
+          class="at-item"
+          data-index="{{index}}"
+          bindtap="onAtSelect"
+        >
+          <image wx:if="{{item.avatarUrl}}" class="at-avatar" src="{{item.avatarUrl}}" mode="aspectFill" />
+          <view wx:else class="at-avatar at-avatar-placeholder">{{item.avatarText}}</view>
+          <text class="at-name">{{item.nickname}}</text>
+          <text class="at-seat">{{item.seatText}}</text>
+        </view>
+        <view wx:if="{{atList.length === 0}}" class="empty-tip">暂无可 @ 的成员</view>
+      </scroll-view>
+    </view>
+
+    <view wx:if="{{replyRootId}}" class="reply-chip">
+      <text class="reply-chip-text">回复 @{{replyNickname}}</text>
+      <text class="reply-chip-close" catchtap="clearReply">✕</text>
+    </view>
+
+    <view class="input-row">
+      <view
+        wx:if="{{tab === 'private'}}"
+        class="at-btn {{atNickname ? 'at-btn-on' : ''}}"
+        catchtap="onAtTap"
+      >@</view>
+      <view class="input-wrap">
+        <textarea
+          class="chat-input"
+          auto-height="{{true}}"
+          maxlength="500"
+          value="{{inputValue}}"
+          placeholder="{{sendPlaceholder}}"
+          placeholder-class="input-placeholder"
+          show-confirm-bar="{{false}}"
+          confirm-type="send"
+          focus="{{inputFocus}}"
+          bindinput="onInput"
+          bindconfirm="onSend"
+        />
+        <view wx:if="{{replyImagePath}}" class="input-image-wrap">
+          <image class="input-image" src="{{replyImagePath}}" mode="aspectFill" bindtap="onPreviewReplyImage" />
+          <view class="input-image-del" catchtap="onDeleteReplyImage">✕</view>
+        </view>
+      </view>
+      <view class="image-btn" catchtap="onChooseImage">🖼</view>
+    </view>
+    <view class="input-foot">
+      <text wx:if="{{tab === 'private' && atNickname}}" class="at-hint">将 @{{atNickname}}</text>
+      <view class="send-btn {{sending ? 'send-btn-disabled' : ''}}" bindtap="onSend">发送</view>
+    </view>
+  </view>
+
+  <!-- 个人资料卡弹层 -->
+  <view wx:if="{{showPersonalCard && cardInfo}}" class="modal-mask" catchtap="closeCard">
+    <view class="card-modal" catchtap="noop">
+      <view class="card-head">
+        <image wx:if="{{cardInfo.avatarUrl}}" class="card-avatar" src="{{cardInfo.avatarUrl}}" mode="aspectFill" />
+        <view wx:else class="card-avatar card-avatar-placeholder">{{cardInfo.avatarText}}</view>
+        <view class="card-head-info">
+          <view class="card-name-row">
+            <text class="card-name">{{cardInfo.nickname}}</text>
+            <text class="card-gender gender-{{cardInfo.gender}}">{{cardInfo.genderSymbol}}</text>
+          </view>
+          <view class="card-degree-row">
+            <view class="degree-track">
+              <view class="degree-bar" style="width: {{cardInfo.degree}}%;"></view>
+            </view>
+            <text class="degree-text">诚意度 {{cardInfo.degree}}%</text>
+          </view>
+        </view>
+        <view class="card-close" bindtap="closeCard">✕</view>
+      </view>
+
+      <view class="card-tags">
+        <view wx:if="{{cardInfo.age !== null}}" class="card-tag">{{cardInfo.age}}岁</view>
+        <view wx:if="{{cardInfo.hometown}}" class="card-tag">{{cardInfo.hometown}}</view>
+        <view wx:if="{{cardInfo.height !== null}}" class="card-tag">{{cardInfo.height}}cm</view>
+        <view wx:if="{{cardInfo.weight !== null}}" class="card-tag">{{cardInfo.weight}}kg</view>
+        <view wx:if="{{cardInfo.mbti}}" class="card-tag">{{cardInfo.mbti}}</view>
+      </view>
+
+      <view wx:if="{{cardInfo.signature}}" class="card-signature">{{cardInfo.signature}}</view>
+      <view wx:else class="card-signature card-signature-empty">这个人很懒，没有写任何东西</view>
+
+      <view class="card-actions">
+        <view class="card-btn card-btn-primary" bindtap="toFullProfile">查看完整资料</view>
+        <view wx:if="{{cardCanExpel}}" class="card-btn card-btn-danger" bindtap="expelFromCard">踢出</view>
+      </view>
+    </view>
+  </view>
+
+  <update-modal />
+</view>

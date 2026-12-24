@@ -2,6 +2,12 @@
   "pages": [
     "pages/square/index",
     "pages/party/index",
+    "pages/party/search/index",
+    "pages/party/join-list/index",
+    "pages/party/publish/index",
+    "pages/party/detail/index",
+    "pages/party/messages/index",
+    "pages/party/banner/index",
     "pages/role-select/index",
     "pages/confession/index",
     "pages/treehole/index",

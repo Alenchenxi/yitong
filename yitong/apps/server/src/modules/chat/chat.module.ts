@@ -1,6 +1,6 @@
 import { Global, Module } from '@nestjs/common';
 import { ChatController } from './chat.controller';
-import { ChatGateway } from './chat.gateway';
+import { ChatGateway, CHAT_SERVICE_TOKEN } from './chat.gateway';
 import { ChatService } from './chat.service';
 import { ImService } from './im.service';
 
@@ -8,7 +8,13 @@ import { ImService } from './im.service';
 @Global()
 @Module({
   controllers: [ChatController],
-  providers: [ChatService, ImService, ChatGateway],
+  providers: [
+    ChatService,
+    ImService,
+    ChatGateway,
+    // 别名 token：供 ChatGateway 懒解析 ChatService（避免循环构造依赖，P10 攒局私聊 WS 统一发送）
+    { provide: CHAT_SERVICE_TOKEN, useExisting: ChatService },
+  ],
   exports: [ChatService, ImService, ChatGateway],
 })
 export class ChatModule {}

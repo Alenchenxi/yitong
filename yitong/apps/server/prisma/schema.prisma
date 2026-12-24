@@ -79,6 +79,9 @@ model User {
   userBlocksGiven             UserBlock[]              @relation("UserBlockBlocker")
   userBlocksReceived          UserBlock[]              @relation("UserBlockBlocked")
   societyMembers              SocietyMember[]
+  hostedParties               Party[]                  @relation("PartyHost")
+  partyMembers                PartyMember[]
+  partyComments               PartyComment[]
 
   @@index([activeCommunityId])
   @@map("users")
@@ -1984,4 +1987,100 @@ model UserBlock {
   @@unique([blockerId, blockedId])
   @@index([blockedId])
   @@map("user_blocks")
+}
+
+// ===== P10 攒局（独立于 Activity：轻量帖 + 席位 + 公开讨论 + 局内私聊）=====
+// 人品消耗：发布/修改人数（默认值外）/擦亮/24h 内退局，均由 AppConfig 配置（party.*）
+enum PartyState {
+  OPEN
+  START
+  DISBANDED
+}
+
+enum PartyMemberStatus {
+  ACTIVE
+  LEFT
+  KICKED
+}
+
+enum PartyMemberRole {
+  HOST
+  MEMBER
+}
+
+model Party {
+  id            String      @id @default(cuid())
+  communityId   String?     @map("community_id")
+  hostId        String      @map("host_id")
+  tagId         Int         @map("tag_id")
+  tagName       String      @map("tag_name")
+  content       String
+  images        String[]    @default([])
+  locationName  String?     @map("location_name")
+  addressDetail String?     @map("address_detail")
+  latitude      Float?
+  longitude     Float?
+  genderFree    Boolean     @default(false) @map("gender_free")
+  total         Int
+  male          Int         @default(0)
+  female        Int         @default(0)
+  memberCount   Int         @default(1) @map("member_count")
+  maleCount     Int         @default(0) @map("male_count")
+  femaleCount   Int         @default(0) @map("female_count")
+  state         PartyState  @default(OPEN)
+  publishCost   Int         @default(0) @map("publish_cost")
+  hasExtraCost  Boolean     @default(false) @map("has_extra_cost")
+  refreshCount  Int         @default(0) @map("refresh_count")
+  refreshedAt   DateTime?   @map("refreshed_at")
+  startedAt     DateTime?   @map("started_at")
+  disbandedAt   DateTime?   @map("disbanded_at")
+  createdAt     DateTime    @default(now()) @map("created_at")
+  updatedAt     DateTime    @updatedAt @map("updated_at")
+  host          User        @relation("PartyHost", fields: [hostId], references: [id], onDelete: Cascade)
+  members       PartyMember[]
+  comments      PartyComment[]
+
+  @@index([communityId, state, refreshedAt, createdAt])
+  @@index([hostId])
+  @@index([tagId, state])
+  @@map("parties")
+}
+
+model PartyMember {
+  id        String            @id @default(cuid())
+  partyId   String            @map("party_id")
+  userId    String            @map("user_id")
+  seatNo    Int               @map("seat_no")
+  role      PartyMemberRole   @default(MEMBER)
+  status    PartyMemberStatus @default(ACTIVE)
+  joinedAt  DateTime          @default(now()) @map("joined_at")
+  leftAt    DateTime?         @map("left_at")
+  updatedAt DateTime          @updatedAt @map("updated_at")
+  party     Party             @relation(fields: [partyId], references: [id], onDelete: Cascade)
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([partyId, userId])
+  @@index([partyId, status])
+  @@index([userId, status])
+  @@map("party_members")
+}
+
+model PartyComment {
+  id            String    @id @default(cuid())
+  partyId       String    @map("party_id")
+  userId        String    @map("user_id")
+  content       String    @default("")
+  image         String?
+  rootId        String?   @map("root_id")
+  replyUserId   String?   @map("reply_user_id")
+  replyNickname String?   @map("reply_nickname")
+  replyContent  String?   @map("reply_content")
+  deletedAt     DateTime? @map("deleted_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  party         Party     @relation(fields: [partyId], references: [id], onDelete: Cascade)
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([partyId, createdAt])
+  @@index([rootId])
+  @@map("party_comments")
 }

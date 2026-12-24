@@ -1,6 +1,9 @@
 {
   "navigationStyle": "custom",
+  "enablePullDownRefresh": true,
+  "backgroundTextStyle": "dark",
   "usingComponents": {
-    "tab-page-header": "/components/tab-page-header/index"
+    "tab-page-header": "/components/tab-page-header/index",
+    "party-card": "/components/party-card/index"
   }
 }

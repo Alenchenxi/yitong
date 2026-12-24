@@ -1,0 +1,93 @@
+page {
+  background: var(--color-bg, #f6f7fb);
+}
+
+.tab-scroll {
+  white-space: nowrap;
+  padding: 20rpx 0 8rpx;
+}
+
+.tab-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 14rpx;
+  padding: 0 24rpx;
+}
+
+.tab-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 58rpx;
+  padding: 0 26rpx;
+  border-radius: 999rpx;
+  background: var(--color-bg-1, #ffffff);
+  border: 1rpx solid var(--color-border, #e5e6eb);
+  font-size: 25rpx;
+  color: var(--color-text-body, #4e5969);
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.tab-chip-on {
+  background: var(--yt-primary-light, #fff7d1);
+  border-color: var(--color-theme, #f9c801);
+  color: var(--yt-primary-dark, #c59a00);
+  font-weight: 700;
+}
+
+.chip-dot {
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 50%;
+  margin-right: 10rpx;
+}
+
+.bottom-space {
+  height: 48rpx;
+}
+
+.empty-tip {
+  padding: 120rpx 0;
+  text-align: center;
+  font-size: 26rpx;
+  color: var(--color-text-desc, #86909c);
+}
+
+.empty-state {
+  margin: 60rpx 24rpx 0;
+  padding: 64rpx 32rpx;
+  border-radius: 24rpx;
+  background: var(--color-bg-1, #ffffff);
+  border: 1rpx solid var(--color-border, #e5e6eb);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.empty-emoji {
+  font-size: 72rpx;
+  line-height: 1;
+}
+
+.empty-title {
+  margin-top: 20rpx;
+  font-size: 32rpx;
+  font-weight: 700;
+  color: var(--color-text-base, #1d2129);
+}
+
+.empty-desc {
+  margin-top: 10rpx;
+  font-size: 24rpx;
+  color: var(--color-text-desc, #86909c);
+}
+
+.empty-btn {
+  margin-top: 32rpx;
+  padding: 18rpx 48rpx;
+  border-radius: 999rpx;
+  background: var(--color-theme, #f9c801);
+  color: #1d2129;
+  font-size: 27rpx;
+  font-weight: 700;
+}

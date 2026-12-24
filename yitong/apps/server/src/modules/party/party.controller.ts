@@ -1,0 +1,197 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpStatus,
+  Param,
+  Post,
+  Put,
+  Query,
+  Req,
+} from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import { ok } from '../../common/dto/api-response';
+import { BizException } from '../../common/exceptions/biz.exception';
+import type { AuthenticatedRequest } from '../auth/types';
+import {
+  CreatePartyCommentDto,
+  CreatePartyDto,
+  ExpelMemberDto,
+  JoinPartyDto,
+  ListJoinedPartiesDto,
+  ListPartiesDto,
+  ReportPartyDto,
+  SendPartyChatDto,
+  UpdatePartyDto,
+} from './dto';
+import { PartyService } from './party.service';
+
+// P10 攒局全套（对齐逆向 pages/party + packagesParty）
+// 静态段路由（tags/banner/stats/joined/messages）必须先于动态段 :id 注册
+@Controller('parties')
+export class PartyController {
+  constructor(private readonly party: PartyService) {}
+
+  // ===== 静态段路由 =====
+
+  @Get()
+  async list(@Req() req: AuthenticatedRequest, @Query() query: ListPartiesDto) {
+    return ok(await this.party.list(req.user!.uid, query));
+  }
+
+  @Get('tags')
+  async tags() {
+    return ok(await this.party.getMeta());
+  }
+
+  @Get('banner')
+  async banner() {
+    return ok(await this.party.getBanner());
+  }
+
+  @Get('stats')
+  async stats(@Req() req: AuthenticatedRequest, @Query('communityId') communityId?: string) {
+    return ok(await this.party.getStats(req.user!.uid, communityId));
+  }
+
+  @Get('joined')
+  async joined(@Req() req: AuthenticatedRequest, @Query() query: ListJoinedPartiesDto) {
+    return ok(await this.party.listJoined(req.user!.uid, query));
+  }
+
+  @Get('messages')
+  async messages(@Req() req: AuthenticatedRequest) {
+    return ok(await this.party.listMessages(req.user!.uid));
+  }
+
+  @Post('messages/read-all')
+  async readAllMessages(@Req() req: AuthenticatedRequest) {
+    return ok(await this.party.readAllMessages(req.user!.uid));
+  }
+
+  @Post('messages/:partyId/read')
+  async readPartyMessages(@Req() req: AuthenticatedRequest, @Param('partyId') partyId: string) {
+    return ok(await this.party.readPartyMessages(req.user!.uid, partyId));
+  }
+
+  @Post()
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
+  async create(@Req() req: AuthenticatedRequest, @Body() dto: CreatePartyDto) {
+    return ok(await this.party.create(req.user!.uid, dto));
+  }
+
+  // ===== 动态段路由 =====
+
+  @Get(':id')
+  async detail(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
+    return ok(await this.party.detail(req.user!.uid, id));
+  }
+
+  @Put(':id')
+  async update(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() dto: UpdatePartyDto,
+  ) {
+    return ok(await this.party.update(req.user!.uid, id, dto));
+  }
+
+  @Post(':id/join')
+  @Throttle({ default: { ttl: 60_000, limit: 20 } })
+  async join(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() dto: JoinPartyDto,
+  ) {
+    return ok(await this.party.join(req.user!.uid, id, dto));
+  }
+
+  @Post(':id/exit')
+  async exit(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
+    return ok(await this.party.exit(req.user!.uid, id));
+  }
+
+  @Post(':id/expel')
+  async expel(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() dto: ExpelMemberDto,
+  ) {
+    return ok(await this.party.expel(req.user!.uid, id, dto.seatNo));
+  }
+
+  @Post(':id/start')
+  async start(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
+    return ok(await this.party.start(req.user!.uid, id));
+  }
+
+  @Post(':id/disband')
+  async disband(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
+    return ok(await this.party.disband(req.user!.uid, id));
+  }
+
+  @Post(':id/refresh')
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
+  async refresh(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
+    return ok(await this.party.refresh(req.user!.uid, id));
+  }
+
+  @Post(':id/report')
+  @Throttle({ default: { ttl: 60_000, limit: 5 } })
+  async report(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() dto: ReportPartyDto,
+  ) {
+    return ok(await this.party.report(req.user!.uid, id, dto.reason));
+  }
+
+  // ===== 公开讨论 =====
+
+  @Get(':id/comments')
+  async comments(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
+    return ok(await this.party.listComments(req.user!.uid, id));
+  }
+
+  @Post(':id/comments')
+  @Throttle({ default: { ttl: 60_000, limit: 20 } })
+  async createComment(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() dto: CreatePartyCommentDto,
+  ) {
+    return ok(await this.party.createComment(req.user!.uid, id, dto));
+  }
+
+  @Delete(':id/comments/:commentId')
+  async deleteComment(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Param('commentId') commentId: string,
+  ) {
+    return ok(await this.party.deleteComment(req.user!.uid, id, commentId));
+  }
+
+  // ===== 局内私聊 =====
+
+  @Get(':id/chat/messages')
+  async listChat(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Query('cursor') cursor?: string,
+  ) {
+    if (!req.user?.uid) throw new BizException(10001, '未登录', HttpStatus.UNAUTHORIZED);
+    return ok(await this.party.listChat(req.user.uid, id, cursor));
+  }
+
+  @Post(':id/chat/messages')
+  @Throttle({ default: { ttl: 60_000, limit: 30 } })
+  async sendChat(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() dto: SendPartyChatDto,
+  ) {
+    return ok(await this.party.sendChat(req.user!.uid, id, dto));
+  }
+}

@@ -1,0 +1,103 @@
+page {
+  background: var(--color-bg, #f6f7fb);
+}
+
+.search-bar-wrap {
+  padding: 20rpx 24rpx 16rpx;
+  background: var(--color-bg-1, #ffffff);
+}
+
+.search-bar {
+  display: flex;
+  align-items: center;
+  height: 76rpx;
+  padding: 0 24rpx;
+  border-radius: 999rpx;
+  background: var(--color-bg-2, #f2f3f5);
+  border: 1rpx solid var(--color-border, #e5e6eb);
+  box-sizing: border-box;
+}
+
+.search-icon {
+  font-size: 34rpx;
+  color: var(--color-text-desc, #86909c);
+  margin-right: 12rpx;
+}
+
+.search-input {
+  flex: 1;
+  height: 76rpx;
+  font-size: 28rpx;
+  color: var(--color-text-base, #1d2129);
+}
+
+.search-placeholder {
+  color: var(--color-text-disabled, #c9cdd4);
+}
+
+.clear-btn {
+  width: 52rpx;
+  height: 52rpx;
+  line-height: 52rpx;
+  text-align: center;
+  font-size: 26rpx;
+  color: var(--color-text-desc, #86909c);
+}
+
+.filter-scroll {
+  white-space: nowrap;
+  padding: 18rpx 0 8rpx;
+}
+
+.filter-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 14rpx;
+  padding: 0 24rpx;
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 58rpx;
+  padding: 0 24rpx;
+  border-radius: 999rpx;
+  background: var(--color-bg-1, #ffffff);
+  border: 1rpx solid var(--color-border, #e5e6eb);
+  font-size: 25rpx;
+  color: var(--color-text-body, #4e5969);
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.filter-chip-on {
+  background: var(--yt-primary-light, #fff7d1);
+  border-color: var(--color-theme, #f9c801);
+  color: var(--yt-primary-dark, #c59a00);
+  font-weight: 700;
+}
+
+.filter-chip-icon {
+  margin-right: 8rpx;
+}
+
+.chip-dot {
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 50%;
+  margin-right: 10rpx;
+}
+
+.list-end {
+  padding: 28rpx 0 48rpx;
+  text-align: center;
+  font-size: 22rpx;
+  color: var(--color-text-disabled, #c9cdd4);
+}
+
+.empty-tip {
+  padding: 120rpx 0;
+  text-align: center;
+  font-size: 26rpx;
+  color: var(--color-text-desc, #86909c);
+}

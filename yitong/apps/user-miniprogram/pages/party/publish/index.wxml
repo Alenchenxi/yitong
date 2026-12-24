@@ -1,0 +1,112 @@
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <scroll-view class="page-body" scroll-y>
+    <!-- 活动主题（仅发布可选，修改不可换主题） -->
+    <view wx:if="{{model === 'release'}}" class="section">
+      <view class="section-title">活动主题</view>
+      <view class="tag-grid">
+        <view
+          wx:for="{{tags}}"
+          wx:key="id"
+          class="tag-chip {{selectedTagId === item.id ? 'tag-chip-on' : ''}}"
+          data-id="{{item.id}}"
+          bindtap="onTagTap"
+        >
+          <view class="tag-badge" style="background: {{item.color}};">{{item.badge}}</view>
+          <text>{{item.name}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 活动详情 -->
+    <view class="section">
+      <view class="section-title">{{model === 'release' ? '活动详情' : '补充攒局详情'}}</view>
+      <view class="textarea-wrap">
+        <textarea
+          class="detail-textarea"
+          auto-height="{{true}}"
+          maxlength="999"
+          value="{{content}}"
+          placeholder="在此输入活动详情，如时间、地点和活动内容，禁止以任何形式拉群或宣传群聊"
+          placeholder-class="input-placeholder"
+          show-confirm-bar="{{false}}"
+          bindinput="onContentInput"
+        />
+        <view class="image-grid">
+          <view wx:for="{{images}}" wx:key="index" class="image-item">
+            <image class="image-preview" src="{{item.path}}" mode="aspectFill" data-index="{{index}}" bindtap="onPreviewImage" />
+            <view class="image-delete" data-index="{{index}}" catchtap="onDeleteImage">✕</view>
+          </view>
+          <view wx:if="{{images.length < maxImages}}" class="image-add" bindtap="onChooseImages">
+            <text class="image-add-plus">＋</text>
+            <text class="image-add-text">{{images.length}}/{{maxImages}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 位置信息 -->
+    <view class="section">
+      <view class="section-title">位置信息</view>
+      <view class="location-row" bindtap="onChooseLocation">
+        <text class="location-text {{locationName ? '' : 'location-placeholder'}}">{{locationName || '选择位置'}}</text>
+        <view class="location-actions">
+          <text wx:if="{{locationName}}" class="location-clear" catchtap="onClearLocation">清除</text>
+          <text class="location-arrow">›</text>
+        </view>
+      </view>
+      <view wx:if="{{addressDetail}}" class="location-detail">{{addressDetail}}</view>
+    </view>
+
+    <!-- 总人数 -->
+    <view class="section">
+      <view class="section-head">
+        <view class="section-title section-title-inline">总人数</view>
+        <view class="gender-mode" bindtap="onSwitchFreeGender">
+          <view class="switch-dot {{genderFree ? 'switch-dot-on' : ''}}"></view>
+          <text>{{genderFree ? '不限性别' : '限制性别'}}</text>
+        </view>
+      </view>
+      <view class="people-tip">总人数是指包括你本人在内的人数</view>
+
+      <block wx:if="{{!genderFree}}">
+        <view class="number-row">
+          <view wx:for="{{genderSlots}}" wx:key="*this" wx:for-index="gIdx" class="number-card">
+            <view class="number-head">
+              <text class="gender-label">{{gIdx === 0 ? '男' : '女'}}</text>
+              <text class="gender-icon {{gIdx === 0 ? 'gender-male' : 'gender-female'}}">{{gIdx === 0 ? '♂' : '♀'}}</text>
+            </view>
+            <view class="number-operate">
+              <view class="num-btn" data-gender="{{gIdx === 0 ? 1 : 2}}" data-type="minus" catchtap="onOperateNumber">−</view>
+              <text class="num-value">{{gIdx === 0 ? male : female}}</text>
+              <view class="num-btn" data-gender="{{gIdx === 0 ? 1 : 2}}" data-type="add" catchtap="onOperateNumber">＋</view>
+            </view>
+          </view>
+        </view>
+      </block>
+      <block wx:else>
+        <view class="number-card number-card-wide">
+          <view class="number-head">
+            <text class="gender-label">总人数</text>
+            <text class="gender-icon">不限</text>
+          </view>
+          <view class="number-operate">
+            <view class="num-btn" data-gender="0" data-type="minus" catchtap="onOperateNumber">−</view>
+            <text class="num-value">{{freeAll}}</text>
+            <view class="num-btn" data-gender="0" data-type="add" catchtap="onOperateNumber">＋</view>
+          </view>
+        </view>
+      </block>
+    </view>
+
+    <view class="body-tip">发布即代表你已知晓攒局规则：发布、擦亮及 24 小时内退局将消耗人品，请如实填写活动信息</view>
+  </scroll-view>
+
+  <!-- 底栏普通布局（几何隔离：内容区独立滚动，原生输入不会穿透） -->
+  <view class="bottom-bar">
+    <view class="cancel-btn" bindtap="onBack">取消</view>
+    <view class="confirm-btn {{submitting ? 'confirm-btn-disabled' : ''}}" bindtap="onSubmit">
+      <text class="confirm-btn-text">确定</text>
+      <text wx:if="{{costText}}" class="confirm-btn-cost">{{costText}}</text>
+    </view>
+  </view>
+</view>

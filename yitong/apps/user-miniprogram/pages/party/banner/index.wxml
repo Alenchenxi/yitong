@@ -1,0 +1,17 @@
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <view class="banner-wrap">
+    <image
+      wx:if="{{imageUrl}}"
+      class="banner-image"
+      src="{{imageUrl}}"
+      mode="widthFix"
+      bindtap="onPreview"
+    />
+    <view wx:elif="{{loaded}}" class="banner-empty">
+      <view class="banner-empty-emoji">🎈</view>
+      <view class="banner-empty-text">暂无攒局活动海报</view>
+    </view>
+    <view class="banner-title">{{title}}</view>
+    <view wx:if="{{imageUrl}}" class="banner-tip">点击图片可放大查看 · 长按或右上角可分享</view>
+  </view>
+</view>

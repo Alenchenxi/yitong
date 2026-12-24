@@ -1,0 +1,38 @@
+<view class="party-card" bindtap="onSelect" hover-class="party-card-hover">
+  <view class="party-card-head">
+    <view class="tag-wrap">
+      <view class="tag-badge" style="background: {{party.tagColor}};">{{party.badge}}</view>
+      <text class="tag-name" style="color: {{party.tagColor}};">{{party.tagName}}</text>
+      <text class="tag-mode" wx:if="{{party.genderFree}}">不限性别</text>
+    </view>
+    <text class="party-time">{{party.timeText}}</text>
+  </view>
+
+  <view class="party-content">{{party.content}}</view>
+
+  <view class="progress-row">
+    <view
+      wx:for="{{party.progress}}"
+      wx:key="index"
+      class="progress-seg seg-{{item}}"
+    ></view>
+  </view>
+
+  <view class="party-card-foot">
+    <view class="host-wrap">
+      <image
+        wx:if="{{party.hostAvatarUrl}}"
+        class="host-avatar"
+        src="{{party.hostAvatarUrl}}"
+        mode="aspectFill"
+      />
+      <view wx:else class="host-avatar host-avatar-text">{{party.hostAvatarText}}</view>
+      <text class="host-name">局长：{{party.hostNickname}}</text>
+      <text class="host-gender gender-{{party.hostGender}}">{{party.hostGenderSymbol}}</text>
+    </view>
+    <view class="gather-wrap">
+      <text class="gather-strong">已攒 {{party.memberCount}}</text>
+      <text class="gather-total">/{{party.total}} 人</text>
+    </view>
+  </view>
+</view>

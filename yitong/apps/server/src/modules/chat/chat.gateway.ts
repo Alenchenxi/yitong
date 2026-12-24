@@ -1,10 +1,16 @@
-import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { ModuleRef } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
-import { MatchStatus } from '@prisma/client';
+import { MatchStatus, PartyMemberStatus, PartyState } from '@prisma/client';
 import type { IncomingMessage } from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
 import { PrismaService } from '../../prisma/prisma.service';
+import type { ChatService } from './chat.service';
+
+// ChatModule 通过 useExisting 注册的别名 token：网关运行时懒解析 ChatService，
+// 避免 ChatGateway ↔ ChatService 循环构造依赖；局内私聊 WS 消息统一走 chat.service 审核+落库
+export const CHAT_SERVICE_TOKEN = 'CHAT_SERVICE_TOKEN';
 
 interface WsLoginPayload {
   identifier: string;
@@ -46,6 +52,7 @@ export class ChatGateway implements OnModuleInit, OnModuleDestroy {
     private readonly config: ConfigService,
     private readonly jwt: JwtService,
     private readonly prisma: PrismaService,
+    @Optional() private readonly moduleRef?: ModuleRef,
   ) {}
 
   onModuleInit() {
@@ -184,6 +191,23 @@ export class ChatGateway implements OnModuleInit, OnModuleDestroy {
     if (!id || !m.roomId || m.content == null) return;
     if (!(await this.canJoinRoom(m.roomId, id))) return;
     if (!this.rooms.get(m.roomId)?.has(id)) return; // 未加入房间不能发
+    // P10 局内私聊：不得直发广播，统一走 ChatService（内容审核 + 落库 + 广播）
+    if (m.roomId.startsWith('group:party-')) {
+      if (!String(m.content).trim()) return;
+      const chatService = this.moduleRef?.get<ChatService>(CHAT_SERVICE_TOKEN, { strict: false });
+      if (!chatService) {
+        this.logger.warn('party chat service unavailable; drop WS room message');
+        return;
+      }
+      try {
+        const user = await this.prisma.user.findUnique({ where: { id }, select: { openid: true } });
+        const msgType = m.msgType === 'image' ? 'image' : 'text';
+        await chatService.sendGroupMessage(id, m.roomId.slice(6), m.content, msgType, user?.openid);
+      } catch (e) {
+        this.logger.warn(`party WS room message rejected: ${e instanceof Error ? e.message : String(e)}`);
+      }
+      return;
+    }
     this.broadcastRoom(
       m.roomId,
       {
@@ -287,6 +311,20 @@ export class ChatGateway implements OnModuleInit, OnModuleDestroy {
     if (roomId === 'treehole-party-main') return true;
     if (roomId.startsWith('group:')) {
       const groupId = roomId.slice(6);
+      // P10 攒局局内私聊：groupId = 'party-<partyId>'，仅局内在册成员且攒局 OPEN/START 时可加入房间
+      if (groupId.startsWith('party-')) {
+        const partyId = groupId.slice(6);
+        const member = await this.prisma.partyMember.findUnique({
+          where: { partyId_userId: { partyId, userId: id } },
+          select: { status: true },
+        });
+        if (!member || member.status !== PartyMemberStatus.ACTIVE) return false;
+        const party = await this.prisma.party.findUnique({
+          where: { id: partyId },
+          select: { state: true },
+        });
+        return !!party && (party.state === PartyState.OPEN || party.state === PartyState.START);
+      }
       const member = await this.prisma.anonGroupMember.findUnique({
         where: { groupId_anonId: { groupId, anonId: id } },
         select: { id: true },

@@ -1,5 +1,5 @@
 import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
-import { BannerStatus, BannerTargetType, CommunityStatus, JobPostStatus, MerchantStatus, ModerationAuthority, ModerationStatus, PayScene, PayStatus, PostStatus, Prisma, PublicationScope, Role } from '@prisma/client';
+import { BannerStatus, BannerTargetType, CommunityStatus, JobPostStatus, MerchantStatus, ModerationAuthority, ModerationStatus, PartyState, PayScene, PayStatus, PostStatus, Prisma, PublicationScope, Role } from '@prisma/client';
 import { BizException } from '../../common/exceptions/biz.exception';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ConfessionService } from '../confession/confession.service';
@@ -34,6 +34,12 @@ import {
   validateReportReasonsInput,
 } from '../app-config/report-reasons';
 import { AdminAccessService, type AdminAccessContext } from './admin-access.service';
+import {
+  PARTY_BANNER_TITLE_MAX_LEN,
+  PARTY_BANNER_URL_MAX_LEN,
+  PARTY_CONFIG_DEFAULTS,
+  PARTY_CONFIG_KEYS,
+} from '../party/party.constants';
 import {
   ADMIN_PERMISSION_CATALOG,
   normalizeAdminPermissionCodes,
@@ -359,7 +365,7 @@ export class AdminService {
   async getReportDetail(id: string, access?: AdminAccessContext) {
     const record = await this.prisma.moderationRecord.findUnique({ where: { id } });
     if (!record) throw new BizException(40001, '举报记录不存在', HttpStatus.NOT_FOUND);
-    if (access) await this.assertReportTargetAccess(record.targetType, record.targetId, access);
+    if (access) await this.assertReportTargetAccess(record.targetType, record.targetId, access, record);
     const { summary, content } = await this.buildReportTargetDetail(record.targetType, record.targetId);
     const reporter = record.reporterId
       ? await this.prisma.user.findUnique({ where: { id: record.reporterId }, select: { nickname: true } })
@@ -438,6 +444,10 @@ export class AdminService {
           ? { summary: `匿名私聊「${p.nickname}」`, content: `匿名用户：${p.nickname}（${p.anonId}）` }
           : { summary: '', content: '' };
       }
+      case 'party': {
+        const p = await this.prisma.party.findUnique({ where: { id: targetId }, select: { content: true } });
+        return p ? { summary: `攒局「${p.content.slice(0, 20)}」`, content: p.content } : { summary: '', content: '' };
+      }
       default:
         return { summary: '', content: '' };
     }
@@ -497,6 +507,11 @@ export class AdminService {
       });
       for (const p of profiles) map.set(`anon-chat:${p.anonId}`, `匿名私聊「${p.nickname}」`);
     }
+    const partyIds = byType('party');
+    if (partyIds.length) {
+      const parties = await this.prisma.party.findMany({ where: { id: { in: partyIds } }, select: { id: true, content: true } });
+      for (const p of parties) map.set(`party:${p.id}`, `攒局「${p.content.slice(0, 20)}」`);
+    }
     return map;
   }
 
@@ -509,7 +524,7 @@ export class AdminService {
   ) {
     const record = await this.prisma.moderationRecord.findUnique({ where: { id } });
     if (!record) throw new BizException(40001, '举报记录不存在', HttpStatus.NOT_FOUND);
-    if (access) await this.assertReportTargetAccess(record.targetType, record.targetId, access);
+    if (access) await this.assertReportTargetAccess(record.targetType, record.targetId, access, record);
     if (record.status !== 'PENDING') {
       throw new BizException(40004, `举报已处理（${record.status}），不能重复处理`, HttpStatus.CONFLICT);
     }
@@ -683,6 +698,40 @@ export class AdminService {
       didTakedown = true;
       commentAuthorUserId = target.authorId;
       commentPostId = target.postId;
+    } else if (approved && record.targetType === 'party' && dto.takedown === true) {
+      // P10 攒局举报成立下架：解散该局（OPEN/START → DISBANDED），保留举报记录与通知
+      const target = await this.prisma.party.findUnique({
+        where: { id: record.targetId },
+        select: { id: true, hostId: true, communityId: true, state: true },
+      });
+      if (!target) throw new BizException(40001, '攒局不存在', HttpStatus.NOT_FOUND);
+      if (target.state === PartyState.DISBANDED) {
+        throw new BizException(40004, '攒局已解散，请刷新后重试', HttpStatus.CONFLICT);
+      }
+      if (access) {
+        await this.accessService.assertModerationTarget(
+          access,
+          target.communityId ? PublicationScope.COMMUNITY : PublicationScope.PLATFORM,
+          target.communityId ?? '',
+        );
+      }
+      await this.prisma.$transaction(async (tx) => {
+        const changed = await tx.party.updateMany({
+          where: { id: target.id, state: { not: PartyState.DISBANDED } },
+          data: { state: PartyState.DISBANDED, disbandedAt: new Date() },
+        });
+        if (changed.count !== 1) {
+          throw new BizException(40004, '攒局已变更，请刷新后重试', HttpStatus.CONFLICT);
+        }
+        const resolution = await tx.moderationRecord.updateMany({
+          where: { id, status: ModerationStatus.PENDING },
+          data: resolutionData,
+        });
+        if (resolution.count !== 1) {
+          throw new BizException(40004, '举报已被其他管理员处理', HttpStatus.CONFLICT);
+        }
+      });
+      didTakedown = true;
     } else {
       const resolution = await this.prisma.moderationRecord.updateMany({
         where: { id, status: ModerationStatus.PENDING },
@@ -758,8 +807,22 @@ export class AdminService {
     return { id, status: resolvedStatus };
   }
 
-  private async assertReportTargetAccess(targetType: string, targetId: string, access: AdminAccessContext) {
+  private async assertReportTargetAccess(
+    targetType: string,
+    targetId: string,
+    access: AdminAccessContext,
+    stored?: { targetPublisherScope?: PublicationScope | null; targetCommunityId?: string | null },
+  ) {
     if (access.isPlatform) return;
+    // 优先按举报记录落库时的目标发布者 scope 判定（party 等非帖子目标无独立 publisherScope 字段）
+    if (stored?.targetPublisherScope) {
+      await this.accessService.assertModerationTarget(
+        access,
+        stored.targetPublisherScope,
+        stored.targetCommunityId ?? '',
+      );
+      return;
+    }
     if (targetType === 'post') {
       const target = await this.prisma.post.findUnique({ where: { id: targetId }, select: { publisherScope: true, communityId: true } });
       if (!target) throw new BizException(40001, '帖子不存在', HttpStatus.NOT_FOUND);
@@ -797,6 +860,16 @@ export class AdminService {
         access,
         target.jobPost.publisherScope,
         target.jobPost.communityId,
+      );
+      return;
+    }
+    if (targetType === 'party') {
+      const target = await this.prisma.party.findUnique({ where: { id: targetId }, select: { communityId: true } });
+      if (!target) throw new BizException(40001, '攒局不存在', HttpStatus.NOT_FOUND);
+      await this.accessService.assertModerationTarget(
+        access,
+        target.communityId ? PublicationScope.COMMUNITY : PublicationScope.PLATFORM,
+        target.communityId ?? '',
       );
       return;
     }
@@ -2611,33 +2684,63 @@ export class AdminService {
     TUTOR_SYNC_BATCH_SIZE_KEY,
     MP_RELEASE_NOTES_KEY,
     SEARCH_SUBSCRIBE_TEMPLATE_KEY,
+    PARTY_CONFIG_KEYS.PUBLISH_COST,
+    PARTY_CONFIG_KEYS.EXTRA_COST,
+    PARTY_CONFIG_KEYS.REFRESH_COST,
+    PARTY_CONFIG_KEYS.EARLY_LEAVE_COST,
+    PARTY_CONFIG_KEYS.LEAVE_FREE_HOURS,
+    PARTY_CONFIG_KEYS.BANNER_URL,
+    PARTY_CONFIG_KEYS.BANNER_TITLE,
   ] as const;
+
+  private static readonly PARTY_NUMERIC_DEFAULTS: Record<string, { value: number; min: number; max: number; label: string }> = {
+    [PARTY_CONFIG_KEYS.PUBLISH_COST]: { value: PARTY_CONFIG_DEFAULTS.publishCost, min: 0, max: 100000, label: '攒局发布扣分' },
+    [PARTY_CONFIG_KEYS.EXTRA_COST]: { value: PARTY_CONFIG_DEFAULTS.extraCost, min: 0, max: 100000, label: '攒局修改人数加价' },
+    [PARTY_CONFIG_KEYS.REFRESH_COST]: { value: PARTY_CONFIG_DEFAULTS.refreshCost, min: 0, max: 100000, label: '攒局擦亮扣分' },
+    [PARTY_CONFIG_KEYS.EARLY_LEAVE_COST]: { value: PARTY_CONFIG_DEFAULTS.earlyLeaveCost, min: 0, max: 100000, label: '攒局24h内退局扣分' },
+    [PARTY_CONFIG_KEYS.LEAVE_FREE_HOURS]: { value: PARTY_CONFIG_DEFAULTS.leaveFreeHours, min: 1, max: 168, label: '攒局退局免责时长（小时）' },
+  };
 
   async getSettings() {
     const rows = await this.prisma.appConfig.findMany({ orderBy: { key: 'asc' } });
     const rowByKey = new Map(rows.map((r) => [r.key, r]));
     return AdminService.APP_CONFIG_KEYS.map((key) => {
       const row = rowByKey.get(key);
-      const defaultValue = key === TUTOR_SYNC_BATCH_SIZE_KEY
-        ? TUTOR_SYNC_DEFAULT_BATCH_SIZE
-        : key === TUTOR_SYNC_ENABLED_KEY
-          ? TUTOR_SYNC_DEFAULT_ENABLED
-          : key === MP_RELEASE_NOTES_KEY
-            ? ''
-            : key === SEARCH_SUBSCRIBE_TEMPLATE_KEY
+      const partyNumeric = AdminService.PARTY_NUMERIC_DEFAULTS[key];
+      const defaultValue = partyNumeric
+        ? partyNumeric.value
+        : key === TUTOR_SYNC_BATCH_SIZE_KEY
+          ? TUTOR_SYNC_DEFAULT_BATCH_SIZE
+          : key === TUTOR_SYNC_ENABLED_KEY
+            ? TUTOR_SYNC_DEFAULT_ENABLED
+            : key === MP_RELEASE_NOTES_KEY
               ? ''
-              : key === MERCHANT_REVIEW_ENABLED_KEY
-                ? true
-                : false;
-      const value = key === TUTOR_SYNC_BATCH_SIZE_KEY
-        ? (parseTutorSyncBatchSize(row?.value) ?? defaultValue)
-        : key === MP_RELEASE_NOTES_KEY
-          ? (typeof row?.value === 'string' ? row.value : '')
-          : key === SEARCH_SUBSCRIBE_TEMPLATE_KEY
+              : key === SEARCH_SUBSCRIBE_TEMPLATE_KEY
+                ? ''
+                : key === PARTY_CONFIG_KEYS.BANNER_URL
+                  ? PARTY_CONFIG_DEFAULTS.bannerUrl
+                  : key === PARTY_CONFIG_KEYS.BANNER_TITLE
+                    ? PARTY_CONFIG_DEFAULTS.bannerTitle
+                    : key === MERCHANT_REVIEW_ENABLED_KEY
+                      ? true
+                      : false;
+      const value = partyNumeric
+        ? (typeof row?.value === 'number' && Number.isInteger(row.value) && row.value >= partyNumeric.min
+            ? row.value
+            : defaultValue)
+        : key === TUTOR_SYNC_BATCH_SIZE_KEY
+          ? (parseTutorSyncBatchSize(row?.value) ?? defaultValue)
+          : key === MP_RELEASE_NOTES_KEY
             ? (typeof row?.value === 'string' ? row.value : '')
-            : key === MERCHANT_REVIEW_ENABLED_KEY
-              ? row?.value !== false
-              : row?.value === true;
+            : key === SEARCH_SUBSCRIBE_TEMPLATE_KEY
+              ? (typeof row?.value === 'string' ? row.value : '')
+              : key === PARTY_CONFIG_KEYS.BANNER_URL
+                ? (typeof row?.value === 'string' ? row.value : '')
+                : key === PARTY_CONFIG_KEYS.BANNER_TITLE
+                  ? (typeof row?.value === 'string' ? row.value : '')
+                  : key === MERCHANT_REVIEW_ENABLED_KEY
+                    ? row?.value !== false
+                    : row?.value === true;
       return {
         key,
         value,
@@ -2707,6 +2810,28 @@ export class AdminService {
         );
       }
       normalizedValue = trimmed;
+    } else if (key === PARTY_CONFIG_KEYS.BANNER_URL || key === PARTY_CONFIG_KEYS.BANNER_TITLE) {
+      // P10 攒局 Banner 配置：字符串（URL ≤500 / 标题 ≤40，允许空串回落默认）
+      if (typeof value !== 'string') {
+        throw new BizException(40003, '攒局 Banner 配置必须为字符串', HttpStatus.BAD_REQUEST);
+      }
+      const trimmed = value.trim();
+      const maxLen = key === PARTY_CONFIG_KEYS.BANNER_URL ? PARTY_BANNER_URL_MAX_LEN : PARTY_BANNER_TITLE_MAX_LEN;
+      if (trimmed.length > maxLen) {
+        throw new BizException(40003, `攒局 Banner 配置最多 ${maxLen} 字`, HttpStatus.BAD_REQUEST);
+      }
+      normalizedValue = trimmed;
+    } else if (AdminService.PARTY_NUMERIC_DEFAULTS[key]) {
+      // P10 攒局人品消耗配置（发布/加价/擦亮/24h内退局/免责小时数）
+      const cfg = AdminService.PARTY_NUMERIC_DEFAULTS[key]!;
+      if (typeof value !== 'number' || !Number.isInteger(value) || value < cfg.min || value > cfg.max) {
+        throw new BizException(
+          40003,
+          `${cfg.label}必须为 ${cfg.min}-${cfg.max} 的整数`,
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+      normalizedValue = value;
     } else if (
       key === 'community.need_review'
       || key === ANONYMOUS_CONTENT_ENABLED_KEY

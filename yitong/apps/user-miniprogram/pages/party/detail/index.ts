@@ -1,0 +1,877 @@
+import type { AppInstance } from '../../../app';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
+import {
+  connectIm,
+  getImToken,
+  joinRoom,
+  leaveRoom,
+  onRoomMessage,
+  type WsMessage,
+} from '../../../services/im';
+import {
+  createPartyComment,
+  deletePartyComment,
+  disbandParty,
+  exitParty,
+  expelPartyMember,
+  getPartyDetail,
+  getPartyMeta,
+  joinParty,
+  listPartyChat,
+  listPartyComments,
+  refreshParty,
+  reportParty,
+  sendPartyChat,
+  startParty,
+  type PartyChatMessageVo,
+  type PartyCommentVo,
+  type PartyConfigVo,
+  type PartyDetailVo,
+  type PartyProfileCardVo,
+  type PartySeatVo,
+} from '../../../services/party';
+import { uploadImage } from '../../../services/upload';
+import { PARTY_REPORT_REASONS } from '../../../utils/party';
+
+interface CardDisplay extends PartyProfileCardVo {
+  avatarText: string;
+  genderSymbol: string;
+}
+
+interface AtItem {
+  userId: string;
+  nickname: string;
+  seatText: string;
+  avatarUrl: string | null;
+  avatarText: string;
+}
+
+const DEFAULT_CONFIG: PartyConfigVo = {
+  publishCost: 10,
+  extraCost: 20,
+  refreshCost: 50,
+  earlyLeaveCost: 100,
+  leaveFreeHours: 24,
+};
+
+function errCodeOf(e: unknown): number {
+  if (e && typeof e === 'object' && 'code' in e) {
+    const code = (e as { code?: unknown }).code;
+    return typeof code === 'number' ? code : 0;
+  }
+  return 0;
+}
+
+function avatarTextOf(name: string | null | undefined): string {
+  const t = (name ?? '').trim();
+  return t ? t.slice(0, 1) : '朵';
+}
+
+function genderSymbolOf(gender: string | null | undefined): string {
+  if (gender === 'male') return '♂';
+  if (gender === 'female') return '♀';
+  return '';
+}
+
+Page({
+  data: {
+    ...themePageInitData(),
+    id: '',
+    myUid: '',
+    detail: null as PartyDetailVo | null,
+    config: DEFAULT_CONFIG,
+    comments: [] as PartyCommentVo[],
+    chatMessages: [] as PartyChatMessageVo[],
+    chatCursor: null as string | null,
+    chatHasMore: false,
+    chatLoading: false,
+    commentsLoading: false,
+    tab: 'public' as 'public' | 'private',
+    stateText: '',
+    hostAvatarText: '朵',
+    hostGenderSymbol: '',
+    joinGuideText: '',
+    exitGuideText: '',
+    refreshTip: '',
+    sendPlaceholder: '在此输入公开讨论内容',
+    inputValue: '',
+    inputFocus: false,
+    sending: false,
+    replyRootId: '',
+    replyUserId: '',
+    replyNickname: '',
+    replyContent: '',
+    replyImagePath: '',
+    atNickname: '',
+    showAtList: false,
+    atList: [] as AtItem[],
+    showPersonalCard: false,
+    cardInfo: null as CardDisplay | null,
+    cardSeatNo: -1,
+    cardCanExpel: false,
+    scrollInto: '',
+    selectedSeatNo: -1,
+  },
+
+  themeUnsubscribe: null as (() => void) | null,
+  destroyed: false,
+  realtimeReady: false,
+  pollTimer: 0 as unknown as number,
+  wsHandler: null as ((m: WsMessage) => void) | null,
+
+  onLoad(query: Record<string, string>) {
+    this.themeUnsubscribe = bindThemePage(this);
+    const id = query.id || query.partyId || '';
+    const tab = query.tab === 'private' ? 'private' : 'public';
+    this.setData({ id, tab });
+  },
+
+  onUnload() {
+    this.destroyed = true;
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
+    this.teardownRealtime();
+  },
+
+  onHide() {
+    this.stopPolling();
+  },
+
+  async onShow() {
+    const app = getApp<AppInstance>();
+    app.syncThemeChrome();
+    if (!app.requireAuth()) return;
+    this.setData({ myUid: app.globalData.user?.id ?? '' });
+    if (this.data.showPersonalCard) this.closeCard();
+    if (!this.data.id) return;
+    await this.reloadDetail();
+  },
+
+  async reloadDetail() {
+    try {
+      const [detail, meta] = await Promise.all([
+        getPartyDetail(this.data.id),
+        getPartyMeta().catch(() => ({ tags: [], config: DEFAULT_CONFIG })),
+      ]);
+      this.applyDetail(detail, meta.config);
+      await this.loadComments();
+      if (detail.isIn && detail.state !== 'DISBANDED') {
+        this.setupRealtime();
+        if (this.data.tab === 'private') await this.loadChat(true);
+        this.startPolling();
+      }
+    } catch (e) {
+      if (errCodeOf(e) === 72001) {
+        setTimeout(() => wx.navigateBack(), 900);
+      }
+    }
+  },
+
+  applyDetail(detail: PartyDetailVo, config: PartyConfigVo) {
+    const stateText = detail.state === 'OPEN' ? '进行中' : detail.state === 'START' ? '已开始' : '已解散';
+    const atList: AtItem[] = detail.members
+      .filter((m) => m.hasSeat && !m.isMe && m.userId)
+      .map((m) => ({
+        userId: m.userId as string,
+        nickname: m.nickname ?? '局内成员',
+        seatText: m.seatText,
+        avatarUrl: m.avatarUrl,
+        avatarText: m.avatarText,
+      }));
+    const joinGuideText = `● 确认入局则代表你与局长和其他成员建立契约，请慎重！\n● 入局状态及个人资料仅对局长和其他组员开放\n● 入局后可以进行局内私聊\n● 入局后${config.leaveFreeHours}小时内退局，将会扣除${config.earlyLeaveCost}人品`;
+    const exitGuideText = `● 入局${config.leaveFreeHours}小时内退局将自动扣除${config.earlyLeaveCost}人品\n● 多次恶意退局可能会受到封禁\n● 局内成员在线下活动有违规违法等行为可以保留证据进行举报`;
+    const refreshTip = `继续擦亮将消耗 ${config.refreshCost} 人品，每日最多擦亮三次（当前第 ${detail.refreshCount + 1} 次）`;
+    const tab = this.data.tab === 'private' && !detail.isIn ? 'public' : this.data.tab;
+    this.setData({
+      detail,
+      config,
+      stateText,
+      atList,
+      joinGuideText,
+      exitGuideText,
+      refreshTip,
+      hostAvatarText: avatarTextOf(detail.hostCard.nickname),
+      hostGenderSymbol: genderSymbolOf(detail.hostCard.gender),
+      tab,
+      sendPlaceholder: this.placeholderFor(tab),
+    });
+    if (!detail.isIn || detail.state === 'DISBANDED') {
+      this.teardownRealtime();
+    }
+  },
+
+  placeholderFor(tab: 'public' | 'private'): string {
+    if (tab === 'private') return '在此输入局内私聊内容';
+    return this.data.replyNickname ? `回复 @${this.data.replyNickname}` : '在此输入公开讨论内容';
+  },
+
+  // ===== 局内私聊实时 + 轮询兜底 =====
+
+  async setupRealtime() {
+    if (this.realtimeReady || !this.data.id) return;
+    this.realtimeReady = true;
+    const app = getApp<AppInstance>();
+    try {
+      const cred = await getImToken(app);
+      await connectIm(cred);
+      joinRoom(`group:party-${this.data.id}`);
+      const handler = (m: WsMessage) => {
+        if (m.type !== 'room-msg' || m.roomId !== `group:party-${this.data.id}` || !m.fromId) return;
+        this.appendIncomingMessage(m);
+      };
+      this.wsHandler = handler;
+      onRoomMessage(handler);
+    } catch {
+      /* WS 失败不影响 HTTP 轮询 */
+    }
+  },
+
+  appendIncomingMessage(m: WsMessage) {
+    if (this.destroyed || !m.fromId) return;
+    const msgId = m.id ?? `ws_${m.ts ?? Date.now()}_${m.fromId}`;
+    if (this.data.chatMessages.some((item) => item.id === msgId)) return;
+    const seat = this.data.detail?.members.find((s) => s.userId === m.fromId);
+    const msgType = m.msgType === 'image' ? 'image' : m.msgType === 'system' ? 'system' : 'text';
+    const createdAt = m.ts ? new Date(m.ts).toISOString() : new Date().toISOString();
+    const isMine = m.fromId === this.data.myUid;
+    const message: PartyChatMessageVo = {
+      id: msgId,
+      fromId: m.fromId,
+      content: m.content ?? '',
+      type: msgType,
+      createdAt,
+      timeText: '刚刚',
+      nickname: isMine ? '我' : (seat?.nickname ?? '局内成员'),
+      avatarUrl: isMine ? null : (seat?.avatarUrl ?? null),
+      avatarText: seat?.avatarText ?? avatarTextOf(seat?.nickname),
+      seatText: seat?.seatText ?? '',
+      isMine,
+      isHost: this.data.detail?.hostId === m.fromId,
+    };
+    this.setData({
+      chatMessages: [...this.data.chatMessages, message],
+      scrollInto: `msg-${msgId}`,
+    });
+  },
+
+  teardownRealtime() {
+    this.stopPolling();
+    if (this.realtimeReady && this.data.id) {
+      leaveRoom(`group:party-${this.data.id}`);
+    }
+    this.realtimeReady = false;
+    this.wsHandler = null;
+  },
+
+  startPolling() {
+    this.stopPolling();
+    this.pollTimer = setInterval(() => {
+      if (this.data.tab === 'private' && this.data.detail?.isIn) void this.pollLatestChat();
+    }, 4000) as unknown as number;
+  },
+
+  stopPolling() {
+    if (this.pollTimer) {
+      clearInterval(this.pollTimer);
+      this.pollTimer = 0;
+    }
+  },
+
+  async pollLatestChat() {
+    try {
+      const res = await listPartyChat(this.data.id);
+      const map = new Map<string, PartyChatMessageVo>();
+      for (const m of this.data.chatMessages) map.set(m.id, m);
+      for (const m of res.list) map.set(m.id, m);
+      const merged = [...map.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+      const last = merged[merged.length - 1];
+      const prevLast = this.data.chatMessages[this.data.chatMessages.length - 1];
+      const hasNew = !!last && (!prevLast || last.id !== prevLast.id);
+      this.setData({
+        chatMessages: merged,
+        ...(hasNew ? { scrollInto: `msg-${last.id}` } : {}),
+      });
+    } catch {
+      /* 轮询静默 */
+    }
+  },
+
+  async loadChat(reset: boolean) {
+    if (!this.data.id || this.data.chatLoading) return;
+    this.setData({ chatLoading: true });
+    try {
+      const res = await listPartyChat(this.data.id, reset ? undefined : (this.data.chatCursor ?? undefined));
+      let messages: PartyChatMessageVo[];
+      if (reset) {
+        messages = res.list;
+      } else {
+        const existingIds = new Set(this.data.chatMessages.map((m) => m.id));
+        messages = [...res.list.filter((m) => !existingIds.has(m.id)), ...this.data.chatMessages];
+      }
+      const last = messages[messages.length - 1];
+      this.setData({
+        chatMessages: messages,
+        chatCursor: res.nextCursor,
+        chatHasMore: res.hasMore,
+        ...(reset && last ? { scrollInto: `msg-${last.id}` } : {}),
+      });
+    } catch {
+      /* toast */
+    } finally {
+      this.setData({ chatLoading: false });
+    }
+  },
+
+  onChatScrollTop() {
+    if (this.data.tab === 'private' && this.data.chatHasMore && !this.data.chatLoading) {
+      void this.loadChat(false);
+    }
+  },
+
+  // ===== 公开讨论 =====
+
+  async loadComments() {
+    if (!this.data.id) return;
+    this.setData({ commentsLoading: true });
+    try {
+      const comments = await listPartyComments(this.data.id);
+      this.setData({ comments });
+    } catch {
+      /* toast */
+    } finally {
+      this.setData({ commentsLoading: false });
+    }
+  },
+
+  switchTab(e: WechatMiniprogram.TouchEvent) {
+    const tab = String(e.currentTarget.dataset.tab) === 'private' ? 'private' : 'public';
+    if (tab === this.data.tab) return;
+    if (tab === 'private' && !this.data.detail?.isIn) {
+      wx.showToast({ title: '入局后可参与局内私聊', icon: 'none' });
+      return;
+    }
+    this.setData({
+      tab,
+      sendPlaceholder: this.placeholderFor(tab),
+      showAtList: false,
+      replyRootId: '',
+      replyUserId: '',
+      replyNickname: '',
+      replyContent: '',
+    });
+    if (tab === 'private') {
+      void this.loadChat(true);
+      this.startPolling();
+    } else {
+      this.stopPolling();
+    }
+  },
+
+  onCommentTap(e: WechatMiniprogram.TouchEvent) {
+    const type = String(e.currentTarget.dataset.commentType ?? 'first');
+    const firstIndex = Number(e.currentTarget.dataset.firstIndex);
+    const secondIndex = Number(e.currentTarget.dataset.secondIndex);
+    const roots = this.data.comments;
+    let target: PartyCommentVo | null = null;
+    if (type === 'first') target = roots[firstIndex] ?? null;
+    else {
+      const root = roots[firstIndex];
+      target = root?.replies?.[secondIndex] ?? null;
+    }
+    if (!target || target.deleted) return;
+    const items = ['回复', '复制'];
+    if (target.isMine) items.push('删除');
+    wx.showActionSheet({
+      itemList: items,
+      success: (res) => {
+        const action = items[res.tapIndex];
+        if (action === '复制') {
+          wx.setClipboardData({
+            data: target!.content,
+            success: () => wx.showToast({ title: '文本已复制', icon: 'none' }),
+          });
+        } else if (action === '删除') {
+          wx.showModal({
+            title: '删除评论',
+            content: '确认删除这条评论？',
+            success: (modal) => {
+              if (!modal.confirm) return;
+              void deletePartyComment(this.data.id, target!.id).then(() => {
+                wx.showToast({ title: '删除成功', icon: 'none' });
+                void this.loadComments();
+              }).catch(() => undefined);
+            },
+          });
+        } else if (action === '回复') {
+          this.startReply(target);
+        }
+      },
+    });
+  },
+
+  startReply(target: PartyCommentVo) {
+    this.stopPolling();
+    const rootId = target.rootId || target.id;
+    this.setData({
+      replyRootId: rootId,
+      replyUserId: target.userId,
+      replyNickname: target.nickname,
+      replyContent: target.content,
+      inputFocus: true,
+      tab: 'public',
+      sendPlaceholder: `回复 @${target.nickname}`,
+      showAtList: false,
+    });
+  },
+
+  clearReply() {
+    this.setData({
+      replyRootId: '',
+      replyUserId: '',
+      replyNickname: '',
+      replyContent: '',
+      sendPlaceholder: this.placeholderFor(this.data.tab),
+    });
+  },
+
+  onPreviewCommentImage(e: WechatMiniprogram.TouchEvent) {
+    const url = String(e.currentTarget.dataset.url ?? '');
+    if (url) wx.previewImage({ current: url, urls: [url] });
+  },
+
+  // ===== 成员席位 / 资料卡 =====
+
+  onSeatTap(e: WechatMiniprogram.TouchEvent) {
+    const seatNo = Number(e.currentTarget.dataset.seat);
+    const detail = this.data.detail;
+    if (!detail) return;
+    const seat = detail.members[seatNo];
+    if (!seat) return;
+    if (seat.hasSeat) {
+      if (!detail.isIn && seatNo !== 0) return;
+      const card = seat.card ?? (seatNo === 0 ? detail.hostCard : null);
+      if (!card) return;
+      this.openCard(card, seatNo);
+      return;
+    }
+    if (!detail.flags.canJoin) {
+      const tip = detail.missingTotal <= 0 ? '该局人已满' : detail.isIn ? '已在局中' : '当前不可加入';
+      wx.showToast({ title: tip, icon: 'none' });
+      return;
+    }
+    this.proceedJoin(seatNo);
+  },
+
+  onHostTap() {
+    const detail = this.data.detail;
+    if (!detail) return;
+    this.openCard(detail.hostCard, 0);
+  },
+
+  openCard(card: PartyProfileCardVo, seatNo: number) {
+    const detail = this.data.detail;
+    const display: CardDisplay = {
+      ...card,
+      avatarText: avatarTextOf(card.nickname),
+      genderSymbol: genderSymbolOf(card.gender),
+    };
+    this.setData({
+      showPersonalCard: true,
+      cardInfo: display,
+      cardSeatNo: seatNo,
+      cardCanExpel: !!detail && detail.isHost && seatNo !== 0,
+    });
+  },
+
+  closeCard() {
+    this.setData({ showPersonalCard: false, cardInfo: null, cardSeatNo: -1, cardCanExpel: false });
+  },
+
+  noop() {
+    /* 阻止点击卡片内容关闭弹层 */
+  },
+
+  toFullProfile() {
+    const card = this.data.cardInfo;
+    if (!card) return;
+    this.closeCard();
+    wx.navigateTo({ url: `/pages/user-profile/index?id=${encodeURIComponent(card.userId)}` });
+  },
+
+  expelFromCard() {
+    const seatNo = this.data.cardSeatNo;
+    if (seatNo <= 0) return;
+    wx.showModal({
+      title: '踢出成员',
+      content: '确认将该成员移出攒局？',
+      success: (res) => {
+        if (!res.confirm) return;
+        void expelPartyMember(this.data.id, seatNo).then(() => {
+          wx.showToast({ title: '成功踢人', icon: 'none' });
+          this.closeCard();
+          void this.reloadDetail();
+        }).catch(() => undefined);
+      },
+    });
+  },
+
+  // ===== 入局 / 退局 / 擦亮 / 开始 / 解散 =====
+
+  onJoin(e: WechatMiniprogram.TouchEvent) {
+    const seatRaw = e.currentTarget.dataset.seat;
+    const seatNo = seatRaw !== undefined && seatRaw !== '' ? Number(seatRaw) : undefined;
+    this.proceedJoin(seatNo);
+  },
+
+  proceedJoin(seatNo?: number) {
+    const detail = this.data.detail;
+    if (!detail) return;
+    if (detail.missingTotal <= 0) {
+      wx.showToast({ title: '该局人已满', icon: 'none' });
+      return;
+    }
+    if (detail.isIn || detail.isHost) {
+      wx.showToast({ title: '已在局中', icon: 'none' });
+      return;
+    }
+    const app = getApp<AppInstance>();
+    const userGender = app.globalData.user?.gender;
+    if (userGender !== 'male' && userGender !== 'female') {
+      this.promptCompleteProfile();
+      return;
+    }
+    wx.showModal({
+      title: '入局须知',
+      content: this.data.joinGuideText,
+      confirmText: '确认入局',
+      cancelText: '手滑了',
+      success: (res) => {
+        if (!res.confirm) return;
+        this.setData({ selectedSeatNo: seatNo ?? -1 });
+        void joinParty(this.data.id, seatNo).then((next) => {
+          wx.showToast({ title: '加入成功', icon: 'success' });
+          this.applyDetail(next, this.data.config);
+          this.setupRealtime();
+          if (this.data.tab === 'private') void this.loadChat(true);
+          this.startPolling();
+        }).catch((err) => {
+          if (errCodeOf(err) === 72009) this.promptCompleteProfile();
+          else if (errCodeOf(err) === 72014) void this.reloadDetail();
+        });
+      },
+    });
+  },
+
+  promptCompleteProfile() {
+    wx.showModal({
+      title: '完善个人资料',
+      content: '入局前需要完善个人资料（性别必填）',
+      confirmText: '完善资料',
+      cancelText: '放弃',
+      success: (res) => {
+        if (res.confirm) wx.navigateTo({ url: '/pages/profile/card/index' });
+      },
+    });
+  },
+
+  onExit() {
+    wx.showModal({
+      title: '退局须知',
+      content: this.data.exitGuideText,
+      confirmText: '确认退局',
+      cancelText: '手滑了',
+      success: (res) => {
+        if (!res.confirm) return;
+        void exitParty(this.data.id).then((result) => {
+          const tip = result.penalty > 0 ? `退局成功，扣除 ${result.penalty} 人品` : '退局成功';
+          wx.showToast({ title: tip, icon: 'none' });
+          void this.reloadDetail();
+        }).catch(() => undefined);
+      },
+    });
+  },
+
+  onRefresh() {
+    const detail = this.data.detail;
+    if (!detail) return;
+    if (detail.refreshCount >= 3) {
+      wx.showToast({ title: '最多擦亮三次', icon: 'none' });
+      return;
+    }
+    wx.showModal({
+      title: '擦亮攒局',
+      content: this.data.refreshTip,
+      confirmText: '消耗人品擦亮',
+      success: (res) => {
+        if (!res.confirm) return;
+        void refreshParty(this.data.id).then(() => {
+          wx.showToast({ title: '擦亮成功', icon: 'success' });
+          void this.reloadDetail();
+        }).catch(() => undefined);
+      },
+    });
+  },
+
+  onStart() {
+    wx.showModal({
+      title: '开始攒局',
+      content: '确认开始攒局？开始后将不再接受新成员入局。',
+      confirmText: '确认开始',
+      success: (res) => {
+        if (!res.confirm) return;
+        void startParty(this.data.id).then(() => {
+          wx.showToast({ title: '开始成功', icon: 'success' });
+          void this.reloadDetail();
+        }).catch(() => undefined);
+      },
+    });
+  },
+
+  onDisband() {
+    wx.showModal({
+      title: '解散攒局',
+      content: '确认解散该攒局？解散后不可恢复。',
+      confirmText: '确认解散',
+      success: (res) => {
+        if (!res.confirm) return;
+        void disbandParty(this.data.id).then(() => {
+          wx.showToast({ title: '解散成功', icon: 'none' });
+          setTimeout(() => {
+            if (getCurrentPages().length > 1) wx.navigateBack();
+            else wx.switchTab({ url: '/pages/party/index' });
+          }, 600);
+        }).catch(() => undefined);
+      },
+    });
+  },
+
+  onMore() {
+    const detail = this.data.detail;
+    if (!detail) return;
+    const items: string[] = [];
+    if (detail.flags.canEdit) items.push('编辑');
+    if (detail.flags.canDisband) items.push('解散');
+    if (!detail.isHost) items.push('举报');
+    if (items.length === 0) {
+      wx.showToast({ title: '暂无可执行操作', icon: 'none' });
+      return;
+    }
+    wx.showActionSheet({
+      itemList: items,
+      success: (res) => {
+        const action = items[res.tapIndex];
+        if (action === '编辑') {
+          wx.navigateTo({ url: `/pages/party/publish/index?model=update&id=${encodeURIComponent(this.data.id)}` });
+        } else if (action === '解散') {
+          this.onDisband();
+        } else if (action === '举报') {
+          this.onReport();
+        }
+      },
+    });
+  },
+
+  onReport() {
+    wx.showActionSheet({
+      itemList: PARTY_REPORT_REASONS,
+      success: (res) => {
+        const reason = PARTY_REPORT_REASONS[res.tapIndex];
+        if (!reason) return;
+        if (reason === '其他') {
+          wx.showModal({
+            title: '举报原因',
+            editable: true,
+            placeholderText: '请输入举报原因',
+            success: (modal) => {
+              if (!modal.confirm) return;
+              this.submitReport((modal.content || '').trim() || '其他');
+            },
+          });
+          return;
+        }
+        this.submitReport(reason);
+      },
+    });
+  },
+
+  submitReport(reason: string) {
+    void reportParty(this.data.id, reason).then(() => {
+      wx.showToast({ title: '举报成功', icon: 'success' });
+    }).catch(() => undefined);
+  },
+
+  onOpenLocation() {
+    const detail = this.data.detail;
+    if (!detail || detail.latitude === null || detail.longitude === null) return;
+    wx.openLocation({
+      latitude: detail.latitude,
+      longitude: detail.longitude,
+      name: detail.locationName ?? '',
+      address: detail.addressDetail ?? '',
+    });
+  },
+
+  onPreviewImage(e: WechatMiniprogram.TouchEvent) {
+    const detail = this.data.detail;
+    if (!detail) return;
+    const url = String(e.currentTarget.dataset.url ?? '');
+    wx.previewImage({ current: url, urls: detail.images });
+  },
+
+  onPreviewChatImage(e: WechatMiniprogram.TouchEvent) {
+    const url = String(e.currentTarget.dataset.url ?? '');
+    const urls = this.data.chatMessages.filter((m) => m.type === 'image').map((m) => m.content);
+    wx.previewImage({ current: url, urls: urls.length ? urls : [url] });
+  },
+
+  // ===== 输入 / 发送 =====
+
+  onInput(e: WechatMiniprogram.Input) {
+    this.setData({ inputValue: e.detail.value });
+  },
+
+  onAtTap() {
+    if (this.data.atNickname) {
+      this.setData({ atNickname: '', sendPlaceholder: this.placeholderFor(this.data.tab) });
+      return;
+    }
+    this.setData({ showAtList: !this.data.showAtList });
+  },
+
+  onAtSelect(e: WechatMiniprogram.TouchEvent) {
+    const index = Number(e.currentTarget.dataset.index);
+    const item = this.data.atList[index];
+    if (!item) return;
+    this.setData({
+      atNickname: item.nickname,
+      showAtList: false,
+    });
+  },
+
+  onHideAt() {
+    this.setData({ showAtList: false });
+  },
+
+  async onChooseImage() {
+    wx.chooseMedia({
+      count: 1,
+      mediaType: ['image'],
+      sizeType: ['compressed'],
+      success: (res) => {
+        const file = res.tempFiles[0];
+        if (file) this.setData({ replyImagePath: file.tempFilePath });
+      },
+    });
+    if (this.data.showAtList) this.setData({ showAtList: false });
+  },
+
+  onPreviewReplyImage() {
+    const path = this.data.replyImagePath;
+    if (path) wx.previewImage({ current: path, urls: [path] });
+  },
+
+  onDeleteReplyImage() {
+    this.setData({ replyImagePath: '' });
+  },
+
+  async onSend() {
+    if (this.data.sending) return;
+    if (this.data.detail?.state === 'DISBANDED') return;
+    if (this.data.tab === 'private') await this.sendPrivate();
+    else await this.sendPublic();
+  },
+
+  async sendPublic() {
+    const content = this.data.inputValue.trim();
+    const imagePath = this.data.replyImagePath;
+    if (!content && !imagePath) {
+      wx.showToast({ title: '评论不能为空！', icon: 'none' });
+      return;
+    }
+    this.setData({ sending: true });
+    wx.showLoading({ title: '回复中', mask: true });
+    try {
+      let image = '';
+      if (imagePath) image = await uploadImage(imagePath, 'party');
+      await createPartyComment(this.data.id, {
+        content,
+        ...(image ? { image } : {}),
+        ...(this.data.replyRootId
+          ? {
+              rootId: this.data.replyRootId,
+              replyUserId: this.data.replyUserId,
+              replyNickname: this.data.replyNickname,
+              replyContent: this.data.replyContent,
+            }
+          : {}),
+      });
+      wx.hideLoading();
+      wx.showToast({ title: '评论成功', icon: 'none' });
+      this.setData({
+        inputValue: '',
+        inputFocus: false,
+        replyImagePath: '',
+        replyRootId: '',
+        replyUserId: '',
+        replyNickname: '',
+        replyContent: '',
+        sendPlaceholder: this.placeholderFor('public'),
+      });
+      await this.loadComments();
+    } catch {
+      wx.hideLoading();
+    } finally {
+      this.setData({ sending: false });
+    }
+  },
+
+  async sendPrivate() {
+    let content = this.data.inputValue.trim();
+    const imagePath = this.data.replyImagePath;
+    if (!content && !imagePath) {
+      wx.showToast({ title: '评论不能为空！', icon: 'none' });
+      return;
+    }
+    const atNickname = this.data.atNickname;
+    if (content && atNickname) content = `@${atNickname} ${content}`;
+    this.setData({ sending: true, showAtList: false });
+    try {
+      let image = '';
+      if (imagePath) image = await uploadImage(imagePath, 'party');
+      if (content) await sendPartyChat(this.data.id, content, 'text');
+      if (image) await sendPartyChat(this.data.id, image, 'image');
+      this.setData({
+        inputValue: '',
+        inputFocus: false,
+        replyImagePath: '',
+        atNickname: '',
+      });
+      await this.loadChat(true);
+    } catch {
+      /* toast */
+    } finally {
+      this.setData({ sending: false });
+    }
+  },
+
+  // ===== 分享 =====
+
+  onShareAppMessage() {
+    const detail = this.data.detail;
+    const content = detail?.content ?? '攒局';
+    return {
+      title: content.slice(0, 30),
+      path: `/pages/party/detail/index?id=${encodeURIComponent(this.data.id)}`,
+      imageUrl: detail?.images?.[0] ?? undefined,
+    };
+  },
+
+  onShareTimeline() {
+    const detail = this.data.detail;
+    return {
+      title: (detail?.content ?? '攒局').slice(0, 30),
+      query: `id=${encodeURIComponent(this.data.id)}`,
+      imageUrl: detail?.images?.[0] ?? undefined,
+    };
+  },
+});

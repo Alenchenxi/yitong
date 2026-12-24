@@ -1,0 +1,53 @@
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <view class="search-bar-wrap">
+    <view class="search-bar">
+      <text class="search-icon">⌕</text>
+      <input
+        class="search-input"
+        value="{{inputValue}}"
+        confirm-type="search"
+        placeholder="请输入攒局关键词"
+        placeholder-class="search-placeholder"
+        bindinput="onInput"
+        bindconfirm="onConfirm"
+      />
+      <view wx:if="{{inputValue !== ''}}" class="clear-btn" catchtap="onClear">✕</view>
+    </view>
+  </view>
+
+  <scroll-view class="filter-scroll" scroll-x enable-flex>
+    <view class="filter-row">
+      <view
+        class="filter-chip {{freeOnly ? 'filter-chip-on' : ''}}"
+        bindtap="onToggleFree"
+      >
+        <text class="filter-chip-icon">◌</text>
+        <text>有空位</text>
+      </view>
+      <view
+        wx:for="{{tags}}"
+        wx:key="id"
+        class="filter-chip {{activeTagId === item.id ? 'filter-chip-on' : ''}}"
+        data-id="{{item.id}}"
+        bindtap="onTagTap"
+      >
+        <view wx:if="{{item.id > 0}}" class="chip-dot" style="background: {{item.color}};"></view>
+        <text>{{item.name}}</text>
+      </view>
+    </view>
+  </scroll-view>
+
+  <block wx:if="{{list.length > 0}}">
+    <party-card
+      wx:for="{{list}}"
+      wx:key="id"
+      party="{{item}}"
+      bind:select="onCardSelect"
+    />
+    <view class="list-end" wx:if="{{loading}}">加载中…</view>
+    <view class="list-end" wx:elif="{{!hasMore}}">没有更多了</view>
+  </block>
+  <view wx:elif="{{loading}}" class="empty-tip">加载中…</view>
+  <view wx:elif="{{searched}}" class="empty-tip">暂无相关攒局</view>
+  <view wx:elif="{{!searched}}" class="empty-tip">输入关键词或选择主题开始搜索</view>
+</view>

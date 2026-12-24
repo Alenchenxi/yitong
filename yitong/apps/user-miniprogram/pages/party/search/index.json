@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "攒局搜索",
+  "usingComponents": {
+    "party-card": "/components/party-card/index"
+  }
+}
