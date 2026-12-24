@@ -12,35 +12,36 @@ import { fileURLToPath } from 'node:url';
 const OUT_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '.seed-media', 'daily-gallery');
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
-// 分类 → 百度搜索词（职高校园场景；每个分类目标张数 target=2026-12-11 扩池后的构成目标）
+// 分类 → 百度搜索词（大学/温州大学校园场景，2026-12-24 由职高场景切换；每个分类目标张数 target=2026-12-11 扩池后的构成目标）
 const CATS = {
-  campus: { target: 24, kw: ['职业学校 校园', '职业院校 教学楼', '校园 林荫道'] },
-  classroom: { target: 19, kw: ['教室 上课 学生', '职业中学 课堂'] },
-  training: { target: 27, kw: ['实训室 学生', '护理实训室', '汽修实训 学生', '电工 实训 车间'] },
-  library: { target: 22, kw: ['学校 图书馆 自习', '自习室 学生'] },
-  dorm: { target: 19, kw: ['学生宿舍 寝室'] },
-  canteen: { target: 22, kw: ['学校食堂 打饭', '食堂饭菜', '食堂 窗口 打菜'] },
+  campus: { target: 24, kw: ['大学校园 教学楼', '温州大学 校园', '大学 林荫道'] },
+  classroom: { target: 19, kw: ['大学 教室 上课', '大学 阶梯教室', '大学 课堂'] },
+  training: { target: 27, kw: ['大学 实验室', '大学 实训室', '工程训练中心 学生', '大学 实验课'] },
+  library: { target: 22, kw: ['大学图书馆 自习', '图书馆 学习 大学生'] },
+  dorm: { target: 19, kw: ['大学 学生宿舍 上床下桌'] },
+  canteen: { target: 22, kw: ['大学食堂 打饭', '大学食堂 饭菜', '大学食堂 窗口'] },
   food: { target: 36, kw: ['麻辣烫', '学校门口 小吃', '关东煮', '糖炒栗子', '烤肠 街边'] },
   breakfast: { target: 19, kw: ['包子', '早餐店 油条', '豆浆 早餐'] },
   milktea: { target: 19, kw: ['奶茶 奶茶店', '热奶茶 冬季'] },
-  playground: { target: 16, kw: ['学校操场 跑操', '操场 跑道'] },
+  playground: { target: 16, kw: ['大学操场 跑步', '操场 跑道 学生'] },
   sunset: { target: 24, kw: ['校园 黄昏 晚霞', '操场 傍晚'] },
-  night: { target: 19, kw: ['校园 夜晚 路灯', '晚自习 教室'] },
+  night: { target: 19, kw: ['大学校园 夜晚 路灯', '大学 晚自习 教室'] },
   cat: { target: 22, kw: ['校园流浪猫', '橘猫', '流浪猫 纸箱'] },
   dog: { target: 19, kw: ['金毛 幼犬', '柴犬', '宠物店 小狗'] },
   sports: { target: 18, kw: ['篮球场 学生', '羽毛球馆', '体育馆 室内 球场'] },
   esports: { target: 16, kw: ['电竞馆 手机游戏 比赛'] },
   shop: { target: 18, kw: ['校园超市 小卖部', '快递驿站 包裹'] },
-  skills: { target: 19, kw: ['职业技能大赛', '职业院校 技能竞赛'] },
-  exam: { target: 32, kw: ['考场 试卷', '错题本 笔记', '期末复习 学生 自习', '高三 教室 倒计时'] },
-  nurse: { target: 16, kw: ['护士 实习 医院', '护理专业 学生'] },
-  kids: { target: 15, kw: ['幼儿园 老师 孩子', '学前教育 实习'] },
-  cars: { target: 16, kw: ['汽修 4s店', '汽车维修 学徒'] },
-  cooking: { target: 16, kw: ['厨师 烹饪 实训'] },
-  beauty: { target: 15, kw: ['美容 美发 实训'] },
-  computer: { target: 22, kw: ['机房 电脑 上机', '电商直播 实训'] },
+  skills: { target: 19, kw: ['大学生 学科竞赛', '大学生 技能竞赛'] },
+  exam: { target: 32, kw: ['大学 考场 试卷', '错题本 笔记', '大学 期末复习 自习', '大学 图书馆 复习'] },
+  // 以下职高专业类目自 2026-12-24 受众切换起停用（disabled=true，循环跳过），仅保留历史计数
+  nurse: { target: 16, kw: ['护士 实习 医院', '护理专业 学生'], disabled: true },
+  kids: { target: 15, kw: ['幼儿园 老师 孩子', '学前教育 实习'], disabled: true },
+  cars: { target: 16, kw: ['汽修 4s店', '汽车维修 学徒'], disabled: true },
+  cooking: { target: 16, kw: ['厨师 烹饪 实训'], disabled: true },
+  beauty: { target: 15, kw: ['美容 美发 实训'], disabled: true },
+  computer: { target: 22, kw: ['大学 机房 电脑 上机', '大学生 电脑 学习'] },
   winter: { target: 40, kw: ['初雪 校园', '冬天 教学楼', '雪后 校园 积雪', '冬季 操场 结冰'] },
-  festival: { target: 40, kw: ['元旦晚会 学校', '舞台 彩排 灯光', '学校 元旦 联欢会 教室', '舞台表演 学生'] },
+  festival: { target: 40, kw: ['大学 元旦晚会', '大学 舞台 彩排 灯光', '大学 元旦 联欢会', '大学 社团 演出'] },
 };
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36';
@@ -117,6 +118,7 @@ const only = process.argv[2] ? new Set(process.argv[2].split(',')) : null;
 const summary = {};
 let total = 0;
 for (const [cat, cfg] of Object.entries(CATS)) {
+  if (cfg.disabled) continue; // 已停用的历史类目（如职高专业类目）不再抓取
   if (only && !only.has(cat)) continue;
   const existing = fs.readdirSync(OUT_DIR).filter((f) => f.startsWith(`${cat}-`) && f.endsWith('.jpg')).length;
   let got = existing;
