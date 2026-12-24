@@ -70,6 +70,16 @@
     </view>
   </view>
 
+  <!-- 家教入口：外部跳转家教小程序 -->
+  <view class="tutor-entry" bindtap="goTutorMiniProgram" aria-role="button" aria-label="进入家教小程序">
+    <view class="tutor-entry-icon"><text class="tutor-entry-glyph">教</text></view>
+    <view class="tutor-entry-body">
+      <view class="tutor-entry-title">家教</view>
+      <view class="tutor-entry-desc">找家教 / 做家教，点击进入家教小程序</view>
+    </view>
+    <view class="tutor-entry-arrow">›</view>
+  </view>
+
   <!-- 树洞 tab 由启动时同步的全局匿名内容开关控制 -->
   <view class="main-tabs">
     <view class="main-tab {{activeTab === 'dynamic' ? 'active' : ''}}" data-tab="dynamic" bindtap="switchTab">圈子动态</view>

@@ -32,6 +32,8 @@ import {
 
 // 广场（圈子首页）：树洞能力由全局匿名内容开关控制，兼职 tab 由兼职板块开关控制。
 const WZU_COMMUNITY_ID = 'cm_wzu_wall';
+// 家教小程序 AppID：广场「家教」块点击后外部跳转
+const TUTOR_MINI_PROGRAM_APPID = 'wx360d1d10e789017a';
 
 type PlazaTab = 'dynamic' | 'confession' | 'treehole' | 'job' | 'activity';
 type RawPageFeedItemVo = FeedItemVo | { kind: 'job_post'; data: JobPostVo } | { kind: 'activity'; data: { id: string; title: string; coverImage: string; approvedCount: number; scope: string; communityName: string | null } };
@@ -434,6 +436,24 @@ Page({
     wx.navigateTo({ url: '/pages/content-search/index' });
   },
 
+  // 家教块：外部跳转家教小程序（800ms 节流防连点；loading 在 complete 关闭；用户取消静默，其余失败才 toast）
+  goTutorMiniProgram() {
+    const now = Date.now();
+    if (now - this._tutorTapAt < 800) return;
+    this._tutorTapAt = now;
+    wx.showLoading({ title: '正在打开…', mask: true });
+    wx.navigateToMiniProgram({
+      appId: TUTOR_MINI_PROGRAM_APPID,
+      complete: () => wx.hideLoading(),
+      fail: (err) => {
+        const msg = err && err.errMsg ? err.errMsg : '';
+        if (msg.indexOf('cancel') === -1) {
+          setTimeout(() => wx.showToast({ title: '小程序跳转失败', icon: 'none' }), 100);
+        }
+      },
+    });
+  },
+
   onShareAppMessage() {
     const community = this.data.community;
     if (!community) {
@@ -533,4 +553,5 @@ Page({
   },
 
   _sharePosterCommunityId: '',
+  _tutorTapAt: 0, // 家教小程序跳转节流时间戳
 });
