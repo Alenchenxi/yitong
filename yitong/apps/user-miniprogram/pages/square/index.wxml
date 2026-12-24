@@ -85,8 +85,6 @@
     <view class="main-tab {{activeTab === 'dynamic' ? 'active' : ''}}" data-tab="dynamic" bindtap="switchTab">圈子动态</view>
     <view class="main-tab {{activeTab === 'confession' ? 'active' : ''}}" data-tab="confession" bindtap="switchTab">表白墙</view>
     <view wx:if="{{anonymousContentEnabled}}" class="main-tab {{activeTab === 'treehole' ? 'active' : ''}}" data-tab="treehole" bindtap="switchTab">树洞</view>
-    <!-- 兼职 tab 由平台兼职板块开关控制 -->
-    <view wx:if="{{jobModuleEnabled}}" class="main-tab {{activeTab === 'job' ? 'active' : ''}}" data-tab="job" bindtap="switchTab">兼职</view>
     <view class="main-tab {{activeTab === 'activity' ? 'active' : ''}}" data-tab="activity" bindtap="switchTab">活动</view>
   </view>
 
@@ -111,10 +109,6 @@
           bind:like="onLike"
           bind:author="goAnonAuthor"
         ></post-card>
-      </view>
-      <!-- 兼职岗：job-card 内部 onTap 跳岗位详情 -->
-      <view wx:elif="{{item.kind === 'job_post'}}" class="feed-item">
-        <job-card job="{{item.data}}"></job-card>
       </view>
       <!-- 活动：进入当前可见范围内的活动列表（specs/features/活动模块.md AC-002） -->
       <view wx:elif="{{item.kind === 'activity'}}" class="feed-item sq-activity" data-id="{{item.data.id}}" bindtap="goActivityDetail">

@@ -7,7 +7,6 @@ import {
   hasAnonToken,
   getAnonymousToken,
 } from '../../services/treehole';
-import { isJobListCursorExpired, listJobPosts, type JobPostVo } from '../../services/job';
 import { getActivityPublishScope, listActivities } from '../../services/activity';
 import {
   acceptCommunityInvite,
@@ -25,18 +24,14 @@ import {
   bindAnonymousContentVisibility,
   unbindAnonymousContentVisibility,
 } from '../../utils/anonymous-content';
-import {
-  bindJobModuleVisibility,
-  unbindJobModuleVisibility,
-} from '../../utils/job-module';
 
-// 广场（圈子首页）：树洞能力由全局匿名内容开关控制，兼职 tab 由兼职板块开关控制。
+// 广场（圈子首页）：树洞能力由全局匿名内容开关控制。
 const WZU_COMMUNITY_ID = 'cm_wzu_wall';
 // 家教小程序 AppID：广场「家教」块点击后外部跳转
 const TUTOR_MINI_PROGRAM_APPID = 'wx360d1d10e789017a';
 
-type PlazaTab = 'dynamic' | 'confession' | 'treehole' | 'job' | 'activity';
-type RawPageFeedItemVo = FeedItemVo | { kind: 'job_post'; data: JobPostVo } | { kind: 'activity'; data: { id: string; title: string; coverImage: string; approvedCount: number; scope: string; communityName: string | null } };
+type PlazaTab = 'dynamic' | 'confession' | 'treehole' | 'activity';
+type RawPageFeedItemVo = FeedItemVo | { kind: 'activity'; data: { id: string; title: string; coverImage: string; approvedCount: number; scope: string; communityName: string | null } };
 type WithFeedKey<T> = T & { feedKey: string };
 type PageFeedItemVo = WithFeedKey<RawPageFeedItemVo>;
 type PageTodayHitItem = WithFeedKey<TodayHitItem>;
@@ -53,11 +48,9 @@ interface PageData {
   nextCursor: string | null;
   hasMore: boolean;
   loading: boolean;
-  cursorResetAttempted: boolean;
   activeTab: PlazaTab;
   announcements: AnnouncementVo[];
   anonymousContentEnabled: boolean;
-  jobModuleEnabled: boolean;
   anonTokenReady: boolean;
   navTop: number;
   navHeight: number;
@@ -75,11 +68,9 @@ Page({
     nextCursor: null,
     hasMore: true,
     loading: false,
-    cursorResetAttempted: false,
     activeTab: 'dynamic' as PlazaTab,
     announcements: [],
     anonymousContentEnabled: false,
-    jobModuleEnabled: false,
     anonTokenReady: false,
     navTop: 0,
     navHeight: 44,
@@ -103,20 +94,12 @@ Page({
         void this.reloadFeed();
       }
     });
-    bindJobModuleVisibility(this, (enabled) => {
-      const changed = enabled !== this.data.jobModuleEnabled;
-      this.updateJobModuleVisibility(enabled);
-      if (changed && this.data.community) {
-        void this.reloadFeed();
-      }
-    });
 
     this.setData(getNavigationLayout());
   },
 
   onUnload() {
     unbindAnonymousContentVisibility(this);
-    unbindJobModuleVisibility(this);
   },
 
   updateAnonymousContentVisibility(enabled: boolean) {
@@ -138,19 +121,6 @@ Page({
     });
   },
 
-  updateJobModuleVisibility(enabled: boolean) {
-    const activeTab = !enabled && this.data.activeTab === 'job'
-      ? 'dynamic'
-      : this.data.activeTab;
-    this.setData({
-      jobModuleEnabled: enabled,
-      activeTab,
-      ...(!enabled
-        ? { items: this.data.items.filter((item) => item.kind !== 'job_post') }
-        : {}),
-    });
-  },
-
   async onShow() {
     setCustomTabBarHidden(this, false);
     syncCustomTabBar(this, '/pages/square/index');
@@ -162,8 +132,6 @@ Page({
       .catch(() => {});
     const anonymousContentEnabled = await app.getAnonymousContentVisibility();
     this.updateAnonymousContentVisibility(anonymousContentEnabled);
-    const jobModuleEnabled = await app.getJobModuleVisibility();
-    this.updateJobModuleVisibility(jobModuleEnabled);
     if (anonymousContentEnabled) {
       this.setData({ anonTokenReady: hasAnonToken() });
       if (!hasAnonToken()) {
@@ -329,7 +297,6 @@ Page({
       items: [],
       nextCursor: null,
       hasMore: true,
-      cursorResetAttempted: false,
     });
     await this.loadMore();
   },
@@ -338,7 +305,6 @@ Page({
     if (this.data.loading || !this.data.hasMore) return;
     const communityId = this.data.community?.id;
     this.setData({ loading: true });
-    let resetExpiredJobCursor = false;
     try {
       const tab = this.data.activeTab;
       let resp: { list: RawPageFeedItemVo[]; nextCursor: string | null; hasMore: boolean };
@@ -367,13 +333,6 @@ Page({
           nextCursor: r.nextCursor,
           hasMore: r.hasMore,
         };
-      } else if (tab === 'job' && this.data.jobModuleEnabled) {
-        const r = await listJobPosts({ cursor: this.data.nextCursor ?? undefined, communityId });
-        resp = {
-          list: r.list.map((p) => ({ kind: 'job_post' as const, data: p })),
-          nextCursor: r.nextCursor,
-          hasMore: r.hasMore,
-        };
       } else if (tab === 'activity') {
         // 活动分类：当前可见范围内的可报名活动（后端一次性返回，本地不分页）
         const r = await listActivities();
@@ -391,26 +350,12 @@ Page({
         nextCursor: resp.nextCursor,
         hasMore: resp.hasMore,
       });
-    } catch (error) {
-      if (
-        this.data.activeTab === 'job'
-        && this.data.nextCursor
-        && !this.data.cursorResetAttempted
-        && isJobListCursorExpired(error)
-      ) {
-        resetExpiredJobCursor = true;
-        this.setData({
-          items: [],
-          nextCursor: null,
-          hasMore: true,
-          cursorResetAttempted: true,
-        });
-      }
+    } catch {
+      // 加载失败时保留现有列表
     } finally {
       this.setData({ loading: false });
       wx.stopPullDownRefresh();
     }
-    if (resetExpiredJobCursor) await this.loadMore();
   },
 
   onPullDownRefresh() {
@@ -530,7 +475,7 @@ Page({
     const idx = this.data.items.findIndex((item) => item.data.id === id);
     if (idx < 0) return;
     const item = this.data.items[idx];
-    if (item.kind === 'job_post' || item.kind === 'activity') return;
+    if (item.kind === 'activity') return;
     if (item.kind === 'anon_post' && !hasAnonToken()) return;
 
     const p = item.data;
