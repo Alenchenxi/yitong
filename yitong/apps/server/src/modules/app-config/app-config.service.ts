@@ -1,5 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import type { ReportDto } from '../../common/dto/report.dto';
+import {
+  normalizeReportReasons,
+  REPORT_REASONS_KEY,
+  resolveReportReasonInput,
+} from './report-reasons';
 
 export const ANONYMOUS_CONTENT_ENABLED_KEY = 'content.anonymous_enabled';
 export const JOB_MODULE_ENABLED_KEY = 'job.enabled';
@@ -70,5 +76,22 @@ export class AppConfigService {
       select: { value: true },
     });
     return { notes: typeof config?.value === 'string' ? config.value : '' };
+  }
+
+  /** P13 用户端举报原因列表（后台可配置，缺省内置 6 项 + 固定「其他」） */
+  async getReportReasons(): Promise<{ reasons: string[] }> {
+    const config = await this.prisma.appConfig.findUnique({
+      where: { key: REPORT_REASONS_KEY },
+      select: { value: true },
+    });
+    return { reasons: normalizeReportReasons(config?.value) };
+  }
+
+  /** P13 解析举报入参为最终 reason 文本（未填返回 undefined，由业务保持原有默认文案） */
+  async resolveReportReason(dto: ReportDto | undefined): Promise<string | undefined> {
+    if (!dto) return undefined;
+    if (!dto.reason?.trim() && !dto.reasonId?.trim() && !dto.customReason?.trim()) return undefined;
+    const { reasons } = await this.getReportReasons();
+    return resolveReportReasonInput(dto, reasons);
   }
 }

@@ -136,6 +136,8 @@
       <view class="empty-posts" wx:elif="{{!loading}}">TA 还没有公开动态</view>
     </block>
   </block>
+  <!-- P13 统一举报原因弹层（置于 theme 根节点内，暗色主题变量不丢失） -->
+  <report-sheet id="reportSheet" bind:submit="onReportSheetSubmit" bind:visibilitychange="onReportSheetVisibility" />
 </view>
 
 <!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->

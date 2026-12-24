@@ -1261,6 +1261,29 @@ export class TreeholeService {
     return { reported: true };
   }
 
+  // P13 私聊消息举报（targetType=anon-chat，targetId=对方 anonId；匿名红线：不落真实 uid）
+  async reportChat(anonId: string, peerAnonId: string, reason?: string) {
+    if (!peerAnonId || peerAnonId === anonId) {
+      throw new BizException(30004, '举报对象无效', HttpStatus.BAD_REQUEST);
+    }
+    const peer = await this.prisma.anonymousProfile.findUnique({
+      where: { anonId: peerAnonId },
+      select: { anonId: true },
+    });
+    if (!peer) throw new BizException(30004, '举报对象不存在', HttpStatus.NOT_FOUND);
+    if (reason) await this.moderation.checkText(reason, await this.resolveAnonOpenid(anonId));
+    await this.prisma.moderationRecord.create({
+      data: {
+        targetType: 'anon-chat',
+        targetId: peerAnonId,
+        reason: reason ?? '用户举报私聊',
+        reporterId: anonId,
+        targetPublisherScope: PublicationScope.PLATFORM,
+      },
+    });
+    return { reported: true };
+  }
+
   // P0-16 屏蔽：A 屏蔽 B（按 anonId，幂等），并关闭两人活跃匹配（互相隔离·三处全隔离）
   async block(anonId: string, blockedAnonId: string) {
     if (!blockedAnonId || blockedAnonId === anonId) {

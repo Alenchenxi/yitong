@@ -122,6 +122,20 @@
 
   <!-- 举报处理 -->
   <block wx:if="{{sub === 'reports'}}">
+    <!-- P13 举报原因配置（用户端单选弹层数据源；仅平台管理员可维护） -->
+    <block wx:if="{{isPlatformAdmin}}">
+      <view class="adm-section-title">举报原因配置（「其他」固定保留，选中可自定义输入）</view>
+      <view class="adm-reason-list">
+        <view class="adm-reason-chip" wx:for="{{reportReasons}}" wx:key="*this">
+          <text>{{item}}</text>
+          <text wx:if="{{item !== '其他'}}" class="adm-reason-del" data-reason="{{item}}" catchtap="deleteReportReason">✕</text>
+        </view>
+      </view>
+      <view class="adm-search">
+        <input class="adm-search-input" placeholder="新增举报原因（最多 20 字）" maxlength="20" value="{{newReportReason}}" bindinput="onNewReportReasonInput" />
+        <button size="mini" loading="{{savingReportReason}}" disabled="{{savingReportReason}}" bindtap="addReportReason">添加</button>
+      </view>
+    </block>
     <view class="adm-filter">
       <view class="adm-filter-btn {{reportStatus === 'PENDING' ? 'on' : ''}}" data-s="PENDING" bindtap="switchReportStatus">待处理</view>
       <view class="adm-filter-btn {{reportStatus === 'APPROVED' ? 'on' : ''}}" data-s="APPROVED" bindtap="switchReportStatus">成立</view>

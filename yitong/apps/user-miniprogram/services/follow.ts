@@ -1,6 +1,7 @@
 import { request } from './request';
 import type { PageResult, PostVo } from './confession';
 import type { AccountHobby } from './account';
+import { toReportPayload, type ReportReasonPayload } from './report';
 
 export function toggleFollow(userId: string) {
   return request<{ following: boolean }>({ url: `/users/${userId}/follow`, method: 'POST' });
@@ -104,6 +105,15 @@ export function unblockUser(userId: string) {
   return request<{ blocked: boolean }>({
     url: `/users/${encodeURIComponent(userId)}/block`,
     method: 'DELETE',
+  });
+}
+
+// P13 举报用户
+export function reportUser(userId: string, payload?: ReportReasonPayload) {
+  return request<{ reported: boolean }>({
+    url: `/users/${encodeURIComponent(userId)}/report`,
+    method: 'POST',
+    data: toReportPayload(payload),
   });
 }
 

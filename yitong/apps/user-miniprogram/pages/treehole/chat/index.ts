@@ -11,6 +11,7 @@ import {
   revokeAnonChatMessage,
   readAnonChat,
   blockAnon,
+  reportAnonChat,
   getAnonChatPrologue,
   getAnonAuthor,
   startAnonAuthorChat,
@@ -19,6 +20,7 @@ import {
 import { connectIm, onMessage, type WsMessage } from '../../../services/im';
 import { uploadImage, uploadVoice } from '../../../services/upload';
 import { getChatSkinId } from '../../../utils/chat-theme';
+import type { ReportSheetInstance, ReportSubmitDetail } from '../../../services/report';
 import {
   bindAnonymousContentPageGuard,
   requireAnonymousContentVisibility,
@@ -142,6 +144,7 @@ Page({
     peerReadAtMs: 0, // 对端读到自己的时间（ms；0=未读）
     chatSkin: getChatSkinId(), // P8 聊天气泡皮肤（duoduo chatTheme，本地存储）
     scrollAnchor: '', // 几何隔离骨架：scroll-view 滚动锚点（新消息落底）
+    reportSheetVisible: false, // P13 返工：举报弹层打开时隐藏底部原生输入栏
   },
 
   countdownTimer: null as ReturnType<typeof setInterval> | null,
@@ -912,9 +915,30 @@ Page({
 
   // ===== P8 私聊握手（duoduo TYPE=3：无同意/拒绝按钮，直接回复即自动同意）=====
 
-  // 举报提醒（duoduo needWarn）：复用屏蔽能力隔离骚扰用户
+  // P13 举报提醒（duoduo needWarn）+ 对方消息长按举报：统一举报原因弹层
+  openReportSheet(title: string) {
+    if (!this.data.peerAnonId) return;
+    const sheet = this.selectComponent('#reportSheet') as unknown as ReportSheetInstance | null;
+    if (sheet) void sheet.open({ title });
+  },
+
   onReportUser() {
-    this.blockPeer();
+    this.openReportSheet('举报用户');
+  },
+
+  onReportSheetVisibility(e: WechatMiniprogram.CustomEvent<{ visible: boolean }>) {
+    this.setData({ reportSheetVisible: e.detail.visible === true });
+  },
+
+  async onReportSheetSubmit(e: WechatMiniprogram.CustomEvent<ReportSubmitDetail>) {
+    const peerAnonId = this.data.peerAnonId;
+    if (!peerAnonId) return;
+    try {
+      await reportAnonChat(peerAnonId, e.detail);
+      wx.showToast({ title: '已举报，平台将核实', icon: 'success' });
+    } catch {
+      /* toast */
+    }
   },
 
   // 构造本地系统提示（不落库）：自己视角补齐服务端自动落库的 PASS_APPLY

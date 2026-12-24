@@ -9,6 +9,8 @@ import {
   type JobAppVo,
 } from '../../../services/job';
 
+import type { ReportSheetInstance, ReportSubmitDetail } from '../../../services/report';
+
 const STATUS_TEXT: Record<string, string> = {
   PENDING: '待处理',
   ACCEPTED: '已录用',
@@ -24,6 +26,7 @@ Page({
     rating: 5,
     reviewContent: '',
     submitting: false,
+    reportSheetVisible: false, // P13 返工：举报弹层打开时隐藏底部原生输入区
   },
 
   async onShow() {
@@ -109,26 +112,31 @@ Page({
     });
   },
 
-  // P1-27 学生投诉商家（针对该报名）
+  pendingReportAppId: '',
+
+  // P1-27 学生投诉商家（针对该报名；P13 统一举报原因弹层）
   onReport(e: WechatMiniprogram.TouchEvent) {
     const appId = e.currentTarget.dataset.id as string;
     if (!appId) return;
-    wx.showModal({
-      title: '投诉商家',
-      editable: true,
-      placeholderText: '选填：投诉原因（如拖欠薪资/岗位不符）',
-      confirmText: '投诉',
-      confirmColor: '#E63946',
-      success: async (res) => {
-        if (!res.confirm) return;
-        try {
-          await reportApplication(appId, res.content || undefined);
-          wx.showToast({ title: '已投诉，平台将核实', icon: 'success' });
-        } catch {
-          /* toast */
-        }
-      },
-    });
+    this.pendingReportAppId = appId;
+    const sheet = this.selectComponent('#reportSheet') as unknown as ReportSheetInstance | null;
+    if (sheet) void sheet.open({ title: '投诉商家' });
+  },
+
+  onReportSheetVisibility(e: WechatMiniprogram.CustomEvent<{ visible: boolean }>) {
+    this.setData({ reportSheetVisible: e.detail.visible === true });
+  },
+
+  async onReportSheetSubmit(e: WechatMiniprogram.CustomEvent<ReportSubmitDetail>) {
+    const appId = this.pendingReportAppId;
+    this.pendingReportAppId = '';
+    if (!appId) return;
+    try {
+      await reportApplication(appId, e.detail);
+      wx.showToast({ title: '已投诉，平台将核实', icon: 'success' });
+    } catch {
+      /* toast */
+    }
   },
 
   async goChat(e: WechatMiniprogram.TouchEvent) {

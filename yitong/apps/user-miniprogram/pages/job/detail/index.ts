@@ -20,6 +20,7 @@ import {
 } from '../../../services/job';
 import { checkFavorite, toggleFavorite } from '../../../services/favorite';
 import { requestJobApplySubscribe } from '../../../services/subscribe-message';
+import type { ReportSheetInstance, ReportSubmitDetail } from '../../../services/report';
 
 const STATUS_TEXT: Record<string, string> = {
   PENDING: '待处理',
@@ -53,8 +54,40 @@ Page({
     reviewSubmitting: false,
     reviewedIds: [] as string[], // 已评过的报名 id 前端隐去按钮
     singlePage: false, // 朋友圈单页模式（scene 1154）：展示兜底引导
+    reportSheetVisible: false, // P13 返工：举报弹层打开时隐藏底部原生输入区
   },
   postId: '',
+  pendingReport: null as { type: 'job' | 'merchant' | 'application'; id: string } | null,
+
+  openReportSheet(title: string, pending: { type: 'job' | 'merchant' | 'application'; id: string }) {
+    this.pendingReport = pending;
+    const sheet = this.selectComponent('#reportSheet') as unknown as ReportSheetInstance | null;
+    if (sheet) void sheet.open({ title });
+  },
+
+  onReportSheetVisibility(e: WechatMiniprogram.CustomEvent<{ visible: boolean }>) {
+    this.setData({ reportSheetVisible: e.detail.visible === true });
+  },
+
+  async onReportSheetSubmit(e: WechatMiniprogram.CustomEvent<ReportSubmitDetail>) {
+    const pending = this.pendingReport;
+    this.pendingReport = null;
+    if (!pending) return;
+    try {
+      if (pending.type === 'job') {
+        await reportJob(pending.id, e.detail);
+        wx.showToast({ title: '已举报，平台将核实', icon: 'success' });
+      } else if (pending.type === 'merchant') {
+        await reportMerchant(pending.id, e.detail);
+        wx.showToast({ title: '已举报，平台将核实', icon: 'success' });
+      } else {
+        await reportApplication(pending.id, e.detail);
+        wx.showToast({ title: '已投诉，平台将核实', icon: 'success' });
+      }
+    } catch {
+      /* toast */
+    }
+  },
 
   onLoad(options: { id?: string }) {
     wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
@@ -272,68 +305,23 @@ Page({
     }
   },
 
-  // P0-19 举报岗位
+  // P0-19 举报岗位（P13 统一举报原因弹层）
   onReport() {
     if (!this.postId) return;
-    wx.showModal({
-      title: '举报岗位',
-      editable: true,
-      placeholderText: '选填：举报原因（如虚假信息/违规）',
-      confirmText: '举报',
-      confirmColor: '#E63946',
-      success: async (res) => {
-        if (!res.confirm) return;
-        try {
-          await reportJob(this.postId, res.content || undefined);
-          wx.showToast({ title: '已举报，平台将核实', icon: 'success' });
-        } catch {
-          /* toast */
-        }
-      },
-    });
+    this.openReportSheet('举报岗位', { type: 'job', id: this.postId });
   },
 
   // P1-27 举报商家
   onReportMerchant() {
     const merchantId = this.data.post?.merchantId;
     if (!merchantId) return;
-    wx.showModal({
-      title: '举报商家',
-      editable: true,
-      placeholderText: '选填：举报原因（如资质造假/欺诈）',
-      confirmText: '举报',
-      confirmColor: '#E63946',
-      success: async (res) => {
-        if (!res.confirm) return;
-        try {
-          await reportMerchant(merchantId, res.content || undefined);
-          wx.showToast({ title: '已举报，平台将核实', icon: 'success' });
-        } catch {
-          /* toast */
-        }
-      },
-    });
+    this.openReportSheet('举报商家', { type: 'merchant', id: merchantId });
   },
 
   // P1-27 报名投诉（商家视角：投诉该报名的学生）
   onReportApplication(e: WechatMiniprogram.TouchEvent) {
     const appId = e.currentTarget.dataset.id as string;
     if (!appId) return;
-    wx.showModal({
-      title: '投诉该报名',
-      editable: true,
-      placeholderText: '选填：投诉原因（如爽约/信息不实）',
-      confirmText: '投诉',
-      confirmColor: '#E63946',
-      success: async (res) => {
-        if (!res.confirm) return;
-        try {
-          await reportApplication(appId, res.content || undefined);
-          wx.showToast({ title: '已投诉，平台将核实', icon: 'success' });
-        } catch {
-          /* toast */
-        }
-      },
-    });
+    this.openReportSheet('投诉该报名', { type: 'application', id: appId });
   },
 });

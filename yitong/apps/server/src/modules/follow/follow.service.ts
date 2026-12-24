@@ -1,5 +1,5 @@
-import { HttpStatus, Injectable, Logger } from '@nestjs/common';
-import type { Prisma } from '@prisma/client';
+import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
+import { PublicationScope, type Prisma } from '@prisma/client';
 import { BizException } from '../../common/exceptions/biz.exception';
 import {
   computeAge,
@@ -10,6 +10,7 @@ import {
 } from '../../common/profile/profile.util';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ConfessionService } from '../confession/confession.service';
+import { ModerationService } from '../moderation/moderation.service';
 import { NotificationService, NotificationType } from '../notification/notification.service';
 
 // 错误码 70004 关注段；70010-70013 拉黑段（70001-70003 收藏段占用）
@@ -22,6 +23,7 @@ export class FollowService {
     private readonly prisma: PrismaService,
     private readonly notification: NotificationService,
     private readonly confession: ConfessionService,
+    @Optional() private readonly moderation?: ModerationService,
   ) {}
 
   // toggle 关注：已关注则取关，未关注则关注
@@ -378,6 +380,34 @@ export class FollowService {
     }
     await this.prisma.userBlock.deleteMany({ where: { blockerId, blockedId } });
     return { blocked: false };
+  }
+
+  // P13 举报用户（写 ModerationRecord，targetType=user，管理员审核队列可见；平台级处置）
+  async reportUser(reporterId: string, targetId: string, reason?: string) {
+    if (reporterId === targetId) {
+      throw new BizException(40003, '不能举报自己', HttpStatus.BAD_REQUEST);
+    }
+    const target = await this.prisma.user.findFirst({
+      where: { id: targetId, deletedAt: null },
+      select: { id: true },
+    });
+    if (!target) throw new BizException(70013, '举报对象不存在', HttpStatus.NOT_FOUND);
+    const finalReason = reason?.trim();
+    // P13 返工 P1：举报原因（含自定义输入）落库前走内容安全，先取举报人 openid
+    if (finalReason && this.moderation) {
+      const reporter = await this.prisma.user.findUnique({ where: { id: reporterId }, select: { openid: true } });
+      await this.moderation.checkText(finalReason, reporter?.openid);
+    }
+    await this.prisma.moderationRecord.create({
+      data: {
+        targetType: 'user',
+        targetId,
+        reason: finalReason || '用户举报用户',
+        reporterId,
+        targetPublisherScope: PublicationScope.PLATFORM,
+      },
+    });
+    return { reported: true };
   }
 
   // 我的拉黑列表

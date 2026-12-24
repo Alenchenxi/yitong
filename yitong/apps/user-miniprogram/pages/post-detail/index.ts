@@ -39,6 +39,7 @@ import { toggleFollow } from '../../services/follow';
 import { uploadImage } from '../../services/upload';
 import { formatTime } from '../../utils/auth';
 import { isSinglePageMode } from '../../utils/single-page';
+import type { ReportSheetInstance, ReportSubmitDetail } from '../../services/report';
 
 // P0-30 陪诊信息小卡：TS 预计算展示行（WXML 无表达式，标签+值拼好整行透出）
 // P0-31 投票卡视图：myOptionIndex/votable/expired 在 TS 预计算；barStyle 拼好 width 百分比串
@@ -167,6 +168,7 @@ interface PageData {
   commentImageUrl: string;
   uploadingCommentImage: boolean;
   myUserId: string;
+  reportSheetVisible: boolean; // P13 返工：举报弹层打开时隐藏底部原生输入栏
 }
 
 function calcImgLayout(n: number): '' | 'one' | 'two' | 'three' {
@@ -337,6 +339,7 @@ Page({
     commentImageUrl: '',
     uploadingCommentImage: false,
     myUserId: '',
+    reportSheetVisible: false,
   } as PageData,
 
   postId: '',
@@ -349,6 +352,33 @@ Page({
   requestedSort: 'hot' as CommentSort, // 排序切换请求序号/目标态（防竞态）
   commentSortSeq: 0,
   admireRequestId: '', // P7 赞赏幂等键（同一笔提交重试复用；金额/目标变更或成功后重置）
+  pendingReport: null as { type: 'post' } | { type: 'comment'; commentId: string } | null,
+
+  openReportSheet(title: string, pending: { type: 'post' } | { type: 'comment'; commentId: string }) {
+    this.pendingReport = pending;
+    const sheet = this.selectComponent('#reportSheet') as unknown as ReportSheetInstance | null;
+    if (sheet) void sheet.open({ title });
+  },
+
+  onReportSheetVisibility(e: WechatMiniprogram.CustomEvent<{ visible: boolean }>) {
+    this.setData({ reportSheetVisible: e.detail.visible === true });
+  },
+
+  async onReportSheetSubmit(e: WechatMiniprogram.CustomEvent<ReportSubmitDetail>) {
+    const pending = this.pendingReport;
+    this.pendingReport = null;
+    if (!pending) return;
+    try {
+      if (pending.type === 'post') {
+        await reportPost(this.postId, e.detail);
+      } else {
+        await reportComment(pending.commentId, e.detail);
+      }
+      wx.showToast({ title: '已举报，平台将核实', icon: 'success' });
+    } catch {
+      // 服务层已 toast
+    }
+  },
 
   onLoad(options: { id?: string; snsId?: string; shareFrom?: string; focus?: string; commentId?: string }) {
     wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
@@ -965,22 +995,7 @@ Page({
         await this.openAdmireSheet('COMMENT', comment.id);
         break;
       case 'report':
-        wx.showModal({
-          title: '举报评论',
-          editable: true,
-          placeholderText: '选填：举报原因（如辱骂/广告）',
-          confirmText: '举报',
-          confirmColor: '#E63946',
-          success: async (r) => {
-            if (!r.confirm) return;
-            try {
-              await reportComment(comment.id, r.content || undefined);
-              wx.showToast({ title: '已举报，平台将核实', icon: 'success' });
-            } catch {
-              // 服务层已 toast
-            }
-          },
-        });
+        this.openReportSheet('举报评论', { type: 'comment', commentId: comment.id });
         break;
       case 'delete':
         wx.showModal({
@@ -1513,22 +1528,7 @@ Page({
 
   onReport() {
     if (this.guardSinglePage()) return;
-    wx.showModal({
-      title: '举报',
-      editable: true,
-      placeholderText: '选填：举报原因（如虚假信息/违规）',
-      confirmText: '举报',
-      confirmColor: '#E63946',
-      success: async (r) => {
-        if (!r.confirm) return;
-        try {
-          await reportPost(this.postId, r.content || undefined);
-          wx.showToast({ title: '已举报，平台将核实', icon: 'success' });
-        } catch {
-          /* toast */
-        }
-      },
-    });
+    this.openReportSheet('举报', { type: 'post' });
   },
 
   // P0-31 分享标题带上下文：{作者昵称}：{内容前 20 字}（匿名帖 authorNickname 即匿名昵称）；

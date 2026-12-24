@@ -380,13 +380,8 @@ export class CreateReviewDto {
   content!: string;
 }
 
-// P0-19 举报岗位（创建 ModerationRecord，管理员审核队列可见）
-export class ReportDto {
-  @IsOptional()
-  @IsString()
-  @MaxLength(200)
-  reason?: string;
-}
+// P0-19 举报岗位（创建 ModerationRecord，管理员审核队列可见）；P13 统一入参（reason/reasonId/customReason）
+export { ReportDto } from '../../../common/dto/report.dto';
 
 // P0-21 报名：可附简历 + 回答问题（answers 与 post.questions 顺序对齐）
 export class ApplyDto {

@@ -1,13 +1,18 @@
-import { Controller, Delete, Get, Param, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Query, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import { ok } from '../../common/dto/api-response';
 import type { AuthenticatedRequest } from '../auth/types';
 import { FollowListQueryDto } from './dto/follow-list-query.dto';
 import { FollowService } from './follow.service';
+import { AppConfigService } from '../app-config/app-config.service';
+import { ReportDto } from '../../common/dto/report.dto';
 
 @Controller('users')
 export class FollowController {
-  constructor(private readonly follow: FollowService) {}
+  constructor(
+    private readonly follow: FollowService,
+    private readonly appConfig: AppConfigService,
+  ) {}
 
   // ===== 静态段路由（me）— 必须排在 :id 动态段前，否则被 :id 捕走 =====
   // P1-09 我的关注列表
@@ -68,6 +73,14 @@ export class FollowController {
   async unblock(@Param('id') id: string, @Req() req: Request) {
     const uid = (req as AuthenticatedRequest).user!.uid;
     return ok(await this.follow.unblock(uid, id));
+  }
+
+  // P13 举报用户（写 ModerationRecord，targetType=user，仅平台管理端可处理）
+  @Post(':id/report')
+  async report(@Param('id') id: string, @Body() dto: ReportDto, @Req() req: Request) {
+    const uid = (req as AuthenticatedRequest).user!.uid;
+    const reason = await this.appConfig.resolveReportReason(dto);
+    return ok(await this.follow.reportUser(uid, id, reason));
   }
 
   // 查关注状态

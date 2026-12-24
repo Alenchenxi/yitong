@@ -33,7 +33,7 @@
 </view>
 
 <!-- 评价弹层 -->
-<view class="mask" wx:if="{{reviewAppId}}" bindtap="cancelReview">
+<view class="mask" wx:if="{{reviewAppId && !reportSheetVisible}}" bindtap="cancelReview">
   <view class="picker" catchtap="">
     <view class="picker-title">评价此次兼职</view>
     <view class="stars">
@@ -46,3 +46,5 @@
 
 <!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->
 <update-modal />
+<!-- P13 统一举报原因弹层 -->
+<report-sheet id="reportSheet" bind:submit="onReportSheetSubmit" bind:visibilitychange="onReportSheetVisibility" />

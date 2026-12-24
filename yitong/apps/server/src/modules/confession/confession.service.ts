@@ -1160,11 +1160,17 @@ export class ConfessionService {
   async reportPost(uid: string, postId: string, reason?: string) {
     const post = await this.prisma.post.findUnique({ where: { id: postId } });
     if (!post) throw new BizException(20003, '帖子不存在', HttpStatus.NOT_FOUND);
+    const finalReason = reason?.trim();
+    // P13 返工 P1：举报原因（含「其他」自定义输入）落库前走内容安全，先取用户 openid
+    if (finalReason) {
+      const reporter = await this.prisma.user.findUnique({ where: { id: uid }, select: { openid: true } });
+      await this.moderation.checkText(finalReason, reporter?.openid);
+    }
     await this.prisma.moderationRecord.create({
       data: {
         targetType: 'post',
         targetId: postId,
-        reason: reason ?? '用户举报',
+        reason: finalReason || '用户举报',
         reporterId: uid,
         targetPublisherScope: post.publisherScope,
         targetCommunityId: post.communityId,
@@ -2004,11 +2010,17 @@ export class ConfessionService {
     if (existingReport) {
       throw new BizException(20020, '已举报该评论，请等待处理', HttpStatus.CONFLICT);
     }
+    const finalReason = reason?.trim();
+    // P13 返工 P1：举报原因（含自定义输入）落库前走内容安全，先取用户 openid
+    if (finalReason) {
+      const reporter = await this.prisma.user.findUnique({ where: { id: uid }, select: { openid: true } });
+      await this.moderation.checkText(finalReason, reporter?.openid);
+    }
     await this.prisma.moderationRecord.create({
       data: {
         targetType: 'comment',
         targetId: commentId,
-        reason: reason?.trim() || '用户举报评论',
+        reason: finalReason || '用户举报评论',
         reporterId: uid,
         targetPublisherScope: comment.post.publisherScope,
         targetCommunityId: comment.post.communityId,

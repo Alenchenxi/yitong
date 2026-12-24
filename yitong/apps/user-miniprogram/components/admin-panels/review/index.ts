@@ -18,6 +18,8 @@ import {
   listReports,
   resolveReport,
   getReportDetail,
+  getReportReasonsAdmin,
+  updateReportReasonsAdmin,
   listJobPostsAdmin,
   takedownJobPost,
   restorePost,
@@ -44,7 +46,11 @@ const REPORT_TYPE_TEXT: Record<string, string> = {
   job_post: '兼职岗位',
   merchant: '商家',
   application: '兼职报名',
+  user: '用户',
+  'anon-chat': '匿名私聊',
 };
+// P13 返工：仅这些举报目标支持「成立 + 输入下架」联动下架；user/anon-chat 等仅记录处理结论
+const REPORT_TAKEDOWN_TARGET_TYPES = ['post', 'comment', 'anon-post', 'job_post'];
 const SUB_LABELS: Record<Sub, string> = {
   merchant: '商家入驻',
   posts: '表白墙帖',
@@ -107,6 +113,10 @@ Component({
     reportPage: 0,
     reportHasMore: false,
     reportDetail: null as (AdminReportDetailVo & { typeText: string }) | null,
+    // P13 举报原因配置
+    reportReasons: [] as string[],
+    newReportReason: '',
+    savingReportReason: false,
     // 岗位（R4）
     jobs: [] as AdminJobPostVo[],
     jobPage: 0,
@@ -233,7 +243,10 @@ Component({
         } else if (sub === 'comments') {
           await this.loadComments(false, requestVersion);
         } else if (sub === 'reports') {
-          await this.loadReports(false, requestVersion);
+          await Promise.all([
+            this.loadReports(false, requestVersion),
+            this.data.isPlatformAdmin ? this.loadReportReasons() : Promise.resolve(),
+          ]);
         } else if (sub === 'jobs') {
           await this.loadJobs(false, requestVersion);
         }
@@ -512,6 +525,69 @@ Component({
     },
 
     // ===== 举报处理 =====
+    async loadReportReasons() {
+      try {
+        const r = await getReportReasonsAdmin();
+        this.setData({ reportReasons: r.reasons });
+      } catch {
+        /* toast 已在 request 内 */
+      }
+    },
+
+    onNewReportReasonInput(e: WechatMiniprogram.Input) {
+      this.setData({ newReportReason: e.detail.value });
+    },
+
+    async persistReportReasons(next: string[]): Promise<boolean> {
+      this.setData({ savingReportReason: true });
+      try {
+        const r = await updateReportReasonsAdmin(next);
+        this.setData({ reportReasons: r.reasons });
+        return true;
+      } catch {
+        return false;
+      } finally {
+        this.setData({ savingReportReason: false });
+      }
+    },
+
+    async addReportReason() {
+      if (this.data.savingReportReason) return;
+      const label = this.data.newReportReason.trim();
+      if (!label) {
+        wx.showToast({ title: '请输入举报原因', icon: 'none' });
+        return;
+      }
+      if (label.length > 20) {
+        wx.showToast({ title: '举报原因最多 20 字', icon: 'none' });
+        return;
+      }
+      if (this.data.reportReasons.includes(label)) {
+        wx.showToast({ title: '该举报原因已存在', icon: 'none' });
+        return;
+      }
+      const others = this.data.reportReasons.filter((item) => item !== '其他');
+      if (others.length >= 19) {
+        wx.showToast({ title: '举报原因最多 20 项', icon: 'none' });
+        return;
+      }
+      const ok = await this.persistReportReasons([...others, label, '其他']);
+      if (ok) {
+        this.setData({ newReportReason: '' });
+        wx.showToast({ title: '已添加', icon: 'success' });
+      }
+    },
+
+    async deleteReportReason(e: WechatMiniprogram.TouchEvent) {
+      if (this.data.savingReportReason) return;
+      const reason = e.currentTarget.dataset.reason as string;
+      if (!reason || reason === '其他') return;
+      const ok = await this.persistReportReasons(
+        this.data.reportReasons.filter((item) => item !== reason),
+      );
+      if (ok) wx.showToast({ title: '已删除', icon: 'success' });
+    },
+
     async loadReports(append: boolean, requestVersion?: number) {
       const activeRequestVersion = requestVersion ?? this.beginRequest();
       const page = append ? this.data.reportPage + 1 : 1;
@@ -539,13 +615,19 @@ Component({
     resolveReportTap(e: WechatMiniprogram.TouchEvent) {
       const { id, action } = e.currentTarget.dataset as { id: string; action: 'approve' | 'reject' };
       const isApprove = action === 'approve';
+      const targetType = this.data.reportDetail?.id === id
+        ? this.data.reportDetail.targetType
+        : this.data.reports.find((item) => item.id === id)?.targetType ?? '';
+      const canTakedown = !targetType || REPORT_TAKEDOWN_TARGET_TYPES.includes(targetType);
       wx.showModal({
         title: isApprove ? '举报成立' : '举报驳回',
         editable: true,
-        placeholderText: isApprove ? '处理结果（可选），输入"下架"可下架内容' : '驳回原因（可选）',
+        placeholderText: isApprove
+          ? (canTakedown ? '处理结果（可选），输入"下架"可下架内容' : '处理结果（可选），仅记录处理结论')
+          : '驳回原因（可选）',
         success: async (r) => {
           if (r.confirm) {
-            const takedown = isApprove && /下架/.test(r.content || '');
+            const takedown = isApprove && canTakedown && /下架/.test(r.content || '');
             await resolveReport(id, action, r.content || undefined, takedown);
             wx.showToast({ title: '已处理', icon: 'success' });
             this.setData({ reportDetail: null }); // 详情弹层打开时同步关闭（弹层内也可处理）

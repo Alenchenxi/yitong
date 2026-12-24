@@ -21,6 +21,7 @@ import {
   unbindAnonymousContentVisibility,
 } from '../../../utils/anonymous-content';
 import { isSinglePageMode } from '../../../utils/single-page';
+import type { ReportSheetInstance, ReportSubmitDetail } from '../../../services/report';
 
 type AnonCommentView = AnonCommentVo & { timeText: string; anonShort: string };
 
@@ -41,6 +42,7 @@ Page({
     commentFocus: false, // focus=1 落地时聚焦评论区输入条
     needAnon: false, // 无 anonToken 时显示匿名引导（不再静默签发）
     singlePage: false, // 朋友圈单页模式（scene 1154）：展示兜底引导
+    reportSheetVisible: false, // P13 返工：举报弹层打开时隐藏底部原生输入栏
   },
 
   async onLoad(query: Record<string, string | undefined>) {
@@ -291,26 +293,27 @@ Page({
     });
   },
 
-  // P2-94 举报树洞帖（作者本人不显示入口；理由选填，经内容安全审核）
+  // P2-94 举报树洞帖（作者本人不显示入口；P13 统一举报原因弹层，经内容安全审核）
   onReport() {
     const post = this.data.post;
     if (!post) return;
-    wx.showModal({
-      title: '举报',
-      editable: true,
-      placeholderText: '选填：举报原因（如违法违规/人身攻击）',
-      confirmText: '举报',
-      confirmColor: '#E63946',
-      success: async (r) => {
-        if (!r.confirm) return;
-        try {
-          await reportAnonPost(post.id, r.content || undefined);
-          wx.showToast({ title: '已举报，平台将核实', icon: 'success' });
-        } catch {
-          /* toast */
-        }
-      },
-    });
+    const sheet = this.selectComponent('#reportSheet') as unknown as ReportSheetInstance | null;
+    if (sheet) void sheet.open({ title: '举报' });
+  },
+
+  onReportSheetVisibility(e: WechatMiniprogram.CustomEvent<{ visible: boolean }>) {
+    this.setData({ reportSheetVisible: e.detail.visible === true });
+  },
+
+  async onReportSheetSubmit(e: WechatMiniprogram.CustomEvent<ReportSubmitDetail>) {
+    const post = this.data.post;
+    if (!post) return;
+    try {
+      await reportAnonPost(post.id, e.detail);
+      wx.showToast({ title: '已举报，平台将核实', icon: 'success' });
+    } catch {
+      /* toast */
+    }
   },
 
   // 转发给微信好友：详情页转发按钮 + 右上角菜单分享

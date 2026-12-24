@@ -6,9 +6,10 @@ import { JobTemplateService } from './job-template.service';
 import { LocationService } from './location.service';
 import { TutorSyncModule } from '../tutor-sync/tutor-sync.module';
 import { JobVisibilityModule } from '../job-visibility/job-visibility.module';
+import { AppConfigModule } from '../app-config/app-config.module';
 
 @Module({
-  imports: [TutorSyncModule, JobVisibilityModule],
+  imports: [TutorSyncModule, JobVisibilityModule, AppConfigModule],
   controllers: [JobController],
   providers: [JobService, JobScheduler, JobTemplateService, LocationService],
   exports: [JobService, JobTemplateService, LocationService],

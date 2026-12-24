@@ -141,7 +141,7 @@
     <button class="apply-btn" disabled="{{true}}">请联系发布方报名</button>
   </view>
   <!-- P1-26 商家评价学生弹层 -->
-  <view class="mask" wx:if="{{reviewAppId}}" bindtap="cancelMerchantReview">
+  <view class="mask" wx:if="{{reviewAppId && !reportSheetVisible}}" bindtap="cancelMerchantReview">
     <view class="picker" catchtap="">
       <view class="picker-title">评价该学生</view>
       <view class="stars">
@@ -155,3 +155,5 @@
 
 <!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->
 <update-modal />
+<!-- P13 统一举报原因弹层 -->
+<report-sheet id="reportSheet" bind:submit="onReportSheetSubmit" bind:visibilitychange="onReportSheetVisibility" />

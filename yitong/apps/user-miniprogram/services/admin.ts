@@ -143,6 +143,18 @@ export function getReportDetail(id: string): Promise<AdminReportDetailVo> {
   return request({ url: `/admin/reports/${id}` });
 }
 
+// P13 举报原因配置（后台可增删；「其他」固定保留）
+export function getReportReasonsAdmin(): Promise<{ reasons: string[] }> {
+  return request<{ reasons: string[] }>({ url: '/admin/report-reasons' });
+}
+export function updateReportReasonsAdmin(reasons: string[]): Promise<{ reasons: string[] }> {
+  return request<{ reasons: string[] }>({
+    url: '/admin/report-reasons',
+    method: 'PUT',
+    data: { reasons },
+  });
+}
+
 // ===== P2-05 置顶/加精 + P2-15 兼职精品 =====
 export function pinPost(id: string, pinned: boolean) {
   return request({ url: `/admin/posts/${id}/pin`, method: 'POST', data: { pinned } });

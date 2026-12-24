@@ -1,4 +1,5 @@
 import { request } from './request';
+import { toReportPayload, type ReportReasonPayload } from './report';
 
 // 表白墙接口类型（与后端 PostVo/CommentVo/FeedResult/PageResult 对齐）
 export interface Circle {
@@ -423,8 +424,8 @@ export function castVote(postId: string, optionIndex: number | number[]) {
   return request<PostVoteVo>({ url: `/posts/${postId}/vote`, method: 'POST', data });
 }
 
-export function reportPost(postId: string, reason?: string) {
-  return request({ url: `/posts/${postId}/report`, method: 'POST', data: { reason } });
+export function reportPost(postId: string, payload?: ReportReasonPayload) {
+  return request({ url: `/posts/${postId}/report`, method: 'POST', data: toReportPayload(payload) });
 }
 
 // 评论（P0-10：opts.parentId 回复顶级评论；opts.replyToId 回复具体评论/回复；P6 opts.image 评论图片）
@@ -457,12 +458,12 @@ export function deleteComment(commentId: string) {
   return request<{ deleted: boolean }>({ url: `/comments/${commentId}`, method: 'DELETE' });
 }
 
-// P6 举报评论（写入举报队列）
-export function reportComment(commentId: string, reason?: string) {
+// P6 举报评论（写入举报队列）；P13 统一原因入参 reasonId/customReason
+export function reportComment(commentId: string, payload?: ReportReasonPayload) {
   return request<{ reported: boolean }>({
     url: `/comments/${commentId}/report`,
     method: 'POST',
-    data: { reason },
+    data: toReportPayload(payload),
   });
 }
 

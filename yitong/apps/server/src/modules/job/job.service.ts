@@ -1332,6 +1332,15 @@ export class JobService {
     };
   }
 
+  // P13 返工 P1：举报原因（含自定义输入）落库前走内容安全，先取举报人 openid
+  private async checkReportReason(uid: string, reason?: string): Promise<string | undefined> {
+    const finalReason = reason?.trim();
+    if (!finalReason) return undefined;
+    const reporter = await this.prisma.user.findUnique({ where: { id: uid }, select: { openid: true } });
+    await this.moderation.checkText(finalReason, reporter?.openid);
+    return finalReason;
+  }
+
   // P0-19 举报岗位 -> 创建 ModerationRecord（targetType=job_post，管理员审核队列可见）；P1-27 记录举报人
   async report(uid: string, postId: string, reason?: string) {
     const post = await this.prisma.jobPost.findUnique({
@@ -1339,11 +1348,12 @@ export class JobService {
       select: { id: true, publisherScope: true, communityId: true },
     });
     if (!post) throw new BizException(40001, '岗位不存在', HttpStatus.NOT_FOUND);
+    const finalReason = await this.checkReportReason(uid, reason);
     await this.prisma.moderationRecord.create({
       data: {
         targetType: 'job_post',
         targetId: postId,
-        reason: reason ?? '用户举报',
+        reason: finalReason || '用户举报',
         reporterId: uid,
         targetPublisherScope: post.publisherScope,
         targetCommunityId: post.communityId,
@@ -1359,11 +1369,12 @@ export class JobService {
       select: { id: true },
     });
     if (!merchant) throw new BizException(60002, '商家不存在', HttpStatus.NOT_FOUND);
+    const finalReason = await this.checkReportReason(uid, reason);
     await this.prisma.moderationRecord.create({
       data: {
         targetType: 'merchant',
         targetId: merchantId,
-        reason: reason ?? '用户举报商家',
+        reason: finalReason || '用户举报商家',
         reporterId: uid,
         targetPublisherScope: PublicationScope.PLATFORM,
       },
@@ -1392,11 +1403,12 @@ export class JobService {
     if (!isStudent && !isMerchant) {
       throw new BizException(10003, '仅报名当事人可投诉', HttpStatus.FORBIDDEN);
     }
+    const finalReason = await this.checkReportReason(uid, reason);
     await this.prisma.moderationRecord.create({
       data: {
         targetType: 'application',
         targetId: appId,
-        reason: reason ?? '报名投诉',
+        reason: finalReason || '报名投诉',
         reporterId: uid,
         targetPublisherScope: app.jobPost.publisherScope,
         targetCommunityId: app.jobPost.communityId,

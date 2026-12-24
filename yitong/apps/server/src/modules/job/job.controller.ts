@@ -5,6 +5,7 @@ import { BizException } from '../../common/exceptions/biz.exception';
 import { Public } from '../auth/public.decorator';
 import type { AuthenticatedRequest } from '../auth/types';
 import { JobService } from './job.service';
+import { AppConfigService } from '../app-config/app-config.service';
 import { JobScheduler } from './job.scheduler';
 import { JobTemplateService } from './job-template.service';
 import { CreateJobPostDto, JobListQueryDto, JobRecommendQueryDto, TransitionDto, CreateReviewDto, ReportDto, ApplyDto, UpsertResumeDto, BatchTransitionDto, UpdateJobPostDto, JobPostStatsQueryDto, RecordImpressionsDto, BatchImportJobPostsDto } from './dto/job.dto';
@@ -19,6 +20,7 @@ export class JobController {
     private readonly job: JobService,
     private readonly scheduler: JobScheduler,
     private readonly template: JobTemplateService,
+    private readonly appConfig: AppConfigService,
   ) {}
 
   // 智能生成流程(2026-08-10):类别网格 + 智能生成 + 百度地图选点
@@ -128,21 +130,24 @@ export class JobController {
   @Post('job-posts/:id/report')
   async report(@Param('id') id: string, @Body() dto: ReportDto, @Req() req: Request) {
     const uid = (req as AuthenticatedRequest).user!.uid;
-    return ok(await this.job.report(uid, id, dto.reason));
+    const reason = await this.appConfig.resolveReportReason(dto);
+    return ok(await this.job.report(uid, id, reason));
   }
 
   // P1-27 举报商家
   @Post('merchants/:id/report')
   async reportMerchant(@Param('id') id: string, @Body() dto: ReportDto, @Req() req: Request) {
     const uid = (req as AuthenticatedRequest).user!.uid;
-    return ok(await this.job.reportMerchant(uid, id, dto.reason));
+    const reason = await this.appConfig.resolveReportReason(dto);
+    return ok(await this.job.reportMerchant(uid, id, reason));
   }
 
   // P1-27 报名投诉（学生本人或岗位所属商家）
   @Post('applications/:id/report')
   async reportApplication(@Param('id') id: string, @Body() dto: ReportDto, @Req() req: Request) {
     const uid = (req as AuthenticatedRequest).user!.uid;
-    return ok(await this.job.reportApplication(uid, id, dto.reason));
+    const reason = await this.appConfig.resolveReportReason(dto);
+    return ok(await this.job.reportApplication(uid, id, reason));
   }
 
   @Get('job-posts/:id/applications')

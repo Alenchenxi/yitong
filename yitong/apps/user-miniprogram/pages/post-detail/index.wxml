@@ -231,7 +231,7 @@
   </scroll-view>
 
   <!-- P14 单页模式隐藏评论输入底栏（对齐逆向 !isSinglePage） -->
-  <view class="bar" wx:if="{{!singlePage && !likersVisible && !admireSheetVisible}}">
+  <view class="bar" wx:if="{{!singlePage && !likersVisible && !admireSheetVisible && !reportSheetVisible}}">
     <!-- P3 开放评论：作者关闭评论时隐藏输入框，仅展示提示 -->
     <view class="bar-closed" wx:if="{{post.allowComment === false}}">
       <text>作者已关闭评论</text>
@@ -330,4 +330,6 @@
 
 <!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->
 <update-modal />
+<!-- P13 统一举报原因弹层（单选内置 + 其他自定义输入） -->
+<report-sheet id="reportSheet" bind:submit="onReportSheetSubmit" bind:visibilitychange="onReportSheetVisibility" />
 </view>

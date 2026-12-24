@@ -28,6 +28,11 @@ import {
   SEARCH_SUBSCRIBE_TEMPLATE_KEY,
   SEARCH_SUBSCRIBE_TEMPLATE_MAX_LENGTH,
 } from '../app-config/app-config.service';
+import {
+  normalizeReportReasons,
+  REPORT_REASONS_KEY,
+  validateReportReasonsInput,
+} from '../app-config/report-reasons';
 import { AdminAccessService, type AdminAccessContext } from './admin-access.service';
 import {
   ADMIN_PERMISSION_CATALOG,
@@ -415,6 +420,24 @@ export class AdminService {
         const g = await this.prisma.anonGroup.findUnique({ where: { id: targetId }, select: { name: true, description: true } });
         return g ? { summary: `群聊「${g.name}」`, content: g.description || g.name } : { summary: '', content: '' };
       }
+      case 'user': {
+        const u = await this.prisma.user.findUnique({
+          where: { id: targetId },
+          select: { nickname: true, school: true },
+        });
+        return u
+          ? { summary: `用户「${u.nickname}」`, content: `用户昵称：${u.nickname}${u.school ? ` · 学校：${u.school}` : ''}` }
+          : { summary: '', content: '' };
+      }
+      case 'anon-chat': {
+        const p = await this.prisma.anonymousProfile.findUnique({
+          where: { anonId: targetId },
+          select: { nickname: true, anonId: true },
+        });
+        return p
+          ? { summary: `匿名私聊「${p.nickname}」`, content: `匿名用户：${p.nickname}（${p.anonId}）` }
+          : { summary: '', content: '' };
+      }
       default:
         return { summary: '', content: '' };
     }
@@ -460,6 +483,19 @@ export class AdminService {
     if (anonGroupIds.length) {
       const groups = await this.prisma.anonGroup.findMany({ where: { id: { in: anonGroupIds } }, select: { id: true, name: true } });
       for (const g of groups) map.set(`anon-group:${g.id}`, `群聊「${g.name}」`);
+    }
+    const userIds = byType('user');
+    if (userIds.length) {
+      const users = await this.prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, nickname: true } });
+      for (const u of users) map.set(`user:${u.id}`, `用户「${u.nickname}」`);
+    }
+    const anonChatIds = byType('anon-chat');
+    if (anonChatIds.length) {
+      const profiles = await this.prisma.anonymousProfile.findMany({
+        where: { anonId: { in: anonChatIds } },
+        select: { anonId: true, nickname: true },
+      });
+      for (const p of profiles) map.set(`anon-chat:${p.anonId}`, `匿名私聊「${p.nickname}」`);
     }
     return map;
   }
@@ -2609,6 +2645,30 @@ export class AdminService {
         updatedBy: row?.updatedBy ?? null,
       };
     });
+  }
+
+  // ===== P13 举报原因配置（AppConfig report.reasons，后台可增删；仅平台管理员 + 审计） =====
+  async getReportReasons(access: AdminAccessContext) {
+    this.accessService.assertPlatform(access);
+    const row = await this.prisma.appConfig.findUnique({
+      where: { key: REPORT_REASONS_KEY },
+      select: { value: true },
+    });
+    return { reasons: normalizeReportReasons(row?.value) };
+  }
+
+  async updateReportReasons(reasons: unknown, updatedBy: string, access: AdminAccessContext) {
+    this.accessService.assertPlatform(access);
+    const normalized = validateReportReasonsInput(reasons);
+    await this.prisma.appConfig.upsert({
+      where: { key: REPORT_REASONS_KEY },
+      update: { value: normalized, updatedBy },
+      create: { key: REPORT_REASONS_KEY, value: normalized, updatedBy },
+    });
+    await this.accessService.audit(access, 'report_reasons.update', 'app_config', REPORT_REASONS_KEY, {
+      reasons: normalized,
+    });
+    return { reasons: normalized };
   }
 
   async updateSetting(key: string, value: unknown, updatedBy: string) {

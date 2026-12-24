@@ -3,12 +3,14 @@ import { toggleLike, type PostVo } from '../../services/confession';
 import {
   blockUser,
   getUserProfile,
+  reportUser,
   toggleFollow,
   unblockUser,
   type UserProfileVo,
 } from '../../services/follow';
 import { bindThemePage, themePageInitData } from '../../stores/theme';
 import { genderLabel } from '../../utils/profile';
+import type { ReportSheetInstance, ReportSubmitDetail } from '../../services/report';
 
 // P12 个人主页（对齐 duoduo packagesA/homepage）：
 // 人气值 / 成就徽章 / VIP 标识 / 最近访客 / 性别年龄 / MBTI / 家乡 / 拉黑 + 保留介绍/标签/相册 + 公开动态。
@@ -72,6 +74,7 @@ Page({
     followLoading: false,
     blocking: false,
     loadFailed: false,
+    reportSheetVisible: false, // P13 返工：举报弹层显隐（供宿主按需避让原生组件）
   },
 
   themeUnsubscribe: null as (() => void) | null,
@@ -207,14 +210,41 @@ Page({
   openMore() {
     const profile = this.data.profile;
     if (!profile || profile.isSelf || this.data.blocking) return;
-    const items = profile.blockedByMe ? ['取消拉黑'] : ['拉黑'];
+    const items = profile.blockedByMe ? ['举报', '取消拉黑'] : ['举报', '拉黑'];
     wx.showActionSheet({
       itemList: items,
       success: (res) => {
-        if (profile.blockedByMe) this.doUnblock();
-        else if (res.tapIndex === 0) this.doBlock();
+        const item = items[res.tapIndex];
+        if (item === '举报') this.openReportSheet(profile.userId);
+        else if (item === '取消拉黑') this.doUnblock();
+        else if (item === '拉黑') this.doBlock();
       },
     });
+  },
+
+  // P13 举报用户（统一举报原因弹层）
+  openReportSheet(userId: string) {
+    this.pendingReportUserId = userId;
+    const sheet = this.selectComponent('#reportSheet') as unknown as ReportSheetInstance | null;
+    if (sheet) void sheet.open({ title: '举报用户' });
+  },
+
+  pendingReportUserId: '',
+
+  onReportSheetVisibility(e: WechatMiniprogram.CustomEvent<{ visible: boolean }>) {
+    this.setData({ reportSheetVisible: e.detail.visible === true });
+  },
+
+  async onReportSheetSubmit(e: WechatMiniprogram.CustomEvent<ReportSubmitDetail>) {
+    const userId = this.pendingReportUserId;
+    this.pendingReportUserId = '';
+    if (!userId) return;
+    try {
+      await reportUser(userId, e.detail);
+      wx.showToast({ title: '已举报，平台将核实', icon: 'success' });
+    } catch {
+      /* toast */
+    }
   },
 
   doBlock() {

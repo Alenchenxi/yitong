@@ -25,4 +25,11 @@ export class AppConfigController {
   async getMpReleaseNotes() {
     return ok(await this.appConfig.getMpReleaseNotes());
   }
+
+  // P13 举报原因配置（用户端举报弹层拉取；@Public 无需登录）
+  @Get('report-reasons')
+  @Public()
+  async getReportReasons() {
+    return ok(await this.appConfig.getReportReasons());
+  }
 }

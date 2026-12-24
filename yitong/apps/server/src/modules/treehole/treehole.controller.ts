@@ -7,6 +7,8 @@ import type { AuthenticatedRequest } from '../auth/types';
 import { Public } from '../auth/public.decorator';
 import { AnonGuard } from './anon.guard';
 import { TreeholeService } from './treehole.service';
+import { AppConfigService } from '../app-config/app-config.service';
+import { ReportDto } from '../../common/dto/report.dto';
 import { CreateAnonPostDto } from './dto/create-anon-post.dto';
 import { UpdateAnonProfileDto } from './dto/update-anon-profile.dto';
 import { CreateAnonCommentDto } from './dto/create-anon-comment.dto';
@@ -16,7 +18,10 @@ import { SetChatSettingDto } from './dto/set-chat-setting.dto';
 
 @Controller('treehole')
 export class TreeholeController {
-  constructor(private readonly treehole: TreeholeService) {}
+  constructor(
+    private readonly treehole: TreeholeService,
+    private readonly appConfig: AppConfigService,
+  ) {}
 
   // 换匿名 token：需登录（access token），返回 anonToken（不含 uid）
   @Post('anonymous-token')
@@ -545,11 +550,12 @@ export class TreeholeController {
   @Post('groups/:id/report')
   async reportGroup(
     @Param('id') id: string,
-    @Body() body: { reason?: string },
+    @Body() dto: ReportDto,
     @Req() req: Request,
   ) {
     const anonId = (req as AuthenticatedRequest).user!.uid;
-    return ok(await this.treehole.reportGroup(anonId, id, body.reason));
+    const reason = await this.appConfig.resolveReportReason(dto);
+    return ok(await this.treehole.reportGroup(anonId, id, reason));
   }
 
   // ===== P2-94 帖子举报（anonToken 鉴权；理由选填，经内容安全审核） =====
@@ -558,11 +564,26 @@ export class TreeholeController {
   @Post('posts/:id/report')
   async reportPost(
     @Param('id') id: string,
-    @Body() body: { reason?: string },
+    @Body() dto: ReportDto,
     @Req() req: Request,
   ) {
     const anonId = (req as AuthenticatedRequest).user!.uid;
-    return ok(await this.treehole.reportPost(anonId, id, body.reason));
+    const reason = await this.appConfig.resolveReportReason(dto);
+    return ok(await this.treehole.reportPost(anonId, id, reason));
+  }
+
+  // ===== P13 私聊消息举报（anonToken 鉴权，举报对象为对方匿名用户） =====
+  @Public()
+  @UseGuards(AnonGuard)
+  @Post('chats/:peerAnonId/report')
+  async reportChat(
+    @Param('peerAnonId') peerAnonId: string,
+    @Body() dto: ReportDto,
+    @Req() req: Request,
+  ) {
+    const anonId = (req as AuthenticatedRequest).user!.uid;
+    const reason = await this.appConfig.resolveReportReason(dto);
+    return ok(await this.treehole.reportChat(anonId, peerAnonId, reason));
   }
 
   @Public()

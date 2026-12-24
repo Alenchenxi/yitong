@@ -105,7 +105,8 @@
     "pages/agreement/index"
   ],
   "usingComponents": {
-    "update-modal": "/components/update-modal/index"
+    "update-modal": "/components/update-modal/index",
+    "report-sheet": "/components/report-sheet/index"
   },
   "window": {
     "navigationBarTitleText": "温州大学校园墙",

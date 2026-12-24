@@ -1,6 +1,7 @@
 import { request } from './request';
 import { persistAnonToken } from '../utils/auth';
 import { handleResponseAuth } from './auth-error';
+import { toReportPayload, type ReportReasonPayload } from './report';
 
 // 树洞匿名接口：用 anonToken 鉴权（独立于 user access token）
 
@@ -340,9 +341,18 @@ export function toggleAnonPostLike(postId: string): Promise<{ liked: boolean; li
   return anonRequest({ url: `/treehole/posts/${postId}/like`, method: 'POST' });
 }
 
-// P2-94 举报树洞帖（举报人 anonId；理由选填，后端内容安全审核）
-export function reportAnonPost(postId: string, reason?: string): Promise<{ reported: boolean }> {
-  return anonRequest({ url: `/treehole/posts/${postId}/report`, method: 'POST', data: { reason } });
+// P2-94 举报树洞帖（举报人 anonId；P13 统一原因入参 reasonId/customReason，后端内容安全审核）
+export function reportAnonPost(postId: string, payload?: ReportReasonPayload): Promise<{ reported: boolean }> {
+  return anonRequest({ url: `/treehole/posts/${postId}/report`, method: 'POST', data: toReportPayload(payload) });
+}
+
+// P13 举报私聊消息/对方匿名用户（举报人 anonId，不落真实 uid）
+export function reportAnonChat(peerAnonId: string, payload?: ReportReasonPayload): Promise<{ reported: boolean }> {
+  return anonRequest({
+    url: `/treehole/chats/${encodeURIComponent(peerAnonId)}/report`,
+    method: 'POST',
+    data: toReportPayload(payload),
+  });
 }
 
 // ===== 树洞评论（anonToken 鉴权，与帖点赞同一匿名态）=====

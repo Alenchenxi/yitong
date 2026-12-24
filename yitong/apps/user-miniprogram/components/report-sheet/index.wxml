@@ -1,0 +1,38 @@
+<view class="report-mask" wx:if="{{visible}}" catchtouchmove="noop" bindtap="close">
+  <view class="report-sheet" catchtap="noop">
+    <view class="report-head">
+      <text class="report-title">{{title}}</text>
+      <text class="report-close" catchtap="close">×</text>
+    </view>
+    <view class="report-tip">请选择被举报内容违反的社区规范条目</view>
+    <scroll-view class="report-list" scroll-y enhanced show-scrollbar="{{false}}">
+      <view
+        class="report-option {{selectedIndex === index ? 'on' : ''}}"
+        wx:for="{{reasons}}"
+        wx:key="*this"
+        data-index="{{index}}"
+        catchtap="onSelect"
+      >
+        <text class="report-option-text">{{item}}</text>
+        <view class="report-radio {{selectedIndex === index ? 'on' : ''}}">
+          <view class="report-radio-dot" wx:if="{{selectedIndex === index}}"></view>
+        </view>
+      </view>
+    </scroll-view>
+    <view class="report-other" wx:if="{{isOther}}">
+      <textarea
+        class="report-other-input"
+        placeholder="请填写具体举报原因（必填，最多 200 字）"
+        placeholder-class="report-other-placeholder"
+        maxlength="200"
+        value="{{customReason}}"
+        bindinput="onCustomInput"
+        show-confirm-bar="{{false}}"
+      />
+    </view>
+    <view class="report-actions">
+      <view class="report-cancel" catchtap="close">取消</view>
+      <view class="report-submit {{selectedIndex >= 0 ? '' : 'disabled'}}" catchtap="onConfirm">提交举报</view>
+    </view>
+  </view>
+</view>

@@ -15,6 +15,7 @@ import { ok } from '../../common/dto/api-response';
 import { Public } from '../auth/public.decorator';
 import type { AuthenticatedRequest } from '../auth/types';
 import { ConfessionService } from './confession.service';
+import { AppConfigService } from '../app-config/app-config.service';
 import { CommentsQueryDto } from './dto/comments-query.dto';
 import { CreateCommentDto, SetCommentTopDto } from './dto/create-comment.dto';
 import { CastVoteDto, CreatePostDto, EditPostDto } from './dto/create-post.dto';
@@ -31,7 +32,10 @@ import { SearchUsersQueryDto } from './dto/search-users-query.dto';
 // 都必须排在 `/posts/:id` 之前，否则会被 `:id` 捕走。下面顺序已避免该问题。
 @Controller()
 export class ConfessionController {
-  constructor(private readonly confession: ConfessionService) {}
+  constructor(
+    private readonly confession: ConfessionService,
+    private readonly appConfig: AppConfigService,
+  ) {}
 
   @Get('circles')
   async circles() {
@@ -220,7 +224,8 @@ export class ConfessionController {
   @Post('posts/:id/report')
   async report(@Param('id') id: string, @Body() dto: ReportDto, @Req() req: Request) {
     const uid = (req as AuthenticatedRequest).user!.uid;
-    return ok(await this.confession.reportPost(uid, id, dto.reason));
+    const reason = await this.appConfig.resolveReportReason(dto);
+    return ok(await this.confession.reportPost(uid, id, reason));
   }
 
   // P1-10 编辑帖子
@@ -307,7 +312,8 @@ export class ConfessionController {
     @Req() req: Request,
   ) {
     const uid = (req as AuthenticatedRequest).user!.uid;
-    return ok(await this.confession.reportComment(uid, id, dto.reason));
+    const reason = await this.appConfig.resolveReportReason(dto);
+    return ok(await this.confession.reportComment(uid, id, reason));
   }
 
   // P6 删除自己的评论（软删占位）

@@ -5,10 +5,11 @@ import { TreeholeService } from './treehole.service';
 import { AnonGuard } from './anon.guard';
 import { LocationService } from '../job/location.service';
 import { SubscriptionNotifyModule } from '../search/subscription-notify.module';
+import { AppConfigModule } from '../app-config/app-config.module';
 
 @Global()
 @Module({
-  imports: [SubscriptionNotifyModule],
+  imports: [SubscriptionNotifyModule, AppConfigModule],
   controllers: [TreeholeController],
   providers: [TreeholeService, AnonGuard, TreeholeScheduler, LocationService],
   exports: [TreeholeService, AnonGuard],

@@ -24,6 +24,7 @@ import {
 } from './dto/admin-type.dto';
 import { UpdateCommunityDto } from './dto/update-community.dto';
 import { ListReportsQueryDto } from './dto/list-reports-query.dto';
+import { UpdateReportReasonsDto } from './dto/update-report-reasons.dto';
 import {
   ModerationContextDto,
   ModerateUserDto,
@@ -94,6 +95,26 @@ export class AdminController {
   async resolveReport(@Param('id') id: string, @Body() dto: ResolveReportDto, @Req() req: Request) {
     const uid = (req as AuthenticatedRequest).user!.uid;
     return ok(await this.admin.resolveReport(id, uid, dto, (req as AuthenticatedRequest).adminAccess!));
+  }
+
+  // P13 举报原因配置（后台可增删；「其他」固定保留用于自定义输入；仅平台管理员 + 审计）
+  @Get('report-reasons')
+  @RequireAdminPermission(ADMIN_PERMISSIONS.REPORT_MANAGE)
+  async getReportReasons(@Req() req: Request) {
+    return ok(await this.admin.getReportReasons((req as AuthenticatedRequest).adminAccess!));
+  }
+
+  @Put('report-reasons')
+  @RequireAdminPermission(ADMIN_PERMISSIONS.REPORT_MANAGE)
+  async updateReportReasons(@Body() dto: UpdateReportReasonsDto, @Req() req: Request) {
+    const openid = (req as AuthenticatedRequest).user!.openid;
+    return ok(
+      await this.admin.updateReportReasons(
+        dto.reasons,
+        openid,
+        (req as AuthenticatedRequest).adminAccess!,
+      ),
+    );
   }
 
   @Get('stats')
