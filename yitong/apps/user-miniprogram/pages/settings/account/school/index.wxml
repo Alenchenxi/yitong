@@ -1,0 +1,15 @@
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <view class="card">
+    <view class="label">学校</view>
+    <input
+      class="input"
+      value="{{school}}"
+      bindinput="onInput"
+      maxlength="50"
+      placeholder="如：温州大学"
+      placeholder-class="input-ph"
+    />
+    <view class="hint">留空时默认展示当前圈子名称</view>
+  </view>
+  <button class="save-btn" bindtap="onSave" disabled="{{saving}}">{{saving ? '保存中…' : '保存'}}</button>
+</view>

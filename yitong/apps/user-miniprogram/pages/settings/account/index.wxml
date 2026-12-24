@@ -1,0 +1,85 @@
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <view class="section">
+    <view class="row" bindtap="onChooseAvatar">
+      <text class="row-label">头像</text>
+      <view class="row-right">
+        <image wx:if="{{avatarUrl}}" class="avatar" src="{{avatarUrl}}" mode="aspectFill" catchtap="onPreviewAvatar" />
+        <view wx:else class="avatar avatar-ph">{{avatarChar}}</view>
+        <text class="arrow">›</text>
+      </view>
+    </view>
+    <view class="row" bindtap="goNickname">
+      <text class="row-label">昵称</text>
+      <view class="row-right">
+        <text class="row-value">{{nickname}}</text>
+        <text class="arrow">›</text>
+      </view>
+    </view>
+    <view class="row" bindtap="goSchool">
+      <text class="row-label">学校</text>
+      <view class="row-right">
+        <text class="row-value">{{schoolName}}</text>
+        <text class="arrow">›</text>
+      </view>
+    </view>
+    <view class="row" bindtap="goPhone">
+      <text class="row-label">手机号</text>
+      <view class="row-right">
+        <text class="row-value">{{phoneBound ? '已绑定' : '未绑定'}}</text>
+        <text class="arrow">›</text>
+      </view>
+    </view>
+    <view class="row" bindtap="copyNumberId">
+      <text class="row-label">数字 ID</text>
+      <view class="row-right">
+        <text class="row-value">{{numberId}}</text>
+        <text class="copy-tag">复制</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="section">
+    <view class="row" bindtap="goCard">
+      <text class="row-label">修改个人资料卡片</text>
+      <view class="row-right">
+        <text class="arrow">›</text>
+      </view>
+    </view>
+    <view class="row" bindtap="goEditProfile">
+      <text class="row-label">介绍 / 标签 / 相册</text>
+      <view class="row-right">
+        <text class="arrow">›</text>
+      </view>
+    </view>
+    <view class="row" bindtap="goVisitors">
+      <text class="row-label">最近访客</text>
+      <view class="row-right">
+        <text class="arrow">›</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="section">
+    <view class="switch-row">
+      <view class="switch-text">
+        <view class="switch-title">展示个人信息</view>
+        <view class="switch-desc">开启后你的头像卡片中将展示年龄和家乡信息</view>
+      </view>
+      <switch checked="{{showInfo}}" color="{{themeColor}}" bindchange="onShowInfoChange" />
+    </view>
+    <view class="switch-row">
+      <view class="switch-text">
+        <view class="switch-title">展示会员标识</view>
+        <view class="switch-desc">关闭后，会员标识将不会对外展示</view>
+      </view>
+      <switch checked="{{showVipBadge}}" color="{{themeColor}}" bindchange="onVipBadgeChange" />
+    </view>
+    <view class="switch-row">
+      <view class="switch-text">
+        <view class="switch-title">个人主页展示 ID</view>
+        <view class="switch-desc">关闭后，个人主页将隐藏 ID 中间位</view>
+      </view>
+      <switch checked="{{numberIdDisplay}}" color="{{themeColor}}" bindchange="onNumberIdDisplayChange" />
+    </view>
+  </view>
+</view>

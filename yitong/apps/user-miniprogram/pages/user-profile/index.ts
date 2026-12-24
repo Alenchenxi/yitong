@@ -1,11 +1,68 @@
 import type { AppInstance } from '../../app';
 import { toggleLike, type PostVo } from '../../services/confession';
-import { getUserProfile, toggleFollow, type UserProfileVo } from '../../services/follow';
+import {
+  blockUser,
+  getUserProfile,
+  toggleFollow,
+  unblockUser,
+  type UserProfileVo,
+} from '../../services/follow';
+import { bindThemePage, themePageInitData } from '../../stores/theme';
+import { genderLabel } from '../../utils/profile';
+
+// P12 个人主页（对齐 duoduo packagesA/homepage）：
+// 人气值 / 成就徽章 / VIP 标识 / 最近访客 / 性别年龄 / MBTI / 家乡 / 拉黑 + 保留介绍/标签/相册 + 公开动态。
+interface HobbyGroup {
+  type: number;
+  tagName: string;
+  name: string;
+  values: string[];
+}
+
+interface ProfileView {
+  genderText: string;
+  ageText: string;
+  hometownText: string;
+  hasMeta: boolean;
+  canCopyNumberId: boolean;
+  hobbyGroups: HobbyGroup[];
+  hasHobbies: boolean;
+}
+
+const EMPTY_VIEW: ProfileView = {
+  genderText: '',
+  ageText: '',
+  hometownText: '',
+  hasMeta: false,
+  canCopyNumberId: false,
+  hobbyGroups: [],
+  hasHobbies: false,
+};
+
+function buildView(profile: UserProfileVo): ProfileView {
+  const genderText = genderLabel(profile.gender);
+  const ageText = profile.age !== null && profile.age !== undefined ? `${profile.age}岁` : '';
+  const hometownText = profile.hometown ? `来自：${profile.hometown}` : '';
+  const hobbyGroups: HobbyGroup[] = (profile.hobbies ?? [])
+    .filter((h) => Array.isArray(h.value) && h.value.length > 0)
+    .map((h) => ({ type: h.type, tagName: h.tagName, name: h.name, values: h.value }));
+  return {
+    genderText,
+    ageText,
+    hometownText,
+    hasMeta: !!(genderText || ageText || profile.mbti || hometownText),
+    canCopyNumberId: profile.numberIdVisible && !!profile.numberId && !profile.numberId.includes('*'),
+    hobbyGroups,
+    hasHobbies: hobbyGroups.length > 0,
+  };
+}
 
 Page({
   data: {
+    ...themePageInitData(),
     userId: '',
     profile: null as UserProfileVo | null,
+    view: EMPTY_VIEW,
     posts: [] as PostVo[],
     page: 1,
     pageSize: 20,
@@ -13,10 +70,14 @@ Page({
     loading: true,
     loadingMore: false,
     followLoading: false,
+    blocking: false,
     loadFailed: false,
   },
 
-  async onLoad(options: { id?: string }) {
+  themeUnsubscribe: null as (() => void) | null,
+
+  onLoad(options: { id?: string }) {
+    this.themeUnsubscribe = bindThemePage(this);
     let userId = '';
     try {
       userId = decodeURIComponent(options.id ?? '').trim();
@@ -24,7 +85,17 @@ Page({
       // Invalid route input is handled by the error state.
     }
     this.setData({ userId });
-    await this.loadPage();
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
+  },
+
+  onShow() {
+    const app = getApp<AppInstance>();
+    app.syncThemeChrome();
+    this.loadPage();
   },
 
   async loadPage() {
@@ -45,6 +116,7 @@ Page({
       const profile = await getUserProfile(this.data.userId, 1, this.data.pageSize);
       this.setData({
         profile,
+        view: buildView(profile),
         posts: profile.posts.list,
         page: 1,
         hasMore: profile.posts.list.length < profile.posts.total,
@@ -92,7 +164,7 @@ Page({
 
   async toggleFollow() {
     const profile = this.data.profile;
-    if (!profile || profile.isSelf || this.data.followLoading) return;
+    if (!profile || profile.isSelf || profile.blocked || this.data.followLoading) return;
     this.setData({ followLoading: true });
     try {
       const result = await toggleFollow(profile.userId);
@@ -104,9 +176,92 @@ Page({
         ),
       });
       wx.showToast({ title: result.following ? '已关注' : '已取消关注', icon: 'none' });
+    } catch {
+      /* request 层已 toast（如被拉黑 70011） */
     } finally {
       this.setData({ followLoading: false });
     }
+  },
+
+  copyNumberId() {
+    const profile = this.data.profile;
+    if (!profile || !this.data.view.canCopyNumberId) return;
+    wx.setClipboardData({ data: profile.numberId });
+  },
+
+  toVisitorList() {
+    if (!this.data.profile?.isSelf) return;
+    wx.navigateTo({ url: '/pages/profile/visitors/index' });
+  },
+
+  goEdit() {
+    wx.navigateTo({ url: '/pages/settings/account/index' });
+  },
+
+  openVisitorsHome(e: WechatMiniprogram.TouchEvent) {
+    const id = String(e.currentTarget.dataset.id ?? '');
+    if (!id) return;
+    wx.navigateTo({ url: `/pages/user-profile/index?id=${encodeURIComponent(id)}` });
+  },
+
+  openMore() {
+    const profile = this.data.profile;
+    if (!profile || profile.isSelf || this.data.blocking) return;
+    const items = profile.blockedByMe ? ['取消拉黑'] : ['拉黑'];
+    wx.showActionSheet({
+      itemList: items,
+      success: (res) => {
+        if (profile.blockedByMe) this.doUnblock();
+        else if (res.tapIndex === 0) this.doBlock();
+      },
+    });
+  },
+
+  doBlock() {
+    const profile = this.data.profile;
+    if (!profile) return;
+    wx.showModal({
+      title: '拉黑该用户',
+      content: '拉黑后对方将无法关注你，也无法查看你的主页详情与动态。',
+      confirmText: '拉黑',
+      confirmColor: '#F53F3F',
+      success: async (r) => {
+        if (!r.confirm) return;
+        this.setData({ blocking: true });
+        try {
+          await blockUser(profile.userId);
+          wx.showToast({ title: '已拉黑', icon: 'none' });
+          await this.loadPage();
+        } catch {
+          /* toast */
+        } finally {
+          this.setData({ blocking: false });
+        }
+      },
+    });
+  },
+
+  doUnblock() {
+    const profile = this.data.profile;
+    if (!profile) return;
+    wx.showModal({
+      title: '取消拉黑',
+      content: '取消拉黑后对方可以重新关注你并查看你的主页。',
+      confirmText: '确定',
+      success: async (r) => {
+        if (!r.confirm) return;
+        this.setData({ blocking: true });
+        try {
+          await unblockUser(profile.userId);
+          wx.showToast({ title: '已取消拉黑', icon: 'none' });
+          await this.loadPage();
+        } catch {
+          /* toast */
+        } finally {
+          this.setData({ blocking: false });
+        }
+      },
+    });
   },
 
   // P0-26 相册预览：点任一图放大浏览整本相册

@@ -7,6 +7,7 @@ import { AuthService } from './auth.service';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { SwitchRoleDto } from './dto/switch-role.dto';
 import { UpdateAccountDto } from './dto/update-account.dto';
+import { UpdateUsersettingDto } from './dto/update-usersetting.dto';
 import { WxLoginDto } from './dto/wx-login.dto';
 import { Public } from './public.decorator';
 import type { AuthenticatedRequest } from './types';
@@ -55,6 +56,19 @@ export class AuthController {
   async updateAccount(@Body() dto: UpdateAccountDto, @Req() req: Request) {
     const uid = (req as AuthenticatedRequest).user!.uid;
     return ok(await this.auth.updateAccount(uid, dto));
+  }
+
+  // P12 usersetting：个人设置页数据与展示开关
+  @Get('usersetting')
+  async getUsersetting(@Req() req: Request) {
+    const uid = (req as AuthenticatedRequest).user!.uid;
+    return ok(await this.auth.getUsersetting(uid));
+  }
+
+  @Put('usersetting')
+  async updateUsersetting(@Body() dto: UpdateUsersettingDto, @Req() req: Request) {
+    const uid = (req as AuthenticatedRequest).user!.uid;
+    return ok(await this.auth.updateUsersetting(uid, dto));
   }
 
   // 注销账号（soft delete）

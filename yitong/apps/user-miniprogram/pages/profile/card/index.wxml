@@ -1,0 +1,93 @@
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <scroll-view class="page-body" scroll-y>
+    <view class="card">
+      <picker mode="selector" range="{{genderList}}" value="{{genderIndex}}" bindchange="onGenderChange">
+        <view class="row">
+          <text class="row-label">性别</text>
+          <view class="row-right">
+            <text class="row-value {{genderIndex >= 0 ? '' : 'row-placeholder'}}">{{genderIndex >= 0 ? genderList[genderIndex] : '请选择'}}</text>
+            <text class="arrow">›</text>
+          </view>
+        </view>
+      </picker>
+      <picker mode="date" start="1900-01-01" end="{{birthdayEnd}}" value="{{birthday}}" bindchange="onBirthdayChange">
+        <view class="row">
+          <text class="row-label">生日</text>
+          <view class="row-right">
+            <text class="row-value {{birthday ? '' : 'row-placeholder'}}">{{birthday ? birthday : '选填'}}</text>
+            <text class="arrow">›</text>
+          </view>
+        </view>
+      </picker>
+      <picker mode="selector" range="{{mbtiList}}" value="{{mbtiIndex}}" bindchange="onMbtiChange">
+        <view class="row">
+          <text class="row-label">MBTI</text>
+          <view class="row-right">
+            <text class="row-value {{mbtiIndex >= 0 ? '' : 'row-placeholder'}}">{{mbtiIndex >= 0 ? mbtiList[mbtiIndex] : '选填'}}</text>
+            <text class="arrow">›</text>
+          </view>
+        </view>
+      </picker>
+      <picker mode="selector" range="{{heightList}}" value="{{heightIndex}}" bindchange="onHeightChange">
+        <view class="row">
+          <text class="row-label">身高(cm)</text>
+          <view class="row-right">
+            <text class="row-value {{heightIndex >= 0 ? '' : 'row-placeholder'}}">{{heightIndex >= 0 ? heightList[heightIndex] : '选填'}}</text>
+            <text class="arrow">›</text>
+          </view>
+        </view>
+      </picker>
+      <picker mode="selector" range="{{weightList}}" value="{{weightIndex}}" bindchange="onWeightChange">
+        <view class="row">
+          <text class="row-label">体重(kg)</text>
+          <view class="row-right">
+            <text class="row-value {{weightIndex >= 0 ? '' : 'row-placeholder'}}">{{weightIndex >= 0 ? weightList[weightIndex] : '选填'}}</text>
+            <text class="arrow">›</text>
+          </view>
+        </view>
+      </picker>
+      <picker mode="region" value="{{homeRegion}}" bindchange="onHometownChange">
+        <view class="row">
+          <text class="row-label">家乡</text>
+          <view class="row-right">
+            <text class="row-value {{hometown ? '' : 'row-placeholder'}}">{{hometown ? hometown : '选填'}}</text>
+            <text class="arrow">›</text>
+          </view>
+        </view>
+      </picker>
+      <view class="row" bindtap="goHobby">
+        <text class="row-label">爱好</text>
+        <view class="row-right">
+          <text class="row-value {{hobbyCount > 0 ? '' : 'row-placeholder'}}">{{hobbyCount > 0 ? '已填 ' + hobbyCount + ' 类' : '选填'}}</text>
+          <text class="arrow">›</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="sig-title">个性签名</view>
+      <textarea
+        class="sig-input"
+        value="{{signature}}"
+        bindinput="onSignatureInput"
+        maxlength="140"
+        placeholder="一段走心的自我介绍能让人感受到你的诚意哦（选填）"
+        placeholder-class="sig-placeholder"
+      />
+      <view class="sig-count">{{signatureLen}}/140</view>
+    </view>
+
+    <view class="degree-card">
+      <view class="degree-track">
+        <view class="degree-bar" style="width: {{degree}}%"></view>
+      </view>
+      <view class="degree-text">诚意度 {{degree}}%</view>
+      <view class="degree-tip">* 资料越完善，对外展示的诚意度越高</view>
+    </view>
+  </scroll-view>
+
+  <!-- 底栏：普通布局常驻底部（不 fixed），与内容区几何隔离 -->
+  <view class="footer">
+    <button class="save-btn {{saving ? 'op-disabled' : ''}}" bindtap="onSave" disabled="{{saving}}">{{saving ? '保存中…' : '保存'}}</button>
+  </view>
+</view>

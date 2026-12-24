@@ -7,6 +7,14 @@ export interface UserInfo {
   introduction?: string | null; // P0-26 个人介绍/签名（/auth/me 返回；我的 tab 介绍行直读）
   roles: string[]; // 拥有的角色集合
   adminTypeName?: string | null; // 管理员类型名（平台管理员/圈子管理员等；无 ADMIN 角色或未绑定时为空）
+  // P12 资料主页 / 主题 VIP 判定（vipLevel + isVip 与 stores/theme.ts 兼容）
+  numberId?: number;
+  school?: string | null;
+  gender?: string | null;
+  birthday?: string | null;
+  signature?: string | null;
+  vipLevel?: number;
+  isVip?: boolean;
 }
 
 // 身份卡徽章按管理权限显示（用户端「我的」页与管理端「我的」panel 共用同一口径）：
@@ -163,7 +171,7 @@ export function clearAuth(app: AppLike) {
 // 让「我的」页 / 各端 profile panel 等直接读缓存的展示点立即生效
 export function updateCachedUser(
   app: AppLike,
-  patch: Partial<Pick<UserInfo, 'nickname' | 'avatarUrl' | 'introduction'>>,
+  patch: Partial<Pick<UserInfo, 'nickname' | 'avatarUrl' | 'introduction' | 'school' | 'signature'>>,
 ): void {
   if (!app.globalData.user) return;
   app.globalData.user = { ...app.globalData.user, ...patch };

@@ -1,0 +1,14 @@
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <view class="card">
+    <input
+      class="input"
+      value="{{nickname}}"
+      bindinput="onInput"
+      maxlength="30"
+      placeholder="输入昵称"
+      placeholder-class="input-ph"
+    />
+    <view class="hint">{{nickname.length}}/30</view>
+  </view>
+  <button class="save-btn" bindtap="onSave" disabled="{{saving}}">{{saving ? '保存中…' : '保存'}}</button>
+</view>

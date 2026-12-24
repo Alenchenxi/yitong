@@ -1,0 +1,17 @@
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <view class="list" wx:if="{{list.length > 0}}">
+    <view class="record" wx:for="{{list}}" wx:key="userId" data-id="{{item.userId}}" bindtap="openProfile">
+      <image wx:if="{{item.avatarUrl}}" class="avatar" src="{{item.avatarUrl}}" mode="aspectFill" />
+      <view wx:else class="avatar avatar-ph">{{item.nickname[0]}}</view>
+      <view class="info">
+        <view class="nickname">{{item.nickname}}</view>
+        <view class="meta">最近访问 {{item.visitTimeText}}｜共 {{item.visitCount}} 次</view>
+      </view>
+      <view class="visit-btn">查看主页</view>
+    </view>
+    <view class="list-tip" wx:if="{{loadingMore}}">加载中...</view>
+    <view class="list-tip" wx:elif="{{!hasMore}}">已加载全部</view>
+  </view>
+  <view class="empty" wx:elif="{{loading}}">加载中...</view>
+  <view class="empty" wx:else>还没有访客，完善资料让更多人认识你吧</view>
+</view>

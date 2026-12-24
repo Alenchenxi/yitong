@@ -203,6 +203,18 @@ Page({
     wx.navigateTo({ url: '/pages/profile/edit/index' });
   },
 
+  // P12 我的主页（homepage：人气/徽章/VIP/访客/资料卡）
+  goMyHomepage() {
+    const id = getApp<AppInstance>().globalData.user?.id;
+    if (!id) return;
+    wx.navigateTo({ url: `/pages/user-profile/index?id=${encodeURIComponent(id)}` });
+  },
+
+  // P12 个人设置（usersetting：头像/昵称/学校/手机/数字 ID/资料卡/展示开关）
+  goPersonalSettings() {
+    wx.navigateTo({ url: '/pages/settings/account/index' });
+  },
+
   goFollowing() {
     wx.navigateTo({ url: '/pages/follow-list/index?mode=following' });
   },

@@ -50,6 +50,8 @@
   <!-- 账号 -->
   <view class="section yt-card">
     <view class="section-title">账号</view>
+    <view class="menu-item" bindtap="goMyHomepage"><text>我的主页</text><text class="arrow">›</text></view>
+    <view class="menu-item" bindtap="goPersonalSettings"><text>个人设置</text><text class="arrow">›</text></view>
     <view class="menu-item" bindtap="goNotifications"><text>消息中心</text><text wx:if="{{unreadCount > 0}}" class="badge">{{unreadCount}}</text><text class="arrow">›</text></view>
     <view class="menu-item" bindtap="goReferral"><text>邀请好友</text><text class="arrow">›</text></view>
     <view wx:if="{{jobModuleEnabled}}" class="menu-item" bindtap="goResume"><text>我的简历</text><text class="arrow">›</text></view>

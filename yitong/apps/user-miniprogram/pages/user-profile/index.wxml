@@ -1,4 +1,4 @@
-<view class="page">
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
   <view class="loading-state" wx:if="{{loading && !profile}}">正在加载...</view>
 
   <view class="error-state" wx:elif="{{loadFailed && !profile}}">
@@ -8,57 +8,133 @@
   </view>
 
   <block wx:elif="{{profile}}">
-    <view class="profile-head">
-      <image wx:if="{{profile.avatarUrl}}" class="avatar" src="{{profile.avatarUrl}}" mode="aspectFill"></image>
-      <view wx:else class="avatar avatar-ph">{{profile.nickname[0]}}</view>
-      <view class="identity">
-        <view class="nickname">{{profile.nickname}}</view>
-        <view class="identity-label">温州大学校园墙用户</view>
+    <!-- P12 主页头部：头像 / 数字 ID / 成就徽章 / 昵称 / VIP / 学校 / 人气值 / 资料摘要 / 最近访客 -->
+    <view class="hero">
+      <view class="hero-top">
+        <image wx:if="{{profile.avatarUrl}}" class="avatar" src="{{profile.avatarUrl}}" mode="aspectFill"></image>
+        <view wx:else class="avatar avatar-ph">{{profile.nickname[0]}}</view>
+        <view class="hero-id-wrap">
+          <view class="hero-id-line" bindtap="copyNumberId">
+            <text class="hero-id">ID：{{profile.numberId}}</text>
+            <text class="copy-hint" wx:if="{{view.canCopyNumberId}}">复制</text>
+          </view>
+          <view class="achieve-row" wx:if="{{profile.achievements.length > 0}}">
+            <view class="achieve-chip" wx:for="{{profile.achievements}}" wx:key="key">{{item.emoji}} {{item.name}}</view>
+          </view>
+        </view>
+        <view class="more-btn" wx:if="{{!profile.isSelf}}" bindtap="openMore">···</view>
       </view>
-      <button
-        wx:if="{{!profile.isSelf}}"
-        class="follow-btn {{profile.following ? 'followed' : ''}}"
-        bindtap="toggleFollow"
-        loading="{{followLoading}}"
-        disabled="{{followLoading}}"
-      >{{profile.following ? '已关注' : '关注'}}</button>
-    </view>
 
-    <view class="profile-stats">
-      <view class="stat"><text class="stat-value">{{profile.postCount}}</text><text class="stat-label">动态</text></view>
-      <view class="stat"><text class="stat-value">{{profile.followerCount}}</text><text class="stat-label">粉丝</text></view>
-      <view class="stat"><text class="stat-value">{{profile.followingCount}}</text><text class="stat-label">关注</text></view>
-    </view>
+      <view class="hero-name-row">
+        <text class="nickname">{{profile.nickname}}</text>
+        <view class="vip-badge" wx:if="{{profile.vipBadgeVisible}}">VIP{{profile.vipLevel}}</view>
+        <button
+          wx:if="{{!profile.isSelf && !profile.blocked}}"
+          class="follow-btn {{profile.following ? 'followed' : ''}}"
+          bindtap="toggleFollow"
+          loading="{{followLoading}}"
+          disabled="{{followLoading}}"
+        >{{profile.following ? '已关注' : '关注'}}</button>
+        <view wx:if="{{profile.isSelf}}" class="edit-btn" bindtap="goEdit">个人设置</view>
+      </view>
 
-    <!-- P0-26 他人主页资料扩展：介绍 / 标签 chips / 相册（点图预览） -->
-    <view class="intro-block" wx:if="{{profile.introduction}}">
-      <view class="intro-text">{{profile.introduction}}</view>
-    </view>
-    <view class="tag-row" wx:if="{{profile.tags.length > 0}}">
-      <view class="tag-chip" wx:for="{{profile.tags}}" wx:key="*this">{{item}}</view>
-    </view>
-    <view wx:if="{{profile.photos.length > 0}}">
-      <view class="section-title">相册</view>
-      <view class="photo-grid">
-        <image
-          wx:for="{{profile.photos}}"
-          wx:key="*this"
-          class="photo"
-          src="{{item}}"
-          mode="aspectFill"
-          data-url="{{item}}"
-          bindtap="onPreviewPhoto"
-        />
+      <view class="hero-school" wx:if="{{profile.school}}">{{profile.school}}</view>
+
+      <view class="hero-stats">
+        <view class="stat"><text class="stat-value">{{profile.popularity}}</text><text class="stat-label">人气值</text></view>
+        <view class="stat"><text class="stat-value">{{profile.postCount}}</text><text class="stat-label">动态</text></view>
+        <view class="stat"><text class="stat-value">{{profile.followerCount}}</text><text class="stat-label">粉丝</text></view>
+        <view class="stat"><text class="stat-value">{{profile.followingCount}}</text><text class="stat-label">关注</text></view>
+      </view>
+
+      <view class="hero-meta" wx:if="{{!profile.blocked && view.hasMeta}}">
+        <text class="meta-item" wx:if="{{view.genderText}}">{{view.genderText}}</text>
+        <text class="meta-item" wx:if="{{view.ageText}}">{{view.ageText}}</text>
+        <text class="meta-item" wx:if="{{profile.mbti}}">{{profile.mbti}}</text>
+        <text class="meta-item" wx:if="{{view.hometownText}}">{{view.hometownText}}</text>
+      </view>
+
+      <view class="visitor-bar" wx:if="{{!profile.blocked}}" bindtap="toVisitorList">
+        <view class="visitor-avatars">
+          <block wx:if="{{profile.isSelf}}">
+            <view
+              class="visitor-avatar"
+              wx:for="{{profile.recentVisitors}}"
+              wx:key="userId"
+              data-id="{{item.userId}}"
+              catchtap="openVisitorsHome"
+            >
+              <image wx:if="{{item.avatarUrl}}" class="visitor-img" src="{{item.avatarUrl}}" mode="aspectFill" />
+              <view wx:else class="visitor-ph">{{item.nickname[0]}}</view>
+            </view>
+          </block>
+          <block wx:else>
+            <view
+              class="visitor-avatar"
+              wx:for="{{profile.recentVisitors}}"
+              wx:key="avatarUrl"
+            >
+              <image wx:if="{{item.avatarUrl}}" class="visitor-img" src="{{item.avatarUrl}}" mode="aspectFill" />
+              <view wx:else class="visitor-ph">访</view>
+            </view>
+          </block>
+          <text class="visitor-empty" wx:if="{{profile.recentVisitors.length === 0}}">暂无访客</text>
+        </view>
+        <text class="visitor-text">最近访客 +{{profile.recentVisitorCount}}</text>
       </view>
     </view>
 
-    <view class="section-title">公开动态</view>
-    <view class="post-list" wx:if="{{posts.length > 0}}">
-      <post-card wx:for="{{posts}}" wx:key="id" post="{{item}}" bind:like="onLike"></post-card>
-      <view class="list-tip" wx:if="{{loadingMore}}">加载中...</view>
-      <view class="list-tip" wx:elif="{{!hasMore}}">没有更多了</view>
+    <view class="blocked-banner" wx:if="{{profile.blocked}}">
+      <text wx:if="{{profile.blockedByMe}}">你已拉黑对方，对方主页内容已隐藏</text>
+      <text wx:elif="{{profile.blockedMe}}">对方已将你拉黑，无法查看对方主页内容</text>
     </view>
-    <view class="empty-posts" wx:elif="{{!loading}}">TA 还没有公开动态</view>
+
+    <block wx:if="{{!profile.blocked}}">
+      <!-- P12 资料卡摘要 -->
+      <view class="card" wx:if="{{profile.signature}}">
+        <view class="card-label">个性签名</view>
+        <view class="signature">{{profile.signature}}</view>
+      </view>
+      <view class="card" wx:if="{{view.hasHobbies}}">
+        <view class="card-label">爱好</view>
+        <view class="hobby-group" wx:for="{{view.hobbyGroups}}" wx:key="type">
+          <text class="hobby-name">{{item.tagName}}</text>
+          <view class="hobby-tags">
+            <text class="hobby-tag" wx:for="{{item.values}}" wx:for-item="tag" wx:key="*this">{{tag}}</text>
+          </view>
+        </view>
+      </view>
+
+      <!-- P0-26 保留：介绍 / 标签 chips / 相册（点图预览） -->
+      <view class="intro-block" wx:if="{{profile.introduction}}">
+        <view class="intro-text">{{profile.introduction}}</view>
+      </view>
+      <view class="tag-row" wx:if="{{profile.tags.length > 0}}">
+        <view class="tag-chip" wx:for="{{profile.tags}}" wx:key="*this">{{item}}</view>
+      </view>
+      <view wx:if="{{profile.photos.length > 0}}">
+        <view class="section-title">相册</view>
+        <view class="photo-grid">
+          <image
+            wx:for="{{profile.photos}}"
+            wx:key="*this"
+            class="photo"
+            src="{{item}}"
+            mode="aspectFill"
+            data-url="{{item}}"
+            bindtap="onPreviewPhoto"
+          />
+        </view>
+      </view>
+
+      <view class="section-title">公开动态</view>
+      <view class="post-list" wx:if="{{posts.length > 0}}">
+        <post-card wx:for="{{posts}}" wx:key="id" post="{{item}}" bind:like="onLike"></post-card>
+        <view class="list-tip" wx:if="{{loadingMore}}">加载中...</view>
+        <view class="list-tip" wx:elif="{{!hasMore}}">没有更多了</view>
+      </view>
+      <view class="empty-posts" wx:elif="{{!loading}}">TA 还没有公开动态</view>
+    </block>
   </block>
 </view>
 

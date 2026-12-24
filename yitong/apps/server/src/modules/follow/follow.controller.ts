@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Post, Query, Req } from '@nestjs/common';
+import { Controller, Delete, Get, Param, Post, Query, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import { ok } from '../../common/dto/api-response';
 import type { AuthenticatedRequest } from '../auth/types';
@@ -24,6 +24,20 @@ export class FollowController {
     return ok(await this.follow.listFollowers(uid, q.page ?? 1, q.pageSize ?? 30));
   }
 
+  // P12 我的最近访客列表
+  @Get('me/visitors')
+  async myVisitors(@Req() req: Request, @Query() q: FollowListQueryDto) {
+    const uid = (req as AuthenticatedRequest).user!.uid;
+    return ok(await this.follow.listMyVisitors(uid, q.page ?? 1, q.pageSize ?? 20));
+  }
+
+  // P12 我的拉黑列表
+  @Get('me/blocks')
+  async myBlocks(@Req() req: Request, @Query() q: FollowListQueryDto) {
+    const uid = (req as AuthenticatedRequest).user!.uid;
+    return ok(await this.follow.listBlocks(uid, q.page ?? 1, q.pageSize ?? 30));
+  }
+
   // ===== 动态段路由 =====
   // P2-55 表白墙实名用户主页
   @Get(':id/profile')
@@ -41,6 +55,19 @@ export class FollowController {
   async toggle(@Param('id') id: string, @Req() req: Request) {
     const uid = (req as AuthenticatedRequest).user!.uid;
     return ok(await this.follow.toggle(uid, id));
+  }
+
+  // P12 拉黑 / 取消拉黑
+  @Post(':id/block')
+  async block(@Param('id') id: string, @Req() req: Request) {
+    const uid = (req as AuthenticatedRequest).user!.uid;
+    return ok(await this.follow.block(uid, id));
+  }
+
+  @Delete(':id/block')
+  async unblock(@Param('id') id: string, @Req() req: Request) {
+    const uid = (req as AuthenticatedRequest).user!.uid;
+    return ok(await this.follow.unblock(uid, id));
   }
 
   // 查关注状态

@@ -7,9 +7,48 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { ModerationService } from '../moderation/moderation.service';
 import { PointsService } from '../points/points.service';
 import { ReferralService } from '../referral/referral.service';
+import {
+  computeSincerity,
+  isVipActive,
+  isValidBirthday,
+  isValidGender,
+  isValidMbti,
+  normalizeHobbies,
+} from '../../common/profile/profile.util';
 import type { JwtPayload, WxSessionResult } from './types';
 import type { WxLoginDto } from './dto/wx-login.dto';
 import type { UpdateAccountDto } from './dto/update-account.dto';
+import type { UpdateUsersettingDto } from './dto/update-usersetting.dto';
+
+// P12 账号资料统一返回字段（不含 wechat 之外的其他隐私字段）
+const ACCOUNT_SELECT = {
+  id: true,
+  nickname: true,
+  avatarUrl: true,
+  gender: true,
+  birthday: true,
+  phone: true,
+  wechat: true,
+  introduction: true,
+  photos: true,
+  tags: true,
+  school: true,
+  signature: true,
+  mbti: true,
+  height: true,
+  weight: true,
+  hometown: true,
+  hobbies: true,
+  numberId: true,
+  showInfo: true,
+  showVipBadge: true,
+  numberIdDisplay: true,
+  vipLevel: true,
+  vipExpireAt: true,
+  activeCommunity: { select: { name: true } },
+} as const;
+
+type AccountRow = Prisma.UserGetPayload<{ select: typeof ACCOUNT_SELECT }>;
 
 const ACCESS_EXPIRES = '2h';
 const REFRESH_EXPIRES = '7d';
@@ -40,6 +79,10 @@ export class AuthService {
     const wx = await this.code2session(dto.code);
     if (wx.errcode) {
       throw new BizException(10004, `微信登录失败: ${wx.errmsg ?? '未知错误'}`);
+    }
+    // P12 登录昵称入口同样走内容安全（msgSecCheck v2 必传真实 openid）
+    if (dto.nickname) {
+      await this.moderation.checkText(dto.nickname.trim(), wx.openid);
     }
     // 先判断是否新用户（用于邀请码关联；老用户不重复记邀请）
     const existed = await this.prisma.user.findUnique({ where: { openid: wx.openid }, select: { id: true } });
@@ -161,49 +204,186 @@ export class AuthService {
     return this.toUserVo(user);
   }
 
-  // 账号资料：昵称 / 性别 / 生日 / 头像 + P0-26 介绍 / 相册 / 标签
+  // 账号资料：昵称 / 性别 / 生日 / 头像 + P0-26 介绍 / 相册 / 标签 + P12 资料卡
   async getAccount(uid: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: uid },
+      select: ACCOUNT_SELECT,
+    });
+    if (!user) throw new BizException(10001, '用户不存在', HttpStatus.UNAUTHORIZED);
+    return this.toAccountVo(user);
+  }
+
+  // P12 usersetting：个人设置页数据（头像/昵称/学校/手机绑定/数字 ID/展示开关）
+  async getUsersetting(uid: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: uid },
       select: {
-        id: true, nickname: true, avatarUrl: true, gender: true, birthday: true, phone: true, wechat: true,
-        introduction: true, photos: true, tags: true,
+        avatarUrl: true,
+        nickname: true,
+        school: true,
+        phone: true,
+        numberId: true,
+        showInfo: true,
+        showVipBadge: true,
+        numberIdDisplay: true,
+        vipLevel: true,
+        vipExpireAt: true,
+        activeCommunity: { select: { name: true } },
       },
     });
     if (!user) throw new BizException(10001, '用户不存在', HttpStatus.UNAUTHORIZED);
-    return { ...user, photos: this.toPhotoList(user.photos) };
+    return {
+      avatarUrl: user.avatarUrl,
+      nickname: user.nickname,
+      school: user.school?.trim() || user.activeCommunity?.name || '',
+      phoneBound: !!user.phone,
+      numberId: user.numberId,
+      showInfo: user.showInfo,
+      showVipBadge: user.showVipBadge,
+      numberIdDisplay: user.numberIdDisplay,
+      vipLevel: user.vipLevel,
+      isVip: isVipActive(user),
+    };
+  }
+
+  // P12 usersetting 展示开关（展示个人信息 / 展示会员标识 / 个人主页展示 ID）
+  async updateUsersetting(uid: string, dto: UpdateUsersettingDto) {
+    await this.prisma.user.update({
+      where: { id: uid },
+      data: {
+        ...(dto.showInfo !== undefined ? { showInfo: dto.showInfo } : {}),
+        ...(dto.showVipBadge !== undefined ? { showVipBadge: dto.showVipBadge } : {}),
+        ...(dto.numberIdDisplay !== undefined ? { numberIdDisplay: dto.numberIdDisplay } : {}),
+      },
+      select: { id: true },
+    });
+    return this.getUsersetting(uid);
   }
 
   async updateAccount(uid: string, dto: UpdateAccountDto) {
-    // P0-26 介绍/标签是公开展示的 UGC，落库前走内容安全（msgSecCheck v2 必传真实 openid）
-    if (dto.introduction !== undefined || dto.tags !== undefined) {
+    // P12 资料卡字段校验（DTO 已做范围/格式校验，这里兜底并归一化）
+    if (dto.gender !== undefined && !isValidGender(dto.gender)) {
+      throw new BizException(10004, '性别不合法', HttpStatus.BAD_REQUEST);
+    }
+    const birthday = dto.birthday !== undefined ? (dto.birthday ?? '').trim() : undefined;
+    if (birthday && !isValidBirthday(birthday)) {
+      throw new BizException(10004, '生日格式不正确', HttpStatus.BAD_REQUEST);
+    }
+    let mbti: string | null | undefined;
+    if (dto.mbti !== undefined) {
+      const normalized = (dto.mbti ?? '').trim().toUpperCase();
+      if (normalized && !isValidMbti(normalized)) {
+        throw new BizException(10004, 'MBTI 不合法', HttpStatus.BAD_REQUEST);
+      }
+      mbti = normalized || null;
+    }
+    // P0-26 介绍/标签 + P12 昵称/签名/学校/家乡/爱好是公开展示的 UGC，落库前走内容安全（msgSecCheck v2 必传真实 openid）
+    const needTextCheck =
+      dto.nickname !== undefined
+      || dto.introduction !== undefined
+      || dto.tags !== undefined
+      || dto.signature !== undefined
+      || dto.school !== undefined
+      || dto.hometown !== undefined
+      || dto.hobbies !== undefined;
+    const photosToCheck = (dto.photos ?? []).map((p) => p.trim()).filter(Boolean);
+    const avatarToCheck = (dto.avatarUrl ?? '').trim();
+    const needImageCheck = photosToCheck.length > 0 || !!avatarToCheck;
+    if (needTextCheck || needImageCheck) {
       const me = await this.prisma.user.findUnique({ where: { id: uid }, select: { openid: true } });
-      const text = [dto.introduction ?? '', ...(dto.tags ?? [])].filter(Boolean).join('\n');
+      const hobbyText = dto.hobbies
+        ? dto.hobbies.flatMap((h) => (Array.isArray(h.value) ? h.value : []))
+        : [];
+      const text = [
+        dto.nickname ?? '',
+        dto.introduction ?? '',
+        ...(dto.tags ?? []),
+        dto.signature ?? '',
+        dto.school ?? '',
+        dto.hometown ?? '',
+        ...hobbyText,
+      ].filter(Boolean).join('\n');
       if (text) await this.moderation.checkText(text, me?.openid);
+      // 相册逐张、头像有值时走图片内容安全（checkImage 维持 img_sec_check v1 二进制协议，无 openid 参数）
+      for (const photo of photosToCheck) {
+        await this.moderation.checkImage(photo);
+      }
+      if (avatarToCheck) await this.moderation.checkImage(avatarToCheck);
     }
     const data = await this.prisma.user.update({
       where: { id: uid },
       data: {
         ...(dto.nickname !== undefined ? { nickname: dto.nickname } : {}),
-        ...(dto.gender !== undefined ? { gender: dto.gender } : {}),
-        ...(dto.birthday !== undefined ? { birthday: dto.birthday } : {}),
+        ...(dto.gender !== undefined ? { gender: dto.gender.trim() } : {}),
+        ...(dto.birthday !== undefined ? { birthday: birthday || null } : {}),
         ...(dto.phone !== undefined ? { phone: dto.phone.trim() || null } : {}),
         ...(dto.wechat !== undefined ? { wechat: dto.wechat.trim() || null } : {}),
         ...(dto.avatarUrl !== undefined ? { avatarUrl: dto.avatarUrl.trim() || null } : {}),
         ...(dto.introduction !== undefined ? { introduction: dto.introduction.trim() || null } : {}),
         ...(dto.photos !== undefined ? { photos: dto.photos } : {}),
         ...(dto.tags !== undefined ? { tags: dto.tags.map((t) => t.trim()).filter(Boolean) } : {}),
+        ...(dto.school !== undefined ? { school: (dto.school ?? '').trim() || null } : {}),
+        ...(dto.signature !== undefined ? { signature: (dto.signature ?? '').trim() || null } : {}),
+        ...(mbti !== undefined ? { mbti } : {}),
+        ...(dto.height !== undefined ? { height: dto.height } : {}),
+        ...(dto.weight !== undefined ? { weight: dto.weight } : {}),
+        ...(dto.hometown !== undefined ? { hometown: (dto.hometown ?? '').trim() || null } : {}),
+        ...(dto.hobbies !== undefined
+          ? { hobbies: normalizeHobbies(dto.hobbies as unknown as Prisma.JsonValue) as unknown as Prisma.InputJsonValue }
+          : {}),
+        ...(dto.showInfo !== undefined ? { showInfo: dto.showInfo } : {}),
+        ...(dto.showVipBadge !== undefined ? { showVipBadge: dto.showVipBadge } : {}),
+        ...(dto.numberIdDisplay !== undefined ? { numberIdDisplay: dto.numberIdDisplay } : {}),
       },
-      select: {
-        id: true, nickname: true, avatarUrl: true, gender: true, birthday: true, phone: true, wechat: true,
-        introduction: true, photos: true, tags: true,
-      },
+      select: ACCOUNT_SELECT,
     });
     // 一次性任务「完善个人资料」：头像+性别+生日+介绍齐全发 +50（幂等，失败仅告警不阻断保存）
     if (this.points) {
       await this.points.maybeAwardProfileComplete(uid).catch((e) => this.logger.warn(`points profile award failed: ${e instanceof Error ? e.message : String(e)}`));
     }
-    return { ...data, photos: this.toPhotoList(data.photos) };
+    return this.toAccountVo(data);
+  }
+
+  // P12 账号资料 VO：归一化相册/爱好、计算诚意度、VIP 判定、学校名回落
+  private toAccountVo(user: AccountRow) {
+    const hobbies = normalizeHobbies(user.hobbies);
+    return {
+      id: user.id,
+      nickname: user.nickname,
+      avatarUrl: user.avatarUrl,
+      gender: user.gender,
+      birthday: user.birthday,
+      phone: user.phone,
+      phoneBound: !!user.phone,
+      wechat: user.wechat,
+      introduction: user.introduction,
+      photos: this.toPhotoList(user.photos),
+      tags: user.tags,
+      school: user.school,
+      schoolName: user.school?.trim() || user.activeCommunity?.name || '',
+      signature: user.signature,
+      mbti: user.mbti,
+      height: user.height,
+      weight: user.weight,
+      hometown: user.hometown,
+      hobbies,
+      numberId: user.numberId,
+      showInfo: user.showInfo,
+      showVipBadge: user.showVipBadge,
+      numberIdDisplay: user.numberIdDisplay,
+      vipLevel: user.vipLevel,
+      isVip: isVipActive(user),
+      sincerity: computeSincerity({
+        birthday: user.birthday,
+        hometown: user.hometown,
+        height: user.height,
+        weight: user.weight,
+        mbti: user.mbti,
+        hobbies,
+        signature: user.signature,
+      }),
+    };
   }
 
   // P0-26 Json 相册字段归一化：null/非数组 → []，过滤非字符串项（对外只吐 string[]）
@@ -301,6 +481,14 @@ export class AuthService {
       introduction: user.introduction, // P0-26 我的 tab 介绍行直读 globalData.user
       roles,
       adminTypeName,
+      // P12 usersetting / 主页 / 主题 VIP 判定字段（vipLevel + isVip 与 stores/theme.ts 兼容）
+      numberId: user.numberId,
+      school: user.school,
+      gender: user.gender,
+      birthday: user.birthday,
+      signature: user.signature,
+      vipLevel: user.vipLevel,
+      isVip: isVipActive(user),
     };
   }
 

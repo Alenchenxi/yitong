@@ -1,0 +1,45 @@
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <scroll-view class="page-body" scroll-y>
+    <view class="tabs">
+      <view
+        wx:for="{{categories}}"
+        wx:key="type"
+        class="tab {{index === selectedIndex ? 'tab-active' : ''}}"
+        data-index="{{index}}"
+        bindtap="onSwitchCategory"
+      >
+        <text>{{item.title}}</text>
+        <text class="tab-count" wx:if="{{item.values.length > 0}}">{{item.values.length}}</text>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="section-title">{{currentTitle}}</view>
+      <view class="input-row">
+        <input
+          class="input"
+          value="{{inputValue}}"
+          bindinput="onInput"
+          bindconfirm="addTag"
+          maxlength="20"
+          placeholder="输入添加标签"
+          placeholder-class="input-ph"
+        />
+        <view class="add-btn" bindtap="addTag">添加</view>
+      </view>
+      <view class="tag-wrap" wx:if="{{currentValues.length > 0}}">
+        <view class="tag-chip" wx:for="{{currentValues}}" wx:key="*this">
+          <text>{{item}}</text>
+          <text class="tag-del" data-index="{{index}}" catchtap="removeTag">×</text>
+        </view>
+      </view>
+      <view class="empty-hint" wx:else>还没有添加标签，输入后点「添加」</view>
+      <view class="hint">每类最多 20 个标签，单个标签不超过 20 字</view>
+    </view>
+  </scroll-view>
+
+  <!-- 底栏：普通布局常驻底部（不 fixed），与内容区几何隔离 -->
+  <view class="footer">
+    <button class="save-btn {{saving ? 'op-disabled' : ''}}" bindtap="onSave" disabled="{{saving}}">{{saving ? '保存中…' : '保存'}}</button>
+  </view>
+</view>

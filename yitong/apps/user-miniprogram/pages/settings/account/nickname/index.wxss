@@ -1,0 +1,30 @@
+.page {
+  min-height: 100vh;
+  padding: 24rpx;
+  box-sizing: border-box;
+  background: var(--color-bg);
+}
+.card {
+  background: var(--color-bg-1);
+  border-radius: 16rpx;
+  padding: 28rpx;
+}
+.input {
+  font-size: 30rpx;
+  color: var(--color-text-base);
+  height: 72rpx;
+}
+.input-ph { color: var(--color-text-disabled); }
+.hint {
+  margin-top: 12rpx;
+  text-align: right;
+  font-size: 22rpx;
+  color: var(--color-text-desc);
+}
+.save-btn {
+  margin-top: 40rpx;
+  background: var(--color-theme) !important;
+  color: #1D2129 !important;
+  border-radius: 12rpx !important;
+  font-size: 30rpx !important;
+}

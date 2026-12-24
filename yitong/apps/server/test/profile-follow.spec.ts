@@ -165,6 +165,16 @@ describe('用户主页与匿名关注', () => {
           avatarUrl: 'https://example.test/avatar.png',
         }),
       },
+      userBlock: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+      userVisit: {
+        upsert: jest.fn().mockResolvedValue({}),
+        findMany: jest.fn().mockResolvedValue([]),
+        count: jest.fn().mockResolvedValue(0),
+      },
+      pointAccount: { findUnique: jest.fn().mockResolvedValue({ balance: 100 }) },
       follow: {
         findUnique: jest.fn().mockResolvedValue({ id: 'follow-1' }),
         count: jest.fn().mockResolvedValueOnce(8).mockResolvedValueOnce(5),

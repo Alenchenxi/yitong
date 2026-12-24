@@ -41,6 +41,11 @@ Page({
     wx.navigateTo({ url: '/pages/account-security/index' });
   },
 
+  // P12 个人设置（usersetting：头像/昵称/学校/手机/数字 ID/资料卡/展示开关）
+  goPersonalSettings() {
+    wx.navigateTo({ url: '/pages/settings/account/index' });
+  },
+
   // 主题骨架入口：light/dark 双主题切换页
   goTheme() {
     wx.navigateTo({ url: '/pages/settings/theme/index' });

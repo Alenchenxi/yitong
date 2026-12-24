@@ -23,6 +23,20 @@ model User {
   introduction                String? // P0-26 个人介绍/签名（≤200，DTO 校验）
   photos                      Json?                    @default("[]") // P0-26 相册：COS/MinIO URL 字符串数组（≤9 张，服务端校验）
   tags                        String[]                 @default([]) // P0-26 个性标签（≤10 条，每条 ≤20 字，DTO 校验）
+  // P12 资料主页：资料卡 / 展示开关 / VIP / 数字 ID（学校仅作展示，不做校园认证）
+  school                      String?                  @map("school") // 学校展示名（为空时回落当前圈子名）
+  signature                   String?                  @map("signature") // 个性签名（≤140，DTO 校验）
+  mbti                        String?                  @map("mbti") // MBTI 16 型
+  height                      Int?                     @map("height") // 身高 cm
+  weight                      Int?                     @map("weight") // 体重 kg
+  hometown                    String?                  @map("hometown") // 家乡（省-市）
+  hobbies                     Json?                    @default("[]") @map("hobbies") // 爱好分类 [{type,name,tagName,value:string[]}]
+  numberId                    Int                      @unique @default(autoincrement()) @map("number_id") // 数字 ID（可复制）
+  showInfo                    Boolean                  @default(true) @map("show_info") // 主页展示个人信息（性别/年龄/家乡等）
+  showVipBadge                Boolean                  @default(true) @map("show_vip_badge") // 主页展示会员标识
+  numberIdDisplay             Boolean                  @default(true) @map("number_id_display") // 个人主页展示数字 ID
+  vipLevel                    Int                      @default(0) @map("vip_level") // 会员等级（与 P4 主题 VIP 判定兼容）
+  vipExpireAt                 DateTime?                @map("vip_expire_at")
   createdAt                   DateTime                 @default(now()) @map("created_at")
   updatedAt                   DateTime                 @updatedAt @map("updated_at")
   banAuthority                ModerationAuthority?     @map("ban_authority")
@@ -60,6 +74,10 @@ model User {
   pointLedgers                PointLedger[]
   pointCheckins               PointCheckin[]
   pointPostViews              PointPostView[]
+  userVisitsGiven             UserVisit[]              @relation("UserVisitVisitor")
+  userVisitsReceived          UserVisit[]              @relation("UserVisitTarget")
+  userBlocksGiven             UserBlock[]              @relation("UserBlockBlocker")
+  userBlocksReceived          UserBlock[]              @relation("UserBlockBlocked")
 
   @@index([activeCommunityId])
   @@map("users")
@@ -1857,4 +1875,35 @@ model PointPostView {
   @@unique([userId, postId, statDate])
   @@index([userId, statDate])
   @@map("point_post_views")
+}
+
+// ===== P12 资料主页：访客记录 / 实名拉黑 =====
+// 最近访客：同一访客对同一目标只保留一行，visitCount 累加，lastVisitAt 取最近一次
+model UserVisit {
+  id          String   @id @default(cuid())
+  visitorId   String   @map("visitor_id")
+  targetId    String   @map("target_id")
+  visitCount  Int      @default(1) @map("visit_count")
+  lastVisitAt DateTime @default(now()) @map("last_visit_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+  visitor     User     @relation("UserVisitVisitor", fields: [visitorId], references: [id], onDelete: Cascade)
+  target      User     @relation("UserVisitTarget", fields: [targetId], references: [id], onDelete: Cascade)
+
+  @@unique([visitorId, targetId])
+  @@index([targetId, lastVisitAt])
+  @@map("user_visits")
+}
+
+// 实名用户拉黑（双向隔离：被拉黑方无法关注/查看主页详情，访客记录过滤）
+model UserBlock {
+  id        String   @id @default(cuid())
+  blockerId String   @map("blocker_id")
+  blockedId String   @map("blocked_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  blocker   User     @relation("UserBlockBlocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked   User     @relation("UserBlockBlocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
+  @@map("user_blocks")
 }
