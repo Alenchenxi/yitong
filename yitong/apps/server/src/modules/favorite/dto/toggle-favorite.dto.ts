@@ -2,7 +2,8 @@ import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, IsString, Max, Min, MinLength } from 'class-validator';
 
 // 收藏目标类型允许：'post'（表白墙帖）/ 'anon_post'（树洞匿名帖）/ 'job_post'（兼职岗位）
-export const FAVORITE_TARGET_TYPES = ['post', 'anon_post', 'job_post'] as const;
+// P6 马住（追踪帖）：targetType='post_track' 作为收藏表扩展 kind，独立于 'post' 收藏，不混入收藏列表「全部」
+export const FAVORITE_TARGET_TYPES = ['post', 'anon_post', 'job_post', 'post_track'] as const;
 export type FavoriteTargetType = (typeof FAVORITE_TARGET_TYPES)[number];
 
 export class ToggleFavoriteDto {

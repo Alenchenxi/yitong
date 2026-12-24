@@ -121,15 +121,44 @@
   border-radius: 8rpx;
   background: #000;
 }
-.stats {
-  display: flex; gap: 32rpx; color: #999; font-size: 24rpx;
-  margin-top: 20rpx; padding-top: 16rpx; border-top: 1rpx solid #f0f0f0;
+/* P6 操作栏（分享/收藏/马住 | 赞赏/点赞，对齐 duoduo timelineOperate） */
+.operate-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 20rpx;
+  padding-top: 16rpx;
+  border-top: 1rpx solid #f0f0f0;
 }
-.report-link { margin-left: auto; color: #ccc; font-size: 22rpx; }
-.share-btn { font-size: 22rpx; color: var(--yt-text-sub) !important; background: transparent !important; line-height: normal; padding: 0; margin: 0; }
-.share-btn::after { border: none; }
-.fav-link { color: var(--yt-text-weak); font-size: 22rpx; margin-right: 16rpx; }
-.fav-link.faved { color: var(--yt-primary); }
+.op-group { display: flex; align-items: center; gap: 8rpx; }
+.op-item {
+  display: flex;
+  align-items: center;
+  gap: 4rpx;
+  padding: 10rpx 12rpx;
+  font-size: 24rpx;
+  color: #777;
+  line-height: 1.2;
+}
+.op-item.active { color: #F9C801; }
+.op-item.liked, .op-item.liked .op-text { color: #fd4f37; }
+.op-share {
+  background: transparent !important;
+  border: none;
+  margin: 0;
+  padding: 10rpx 12rpx !important;
+  line-height: 1.2 !important;
+  font-size: 24rpx !important;
+  font-weight: 400 !important;
+  color: #777 !important;
+}
+.op-share::after { border: none; }
+
+.stats {
+  display: flex; align-items: center; gap: 24rpx; color: #999; font-size: 22rpx;
+  margin-top: 8rpx;
+}
+.report-link { margin-left: auto; color: #bbb; font-size: 22rpx; }
 .follow-btn { padding: 8rpx 24rpx; border-radius: 999rpx; background: var(--yt-primary); color: var(--yt-text-main); font-size: 24rpx; font-weight: 600; margin-left: 16rpx; }
 .follow-btn.followed { background: var(--yt-disabled-bg); color: var(--yt-text-sub); font-weight: 400; }
 
@@ -140,12 +169,28 @@
   margin-top: 20rpx;
 }
 
+.comments-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20rpx;
+}
 .comments-title {
   font-size: 28rpx;
   font-weight: 600;
-  margin-bottom: 20rpx;
   color: #333;
 }
+/* P6 评论排序按钮（单击切换排序 / 长按切换大字号） */
+.sort-btn {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+  padding: 8rpx 12rpx;
+  font-size: 24rpx;
+  color: #666;
+  border-radius: 8rpx;
+}
+.sort-arrow { font-size: 20rpx; color: #999; }
 
 .comment {
   display: flex;
@@ -204,6 +249,25 @@
   color: #222;
   word-break: break-word;
 }
+/* P6 评论图片 / 软删占位 */
+.c-image {
+  display: block;
+  width: 200rpx;
+  height: 200rpx;
+  margin-top: 10rpx;
+  border-radius: 8rpx;
+  background: #f2f2f2;
+}
+.reply-image { width: 160rpx; height: 160rpx; }
+.c-deleted-text { color: #aaa; font-size: 26rpx; }
+.comment.deleted, .reply.deleted { opacity: 0.75; }
+
+/* P6 评论大字号模式（长按排序按钮切换） */
+.comments.big-font .c-content { font-size: 34rpx; line-height: 1.65; }
+.comments.big-font .r-content { font-size: 30rpx; line-height: 1.6; }
+.comments.big-font .c-nick { font-size: 28rpx; }
+.comments.big-font .r-nick { font-size: 28rpx; }
+.comments.big-font .c-time { font-size: 24rpx; }
 
 .c-actions {
   margin-top: 8rpx;
@@ -318,7 +382,38 @@
 .bar-row {
   display: flex;
   align-items: center;
-  gap: 16rpx;
+  gap: 12rpx;
+}
+
+/* P6 评论图片选择与预览 */
+.img-btn {
+  flex-shrink: 0;
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 50%;
+  background: #f5f6f8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32rpx;
+  color: #86909C;
+}
+.comment-image-bar {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  padding-bottom: 4rpx;
+}
+.comment-image-thumb {
+  width: 88rpx;
+  height: 88rpx;
+  border-radius: 8rpx;
+  background: #f2f2f2;
+}
+.comment-image-remove {
+  font-size: 22rpx;
+  color: #86909C;
+  padding: 6rpx 10rpx;
 }
 
 /* P3 作者关闭评论提示栏 */
@@ -498,37 +593,40 @@
   border-radius: 999rpx;
 }
 
-/* 点赞墙（duoduo LikeWall 形态：头像横排 + 总数 + 查看全部） */
+/* 点赞墙（P6 对齐 duoduo LikeWall：头像网格 + 分隔线「等 N 位朵友为你点赞」，点击查看全部） */
 .like-wall {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   margin-top: 20rpx;
-  padding: 16rpx 20rpx;
-  background: #FFFBEA;
+  padding: 28rpx 20rpx 24rpx;
+  background: #EFECE7;
   border-radius: 12rpx;
+  box-shadow: inset 0 0 8rpx 0 rgba(0, 0, 0, 0.18);
 }
-.like-wall-avatars {
+.like-wall-grid {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
-  gap: 8rpx;
-  flex: 1;
-  min-width: 0;
+  justify-content: center;
+  align-content: center;
+  gap: 16rpx;
+  width: 320rpx; /* 4 列 × 68rpx + 3 × 16rpx，8 头像排成两行 */
 }
 .lw-avatar {
   position: relative;
-  width: 56rpx;
-  height: 56rpx;
+  width: 68rpx;
+  height: 68rpx;
 }
 .lw-avatar.me .lw-img {
   border: 3rpx solid #F9C801;
+  box-sizing: border-box;
 }
 .lw-img {
-  width: 56rpx;
-  height: 56rpx;
-  border-radius: 50%;
-  background: #eee;
+  width: 68rpx;
+  height: 68rpx;
+  border-radius: 8rpx;
+  background: #ddd;
 }
 .lw-ph {
   display: flex;
@@ -536,13 +634,13 @@
   justify-content: center;
   background: linear-gradient(135deg, #ffb3c1, #ff8fa3);
   color: #fff;
-  font-size: 22rpx;
+  font-size: 24rpx;
   font-weight: 600;
 }
 .lw-me-badge {
   position: absolute;
   right: -4rpx;
-  bottom: -4rpx;
+  top: -6rpx;
   padding: 0 6rpx;
   font-size: 16rpx;
   line-height: 24rpx;
@@ -550,14 +648,23 @@
   background: #F9C801;
   border-radius: 999rpx;
 }
+.like-wall-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  margin-top: 20rpx;
+  gap: 12rpx;
+}
+.divider-line {
+  flex: 1;
+  max-width: 80rpx;
+  height: 1rpx;
+  background: rgba(0, 0, 0, 0.12);
+}
 .like-wall-count {
-  margin-left: 8rpx;
   font-size: 22rpx;
   color: #86909C;
-}
-.like-wall-more {
-  font-size: 22rpx;
-  color: #735700;
 }
 
 /* 点赞用户列表半屏弹层 */

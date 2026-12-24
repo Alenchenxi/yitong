@@ -15,6 +15,7 @@ import { PointsService } from '../points/points.service';
 import { CommunityService } from '../community/community.service';
 import { PublicationPolicyService } from '../publication/publication-policy.service';
 import { CreateCommentDto } from './dto/create-comment.dto';
+import type { CommentSort } from './dto/comments-query.dto';
 import { CreatePostDto, EditPostDto, PeizhenInfoDto, PostVoteDto } from './dto/create-post.dto';
 import { FeedQueryDto } from './dto/feed-query.dto';
 import {
@@ -782,14 +783,25 @@ export class ConfessionService {
     }
     await this.publicationPolicy.assertCommunityInteractionAllowed(uid, communityId);
 
-    await this.moderation.checkText(dto.content, openid);
+    // P6 评论图片：允许纯图片评论（content 可为空），但内容/图片至少一项非空
+    const image = dto.image?.trim() || null;
+    if (!dto.content.trim() && !image) {
+      throw new BizException(20004, '评论内容不能为空', HttpStatus.BAD_REQUEST);
+    }
+    if (dto.content.trim()) {
+      await this.moderation.checkText(dto.content, openid);
+    }
+    if (image) {
+      await this.moderation.checkImage(image);
+    }
 
     // P0-10 回复：parentId 必须指向同帖顶级评论；replyToId 指向被回复的具体评论/回复（取其 author 存 replyToUserId）
+    // P6 软删评论不可再回复
     let parentId: string | null = null;
     let replyToUserId: string | null = null;
     if (dto.parentId) {
       const parent = await this.prisma.comment.findFirst({
-        where: { id: dto.parentId, postId },
+        where: { id: dto.parentId, postId, deletedAt: null },
         select: { id: true, parentId: true, authorId: true },
       });
       if (!parent) throw new BizException(20005, '评论不存在');
@@ -797,7 +809,7 @@ export class ConfessionService {
       parentId = parent.id;
       const replyToId = dto.replyToId ?? parent.id;
       const replyTarget = await this.prisma.comment.findFirst({
-        where: { id: replyToId, postId },
+        where: { id: replyToId, postId, deletedAt: null },
         select: { authorId: true },
       });
       if (!replyTarget) throw new BizException(20005, '被回复的评论不存在');
@@ -805,7 +817,7 @@ export class ConfessionService {
     }
 
     const comment = await this.prisma.comment.create({
-      data: { postId, authorId: uid, content: dto.content, parentId, replyToUserId },
+      data: { postId, authorId: uid, content: dto.content, image, parentId, replyToUserId },
       include: {
         author: { select: commentAuthorSelect },
         replyToUser: replyToUserSelect,
@@ -897,17 +909,26 @@ export class ConfessionService {
     postId: string,
     page: number,
     pageSize: number,
+    sort: CommentSort = 'hot',
   ): Promise<PageResult<CommentVo>> {
+    // P6 评论排序三态：hot=置顶+热度（likeCount/回复数/时间 desc，保持原顺序）；time_asc=时间正序；time_desc=时间倒序
+    // 置顶评论在三种排序下均排最前
+    const orderBy: Prisma.CommentOrderByWithRelationInput[] =
+      sort === 'time_asc'
+        ? [{ pinned: 'desc' }, { createdAt: 'asc' }, { id: 'asc' }]
+        : sort === 'time_desc'
+          ? [{ pinned: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }]
+          : [
+              { pinned: 'desc' },
+              { likeCount: 'desc' },
+              { replies: { _count: 'desc' } },
+              { createdAt: 'desc' },
+              { id: 'desc' }, // P6 返工：同热度同时间按 id 兜底，翻页稳定
+            ];
     const [topLevel, total, pinned] = await Promise.all([
       this.prisma.comment.findMany({
         where: { postId, parentId: null },
-        // P1-04 置顶优先，再按热度（likeCount desc + 回复数 desc + 时间 desc）
-        orderBy: [
-          { pinned: 'desc' },
-          { likeCount: 'desc' },
-          { replies: { _count: 'desc' } },
-          { createdAt: 'desc' },
-        ],
+        orderBy,
         skip: (page - 1) * pageSize,
         take: pageSize,
         include: topLevelCommentInclude(uid),
@@ -1731,6 +1752,8 @@ export class ConfessionService {
       postId: string;
       authorId: string;
       content: string;
+      image?: string | null;
+      deletedAt?: Date | null;
       parentId: string | null;
       likeCount: number;
       pinned: boolean;
@@ -1742,13 +1765,16 @@ export class ConfessionService {
     replies: CommentVo[] = [],
     replyCount = 0,
   ): CommentVo {
+    const deleted = !!comment.deletedAt;
     return {
       id: comment.id,
       postId: comment.postId,
       authorId: comment.authorId,
       authorNickname: comment.author.nickname,
       authorAvatarUrl: comment.author.avatarUrl,
-      content: comment.content,
+      content: deleted ? '该评论已删除' : comment.content,
+      image: deleted ? null : (comment.image ?? null),
+      deleted,
       parentId: comment.parentId,
       replyToNickname: comment.replyToUser?.nickname ?? null,
       replies,
@@ -1760,12 +1786,105 @@ export class ConfessionService {
     };
   }
 
-  // P1-02 评论点赞 toggle（commentId 不存在抛 20005；并发 P2002/P2025 兜底）
+  // P6 作者置顶/取消置顶评论（仅帖子作者、仅顶级评论、同一帖仅保留一条置顶）
+  async setCommentTop(uid: string, commentId: string, pinned: boolean): Promise<{ id: string; pinned: boolean }> {
+    const comment = await this.prisma.comment.findFirst({
+      where: { id: commentId, deletedAt: null },
+      select: {
+        id: true,
+        postId: true,
+        parentId: true,
+        post: { select: { authorId: true, deletedAt: true } },
+      },
+    });
+    if (!comment || comment.post.deletedAt) throw new BizException(20005, '评论不存在', HttpStatus.NOT_FOUND);
+    if (comment.parentId !== null) {
+      throw new BizException(20018, '只能置顶顶级评论', HttpStatus.BAD_REQUEST);
+    }
+    if (comment.post.authorId !== uid) {
+      throw new BizException(10003, '只有帖子作者可置顶评论', HttpStatus.FORBIDDEN);
+    }
+    await this.prisma.$transaction(async (tx) => {
+      if (pinned) {
+        await tx.comment.updateMany({
+          where: { postId: comment.postId, parentId: null, pinned: true, id: { not: commentId } },
+          data: { pinned: false, pinSource: null },
+        });
+      }
+      // P6 返工：作者手动置顶/取消置顶写 pinSource=manual/null，热评自动置顶刷新时不会覆盖
+      await tx.comment.update({
+        where: { id: commentId },
+        data: { pinned, pinSource: pinned ? 'manual' : null },
+      });
+    });
+    return { id: commentId, pinned };
+  }
+
+  // P6 删除自己的评论（软删占位：保留线程与楼中楼，内容替换为「该评论已删除」）
+  async deleteComment(uid: string, commentId: string): Promise<{ deleted: boolean }> {
+    const comment = await this.prisma.comment.findFirst({
+      where: { id: commentId },
+      select: { id: true, authorId: true, deletedAt: true },
+    });
+    if (!comment) throw new BizException(20005, '评论不存在', HttpStatus.NOT_FOUND);
+    if (comment.authorId !== uid) {
+      throw new BizException(10003, '只有评论作者可删除', HttpStatus.FORBIDDEN);
+    }
+    if (comment.deletedAt) return { deleted: true };
+    await this.prisma.comment.update({
+      where: { id: commentId },
+      data: { deletedAt: new Date(), pinned: false, pinSource: null },
+    });
+    return { deleted: true };
+  }
+
+  // P6 举报评论 -> 创建 ModerationRecord（targetType=comment，管理员审核队列可见）
+  // 返工：已删评论不可举报（20005）；不可举报自己的评论（20019）；同举报人同评论已有 PENDING 举报拒绝（20020）
+  async reportComment(uid: string, commentId: string, reason?: string): Promise<{ reported: boolean }> {
+    const comment = await this.prisma.comment.findFirst({
+      where: { id: commentId, deletedAt: null },
+      select: {
+        id: true,
+        authorId: true,
+        post: { select: { publisherScope: true, communityId: true } },
+      },
+    });
+    if (!comment) throw new BizException(20005, '评论不存在', HttpStatus.NOT_FOUND);
+    if (comment.authorId === uid) {
+      throw new BizException(20019, '不能举报自己的评论', HttpStatus.BAD_REQUEST);
+    }
+    const existingReport = await this.prisma.moderationRecord.findFirst({
+      where: {
+        targetType: 'comment',
+        targetId: commentId,
+        reporterId: uid,
+        status: 'PENDING',
+      },
+      select: { id: true },
+    });
+    if (existingReport) {
+      throw new BizException(20020, '已举报该评论，请等待处理', HttpStatus.CONFLICT);
+    }
+    await this.prisma.moderationRecord.create({
+      data: {
+        targetType: 'comment',
+        targetId: commentId,
+        reason: reason?.trim() || '用户举报评论',
+        reporterId: uid,
+        targetPublisherScope: comment.post.publisherScope,
+        targetCommunityId: comment.post.communityId,
+      },
+    });
+    return { reported: true };
+  }
+
+  // P1-02 评论点赞 toggle（commentId 不存在或已软删抛 20005；并发 P2002/P2025 兜底）
   async toggleCommentLike(uid: string, commentId: string): Promise<{ liked: boolean; likeCount: number }> {
     const communityId = await this.community.getActiveCommunityId(uid);
     const comment = await this.prisma.comment.findFirst({
       where: {
         id: commentId,
+        deletedAt: null, // P6 返工：已软删评论不可点赞（20005，不产生点赞/通知）
         post: {
           status: PostStatus.APPROVED,
           deletedAt: null,
@@ -1826,30 +1945,44 @@ export class ConfessionService {
     return { liked: !!stillLiked, likeCount: Math.max(0, after?.likeCount ?? 0) };
   }
 
-  // P1-04 热评置顶：定时（每小时）勾子，每帖取热度 top 2 标 pinned=true，余回 false
+  // P1-04 热评置顶：定时（每小时）勾子，未软删顶级评论取热度 top 2 标 pinned=true，余回 false
+  // P6 返工：① 所有查询/更新均过滤 deletedAt:null；② 存在作者手动置顶（pinSource=manual）的帖整体跳过；
+  //           ③ 只重置/设置 pinSource 非 manual 的评论，手动置顶永不被热评任务覆盖或清除
   async refreshHotPins() {
-    // 各帖先清后置（事务内逐帖更新，简单起见单事务批量）
+    const manualGroups = await this.prisma.comment.findMany({
+      where: { parentId: null, deletedAt: null, pinned: true, pinSource: 'manual' },
+      select: { postId: true },
+      distinct: ['postId'],
+    });
+    const manualPostIds = manualGroups.map((g) => g.postId);
+    const notManual = {
+      OR: [{ pinSource: null }, { pinSource: { not: 'manual' } }],
+    };
     const groups = await this.prisma.comment.groupBy({
       by: ['postId'],
-      where: { parentId: null },
+      where: {
+        parentId: null,
+        deletedAt: null,
+        ...(manualPostIds.length > 0 ? { postId: { notIn: manualPostIds } } : {}),
+      },
       _count: true,
     });
     for (const g of groups) {
       const top = await this.prisma.comment.findMany({
-        where: { postId: g.postId, parentId: null },
-        orderBy: [{ likeCount: 'desc' }, { createdAt: 'desc' }],
+        where: { postId: g.postId, parentId: null, deletedAt: null },
+        orderBy: [{ likeCount: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
         take: 2,
         select: { id: true },
       });
       const ids = top.map((c) => c.id);
       await this.prisma.$transaction([
         this.prisma.comment.updateMany({
-          where: { postId: g.postId, parentId: null },
-          data: { pinned: false },
+          where: { postId: g.postId, parentId: null, deletedAt: null, ...notManual },
+          data: { pinned: false, pinSource: null },
         }),
         this.prisma.comment.updateMany({
-          where: { id: { in: ids } },
-          data: { pinned: true },
+          where: { id: { in: ids }, deletedAt: null, ...notManual },
+          data: { pinned: true, pinSource: 'hot' },
         }),
       ]);
     }

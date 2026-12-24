@@ -1,6 +1,7 @@
 import { request } from './request';
 
-export type FavoriteTargetType = 'post' | 'anon_post' | 'job_post';
+// P6 马住：'post_track' 为收藏表扩展 kind（与 'post' 收藏独立）
+export type FavoriteTargetType = 'post' | 'anon_post' | 'job_post' | 'post_track';
 
 export interface FavoriteVo {
   id: string;

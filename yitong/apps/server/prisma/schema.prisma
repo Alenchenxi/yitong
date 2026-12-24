@@ -386,10 +386,13 @@ model Comment {
   postId        String        @map("post_id")
   authorId      String        @map("author_id")
   content       String
+  image         String? // P6 评论图片（单张，已上传 URL；null=纯文字评论）
   parentId      String?       @map("parent_id") // 所属顶级评论（thread root）；null=顶级评论
   replyToUserId String?       @map("reply_to_user_id") // 被回复用户（denormalized，用于"回复@user"展示）；回复顶级评论时=null
   likeCount     Int           @default(0) @map("like_count") // P1-02 评论点赞数冗余
   pinned        Boolean       @default(false) // P1-04 热评置顶（true=被自动/人工置顶）
+  pinSource     String?       @map("pin_source") // P6 置顶来源：manual=作者手动 / hot=热评自动 / null=未置顶
+  deletedAt     DateTime?     @map("deleted_at") // P6 评论软删（作者删除后保留占位，不破坏线程）
   createdAt     DateTime      @default(now()) @map("created_at")
   post          Post          @relation(fields: [postId], references: [id])
   author        User          @relation(fields: [authorId], references: [id])

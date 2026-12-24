@@ -112,6 +112,8 @@ export interface CommentVo {
   authorNickname: string;
   authorAvatarUrl: string | null;
   content: string;
+  image: string | null; // P6 评论图片 URL（null=无图）
+  deleted: boolean; // P6 评论软删占位（true=已删除，content 已被替换为占位文案）
   parentId: string | null; // P0-10 所属顶级评论；null=顶级评论
   replyToNickname: string | null; // P0-10 被回复用户昵称（"回复@user"展示）；null=回复顶级评论作者或顶级评论本身
   replies: CommentVo[]; // 顶级评论：预览回复（最多 3 条，时间升序）；回复：空数组

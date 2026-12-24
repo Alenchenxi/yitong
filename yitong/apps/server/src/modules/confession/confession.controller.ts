@@ -15,7 +15,7 @@ import { ok } from '../../common/dto/api-response';
 import type { AuthenticatedRequest } from '../auth/types';
 import { ConfessionService } from './confession.service';
 import { CommentsQueryDto } from './dto/comments-query.dto';
-import { CreateCommentDto } from './dto/create-comment.dto';
+import { CreateCommentDto, SetCommentTopDto } from './dto/create-comment.dto';
 import { CastVoteDto, CreatePostDto, EditPostDto } from './dto/create-post.dto';
 import { FeedQueryDto } from './dto/feed-query.dto';
 import { LocateCommentQueryDto } from './dto/locate-comment-query.dto';
@@ -241,7 +241,7 @@ export class ConfessionController {
   ) {
     const uid = (req as AuthenticatedRequest).user?.uid ?? '';
     return ok(
-      await this.confession.listComments(uid, id, q.page ?? 1, q.pageSize ?? 20),
+      await this.confession.listComments(uid, id, q.page ?? 1, q.pageSize ?? 20, q.sort ?? 'hot'),
     );
   }
 
@@ -271,5 +271,34 @@ export class ConfessionController {
   async toggleCommentLike(@Param('id') id: string, @Req() req: Request) {
     const uid = (req as AuthenticatedRequest).user!.uid;
     return ok(await this.confession.toggleCommentLike(uid, id));
+  }
+
+  // P6 作者置顶/取消置顶评论（仅帖子作者、仅顶级评论）
+  @Post('comments/:id/top')
+  async setCommentTop(
+    @Param('id') id: string,
+    @Body() dto: SetCommentTopDto,
+    @Req() req: Request,
+  ) {
+    const uid = (req as AuthenticatedRequest).user!.uid;
+    return ok(await this.confession.setCommentTop(uid, id, dto.pinned));
+  }
+
+  // P6 举报评论（写 ModerationRecord，targetType=comment）
+  @Post('comments/:id/report')
+  async reportComment(
+    @Param('id') id: string,
+    @Body() dto: ReportDto,
+    @Req() req: Request,
+  ) {
+    const uid = (req as AuthenticatedRequest).user!.uid;
+    return ok(await this.confession.reportComment(uid, id, dto.reason));
+  }
+
+  // P6 删除自己的评论（软删占位）
+  @Delete('comments/:id')
+  async deleteComment(@Param('id') id: string, @Req() req: Request) {
+    const uid = (req as AuthenticatedRequest).user!.uid;
+    return ok(await this.confession.deleteComment(uid, id));
   }
 }

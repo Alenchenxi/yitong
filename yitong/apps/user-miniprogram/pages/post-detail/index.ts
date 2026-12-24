@@ -5,6 +5,9 @@ import {
   listReplies,
   locateComment,
   createComment,
+  deleteComment,
+  reportComment,
+  setCommentTop,
   toggleLike,
   toggleCommentLike,
   reportPost,
@@ -14,6 +17,7 @@ import {
   castVote,
   type PostVo,
   type CommentVo,
+  type CommentSort,
   type PostVoteVo,
   type RecentLikerVo,
   type RecentRewarderVo,
@@ -27,6 +31,7 @@ import {
 import { syncOrderStatus, type WxPayParams } from '../../services/payment';
 import { checkFavorite, toggleFavorite } from '../../services/favorite';
 import { toggleFollow } from '../../services/follow';
+import { uploadImage } from '../../services/upload';
 import { formatTime } from '../../utils/auth';
 import { isSinglePageMode } from '../../utils/single-page';
 
@@ -62,6 +67,7 @@ type PostVoView = Omit<PostVo, 'vote'> & {
   updatedText: string;
   imgLayout: '' | 'one' | 'two' | 'three';
   favorited?: boolean;
+  tracked?: boolean; // P6 马住（post_track）
   following?: boolean;
   peizhenLines: string[];
   vote: VoteCardView | null; // P0-31 投票卡视图
@@ -78,6 +84,8 @@ interface CommentView {
   authorNickname: string;
   authorAvatarUrl: string | null;
   content: string;
+  image: string | null; // P6 评论图片
+  deleted: boolean; // P6 评论软删占位
   parentId: string | null;
   replyToNickname: string | null;
   replies: CommentView[];
@@ -137,6 +145,13 @@ interface PageData {
   rewardersLoading: boolean;
   rewardersHasMore: boolean;
   rewardersNextCursor: string;
+  // P6 评论排序 / 大字号 / 评论图片 / 当前用户 id
+  commentSort: CommentSort;
+  commentSortText: string;
+  bigFont: boolean;
+  commentImageUrl: string;
+  uploadingCommentImage: boolean;
+  myUserId: string;
 }
 
 function calcImgLayout(n: number): '' | 'one' | 'two' | 'three' {
@@ -190,7 +205,7 @@ function toVoteView(v: PostVoteVo | null | undefined): VoteCardView | null {
   };
 }
 
-function toPostView(p: PostVo, favorited?: boolean): PostVoView {
+function toPostView(p: PostVo, favorited?: boolean, tracked?: boolean): PostVoView {
   const isUpdated = !!p.updatedAt && p.updatedAt !== p.createdAt;
   // P0-30 陪诊信息小卡行（标签+值拼好；字段可空，只显示已填项）
   const info = p.peizhenInfo;
@@ -207,6 +222,7 @@ function toPostView(p: PostVo, favorited?: boolean): PostVoView {
   return {
     ...p,
     favorited,
+    tracked,
     timeText: formatTime(p.createdAt),
     updatedText: isUpdated && p.updatedAt ? formatTime(p.updatedAt) : '', // CR-008 编辑过的帖子所有人可见更新时间
     imgLayout: calcImgLayout(p.images.length),
@@ -230,6 +246,8 @@ function formatYuan(amount: string | undefined): string {
 function toCommentView(c: CommentVo): CommentView {
   return {
     ...c,
+    image: c.image ?? null,
+    deleted: c.deleted === true,
     timeText: formatTime(c.createdAt),
     replyPage: 1,
     replyLoading: false,
@@ -278,12 +296,23 @@ Page({
     rewardersLoading: false,
     rewardersHasMore: false,
     rewardersNextCursor: '',
+    // P6 评论排序 / 大字号 / 评论图片 / 当前用户 id
+    commentSort: 'hot' as CommentSort,
+    commentSortText: '热门',
+    bigFont: false,
+    commentImageUrl: '',
+    uploadingCommentImage: false,
+    myUserId: '',
   } as PageData,
 
   postId: '',
   anchorCommentId: '',
   themeUnsubscribe: null as (() => void) | null,
   currentScrollTop: 0,
+  myUserId: '',
+  sortLongPressedAt: 0,
+  requestedSort: 'hot' as CommentSort, // 排序切换请求序号/目标态（防竞态）
+  commentSortSeq: 0,
 
   onLoad(options: { id?: string; focus?: string; commentId?: string }) {
     wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
@@ -303,6 +332,7 @@ Page({
       return;
     }
     this.postId = options.id;
+    this.requestedSort = this.data.commentSort;
     if (options.focus === '1') {
       this.setData({ focus: true });
     }
@@ -371,16 +401,21 @@ Page({
         wx.navigateTo({ url: '/pages/confession/index' });
         return;
       }
-      const commentsResp = await listComments(this.postId, 1, this.data.pageSize);
-      const favorite = await checkFavorite('post', this.postId).catch(() => null);
+      const commentsResp = await listComments(this.postId, 1, this.data.pageSize, this.data.commentSort);
+      const [favorite, track] = await Promise.all([
+        checkFavorite('post', this.postId).catch(() => null),
+        checkFavorite('post_track', this.postId).catch(() => null),
+      ]);
       const meId = (getApp<AppInstance>().globalData.user?.id ?? '') as string;
+      this.myUserId = meId;
       this.setData({
-        post: toPostView(post, favorite?.favorited ?? false),
+        post: toPostView(post, favorite?.favorited ?? false, track?.favorited ?? false),
         commentList: commentsResp.list.map(toCommentView),
         total: commentsResp.total,
         page: 1,
         hasMore: commentsResp.list.length < commentsResp.total,
         isAuthor: !!post.authorId && post.authorId === meId,
+        myUserId: meId,
       });
       if (this.anchorCommentId) {
         await this.locateAnchor(this.anchorCommentId);
@@ -398,20 +433,28 @@ Page({
     }
   },
 
-  // P1-01 定位：locate 找到目标评论所在页 -> 补齐分页 -> 展开所属 thread 全部回复 -> 滚动高亮
+  // P1-01 定位：locate 找到目标评论所属顶级评论 -> 补齐分页直到该顶级评论出现 -> 展开全部回复 -> 滚动高亮
   async locateAnchor(commentId: string) {
     try {
       const loc = await locateComment(this.postId, commentId, this.data.pageSize);
-      // 补齐顶级评论分页直到目标页
-      while (this.data.page < loc.page) {
+      // P6 排序三态下顶级评论顺序随 sort 变化：loc.page 仅作参考，按当前排序继续翻页直到命中目标 thread
+      let found = this.data.commentList.some((c) => c.id === loc.threadRootId);
+      while (!found && this.data.hasMore) {
         const nextPage = this.data.page + 1;
-        const resp = await listComments(this.postId, nextPage, this.data.pageSize);
+        const resp = await listComments(this.postId, nextPage, this.data.pageSize, this.data.commentSort);
+        if (resp.list.length === 0) break;
+        const nextList = [...this.data.commentList, ...resp.list.map(toCommentView)];
         this.setData({
-          commentList: [...this.data.commentList, ...resp.list.map(toCommentView)],
+          commentList: nextList,
           page: nextPage,
           total: resp.total,
-          hasMore: this.data.commentList.length + resp.list.length < resp.total,
+          hasMore: nextList.length < resp.total,
         });
+        found = nextList.some((c) => c.id === loc.threadRootId);
+      }
+      if (!found) {
+        wx.showToast({ title: '评论不存在或已删除', icon: 'none' });
+        return;
       }
       // 展开目标 thread 的全部回复
       await this.expandAllReplies(loc.threadRootId);
@@ -482,10 +525,17 @@ Page({
         return;
       }
       const favorite = await checkFavorite('post', this.postId).catch(() => null);
+      const track = await checkFavorite('post_track', this.postId).catch(() => null);
       const meId = (getApp<AppInstance>().globalData.user?.id ?? '') as string;
+      this.myUserId = meId;
       this.setData({
-        post: toPostView(p, favorite?.favorited ?? this.data.post?.favorited ?? false),
+        post: toPostView(
+          p,
+          favorite?.favorited ?? this.data.post?.favorited ?? false,
+          track?.favorited ?? this.data.post?.tracked ?? false,
+        ),
         isAuthor: !!p.authorId && p.authorId === meId,
+        myUserId: meId,
       });
     } catch {
       // ignore
@@ -500,10 +550,13 @@ Page({
 
   async loadMore() {
     if (this.data.loading || !this.data.hasMore || this.data.sending) return;
+    const seq = this.commentSortSeq;
+    const sort = this.data.commentSort;
     this.setData({ loading: true });
     try {
       const nextPage = this.data.page + 1;
-      const resp = await listComments(this.postId, nextPage, this.data.pageSize);
+      const resp = await listComments(this.postId, nextPage, this.data.pageSize, sort);
+      if (seq !== this.commentSortSeq) return; // 排序切换期间丢弃旧排序翻页结果
       const newViews = resp.list.map(toCommentView);
       this.setData({
         commentList: [...this.data.commentList, ...newViews],
@@ -514,7 +567,7 @@ Page({
     } catch {
       // ignore
     } finally {
-      this.setData({ loading: false });
+      if (seq === this.commentSortSeq) this.setData({ loading: false });
     }
   },
 
@@ -567,7 +620,8 @@ Page({
 
   async sendComment() {
     const text = this.data.commentText.trim();
-    if (!text || this.data.sending) return;
+    const image = this.data.commentImageUrl;
+    if ((!text && !image) || this.data.sending) return;
     // P3 开放评论：作者关闭评论时前端拦截（服务端同口径 20015）
     if (this.data.post && this.data.post.allowComment === false) {
       wx.showToast({ title: '作者已关闭评论', icon: 'none' });
@@ -579,6 +633,7 @@ Page({
       const c = await createComment(this.postId, text, {
         parentId: reply?.parentId,
         replyToId: reply?.replyToId,
+        image: image || undefined,
       });
       const view = toCommentView(c);
       const post = this.data.post;
@@ -592,15 +647,25 @@ Page({
         this.setData({
           commentList: list,
           commentText: '',
+          commentImageUrl: '',
           reply: null,
           post: post ? { ...post, commentCount: post.commentCount + 1 } : post,
         });
       } else {
-        // 顶级评论：prepend
+        // 顶级评论：正序 append；热门/倒序 insert 到置顶评论之后（置顶恒排最前）
+        let list: CommentView[];
+        if (this.data.commentSort === 'time_asc') {
+          list = [...this.data.commentList, view];
+        } else {
+          const pinCount = this.data.commentList.findIndex((c) => !c.pinned);
+          const insertAt = pinCount === -1 ? this.data.commentList.length : pinCount;
+          list = [...this.data.commentList.slice(0, insertAt), view, ...this.data.commentList.slice(insertAt)];
+        }
         this.setData({
-          commentList: [view, ...this.data.commentList],
+          commentList: list,
           total: this.data.total + 1,
           commentText: '',
+          commentImageUrl: '',
           post: post ? { ...post, commentCount: post.commentCount + 1 } : post,
         });
       }
@@ -609,6 +674,260 @@ Page({
       // toast
     } finally {
       this.setData({ sending: false });
+    }
+  },
+
+  // ===== P6 评论图片 =====
+
+  chooseCommentImage() {
+    if (this.data.uploadingCommentImage) return;
+    wx.chooseMedia({
+      count: 1,
+      mediaType: ['image'],
+      sourceType: ['album', 'camera'],
+      sizeType: ['compressed'],
+      success: async (res) => {
+        const file = res.tempFiles?.[0];
+        if (!file?.tempFilePath) return;
+        this.setData({ uploadingCommentImage: true });
+        wx.showLoading({ title: '上传中', mask: true });
+        try {
+          const url = await uploadImage(file.tempFilePath, 'common');
+          this.setData({ commentImageUrl: url });
+        } catch {
+          // 服务层已 toast
+        } finally {
+          wx.hideLoading();
+          this.setData({ uploadingCommentImage: false });
+        }
+      },
+    });
+  },
+
+  removeCommentImage() {
+    this.setData({ commentImageUrl: '' });
+  },
+
+  // 评论图片预览：汇总当前已加载评论中的图片，支持左右切换
+  previewCommentImage(e: WechatMiniprogram.TouchEvent) {
+    const src = (e.currentTarget.dataset as { src?: string }).src;
+    if (!src) return;
+    const urls: string[] = [];
+    for (const c of this.data.commentList) {
+      if (!c.deleted && c.image) urls.push(c.image);
+      for (const r of c.replies) {
+        if (!r.deleted && r.image) urls.push(r.image);
+      }
+    }
+    wx.previewImage({ current: src, urls: urls.length > 0 ? urls : [src] });
+  },
+
+  // ===== P6 评论排序 / 大字号 / 长按菜单 =====
+
+  onClickSort() {
+    if (Date.now() - this.sortLongPressedAt < 600) return; // 长按切换大字号后不弹排序面板
+    const options: Array<{ label: string; sort: CommentSort; text: string }> = [
+      { label: '热门排序', sort: 'hot', text: '热门' },
+      { label: '时间正序', sort: 'time_asc', text: '正序' },
+      { label: '时间倒序', sort: 'time_desc', text: '倒序' },
+    ];
+    wx.showActionSheet({
+      itemList: options.map((o) => o.label),
+      success: (res) => {
+        const chosen = options[res.tapIndex];
+        if (!chosen || chosen.sort === this.requestedSort) return;
+        // P6 返工：不先改文案；请求成功后与列表一并更新，失败保持原排序，连点以最后一次请求为准
+        this.requestedSort = chosen.sort;
+        this.commentSortSeq += 1;
+        void this.reloadComments(chosen.sort, chosen.text, this.commentSortSeq);
+      },
+    });
+  },
+
+  // 长按排序按钮：切换大字号评论模式（对齐 duoduo onLongClickSort）
+  onLongPressSort() {
+    this.sortLongPressedAt = Date.now();
+    const bigFont = !this.data.bigFont;
+    this.setData({ bigFont });
+    wx.showToast({ title: bigFont ? '大字号评论模式' : '标准字号模式', icon: 'none', duration: 1500 });
+  },
+
+  async reloadComments(sort: CommentSort, text: string, seq: number) {
+    if (seq === this.commentSortSeq) this.setData({ loading: true });
+    try {
+      const resp = await listComments(this.postId, 1, this.data.pageSize, sort);
+      if (seq !== this.commentSortSeq) return; // 已被更新的排序请求覆盖
+      const list = resp.list.map(toCommentView);
+      if (this.data.commentSort !== sort) {
+        // 切换排序并刷新列表，清掉旧排序下的锚点/回复态高亮
+        this.setData({
+          commentSort: sort,
+          commentSortText: text,
+          commentList: list,
+          page: 1,
+          total: resp.total,
+          hasMore: list.length < resp.total,
+          anchorId: '',
+        });
+      } else {
+        this.setData({
+          commentList: list,
+          page: 1,
+          total: resp.total,
+          hasMore: list.length < resp.total,
+        });
+      }
+    } catch {
+      // 服务层已 toast；失败时回退请求目标态为当前生效排序
+      if (seq === this.commentSortSeq) this.requestedSort = this.data.commentSort;
+    } finally {
+      if (seq === this.commentSortSeq) this.setData({ loading: false });
+    }
+  },
+
+  // 评论/回复长按菜单：回复 / 复制 / 赞赏（P7 接入占位）/ 举报 / 删除（本人）/ 置顶（帖子作者 + 顶级评论）
+  onCommentLongPress(e: WechatMiniprogram.TouchEvent) {
+    const id = (e.currentTarget.dataset as { id?: string }).id;
+    if (!id) return;
+    const comment = this.data.commentList.find((c) => c.id === id);
+    if (!comment || comment.deleted) return;
+    this.openCommentMenu(comment, null);
+  },
+
+  onReplyLongPress(e: WechatMiniprogram.TouchEvent) {
+    const id = (e.currentTarget.dataset as { id?: string }).id;
+    if (!id) return;
+    for (const c of this.data.commentList) {
+      const r = c.replies.find((x) => x.id === id);
+      if (r) {
+        if (!r.deleted) this.openCommentMenu(r, c);
+        return;
+      }
+    }
+  },
+
+  openCommentMenu(comment: CommentView, parent: CommentView | null) {
+    const items: Array<{ key: string; label: string }> = [];
+    // P6 返工：所属顶级评论已删除时不再提供回复入口（后端回复已删顶级评论会 20005）
+    if (!(parent && parent.deleted)) items.push({ key: 'reply', label: '回复' });
+    items.push(
+      { key: 'copy', label: '复制' },
+      { key: 'admire', label: '赞赏' },
+      { key: 'report', label: '举报' },
+    );
+    const myId = this.myUserId || this.data.myUserId;
+    if (comment.authorId === myId) items.push({ key: 'delete', label: '删除' });
+    if (!parent && this.data.isAuthor) items.push({ key: 'setTop', label: comment.pinned ? '取消置顶' : '置顶' });
+    wx.showActionSheet({
+      itemList: items.map((i) => i.label),
+      success: (res) => {
+        const item = items[res.tapIndex];
+        if (item) void this.handleCommentAction(item.key, comment, parent);
+      },
+    });
+  },
+
+  async handleCommentAction(key: string, comment: CommentView, parent: CommentView | null) {
+    switch (key) {
+      case 'reply':
+        if (parent && parent.deleted) {
+          wx.showToast({ title: '该评论所在楼层已删除', icon: 'none' });
+          break;
+        }
+        if (parent) {
+          this.setData({ reply: { parentId: parent.id, replyToId: comment.id, nickname: comment.authorNickname }, focus: true });
+        } else {
+          this.setData({ reply: { parentId: comment.id, nickname: comment.authorNickname }, focus: true });
+        }
+        break;
+      case 'copy':
+        wx.setClipboardData({
+          data: comment.content,
+          success: () => wx.showToast({ title: '已复制', icon: 'none' }),
+        });
+        break;
+      case 'admire':
+        // P7 接入人品赞赏
+        wx.showToast({ title: '评论赞赏即将上线', icon: 'none' });
+        break;
+      case 'report':
+        wx.showModal({
+          title: '举报评论',
+          editable: true,
+          placeholderText: '选填：举报原因（如辱骂/广告）',
+          confirmText: '举报',
+          confirmColor: '#E63946',
+          success: async (r) => {
+            if (!r.confirm) return;
+            try {
+              await reportComment(comment.id, r.content || undefined);
+              wx.showToast({ title: '已举报，平台将核实', icon: 'success' });
+            } catch {
+              // 服务层已 toast
+            }
+          },
+        });
+        break;
+      case 'delete':
+        wx.showModal({
+          title: '删除评论',
+          content: '确定删除这条评论吗？删除后不可恢复。',
+          confirmText: '删除',
+          confirmColor: '#E63946',
+          success: async (r) => {
+            if (!r.confirm) return;
+            try {
+              await deleteComment(comment.id);
+              this.markCommentDeleted(comment.id);
+              wx.showToast({ title: '已删除', icon: 'success' });
+            } catch {
+              // 服务层已 toast
+            }
+          },
+        });
+        break;
+      case 'setTop':
+        await this.onSetCommentTop(comment);
+        break;
+      default:
+        break;
+    }
+  },
+
+  // 本地软删占位（与后端 toCommentVo 口径一致）
+  markCommentDeleted(id: string) {
+    const commentList = this.data.commentList.map((c) => {
+      if (c.id === id) return { ...c, deleted: true, content: '该评论已删除', image: null, pinned: false };
+      if (c.replies.some((r) => r.id === id)) {
+        return {
+          ...c,
+          replies: c.replies.map((r) =>
+            r.id === id ? { ...r, deleted: true, content: '该评论已删除', image: null } : r,
+          ),
+        };
+      }
+      return c;
+    });
+    this.setData({
+      commentList,
+      ...(this.data.reply && (this.data.reply.parentId === id || this.data.reply.replyToId === id) ? { reply: null } : {}),
+    });
+  },
+
+  // 置顶/取消置顶：置顶后仅保留该条置顶并排到最前
+  async onSetCommentTop(comment: CommentView) {
+    const next = !comment.pinned;
+    try {
+      const r = await setCommentTop(comment.id, next);
+      const list = this.data.commentList.map((c) => ({
+        ...c,
+        pinned: c.id === comment.id ? r.pinned : r.pinned ? false : c.pinned,
+      }));
+      list.sort((a, b) => Number(b.pinned) - Number(a.pinned));
+      this.setData({ commentList: list });
+      wx.showToast({ title: r.pinned ? '置顶成功' : '已取消置顶', icon: 'none' });
+    } catch {
+      // 服务层已 toast
     }
   },
 
@@ -937,6 +1256,19 @@ Page({
       const r = await toggleFavorite({ targetType: 'post', targetId: p.id });
       this.setData({ 'post.favorited': r.favorited });
       wx.showToast({ title: r.favorited ? '已收藏' : '已取消', icon: 'success' });
+    } catch {
+      wx.showToast({ title: '操作失败', icon: 'none' });
+    }
+  },
+
+  // P6 马住（Favorite 表 post_track kind，独立于收藏）
+  async onTrack() {
+    if (!this.data.post) return;
+    const p = this.data.post;
+    try {
+      const r = await toggleFavorite({ targetType: 'post_track', targetId: p.id });
+      this.setData({ 'post.tracked': r.favorited });
+      wx.showToast({ title: r.favorited ? '已马住' : '已取消马住', icon: 'none' });
     } catch {
       wx.showToast({ title: '操作失败', icon: 'none' });
     }

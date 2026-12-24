@@ -144,6 +144,8 @@ export interface CommentVo {
   authorNickname: string;
   authorAvatarUrl: string | null;
   content: string;
+  image?: string | null; // P6 评论图片（null=无图）
+  deleted?: boolean; // P6 评论软删占位（true=已删除）
   parentId: string | null; // P0-10 所属顶级评论；null=顶级评论
   replyToNickname: string | null; // P0-10 被回复用户昵称（"回复@user"）
   replies: CommentVo[]; // 顶级评论：预览回复（最多 3 条，时间升序）；回复：空
@@ -153,6 +155,9 @@ export interface CommentVo {
   pinned: boolean; // P1-04 热评置顶
   createdAt: string;
 }
+
+// P6 评论排序（热门/正序/倒序）
+export type CommentSort = 'hot' | 'time_asc' | 'time_desc';
 
 // P1-02 评论点赞结果
 export interface CommentLikeResult {
@@ -349,27 +354,51 @@ export function reportPost(postId: string, reason?: string) {
   return request({ url: `/posts/${postId}/report`, method: 'POST', data: { reason } });
 }
 
-// 评论（P0-10：opts.parentId 回复顶级评论；opts.replyToId 回复具体评论/回复）
+// 评论（P0-10：opts.parentId 回复顶级评论；opts.replyToId 回复具体评论/回复；P6 opts.image 评论图片）
 export function createComment(
   postId: string,
   content: string,
-  opts?: { parentId?: string; replyToId?: string },
+  opts?: { parentId?: string; replyToId?: string; image?: string },
 ) {
   return request<CommentVo>({
     url: `/posts/${postId}/comments`,
     method: 'POST',
     data: {
       content,
+      image: opts?.image,
       parentId: opts?.parentId,
       replyToId: opts?.replyToId,
     },
   });
 }
 
-// 评论列表
-export function listComments(postId: string, page = 1, pageSize = 20) {
+// 评论列表（P6 sort：hot 热门 / time_asc 正序 / time_desc 倒序）
+export function listComments(postId: string, page = 1, pageSize = 20, sort: CommentSort = 'hot') {
   return request<PageResult<CommentVo>>({
-    url: `/posts/${postId}/comments?page=${page}&pageSize=${pageSize}`,
+    url: `/posts/${postId}/comments?page=${page}&pageSize=${pageSize}&sort=${sort}`,
+  });
+}
+
+// P6 删除自己的评论（软删占位）
+export function deleteComment(commentId: string) {
+  return request<{ deleted: boolean }>({ url: `/comments/${commentId}`, method: 'DELETE' });
+}
+
+// P6 举报评论（写入举报队列）
+export function reportComment(commentId: string, reason?: string) {
+  return request<{ reported: boolean }>({
+    url: `/comments/${commentId}/report`,
+    method: 'POST',
+    data: { reason },
+  });
+}
+
+// P6 作者置顶/取消置顶评论（仅帖子作者、仅顶级评论）
+export function setCommentTop(commentId: string, pinned: boolean) {
+  return request<{ id: string; pinned: boolean }>({
+    url: `/comments/${commentId}/top`,
+    method: 'POST',
+    data: { pinned },
   });
 }
 

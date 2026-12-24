@@ -186,7 +186,7 @@ check('createPost 载荷带 vote', /vote: payload\.vote/.test(confessionServiceF
 check('CreatePostPayload.vote 类型', /vote\?: PostVotePayload \| null/.test(confessionServiceFront));
 
 console.log('== 8. 详情页（点赞墙 / 投票卡 / 弹层 / notFound / 分享）==');
-check('点赞墙头像横排 + 总数 + 查看全部', detailWxml.includes('like-wall') && detailWxml.includes('{{post.likeCount}} 人赞过') && detailWxml.includes('查看全部'));
+check('点赞墙头像网格 + 「等 N 位朵友为你点赞」（P6 LikeWall 对齐）', detailWxml.includes('like-wall-grid') && detailWxml.includes('等 {{post.likeCount}} 位朵友为你点赞'));
 check('点赞墙 isMe 高亮（我 徽标）', /lw-me-badge[\s\S]*?\{\{item\.isMe\}\}/.test(detailWxml));
 check('点赞用户列表半屏弹层（likers-mask/likers-panel）', detailWxml.includes('likers-mask') && detailWxml.includes('likers-panel'));
 check('弹层分页（查看更多 + hasMore）', detailWxml.includes('loadMoreLikers') && /likersHasMore/.test(detailWxml));

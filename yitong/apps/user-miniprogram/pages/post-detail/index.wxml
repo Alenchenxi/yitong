@@ -102,27 +102,37 @@
         </view>
       </block>
     </view>
-    <view class="stats">
-      <text>♥ {{post.likeCount}}</text>
-      <text>💬 {{post.commentCount}}</text>
-      <text>👁 {{post.viewCount}}</text>
-      <!-- P0-32 赞赏入口（💛 形态照 duoduo；自己帖不显示，服务端同口径 20014） -->
-      <text class="reward-link" wx:if="{{!isAuthor}}" bindtap="openRewardSheet">💛 {{post.rewardCount}}</text>
-      <button class="share-btn" open-type="share">↗ 转发</button>
-      <text class="report-link" bindtap="onReport">举报</text>
-      <text class="fav-link {{post.favorited ? 'faved' : ''}}" bindtap="onFavorite">{{post.favorited ? '★' : '☆'}} 收藏</text>
+    <!-- P6 操作栏（对齐 duoduo timelineOperate：分享 / 收藏 / 马住 | 赞赏 / 点赞） -->
+    <view class="operate-bar">
+      <view class="op-group">
+        <button class="op-item op-share" open-type="share">↗ 分享</button>
+        <view class="op-item {{post.favorited ? 'active' : ''}}" bindtap="onFavorite">{{post.favorited ? '★ 已收藏' : '☆ 收藏'}}</view>
+        <view class="op-item {{post.tracked ? 'active' : ''}}" bindtap="onTrack">{{post.tracked ? '⚑ 已马住' : '⚐ 马住'}}</view>
+      </view>
+      <view class="op-group">
+        <!-- P0-32 赞赏入口（💛 形态照 duoduo；自己帖不显示，服务端同口径 20014；P7 再改人品赞赏） -->
+        <view class="op-item reward-link" wx:if="{{!isAuthor}}" bindtap="openRewardSheet">💛 赞赏<text wx:if="{{post.rewardCount > 0}}"> {{post.rewardCount}}</text></view>
+        <view class="op-item like-op {{post.liked ? 'liked' : ''}}" bindtap="onLike">♥ 点赞<text wx:if="{{post.likeCount > 0}}"> {{post.likeCount}}</text></view>
+      </view>
     </view>
-    <!-- P0-31 点赞墙：最近头像横排 + 总数 + 查看全部（duoduo LikeWall 形态） -->
+    <view class="stats">
+      <text>👁 浏览 {{post.viewCount}}</text>
+      <text class="report-link" bindtap="onReport">举报</text>
+    </view>
+    <!-- P0-31 点赞墙：头像网格 + 「等 N 位朵友为你点赞」（duoduo LikeWall 形态，点击查看全部） -->
     <view class="like-wall" wx:if="{{post.likeCount > 0}}" bindtap="openLikers">
-      <view class="like-wall-avatars">
+      <view class="like-wall-grid">
         <view class="lw-avatar {{item.isMe ? 'me' : ''}}" wx:for="{{post.recentLikers}}" wx:key="userId">
           <image wx:if="{{item.avatarUrl}}" class="lw-img" src="{{item.avatarUrl}}" mode="aspectFill"></image>
           <view wx:else class="lw-img lw-ph">{{item.nickname[0]}}</view>
           <view class="lw-me-badge" wx:if="{{item.isMe}}">我</view>
         </view>
-        <text class="like-wall-count">{{post.likeCount}} 人赞过</text>
       </view>
-      <text class="like-wall-more">查看全部 ›</text>
+      <view class="like-wall-divider">
+        <view class="divider-line"></view>
+        <text class="like-wall-count">等 {{post.likeCount}} 位朵友为你点赞</text>
+        <view class="divider-line"></view>
+      </view>
     </view>
     <!-- P0-32 赞赏墙：头像横排 + 「N 人赞赏 · 共 X 元」（金额 TS 预计算串）+ 查看全部（复用点赞墙弹层交互） -->
     <view class="reward-wall" wx:if="{{post.rewardCount > 0}}" bindtap="openRewarders">
@@ -145,9 +155,15 @@
     
   </view>
 
-  <view class="comments">
-    <view class="comments-title">评论 ({{post.commentCount}})</view>
-    <view class="comment {{anchorId === item.id ? 'anchor' : ''}}" id="c-{{item.id}}" wx:for="{{commentList}}" wx:key="id">
+  <view class="comments {{bigFont ? 'big-font' : ''}}">
+    <view class="comments-top">
+      <text class="comments-title">共 {{post.commentCount}} 条评论</text>
+      <view class="sort-btn" bindtap="onClickSort" bindlongpress="onLongPressSort">
+        <text>{{commentSortText}}</text>
+        <text class="sort-arrow">▾</text>
+      </view>
+    </view>
+    <view class="comment {{anchorId === item.id ? 'anchor' : ''}} {{item.deleted ? 'deleted' : ''}}" id="c-{{item.id}}" wx:for="{{commentList}}" wx:key="id" data-id="{{item.id}}" catchlongpress="onCommentLongPress">
       <view class="c-avatar" data-id="{{item.authorId}}" catchtap="openUserProfile">
         <text class="c-ph">{{item.authorNickname[0]}}</text>
       </view>
@@ -157,8 +173,10 @@
           <text class="c-pin" wx:if="{{item.pinned}}">置顶</text>
           <text class="c-time">{{item.timeText}}</text>
         </view>
-        <view class="c-content">{{item.content}}</view>
-        <view class="c-actions">
+        <view class="c-content" wx:if="{{!item.deleted}}">{{item.content}}</view>
+        <view class="c-content c-deleted-text" wx:else>该评论已删除</view>
+        <image wx:if="{{item.image && !item.deleted}}" class="c-image" src="{{item.image}}" mode="aspectFill" data-src="{{item.image}}" catchtap="previewCommentImage"></image>
+        <view class="c-actions" wx:if="{{!item.deleted}}">
           <text class="c-reply" data-parent-id="{{item.id}}" data-nickname="{{item.authorNickname}}" catchtap="startReply">回复</text>
           <text class="c-like {{item.liked ? 'liked' : ''}}" data-id="{{item.id}}" catchtap="onCommentLike">
             <text class="c-like-icon">{{item.liked ? '♥' : '♡'}}</text>
@@ -166,18 +184,20 @@
           </text>
         </view>
         <view class="replies" wx:if="{{item.replies.length}}">
-          <view class="reply {{anchorId === r.id ? 'anchor' : ''}}" id="c-{{r.id}}" wx:for="{{item.replies}}" wx:for-item="r" wx:key="id">
+          <view class="reply {{anchorId === r.id ? 'anchor' : ''}} {{r.deleted ? 'deleted' : ''}}" id="c-{{r.id}}" wx:for="{{item.replies}}" wx:for-item="r" wx:key="id" data-id="{{r.id}}" catchlongpress="onReplyLongPress">
             <view class="reply-main">
               <text class="r-nick" data-id="{{r.authorId}}" catchtap="openUserProfile">{{r.authorNickname}}</text>
               <text class="r-reply-to" wx:if="{{r.replyToNickname}}"> 回复 {{r.replyToNickname}}</text>
-              <text class="r-content">：{{r.content}}</text>
+              <text class="r-content" wx:if="{{!r.deleted}}">：{{r.content}}</text>
+              <text class="r-content c-deleted-text" wx:else>：该评论已删除</text>
+              <image wx:if="{{r.image && !r.deleted}}" class="c-image reply-image" src="{{r.image}}" mode="aspectFill" data-src="{{r.image}}" catchtap="previewCommentImage"></image>
             </view>
-            <view class="reply-actions">
+            <view class="reply-actions" wx:if="{{!r.deleted}}">
               <text class="c-like r-like {{r.liked ? 'liked' : ''}}" data-id="{{r.id}}" catchtap="onCommentLike">
                 <text class="c-like-icon">{{r.liked ? '♥' : '♡'}}</text>
                 <text class="c-like-count" wx:if="{{r.likeCount > 0}}">{{r.likeCount}}</text>
               </text>
-              <text class="c-reply r-reply" data-parent-id="{{item.id}}" data-reply-to-id="{{r.id}}" data-nickname="{{r.authorNickname}}" catchtap="startReply">回复</text>
+              <text class="c-reply r-reply" wx:if="{{!item.deleted}}" data-parent-id="{{item.id}}" data-reply-to-id="{{r.id}}" data-nickname="{{r.authorNickname}}" catchtap="startReply">回复</text>
             </view>
           </view>
         </view>
@@ -206,7 +226,13 @@
         <text class="reply-hint">回复 {{reply.nickname}}</text>
         <text class="reply-cancel" catchtap="cancelReply">×</text>
       </view>
+      <!-- P6 评论图片预览 + 移除 -->
+      <view class="comment-image-bar" wx:if="{{commentImageUrl}}">
+        <image class="comment-image-thumb" src="{{commentImageUrl}}" mode="aspectFill"></image>
+        <text class="comment-image-remove" catchtap="removeCommentImage">移除图片 ×</text>
+      </view>
       <view class="bar-row">
+        <view class="img-btn" bindtap="chooseCommentImage">🖼</view>
         <input
           class="input"
           placeholder="{{reply ? '回复 ' + reply.nickname + '…' : (focus ? '写下你的评论…' : '说点什么…')}}"
@@ -217,10 +243,7 @@
           bindconfirm="sendComment"
           adjust-position
         />
-        <view class="like-btn {{post.liked ? 'liked' : ''}}" bindtap="onLike">
-          <text>{{post.liked ? '♥' : '♡'}}</text>
-        </view>
-        <button class="send-btn" size="mini" bindtap="sendComment" disabled="{{!commentText || sending}}">发送</button>
+        <button class="send-btn" size="mini" bindtap="sendComment" disabled="{{(!commentText && !commentImageUrl) || sending}}">发送</button>
       </view>
     </block>
   </view>

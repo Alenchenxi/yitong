@@ -279,7 +279,7 @@ export class AdminService {
     });
     if (!c) throw new BizException(40001, '评论不存在', HttpStatus.NOT_FOUND);
     if (access) await this.accessService.assertModerationTarget(access, c.post.publisherScope, c.post.communityId);
-    await this.prisma.comment.update({ where: { id }, data: { pinned } });
+    await this.prisma.comment.update({ where: { id }, data: { pinned, pinSource: pinned ? 'manual' : null } });
     await this.prisma.moderationRecord.create({
       data: {
         targetType: 'comment',
@@ -403,6 +403,10 @@ export class AdminService {
         const p = await this.prisma.post.findUnique({ where: { id: targetId }, select: { content: true } });
         return p ? { summary: `表白墙帖「${p.content.slice(0, 20)}」`, content: p.content } : { summary: '', content: '' };
       }
+      case 'comment': {
+        const c = await this.prisma.comment.findUnique({ where: { id: targetId }, select: { content: true } });
+        return c ? { summary: `表白墙评论「${c.content.slice(0, 20)}」`, content: c.content } : { summary: '', content: '' };
+      }
       case 'anon-post': {
         const p = await this.prisma.anonymousPost.findUnique({ where: { id: targetId }, select: { content: true } });
         return p ? { summary: `树洞帖「${p.content.slice(0, 20)}」`, content: p.content } : { summary: '', content: '' };
@@ -442,6 +446,11 @@ export class AdminService {
       const posts = await this.prisma.post.findMany({ where: { id: { in: confessionIds } }, select: { id: true, content: true } });
       for (const p of posts) map.set(`post:${p.id}`, `表白墙帖「${p.content.slice(0, 20)}」`);
     }
+    const commentIds = byType('comment');
+    if (commentIds.length) {
+      const comments = await this.prisma.comment.findMany({ where: { id: { in: commentIds } }, select: { id: true, content: true } });
+      for (const c of comments) map.set(`comment:${c.id}`, `表白墙评论「${c.content.slice(0, 20)}」`);
+    }
     const anonPostIds = byType('anon-post');
     if (anonPostIds.length) {
       const posts = await this.prisma.anonymousPost.findMany({ where: { id: { in: anonPostIds } }, select: { id: true, content: true } });
@@ -479,6 +488,8 @@ export class AdminService {
     let didTakedown = false;
     let jobMerchantUserId: string | null = null;
     let contentAuthorUserId: string | null = null;
+    let commentAuthorUserId: string | null = null;
+    let commentPostId: string | null = null;
 
     if (approved && record.targetType === 'job_post' && dto.takedown === true) {
       let authority: ModerationAuthority | undefined;
@@ -609,6 +620,33 @@ export class AdminService {
         }
       });
       didTakedown = true;
+    } else if (approved && record.targetType === 'comment' && dto.takedown === true) {
+      // P6 返工：评论举报成立下架 -> 软删占位 + 取消置顶（事务内幂等；并发已处理/已删抛 40004）
+      const target = await this.prisma.comment.findUnique({
+        where: { id: record.targetId },
+        select: { id: true, authorId: true, postId: true, deletedAt: true },
+      });
+      if (!target) throw new BizException(40001, '评论不存在', HttpStatus.NOT_FOUND);
+      if (target.deletedAt) throw new BizException(40004, '评论已删除，请刷新后重试', HttpStatus.CONFLICT);
+      await this.prisma.$transaction(async (tx) => {
+        const changed = await tx.comment.updateMany({
+          where: { id: target.id, deletedAt: null },
+          data: { deletedAt: new Date(), pinned: false, pinSource: null },
+        });
+        if (changed.count !== 1) {
+          throw new BizException(40004, '评论已变更，请刷新后重试', HttpStatus.CONFLICT);
+        }
+        const resolution = await tx.moderationRecord.updateMany({
+          where: { id, status: ModerationStatus.PENDING },
+          data: resolutionData,
+        });
+        if (resolution.count !== 1) {
+          throw new BizException(40004, '举报已被其他管理员处理', HttpStatus.CONFLICT);
+        }
+      });
+      didTakedown = true;
+      commentAuthorUserId = target.authorId;
+      commentPostId = target.postId;
     } else {
       const resolution = await this.prisma.moderationRecord.updateMany({
         where: { id, status: ModerationStatus.PENDING },
@@ -648,6 +686,22 @@ export class AdminService {
           this.logger.warn(`notify job takedown failed: ${e instanceof Error ? e.message : String(e)}`),
         );
     }
+    // P6 返工：评论举报成立下架通知（复用 POST_TAKEDOWN 通道，文案区分评论，targetId=所属帖子便于跳转定位）
+    if (commentAuthorUserId && commentAuthorUserId !== reviewerId) {
+      void this.notification
+        .create({
+          userId: commentAuthorUserId,
+          type: NotificationType.POST_TAKEDOWN,
+          title: '表白墙 · 评论下架',
+          content: dto.result ? `你的评论已被管理员删除：${dto.result}` : '你的评论已被管理员删除',
+          targetType: 'post',
+          targetId: commentPostId ?? undefined,
+          extraId: record.targetId,
+        })
+        .catch((e: unknown) =>
+          this.logger.warn(`notify comment takedown failed: ${e instanceof Error ? e.message : String(e)}`),
+        );
+    }
     // 通知举报人处理结果
     if (record.reporterId) {
       void this.notification
@@ -674,6 +728,15 @@ export class AdminService {
       const target = await this.prisma.post.findUnique({ where: { id: targetId }, select: { publisherScope: true, communityId: true } });
       if (!target) throw new BizException(40001, '帖子不存在', HttpStatus.NOT_FOUND);
       await this.accessService.assertModerationTarget(access, target.publisherScope, target.communityId);
+      return;
+    }
+    if (targetType === 'comment') {
+      const target = await this.prisma.comment.findUnique({
+        where: { id: targetId },
+        select: { post: { select: { publisherScope: true, communityId: true } } },
+      });
+      if (!target) throw new BizException(40001, '评论不存在', HttpStatus.NOT_FOUND);
+      await this.accessService.assertModerationTarget(access, target.post.publisherScope, target.post.communityId);
       return;
     }
     if (targetType === 'anon-post') {

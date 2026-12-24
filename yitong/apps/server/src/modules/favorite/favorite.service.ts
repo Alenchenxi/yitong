@@ -50,7 +50,12 @@ export class FavoriteService {
     opts: { targetType?: FavoriteTargetType; page: number; pageSize: number },
   ) {
     const where: Prisma.FavoriteWhereInput = { userId: uid };
-    if (opts.targetType) where.targetType = opts.targetType;
+    if (opts.targetType) {
+      where.targetType = opts.targetType;
+    } else {
+      // P6 马住（post_track）独立于收藏，不混入「全部收藏」列表
+      where.targetType = { not: 'post_track' };
+    }
     const [items, total] = await this.prisma.$transaction([
       this.prisma.favorite.findMany({
         where,
@@ -61,7 +66,7 @@ export class FavoriteService {
       this.prisma.favorite.count({ where }),
     ]);
     const postIds = items
-      .filter((item) => item.targetType === 'post')
+      .filter((item) => item.targetType === 'post' || item.targetType === 'post_track')
       .map((item) => item.targetId);
     const anonymousPosts = postIds.length > 0
       ? await this.prisma.post.findMany({
@@ -75,7 +80,7 @@ export class FavoriteService {
         ...item,
         targetAnonymous:
           item.targetType === 'anon_post'
-          || (item.targetType === 'post' && anonymousPostIds.has(item.targetId)),
+          || ((item.targetType === 'post' || item.targetType === 'post_track') && anonymousPostIds.has(item.targetId)),
       })),
       total,
       page: opts.page,
@@ -104,6 +109,7 @@ export class FavoriteService {
     let exists: { id: string } | null = null;
     switch (targetType) {
       case 'post':
+      case 'post_track': // P6 马住：目标同为表白墙帖
         exists = await this.prisma.post.findUnique({ where: { id: targetId }, select: { id: true } });
         break;
       case 'anon_post':
