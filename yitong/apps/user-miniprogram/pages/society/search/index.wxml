@@ -1,0 +1,22 @@
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <view class="top-input-container">
+    <view class="top-input-wrap">
+      <text class="search-icon">⌕</text>
+      <input
+        class="search-input"
+        value="{{searchVal}}"
+        focus="{{isFocus}}"
+        confirm-type="search"
+        placeholder="{{placeholder}}"
+        placeholder-class="search-placeholder"
+        bindinput="onInput"
+        bindconfirm="onConfirm"
+      />
+    </view>
+  </view>
+  <society-list list="{{list}}" showFollow bind:follow="onFollow" />
+  <view class="empty-tip" wx:if="{{!loading && list.length === 0}}">
+    {{onlyTracked ? '还没有关注社团，去社团列表看看吧' : '没有找到相关社团'}}
+  </view>
+  <view class="safe-bottom" />
+</view>

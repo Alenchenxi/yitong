@@ -69,6 +69,12 @@
         <view class="field-input field-picker">{{communityName || '选择我管理的圈子'}}</view>
       </picker>
     </view>
+    <view class="field">
+      <view class="field-label">所属社团（可选）</view>
+      <picker mode="selector" range="{{societies}}" range-key="name" bindchange="pickSociety">
+        <view class="field-input field-picker">{{societyName || '不关联社团'}}</view>
+      </picker>
+    </view>
   </view>
 
   <view class="yt-card section">

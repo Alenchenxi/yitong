@@ -51,15 +51,27 @@ export interface SearchJobItemVo {
   platformPublished: boolean;
 }
 
+// P11 社团搜索结果卡片（对齐逆向 components/search/SocietyCard）
+export interface SearchSocietyItemVo {
+  id: string;
+  name: string;
+  logo: string;
+  slogan: string | null;
+  category: string;
+  popularity: number;
+  followerCount: number;
+  postCount: number;
+}
+
 export interface SearchResultVo {
   type: SearchResultType;
   sort: SearchResultSort;
   range: SearchResultRange;
   keyword: string;
-  list: PostVo[] | SearchJobItemVo[];
+  list: PostVo[] | SearchJobItemVo[] | SearchSocietyItemVo[];
   nextCursor: string | null;
   hasMore: boolean;
-  // 尚未上线模块的类型（攒局 P10 / 社团 P11 / 文件 / 羊毛团）：返回空列表 + 文案提示
+  // 尚未上线模块的类型（攒局 P10 / 文件 / 羊毛团）：返回空列表 + 文案提示
   pending?: boolean;
   hint?: string;
 }
@@ -67,7 +79,6 @@ export interface SearchResultVo {
 // 待上线类型提示文案（用户侧搜索空态展示）
 const PENDING_HINTS: Partial<Record<SearchResultType, string>> = {
   party: '攒局功能即将上线，暂不支持搜索',
-  society: '社团功能即将上线，暂不支持搜索',
   file: '暂不支持文件搜索',
   ymt: '暂不支持羊毛团搜索',
 };
@@ -148,8 +159,60 @@ export class SearchService {
     if (type === 'job') {
       return { ...base, ...(await this.searchJobs(uid, keyword, limit, range, query.cursor)) };
     }
+    if (type === 'society') {
+      return { ...base, ...(await this.searchSocieties(uid, keyword, limit, range, query.communityId)) };
+    }
     const hint = PENDING_HINTS[type] ?? '暂无相关内容';
     return { ...base, list: [], nextCursor: null, hasMore: false, pending: true, hint };
+  }
+
+  // P11 社团搜索：本地=当前圈启用社团；全网=全部启用社团；按人气倒序
+  private async searchSocieties(
+    uid: string,
+    keyword: string,
+    limit: number,
+    range: SearchResultRange,
+    communityId?: string,
+  ): Promise<{ list: SearchSocietyItemVo[]; nextCursor: string | null; hasMore: boolean }> {
+    const cid = range === 'local' ? await this.community.resolveFeedCommunityId(uid, communityId) : null;
+    const rows = await this.prisma.society.findMany({
+      where: {
+        status: 'ACTIVE',
+        ...(cid ? { communityId: cid } : {}),
+        OR: [
+          { name: { contains: keyword, mode: 'insensitive' } },
+          { slogan: { contains: keyword, mode: 'insensitive' } },
+          { intro: { contains: keyword, mode: 'insensitive' } },
+          { category: { contains: keyword, mode: 'insensitive' } },
+        ],
+      },
+      orderBy: [{ popularity: 'desc' }, { followerCount: 'desc' }],
+      take: limit,
+      select: {
+        id: true,
+        name: true,
+        logo: true,
+        slogan: true,
+        category: true,
+        popularity: true,
+        followerCount: true,
+        _count: { select: { posts: true } },
+      },
+    });
+    return {
+      list: rows.map((r) => ({
+        id: r.id,
+        name: r.name,
+        logo: r.logo,
+        slogan: r.slogan,
+        category: r.category,
+        popularity: r.popularity,
+        followerCount: r.followerCount,
+        postCount: r._count.posts,
+      })),
+      nextCursor: null,
+      hasMore: false,
+    };
   }
 
   // 兼职搜索：复用岗位可见性策略（过期过滤 + 圈子范围）；排序固定按更新时间倒序（对齐逆向 job 无筛选）

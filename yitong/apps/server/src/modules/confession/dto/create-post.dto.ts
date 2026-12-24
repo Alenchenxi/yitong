@@ -191,6 +191,12 @@ export class CreatePostDto extends PostFieldsDto {
   @MinLength(1)
   @MaxLength(80)
   boardId!: string;
+
+  // P11 社团帖子：可选，指定后帖文同时挂到社团主页（须为当前圈子内启用社团）
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  societyId?: string;
 }
 
 // P1-10 编辑帖子：内容/媒体/投票等与创建同校验；boardId 可省略（undefined=保持原版块，传值=切换并校验；P3 返工：null 不再允许清空，服务层拒 40021）

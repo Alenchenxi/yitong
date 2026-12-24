@@ -1,0 +1,24 @@
+<view class="society-list">
+  <view
+    wx:for="{{list}}"
+    wx:key="id"
+    class="society-item"
+    data-id="{{item.id}}"
+    bindtap="onTap"
+    hover-class="society-item-hover"
+  >
+    <view class="rank-no" wx:if="{{withRank}}">{{index + 1}}</view>
+    <image class="society-logo" src="{{item.logo}}" mode="aspectFill" />
+    <view class="society-info">
+      <view class="society-name">{{item.name}}</view>
+      <view class="society-slogan" wx:if="{{item.slogan}}">{{item.slogan}}</view>
+    </view>
+    <view
+      wx:if="{{showFollow}}"
+      class="follow-btn {{item.level !== -1 ? 'followed' : ''}}"
+      data-id="{{item.id}}"
+      data-level="{{item.level}}"
+      catchtap="onFollow"
+    >{{item.level !== -1 ? '已关注' : '+关注'}}</view>
+  </view>
+</view>

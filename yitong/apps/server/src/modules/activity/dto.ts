@@ -75,6 +75,12 @@ class SaveActivityDto {
   @MaxLength(500)
   joinLink?: string;
 
+  // P11 社团活动：可选归属社团（空 = 普通活动）
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  societyId?: string;
+
   @IsOptional()
   @IsIn(['PUBLIC', 'APPROVED_ONLY'])
   infoVisibility?: string;
@@ -268,6 +274,11 @@ export class ListActivitiesDto {
   @IsOptional()
   @IsString()
   communityId?: string; // 缺省 = 用户当前圈子
+
+  // P11 社团活动筛选：仅返回挂在该社团下的活动
+  @IsOptional()
+  @IsString()
+  societyId?: string;
 
   @IsOptional()
   @Type(() => Number)

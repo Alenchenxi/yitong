@@ -14,6 +14,7 @@ import {
   type LarkConnectionVo,
 } from '../../../services/activity';
 import { getActiveCommunity } from '../../../services/community';
+import { getSocietyDetail, getSocietyList } from '../../../services/society';
 import { uploadImage } from '../../../services/upload';
 import { chooseLocation } from '../../../utils/choose-location';
 
@@ -104,6 +105,9 @@ Page({
     communities: [] as Array<{ id: string; name: string }>,
     communityId: '',
     communityName: '',
+    societies: [] as Array<{ id: string; name: string }>,
+    societyId: '',
+    societyName: '',
     isPlatform: false,
     connections: [] as LarkConnectionVo[],
     connectionId: '',
@@ -126,10 +130,22 @@ Page({
     try {
       const scope = await getActivityPublishScope();
       this.setData({ isPlatform: scope.platform, communities: scope.communities });
-      if (!query.id && !scope.platform && !this.data.communityId) {
+      let cid = this.data.communityId;
+      if (!query.id && !scope.platform && !cid) {
         const active = await getActiveCommunity().catch(() => null);
         const hit = scope.communities.find((c) => c.id === active?.id);
-        if (hit) this.setData({ communityId: hit.id, communityName: hit.name });
+        if (hit) {
+          cid = hit.id;
+          this.setData({ communityId: hit.id, communityName: hit.name });
+        }
+      }
+      if (!query.id) {
+        // 社团列表按选定圈子加载（与后端「圈子活动必须挂本圈社团」口径一致）
+        await this.loadSocieties(cid);
+        if (query.societyId) {
+          const hit = this.data.societies.find((s) => s.id === query.societyId);
+          if (hit) this.setData({ societyId: hit.id, societyName: hit.id ? hit.name : '' });
+        }
       }
     } catch {
       /* toast 已在 request 内 */
@@ -144,6 +160,36 @@ Page({
     if (draft?.id) {
       this.setData({ id: draft.id });
       await this.loadDetail(draft.id);
+    }
+  },
+
+  /** 按圈子重拉可选社团列表（含「不关联社团」占位项） */
+  async loadSocieties(communityId: string): Promise<Array<{ id: string; name: string }>> {
+    const societyRes = await getSocietyList({
+      limit: 100,
+      communityId: communityId || undefined,
+    }).catch(() => ({ list: [] }));
+    const societies = [
+      { id: '', name: '不关联社团' },
+      ...societyRes.list.map((s) => ({ id: s.id, name: s.name })),
+    ];
+    this.setData({ societies });
+    return societies;
+  },
+
+  /** 编辑态社团名单独回显：列表缺失（跨圈/已停用）时按详情接口补齐 */
+  async echoSocietyName(societyId: string) {
+    const inList = this.data.societies.find((s) => s.id === societyId);
+    if (inList) {
+      this.setData({ societyName: inList.name });
+      return;
+    }
+    const society = await getSocietyDetail(societyId).catch(() => null);
+    if (society) {
+      this.setData({
+        societyName: society.name,
+        societies: [...this.data.societies, { id: society.id, name: society.name }],
+      });
     }
   },
 
@@ -185,6 +231,8 @@ Page({
           ),
         },
         communityId: d.communityId ?? '',
+        societyId: d.societyId ?? '',
+        societyName: '',
         // 飞书同步配置回显
         connectionId: d.larkConnectionId ?? '',
         // 回显所选连接名称（onLoad 已先拉取连接列表）
@@ -199,6 +247,9 @@ Page({
         bitableTableName: '',
         bitableBaseName: '',
       });
+      // 编辑态：先按所属圈子刷新社团可选项（含「不关联社团」），再单独回显当前社团名（停用/跨圈社团详情兜底）
+      await this.loadSocieties(d.communityId ?? this.data.communityId);
+      if (d.societyId) await this.echoSocietyName(d.societyId);
       void this.refreshLarkTables();
     } catch {
       /* toast 已在 request 内 */
@@ -238,10 +289,23 @@ Page({
     this.setData({ 'form.infoVisibility': e.currentTarget.dataset.value as FormState['infoVisibility'] });
   },
 
-  pickCommunity(e: WechatMiniprogram.PickerChange) {
+  async pickCommunity(e: WechatMiniprogram.PickerChange) {
     const idx = Number(e.detail.value);
     const picked = this.data.communities[idx];
-    this.setData({ communityId: picked?.id ?? '', communityName: picked?.name ?? '' });
+    this.setData({
+      communityId: picked?.id ?? '',
+      communityName: picked?.name ?? '',
+      societyId: '',
+      societyName: '',
+    });
+    await this.loadSocieties(picked?.id ?? '');
+  },
+
+  pickSociety(e: WechatMiniprogram.PickerChange) {
+    const idx = Number(e.detail.value);
+    const picked = this.data.societies[idx];
+    const id = picked?.id ?? '';
+    this.setData({ societyId: id, societyName: id ? (picked?.name ?? '') : '' });
   },
 
   // 地图选点（复用 utils/choose-location 的 wx.chooseLocation 封装，与 job 发岗同款；取消/失败静默）
@@ -444,6 +508,7 @@ Page({
       format: f.format,
       location: f.location.trim() || undefined,
       joinLink: f.joinLink.trim() || undefined,
+      societyId: this.data.societyId,
       infoVisibility: f.infoVisibility,
       startTime: joinIso(f.startDate, f.startTime),
       endTime: joinIso(f.endDate, f.endTime),

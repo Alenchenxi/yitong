@@ -7,6 +7,7 @@ import {
   type SearchAggregateSort,
   type SearchAggregateType,
   type SearchJobItem,
+  type SearchSocietyItem,
 } from '../../services/confession';
 import {
   listPosts as listTreeholePosts,
@@ -32,7 +33,7 @@ import {
 // - 历史搜索支持单条删除；保留既有匿名内容开关过滤、兼职模块开关、关键词高亮、热搜
 // - 保留 yitong 既有树洞搜索（匿名内容开关开启时作为附加类型出现，非逆向 8 类型之一）
 type TabKey = SearchAggregateType | 'treehole';
-type ResultKind = 'post' | 'job' | 'treehole' | 'pending';
+type ResultKind = 'post' | 'job' | 'society' | 'treehole' | 'pending';
 
 interface FilterOption {
   text: string;
@@ -109,8 +110,7 @@ const TYPE_LIST: TypeConfig[] = [
   {
     key: 'society',
     label: '社团',
-    kind: 'pending',
-    pendingHint: '社团功能即将上线，暂不支持搜索',
+    kind: 'society',
     filterGroups: [SORT_GROUP(SORT_OPTIONS), RANGE_GROUP],
   },
   {
@@ -193,6 +193,7 @@ Page({
     pendingHint: '',
     postResults: [] as Array<PostVo & { timeText: string; contentSegments: HighlightSeg[] }>,
     jobResults: [] as Array<SearchJobItem & { titleSegments: HighlightSeg[]; descSegments: HighlightSeg[] }>,
+    societyResults: [] as Array<SearchSocietyItem & { nameSegments: HighlightSeg[]; sloganSegments: HighlightSeg[] }>,
     treeholeResults: [] as Array<AnonPostVo & { timeText: string; contentSegments: HighlightSeg[] }>,
   },
 
@@ -412,6 +413,7 @@ Page({
       filterVisible: false,
       postResults: [],
       jobResults: [],
+      societyResults: [],
       treeholeResults: [],
       pendingHint: '',
       nextCursor: null,
@@ -459,6 +461,27 @@ Page({
         });
         return;
       }
+      if (config.kind === 'society') {
+        const range = this.currentRange(config.key);
+        const r = await searchAggregate<SearchSocietyItem>(q, {
+          type: 'society',
+          sort: this.currentSort(config.key),
+          range,
+          communityId: range === 'local' ? activeCommunityId : undefined,
+          limit: 20,
+        });
+        if (seq !== this._searchSeq) return;
+        this.setData({
+          societyResults: r.list.map((item) => ({
+            ...item,
+            nameSegments: splitHighlight(item.name, q),
+            sloganSegments: splitHighlight(item.slogan ?? '', q),
+          })),
+          nextCursor: null,
+          hasMore: false,
+        });
+        return;
+      }
       if (config.kind === 'pending') {
         const r = await searchAggregate(q, {
           type: config.key as SearchAggregateType,
@@ -501,6 +524,12 @@ Page({
 
   onReachBottom() {
     void this.loadMore();
+  },
+
+  openSociety(e: WechatMiniprogram.TouchEvent) {
+    const id = String(e.currentTarget.dataset.id ?? '');
+    if (!id) return;
+    wx.navigateTo({ url: `/pages/society/homepage/index?societyId=${encodeURIComponent(id)}` });
   },
 
   // 触底翻页：帖子 / 招聘结果按游标加载，其余类型无分页

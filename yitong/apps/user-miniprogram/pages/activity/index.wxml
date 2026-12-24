@@ -11,6 +11,14 @@
   </view>
 </tab-page-header>
 
+<view class="society-entry" bindtap="goSocietyActivities">
+  <view class="society-entry-main">
+    <text class="society-entry-title">社团活动</text>
+    <text class="society-entry-desc">按社团查看活动 · 社团主页同步展示</text>
+  </view>
+  <text class="society-entry-arrow">前往 ›</text>
+</view>
+
 <view class="page">
 
   <view class="tabs">

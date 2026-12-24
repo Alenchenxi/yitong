@@ -18,6 +18,7 @@ export interface ActivityListVo {
   scope: 'PLATFORM' | 'COMMUNITY';
   communityId: string | null;
   communityName: string | null;
+  societyId: string | null; // P11 社团活动归属
   title: string;
   coverImage: string;
   summary: string; // 简介（上新弹窗/列表卡片用，截断）

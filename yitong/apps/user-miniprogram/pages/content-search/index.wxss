@@ -117,6 +117,35 @@
 .job-desc { font-size: 24rpx; line-height: 1.5; color: var(--yt-text-sub); margin-top: 8rpx; word-break: break-word; }
 .job-meta { font-size: 22rpx; color: var(--yt-text-sub); margin-top: 12rpx; }
 
+/* P11 社团结果卡片 */
+.society {
+  display: flex;
+  align-items: center;
+  background: var(--yt-card);
+  border-radius: 16rpx;
+  padding: 24rpx;
+  margin-bottom: 16rpx;
+}
+.society-logo {
+  width: 100rpx;
+  height: 100rpx;
+  border-radius: 50%;
+  flex-shrink: 0;
+  margin-right: 20rpx;
+  background: var(--yt-disabled-bg);
+}
+.society-info { flex: 1; min-width: 0; }
+.society-name { font-size: 29rpx; font-weight: 600; color: var(--yt-text-main); }
+.society-slogan {
+  margin-top: 6rpx;
+  font-size: 23rpx;
+  color: var(--yt-text-sub);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.society-meta { margin-top: 8rpx; font-size: 21rpx; color: var(--yt-text-sub); }
+
 .empty { text-align: center; color: var(--yt-text-sub); padding: 40rpx 0; font-size: 24rpx; }
 .loading { text-align: center; color: var(--yt-text-sub); padding: 24rpx 0; font-size: 24rpx; }
 .list-end { text-align: center; color: var(--yt-text-sub); padding: 16rpx 0 24rpx; font-size: 22rpx; }

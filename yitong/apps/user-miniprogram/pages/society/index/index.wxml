@@ -1,0 +1,119 @@
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <!-- 顶部搜索入口 -->
+  <view class="search-bar" bindtap="goSearch">
+    <text class="search-icon">⌕</text>
+    <text class="search-placeholder">搜索校内社团</text>
+  </view>
+
+  <!-- 社团活动 / 社团登录入口 -->
+  <view class="entry-row">
+    <view class="entry-card" bindtap="goActivities">
+      <view class="entry-title">社团活动</view>
+      <view class="entry-desc">查看社团活动与全部活动</view>
+    </view>
+    <view class="entry-card" bindtap="goLogin">
+      <view class="entry-title">社团登录</view>
+      <view class="entry-desc">社团负责人进入社团后台</view>
+    </view>
+  </view>
+
+  <!-- 我关注的社团 -->
+  <view class="section" wx:if="{{tracked.length > 0}}">
+    <view class="section-head">
+      <view class="section-title">我关注的社团</view>
+      <view class="section-link" bindtap="goTrackedAll">查看全部 ›</view>
+    </view>
+    <scroll-view class="tracked-scroll" scroll-x enable-flex>
+      <view class="tracked-row">
+        <view
+          wx:for="{{tracked}}"
+          wx:key="id"
+          class="tracked-item"
+          data-id="{{item.id}}"
+          bindtap="openSociety"
+        >
+          <image class="tracked-logo" src="{{item.logo}}" mode="aspectFill" />
+          <view class="tracked-name">{{item.name}}</view>
+        </view>
+      </view>
+    </scroll-view>
+  </view>
+
+  <!-- 推荐社团 -->
+  <view class="section">
+    <view class="section-head">
+      <view class="section-title">推荐社团</view>
+      <view class="section-link {{randomLoading ? 'is-loading' : ''}}" bindtap="refreshRandom">换一换</view>
+    </view>
+    <view class="random-grid" wx:if="{{randomList.length > 0}}">
+      <view
+        wx:for="{{randomList}}"
+        wx:key="id"
+        class="random-item"
+        data-id="{{item.id}}"
+        bindtap="openSociety"
+      >
+        <image class="random-logo" src="{{item.logo}}" mode="aspectFill" />
+        <view class="random-name">{{item.name}}</view>
+        <view class="random-desc">{{item.popularity}} 人气</view>
+      </view>
+    </view>
+    <view class="empty-tip" wx:else>暂无推荐社团</view>
+  </view>
+
+  <!-- 榜单 -->
+  <view class="section">
+    <view class="section-head">
+      <view class="leader-tabs">
+        <view
+          class="leader-tab {{leaderType === 'hot' ? 'active' : ''}}"
+          data-type="hot"
+          bindtap="onLeaderType"
+        >人气榜</view>
+        <view
+          class="leader-tab {{leaderType === 'track' ? 'active' : ''}}"
+          data-type="track"
+          bindtap="onLeaderType"
+        >关注榜</view>
+      </view>
+      <view class="section-link" bindtap="goLeaderboard">完整榜单 ›</view>
+    </view>
+    <view class="leader-grid" wx:if="{{leaderList.length > 0}}">
+      <view
+        wx:for="{{leaderList}}"
+        wx:key="id"
+        class="leader-item"
+        data-id="{{item.id}}"
+        bindtap="openSociety"
+      >
+        <view class="leader-rank {{item.rank <= 3 ? 'top' : ''}}">{{item.rank}}</view>
+        <image class="leader-logo" src="{{item.logo}}" mode="aspectFill" />
+        <view class="leader-name">{{item.name}}</view>
+        <view class="leader-score">{{item.score}} {{leaderType === 'hot' ? '人气' : '关注'}}</view>
+      </view>
+    </view>
+    <view class="empty-tip" wx:else>暂无榜单</view>
+  </view>
+
+  <!-- 社团列表 -->
+  <view class="section">
+    <view class="section-head">
+      <view class="section-title">社团列表</view>
+    </view>
+    <scroll-view class="tag-scroll" scroll-x enable-flex>
+      <view class="tag-row">
+        <view
+          wx:for="{{tags}}"
+          wx:key="id"
+          class="tag-item {{curTagId === item.id ? 'active' : ''}}"
+          data-id="{{item.id}}"
+          bindtap="onTagTap"
+        >{{item.name}}</view>
+      </view>
+    </scroll-view>
+    <society-list list="{{allSocietyList}}" showFollow bind:follow="onFollow" />
+    <view class="empty-tip" wx:if="{{!loading && allSocietyList.length === 0}}">该分类暂无社团</view>
+    <view class="bottom-end" wx:if="{{allSocietyList.length > 0}}">到底啦</view>
+  </view>
+  <view class="safe-bottom" />
+</view>

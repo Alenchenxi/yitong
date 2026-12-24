@@ -1,0 +1,66 @@
+// P11 社团模块对外 VO（前端 services/society.ts 同构）
+
+export interface SocietyVo {
+  id: string;
+  communityId: string;
+  name: string;
+  abbr: string | null;
+  logo: string;
+  coverImage: string | null;
+  slogan: string | null;
+  intro: string | null;
+  category: string;
+  popularity: number;
+  followerCount: number;
+  postCount: number;
+  level: number; // -1 未关注；0/1/2 已关注提醒级别
+  canManage: boolean;
+  loginCode: string | null; // 仅 canManage=true 时下发
+  createdAt: string;
+}
+
+export interface SocietyLeaderboardItemVo {
+  id: string;
+  name: string;
+  logo: string;
+  score: number;
+  popularity: number;
+  followerCount: number;
+}
+
+export interface SocietyTagVo {
+  id: string;
+  name: string;
+}
+
+export interface SocietyPostVo {
+  id: string;
+  content: string;
+  images: string[];
+  createdAt: string;
+  likeCount: number;
+  commentCount: number;
+  authorId: string | null; // 匿名帖为 null（P0 去匿名化）
+  authorNickname: string | null; // 匿名帖为 null
+  authorAvatarUrl: string | null;
+  boardName: string | null;
+}
+
+export interface SocietyActivityVo {
+  id: string;
+  societyId: string | null;
+  societyName: string | null;
+  title: string;
+  coverImage: string;
+  summary: string;
+  format: 'OFFLINE' | 'ONLINE' | 'HYBRID';
+  startTime: string | null;
+  endTime: string | null;
+  status: string;
+  approvedCount: number;
+}
+
+export interface SocietyLoginResultVo {
+  society: SocietyVo;
+  role: 'ADMIN';
+}

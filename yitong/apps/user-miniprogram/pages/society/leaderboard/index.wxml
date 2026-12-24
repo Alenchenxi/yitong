@@ -1,0 +1,57 @@
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <view class="board-tab">
+    <view
+      class="board-tab-item {{type === 'hot' ? 'active' : ''}}"
+      data-type="hot"
+      bindtap="switchType"
+    >人气榜</view>
+    <view
+      class="board-tab-item {{type === 'track' ? 'active' : ''}}"
+      data-type="track"
+      bindtap="switchType"
+    >关注榜</view>
+  </view>
+
+  <view class="top-wrap" wx:if="{{podium.length > 0}}">
+    <view
+      wx:for="{{podium}}"
+      wx:key="id"
+      class="top-item place-{{item.place}}"
+      data-id="{{item.id}}"
+      bindtap="openSociety"
+    >
+      <view class="top-place">{{item.placeText}}</view>
+      <image class="top-avatar" src="{{item.logo}}" mode="aspectFill" />
+      <view class="top-name">{{item.name}}</view>
+      <view class="top-score">{{item.score}} {{typeName}}</view>
+    </view>
+  </view>
+
+  <view class="rank-list" wx:if="{{otherList.length > 0}}">
+    <view
+      wx:for="{{otherList}}"
+      wx:key="id"
+      class="rank-item"
+      data-id="{{item.id}}"
+      bindtap="openSociety"
+    >
+      <view class="rank-no">{{item.rank}}</view>
+      <image class="rank-logo" src="{{item.logo}}" mode="aspectFill" />
+      <view class="rank-name">{{item.name}}</view>
+      <view class="rank-score">{{item.score}}</view>
+      <view class="rank-unit">{{typeName}}</view>
+    </view>
+  </view>
+
+  <view class="empty-tip" wx:if="{{!loading && podium.length === 0}}">暂无榜单数据</view>
+
+  <view class="bottom-holder" wx:if="{{bottom}}">
+    <view class="bottom-rank" data-id="{{bottom.id}}" bindtap="openSociety">
+      <view class="rank-no">{{bottom.rank}}</view>
+      <image class="rank-logo" src="{{bottom.logo}}" mode="aspectFill" />
+      <view class="rank-name">{{bottom.name}}</view>
+      <view class="rank-score bottom-score">{{bottom.score}}</view>
+      <view class="rank-unit">{{typeName}}</view>
+    </view>
+  </view>
+</view>

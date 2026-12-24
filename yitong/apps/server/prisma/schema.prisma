@@ -78,6 +78,7 @@ model User {
   userVisitsReceived          UserVisit[]              @relation("UserVisitTarget")
   userBlocksGiven             UserBlock[]              @relation("UserBlockBlocker")
   userBlocksReceived          UserBlock[]              @relation("UserBlockBlocked")
+  societyMembers              SocietyMember[]
 
   @@index([activeCommunityId])
   @@map("users")
@@ -355,6 +356,7 @@ model Post {
   activityTopics      ActivityTopicPost[]
   vote                PostVote? // P0-31 投票（一帖一投票，投票记录经 vote.records 关联）
   postRewards         PostReward[] // P0-32 赞赏记录（赞赏流水，Post 冗余 rewardCount/rewardAmount 计数）
+  societyPosts        SocietyPost[] // P11 社团帖子关联
 
   @@index([communityId, status, visibility, createdAt])
   @@index([status, updatedAt]) // CR-008 最新流按 updated_at 排序
@@ -1466,6 +1468,7 @@ model Community {
   bannerTargets   BannerCommunity[]
   adminScopes     AdminCommunityScope[]
   userBans        CommunityUserBan[]
+  societies       Society[]
 
   @@index([status, createdAt])
   @@index([status, memberCount])
@@ -1658,6 +1661,8 @@ model Activity {
   id               String                 @id @default(cuid())
   scope            ActivityScope          @default(PLATFORM)
   communityId      String?                @map("community_id") // COMMUNITY 时必填，PLATFORM 时为 null
+  societyId        String?                @map("society_id") // P11 社团活动归属社团（可空 = 普通活动）
+  society          Society?               @relation(fields: [societyId], references: [id], onDelete: SetNull)
   title            String
   coverImage       String                 @map("cover_image") // 活动首图（列表/详情/上新弹窗）
   description      String // 活动介绍（含链接，展示端识别高亮）
@@ -1686,6 +1691,7 @@ model Activity {
   @@index([status, startTime])
   @@index([initiatorId, status])
   @@index([status, publishedAt]) // 上新弹窗按发布时间倒序
+  @@index([societyId, status, publishedAt]) // P11 社团活动列表
   @@map("activities")
 }
 
@@ -1893,6 +1899,77 @@ model UserVisit {
   @@unique([visitorId, targetId])
   @@index([targetId, lastVisitAt])
   @@map("user_visits")
+}
+
+// ===== P11 社团 + 社团活动 =====
+enum SocietyStatus {
+  ACTIVE
+  DISABLED
+}
+
+enum SocietyMemberRole {
+  MEMBER
+  ADMIN
+}
+
+// 社团：独立实体，挂 communityId FK 归属圈（不替代 Community）
+model Society {
+  id            String        @id @default(cuid())
+  communityId   String        @map("community_id")
+  name          String
+  abbr          String? // 简称/封面大字
+  logo          String
+  coverImage    String?       @map("cover_image") // 主页封面图（空则展示 abbr 大字）
+  slogan        String? // 一句话简介（搜索列表展示）
+  intro         String? // 主页介绍
+  category      String        @default("综合") // 分类标签（社团列表筛选）
+  popularity    Int           @default(0) // 人气值（人气榜排序）
+  followerCount Int           @default(0) @map("follower_count") // 关注数（关注榜排序）
+  loginCode     String?       @unique @map("login_code") // 社团后台登录码（扫码 scene 或手输）
+  status        SocietyStatus @default(ACTIVE)
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+  community     Community     @relation(fields: [communityId], references: [id], onDelete: Restrict)
+  members       SocietyMember[]
+  posts         SocietyPost[]
+  activities    Activity[]
+
+  @@index([communityId, status, category])
+  @@index([communityId, status, popularity])
+  @@index([communityId, status, followerCount])
+  @@map("societies")
+}
+
+// 社团成员：level 0/1/2 = 已关注（提醒级别），-1 = 管理员未关注；role=ADMIN 可登录社团后台
+model SocietyMember {
+  id        String            @id @default(cuid())
+  societyId String            @map("society_id")
+  userId    String            @map("user_id")
+  level     Int               @default(1)
+  role      SocietyMemberRole @default(MEMBER)
+  createdAt DateTime          @default(now()) @map("created_at")
+  updatedAt DateTime          @updatedAt @map("updated_at")
+  society   Society           @relation(fields: [societyId], references: [id], onDelete: Cascade)
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([societyId, userId])
+  @@index([userId, createdAt])
+  @@map("society_members")
+}
+
+// 社团帖子关联（帖子仍在 Post，社团主页按关联查询）
+model SocietyPost {
+  id        String   @id @default(cuid())
+  societyId String   @map("society_id")
+  postId    String   @map("post_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  society   Society  @relation(fields: [societyId], references: [id], onDelete: Cascade)
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([societyId, postId])
+  @@index([postId])
+  @@index([societyId, createdAt])
+  @@map("society_posts")
 }
 
 // 实名用户拉黑（双向隔离：被拉黑方无法关注/查看主页详情，访客记录过滤）

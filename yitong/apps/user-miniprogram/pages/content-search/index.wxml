@@ -82,6 +82,19 @@
       <view class="list-end" wx:elif="{{hasSearched && jobResults.length > 0 && !hasMore}}">已经到底了</view>
     </block>
 
+    <!-- 社团结果（P11） -->
+    <block wx:elif="{{resultKind === 'society'}}">
+      <view class="society" wx:for="{{societyResults}}" wx:key="id" data-id="{{item.id}}" catchtap="openSociety">
+        <image class="society-logo" src="{{item.logo}}" mode="aspectFill" />
+        <view class="society-info">
+          <view class="society-name"><text wx:for="{{item.nameSegments}}" wx:for-item="seg" wx:key="k" class="{{seg.hit ? 'seg-hit' : ''}}">{{seg.text}}</text></view>
+          <view class="society-slogan" wx:if="{{item.slogan}}"><text wx:for="{{item.sloganSegments}}" wx:for-item="seg" wx:key="k" class="{{seg.hit ? 'seg-hit' : ''}}">{{seg.text}}</text></view>
+          <view class="society-meta">{{item.postCount}} 帖子 · {{item.followerCount}} 关注 · {{item.popularity}} 人气</view>
+        </view>
+      </view>
+      <view class="empty" wx:if="{{!loading && societyResults.length === 0}}">没有找到对应的搜索内容</view>
+    </block>
+
     <!-- 树洞结果（既有能力保留） -->
     <block wx:elif="{{resultKind === 'treehole'}}">
       <view class="post" wx:for="{{treeholeResults}}" wx:key="id" data-id="{{item.id}}" catchtap="openTreehole">

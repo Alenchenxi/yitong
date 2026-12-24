@@ -19,6 +19,7 @@ export interface ActivityListVo {
   scope: 'PLATFORM' | 'COMMUNITY';
   communityId: string | null;
   communityName: string | null;
+  societyId?: string | null; // P11 社团活动归属
   title: string;
   coverImage: string;
   summary: string;
@@ -92,6 +93,7 @@ export type SaveActivityPayload = {
   format: 'OFFLINE' | 'ONLINE' | 'HYBRID';
   location?: string;
   joinLink?: string;
+  societyId?: string; // P11 社团活动：可选归属社团
   infoVisibility?: 'PUBLIC' | 'APPROVED_ONLY';
   startTime?: string;
   endTime?: string;

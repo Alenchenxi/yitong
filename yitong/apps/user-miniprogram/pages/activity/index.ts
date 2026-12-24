@@ -96,6 +96,10 @@ Page({
     }
   },
 
+  goSocietyActivities() {
+    wx.navigateTo({ url: '/pages/society/activity/index' });
+  },
+
   openDetail(e: WechatMiniprogram.TouchEvent) {
     const id = e.currentTarget.dataset.id as string;
     wx.navigateTo({ url: `/pages/activity/detail/index?id=${id}` });

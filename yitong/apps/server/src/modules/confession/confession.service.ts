@@ -260,6 +260,21 @@ export class ConfessionService {
     await this.publicationPolicy.assertCommunityInteractionAllowed(uid, communityId);
     const publisherScope = await this.publicationPolicy.resolveForUser(uid);
 
+    // P11 社团帖子：optional societyId 须为当前圈子内的启用社团
+    const societyId = dto.societyId?.trim() || null;
+    if (societyId) {
+      const society = await this.prisma.society.findUnique({
+        where: { id: societyId },
+        select: { id: true, communityId: true, status: true },
+      });
+      if (!society || society.status !== 'ACTIVE') {
+        throw new BizException(20003, '社团不存在或已停用', HttpStatus.BAD_REQUEST);
+      }
+      if (society.communityId !== communityId) {
+        throw new BizException(20003, '社团不属于当前圈子', HttpStatus.BAD_REQUEST);
+      }
+    }
+
     if (!isDraftOrPrivate) {
       await this.moderation.checkText(dto.content, openid);
       for (const url of dto.images ?? []) {
@@ -300,6 +315,10 @@ export class ConfessionService {
     }
 
     const isAnonymous = !!dto.isAnonymous && !isDraftOrPrivate; // 匿名仅用于公开发布
+    // P0 匿名帖不允许关联社团（防止社团主页/关联路径泄露匿名作者）
+    if (societyId && isAnonymous) {
+      throw new BizException(20003, '匿名帖不支持关联社团', HttpStatus.BAD_REQUEST);
+    }
 
     // 圈子：发帖归属当前圈子（单真相源 = active community）+ 动态数 postCount++
     const post = await this.prisma.$transaction(async (tx) => {
@@ -348,6 +367,10 @@ export class ConfessionService {
         where: { id: communityId },
         data: { postCount: { increment: 1 } },
       });
+      // P11 社团帖子：同事务建立社团-帖子关联
+      if (societyId) {
+        await tx.societyPost.create({ data: { societyId, postId: created.id } });
+      }
       return created;
     });
     if (!isScheduled) invalidateFeedCache();

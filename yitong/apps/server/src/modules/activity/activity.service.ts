@@ -67,6 +67,7 @@ const ERR = {
   CHAT_READONLY: [70016, '活动群聊已转为只读', HttpStatus.FORBIDDEN] as const,
   TRANSFER_INVALID: [70017, '转让目标必须是活动管理员或平台/圈子管理员（圈子发布的活动仅可转给所属圈子管理员）', HttpStatus.FORBIDDEN] as const,
   MANAGER_NO_ENROLL: [70021, '发起人和活动管理员无需报名，可直接管理活动', HttpStatus.FORBIDDEN] as const,
+  SOCIETY_INVALID: [70022, '社团不存在或已停用', HttpStatus.BAD_REQUEST] as const,
 };
 
 const FIELD_TYPES = ['text', 'textarea', 'radio', 'checkbox', 'date', 'phone', 'wechat', 'image'] as const;
@@ -351,6 +352,19 @@ export class ActivityService {
     const creator = await this.prisma.user.findUnique({ where: { id: uid }, select: { openid: true } });
     await this.moderation.checkText(`${dto.title}\n${dto.description}`, creator?.openid);
 
+    // P11 社团活动：可选挂社团；圈子活动必须挂本圈社团
+    const societyId = dto.societyId?.trim() || null;
+    if (societyId) {
+      const society = await this.prisma.society.findUnique({
+        where: { id: societyId },
+        select: { id: true, communityId: true, status: true },
+      });
+      if (!society || society.status !== 'ACTIVE') throw new BizException(...ERR.SOCIETY_INVALID);
+      if (scope === ActivityScope.COMMUNITY && society.communityId !== communityId) {
+        throw new BizException(...ERR.SCOPE_INVALID);
+      }
+    }
+
     const startTime = this.parseDate(dto.startTime, '活动开始');
     const endTime = this.parseDate(dto.endTime, '活动结束');
     const enrollStartAt = this.parseDate(dto.enrollStartAt, '报名开始');
@@ -363,6 +377,7 @@ export class ActivityService {
       data: {
         scope,
         communityId,
+        societyId,
         title: dto.title.trim(),
         coverImage: dto.coverImage,
         description: dto.description,
@@ -400,6 +415,21 @@ export class ActivityService {
 
     const oldForm = this.readForm(activity);
     const newForm = this.normalizeForm(dto.form);
+    // P11 社团活动：update 未传 societyId 保持原值（不校验存量社团是否停用，避免锁死活动编辑）；
+    // 仅显式传入非空 societyId 时校验社团存在且启用
+    const providedSocietyId = dto.societyId;
+    const societyProvided = providedSocietyId !== undefined;
+    const societyId = providedSocietyId !== undefined ? providedSocietyId.trim() || null : activity.societyId;
+    if (societyProvided && societyId) {
+      const society = await this.prisma.society.findUnique({
+        where: { id: societyId },
+        select: { id: true, communityId: true, status: true },
+      });
+      if (!society || society.status !== 'ACTIVE') throw new BizException(...ERR.SOCIETY_INVALID);
+      if (activity.scope === ActivityScope.COMMUNITY && society.communityId !== activity.communityId) {
+        throw new BizException(...ERR.SCOPE_INVALID);
+      }
+    }
     const hasEnrollments = await this.prisma.activityEnrollment.count({ where: { activityId: id } }) > 0;
     if (hasEnrollments) this.assertFormEditable(oldForm, newForm);
 
@@ -420,6 +450,7 @@ export class ActivityService {
         location: dto.location?.trim() || null,
         joinLink: dto.joinLink?.trim() || null,
         infoVisibility: (dto.infoVisibility as ActivityInfoVisibility) ?? activity.infoVisibility,
+        societyId,
         startTime,
         endTime,
         enrollStartAt,
@@ -983,7 +1014,7 @@ export class ActivityService {
 
   async list(
     uid: string,
-    opts: { status?: string; communityId?: string; limit?: number; includeAll?: boolean },
+    opts: { status?: string; communityId?: string; societyId?: string; limit?: number; includeAll?: boolean },
   ): Promise<{ list: ActivityListVo[] }> {
     const communityId = opts.communityId ?? (await this.activeCommunityId(uid));
     const statuses = opts.status
@@ -992,6 +1023,7 @@ export class ActivityService {
     const activities = await this.prisma.activity.findMany({
       where: {
         ...this.visibilityFilter(communityId),
+        ...(opts.societyId ? { societyId: opts.societyId } : {}),
         status: { in: statuses as ActivityStatus[] },
       },
       orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
@@ -1061,6 +1093,7 @@ export class ActivityService {
       scope: a.scope,
       communityId: a.communityId,
       communityName,
+      societyId: a.societyId,
       title: a.title,
       coverImage: a.coverImage,
       summary: a.description.replace(/\s+/g, ' ').slice(0, 60),

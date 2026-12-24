@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "社团列表",
+  "usingComponents": {
+    "society-list": "/components/society-list/index"
+  }
+}

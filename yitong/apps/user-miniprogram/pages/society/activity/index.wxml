@@ -1,0 +1,62 @@
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <view class="topbar">
+    <view class="topbar-title">社团活动</view>
+    <view class="topbar-actions">
+      <view class="topbar-btn" bindtap="goAllActivities">全部活动</view>
+      <view class="topbar-btn primary" wx:if="{{canPublish}}" bindtap="goPublish">发布活动</view>
+    </view>
+  </view>
+
+  <scroll-view class="society-chips" scroll-x enable-flex>
+    <view class="chip-row">
+      <view
+        class="chip {{societyId === '' ? 'active' : ''}}"
+        data-id=""
+        bindtap="onSelectSociety"
+      >全部社团</view>
+      <view
+        wx:for="{{societies}}"
+        wx:key="id"
+        class="chip {{societyId === item.id ? 'active' : ''}}"
+        data-id="{{item.id}}"
+        bindtap="onSelectSociety"
+      >{{item.name}}</view>
+      <view class="chip-all" bindtap="goAllActivities">更多 ›</view>
+    </view>
+  </scroll-view>
+
+  <view class="list">
+    <view
+      wx:for="{{activities}}"
+      wx:key="id"
+      class="act-card"
+      data-id="{{item.id}}"
+      bindtap="openDetail"
+    >
+      <image class="act-cover" src="{{item.coverImage}}" mode="aspectFill" />
+      <view class="act-body">
+        <view class="act-title-row">
+          <text class="act-title">{{item.title}}</text>
+          <text class="act-status">{{item.statusText}}</text>
+        </view>
+        <view class="act-summary">{{item.summary}}</view>
+        <view class="act-meta">
+          <text>{{item.formatText}}</text>
+          <text class="act-dot">·</text>
+          <text>{{item.timeText}}</text>
+        </view>
+        <view class="act-foot">
+          <view
+            class="act-society"
+            data-id="{{item.societyId}}"
+            catchtap="goSociety"
+          >{{item.societyLabel}}</view>
+          <text class="act-count">已报名 {{item.approvedCount}} 人</text>
+        </view>
+      </view>
+    </view>
+    <view class="empty-tip" wx:if="{{!loading && activities.length === 0}}">暂无社团活动</view>
+    <view class="empty-tip" wx:if="{{loading}}">加载中...</view>
+  </view>
+  <view class="safe-bottom" />
+</view>

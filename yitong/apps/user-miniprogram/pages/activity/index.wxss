@@ -8,6 +8,38 @@
   background: var(--yt-card);
 }
 
+/* P11 社团活动入口（保留现有活动列表，新增社团维度入口） */
+.society-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 16rpx 24rpx 0;
+  padding: 22rpx 24rpx;
+  border-radius: 16rpx;
+  background: var(--yt-card);
+  border: 1rpx solid var(--yt-border);
+}
+.society-entry-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.society-entry-title {
+  font-size: 29rpx;
+  font-weight: 600;
+  color: var(--yt-text-main);
+}
+.society-entry-desc {
+  margin-top: 6rpx;
+  font-size: 22rpx;
+  color: var(--yt-text-sub);
+}
+.society-entry-arrow {
+  flex-shrink: 0;
+  font-size: 25rpx;
+  color: var(--yt-primary-dark);
+}
+
 .search-box {
   flex: 1;
   min-width: 0;

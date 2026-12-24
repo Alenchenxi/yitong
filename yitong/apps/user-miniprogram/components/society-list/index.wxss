@@ -1,0 +1,65 @@
+.society-list {
+  background: var(--color-bg-1);
+}
+.society-item {
+  display: flex;
+  align-items: center;
+  padding: 24rpx 30rpx;
+  border-bottom: 1rpx solid var(--color-border);
+  background: var(--color-bg-1);
+}
+.society-item-hover {
+  background: var(--color-bg-2);
+}
+.rank-no {
+  width: 44rpx;
+  flex-shrink: 0;
+  font-size: 28rpx;
+  font-weight: 700;
+  color: var(--color-text-warning);
+}
+.society-logo {
+  width: 90rpx;
+  height: 90rpx;
+  border-radius: 50%;
+  flex-shrink: 0;
+  margin-right: 20rpx;
+  background: var(--color-bg-2);
+}
+.society-info {
+  flex: 1;
+  min-width: 0;
+}
+.society-name {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--color-text-base);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.society-slogan {
+  margin-top: 6rpx;
+  font-size: 22rpx;
+  line-height: 32rpx;
+  color: var(--color-text-desc);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.follow-btn {
+  flex-shrink: 0;
+  margin-left: 16rpx;
+  padding: 8rpx 24rpx;
+  border-radius: 999rpx;
+  font-size: 24rpx;
+  line-height: 36rpx;
+  background: var(--yt-primary);
+  color: var(--color-text-base);
+  font-weight: 600;
+}
+.follow-btn.followed {
+  background: var(--color-bg-2);
+  color: var(--color-text-desc);
+  font-weight: 400;
+}

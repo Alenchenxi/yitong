@@ -224,6 +224,17 @@ export interface SearchJobItem {
   updatedAt: string;
   platformPublished: boolean;
 }
+// P11 社团搜索结果（与后端 SearchSocietyItemVo 同构）
+export interface SearchSocietyItem {
+  id: string;
+  name: string;
+  logo: string;
+  slogan: string | null;
+  category: string;
+  popularity: number;
+  followerCount: number;
+  postCount: number;
+}
 export interface SearchAggregateResult<T = PostVo | SearchJobItem> {
   type: SearchAggregateType;
   sort: SearchAggregateSort;
