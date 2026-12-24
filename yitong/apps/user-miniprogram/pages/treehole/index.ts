@@ -174,6 +174,9 @@ Page({
   goGroups() {
     wx.navigateTo({ url: '/pages/treehole/groups/index' });
   },
+  goChats() {
+    wx.navigateTo({ url: '/pages/treehole/chat-index/index' });
+  },
   goProfile() {
     wx.navigateTo({ url: '/pages/treehole/profile/index' });
   },

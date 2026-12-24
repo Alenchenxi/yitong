@@ -62,8 +62,9 @@ export class ChatController {
   // ===== P0-27 私聊握手协议 + 已读回执 + 开场白（树洞匿名场景，anonToken 鉴权） =====
   // AnonGuard 把 anonId 挂到 req.user.uid（与 treehole 控制器同一约定），接口拿不到真实 uid（匿名红线）。
 
-  // 发起私聊申请（未匹配用户主动私聊场景）：投 APPLY 系统消息给对端
-  // P0-27 返工加固：申请接口限流 5/min（与 treehole 匿名发帖同档，防高频骚扰）
+  // 发起私聊申请（duoduo TYPE=3 协议）：投 `APPLY|||<anonId>` 系统消息给对端；无同意/拒绝按钮与 REJECT，
+  // 对端直接回复即自动落 PASS_APPLY 解锁（autoConsentIfPendingApply）。
+  // 申请接口限流 5/min（与 treehole 匿名发帖同档，防高频骚扰）
   @Public()
   @UseGuards(AnonGuard)
   @Throttle({ default: { ttl: 60_000, limit: 5 } })
@@ -71,24 +72,6 @@ export class ChatController {
   async apply(@Body() dto: ChatPeerDto, @Req() req: Request) {
     const anonId = (req as AuthenticatedRequest).user!.uid;
     return ok(await this.chat.applyDirectChat(anonId, dto.peerId));
-  }
-
-  // 同意私聊申请：落 PASS_APPLY 系统消息 + 建 DIRECT 匹配（双方会话解锁）
-  @Public()
-  @UseGuards(AnonGuard)
-  @Post('pass-apply')
-  async passApply(@Body() dto: ChatPeerDto, @Req() req: Request) {
-    const anonId = (req as AuthenticatedRequest).user!.uid;
-    return ok(await this.chat.passApply(anonId, dto.peerId));
-  }
-
-  // 拒绝私聊申请：落 REJECT 系统消息（不建匹配，申请方发送仍被拦）
-  @Public()
-  @UseGuards(AnonGuard)
-  @Post('reject-apply')
-  async rejectApply(@Body() dto: ChatPeerDto, @Req() req: Request) {
-    const anonId = (req as AuthenticatedRequest).user!.uid;
-    return ok(await this.chat.rejectApply(anonId, dto.peerId));
   }
 
   // 已读回执：进入会话拉历史时上报——对端会话 unread 清零记 peerReadAt，WS 推 'read-update' 给对端

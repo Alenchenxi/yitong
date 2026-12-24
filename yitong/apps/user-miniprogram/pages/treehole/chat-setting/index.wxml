@@ -1,0 +1,30 @@
+<view class="page theme-{{theme}}">
+  <picker bindchange="onModeChange" range="{{methods}}" range-key="name" value="{{selectIndex}}">
+    <view class="setting-area">
+      <view class="area-text">接受私聊方式</view>
+      <view class="area-value">{{methods[selectIndex].name}}</view>
+      <view class="area-arrow">›</view>
+    </view>
+  </picker>
+
+  <view class="setting-area" bindtap="goTheme">
+    <view class="area-text">聊天皮肤</view>
+    <view class="area-arrow">›</view>
+  </view>
+
+  <!-- 拉黑列表（复用既有树洞屏蔽接口） -->
+  <view class="section-title">拉黑列表</view>
+  <view class="block-card">
+    <view class="block-row" wx:for="{{blocks}}" wx:key="blockedAnonId">
+      <text class="block-name">树洞 {{item.short}}</text>
+      <view class="block-unblock" data-id="{{item.blockedAnonId}}" catchtap="unblock">取消屏蔽</view>
+    </view>
+    <view class="block-empty" wx:if="{{blocks.length === 0}}">暂无拉黑用户</view>
+  </view>
+
+  <view class="setting-area center link" bindtap="recoverChatList">同步朵友私聊聊天记录</view>
+  <view class="setting-area center danger" bindtap="onClickClearAll">清空朵友私聊聊天记录</view>
+</view>
+
+<!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->
+<update-modal />

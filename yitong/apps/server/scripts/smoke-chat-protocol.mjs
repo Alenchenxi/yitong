@@ -1,15 +1,13 @@
 /* eslint-disable no-console */
 /**
- * P0-27 私聊握手协议静态契约 smoke（feat/chat-protocol）。
+ * P8 私聊协议 + 会话列表 + 设置 + 皮肤静态契约 smoke（对齐 duoduo packagesChat）。
  *
  * 覆盖（纯静态断言，不起 server、不碰库）：
- *   - 后端路由契约：/chat/apply、/chat/pass-apply、/chat/reject-apply、/chat/read（POST）、/chat/prologue（GET）
- *     均为 @Public + AnonGuard（anonToken 鉴权，接口拿不到真实 uid——匿名红线）
- *   - 后端协议逻辑：APPLY/PASS_APPLY/REJECT 系统消息（type='system'）、DIRECT 匹配解锁、
- *     回复触发同意（autoConsentIfPendingApply）、已读回执（peerReadAt + WS 'read-update'）
- *   - schema/迁移：chat_sessions.peer_read_at 已在 schema 与 migration 落地
- *   - 前端渲染契约：system 卡片（APPLY 带同意/拒绝按钮）、已读标记、开场白条、
- *     主题根节点 theme-{{theme}}、几何隔离骨架（scroll-view + 非固定底栏）、im.ts 'read-update' 分发
+ *   - 握手协议：TYPE=3 系统消息 content = `ACTION|||<anonId>`（APPLY / PASS_APPLY），不含真实 uid/openid，无同意/拒绝按钮与 REJECT
+ *   - 后端路由：/chat/apply、/chat/read、/chat/prologue；无 pass-apply / reject-apply；treehole chats/chat-setting 接口
+ *   - 已读回执保留（peerReadAt + WS 'read-update'）
+ *   - 会话列表（chatIndex）、聊天设置（chatSetting）、气泡皮肤（chatTheme）前端页面与 app.json 注册
+ *   - 旧消息渲染兼容（JSON content / 旧 REJECT 只做文案渲染）
  *
  * 用法：node apps/server/scripts/smoke-chat-protocol.mjs
  */
@@ -24,6 +22,7 @@ const miniRoot = path.resolve(here, '../../user-miniprogram');
 const [
   controllerTs,
   serviceTs,
+  treeholeControllerTs,
   schemaPrisma,
   migrationSql,
   chatTs,
@@ -33,9 +32,19 @@ const [
   imTs,
   treeholeServiceTs,
   authorTs,
+  appJson,
+  chatIndexTs,
+  chatIndexWxml,
+  chatSettingTs,
+  chatSettingWxml,
+  chatThemeTs,
+  chatThemeWxml,
+  chatThemeWxss,
+  chatThemeUtilTs,
 ] = await Promise.all([
   readFile(path.join(serverRoot, 'src/modules/chat/chat.controller.ts'), 'utf8'),
   readFile(path.join(serverRoot, 'src/modules/chat/chat.service.ts'), 'utf8'),
+  readFile(path.join(serverRoot, 'src/modules/treehole/treehole.controller.ts'), 'utf8'),
   readFile(path.join(serverRoot, 'prisma/schema.prisma'), 'utf8'),
   readFile(path.join(serverRoot, 'prisma/migrations/20261217160000_chat_session_peer_read_at/migration.sql'), 'utf8'),
   readFile(path.join(miniRoot, 'pages/treehole/chat/index.ts'), 'utf8'),
@@ -45,75 +54,109 @@ const [
   readFile(path.join(miniRoot, 'services/im.ts'), 'utf8'),
   readFile(path.join(serverRoot, 'src/modules/treehole/treehole.service.ts'), 'utf8'),
   readFile(path.join(miniRoot, 'pages/treehole/author/index.ts'), 'utf8'),
+  readFile(path.join(miniRoot, 'app.json'), 'utf8'),
+  readFile(path.join(miniRoot, 'pages/treehole/chat-index/index.ts'), 'utf8'),
+  readFile(path.join(miniRoot, 'pages/treehole/chat-index/index.wxml'), 'utf8'),
+  readFile(path.join(miniRoot, 'pages/treehole/chat-setting/index.ts'), 'utf8'),
+  readFile(path.join(miniRoot, 'pages/treehole/chat-setting/index.wxml'), 'utf8'),
+  readFile(path.join(miniRoot, 'pages/treehole/chat-theme/index.ts'), 'utf8'),
+  readFile(path.join(miniRoot, 'pages/treehole/chat-theme/index.wxml'), 'utf8'),
+  readFile(path.join(miniRoot, 'pages/treehole/chat-theme/index.wxss'), 'utf8'),
+  readFile(path.join(miniRoot, 'utils/chat-theme.ts'), 'utf8'),
 ]);
 
-// 控制器握手路由块（@Public + AnonGuard + 路由装饰器一起截取判断）
-const routes = [
+const checks = [
+  // 后端路由契约
   ['POST /chat/apply 路由存在', /@Post\('apply'\)/.test(controllerTs)],
-  ['POST /chat/pass-apply 路由存在', /@Post\('pass-apply'\)/.test(controllerTs)],
-  ['POST /chat/reject-apply 路由存在', /@Post\('reject-apply'\)/.test(controllerTs)],
   ['POST /chat/read 路由存在', /@Post\('read'\)/.test(controllerTs)],
   ['GET /chat/prologue 路由存在', /@Get\('prologue'\)/.test(controllerTs)],
-  ['握手路由均走 AnonGuard（anonToken 鉴权）', (controllerTs.match(/@UseGuards\(AnonGuard\)/g) ?? []).length >= 5],
-  ['握手路由均 @Public 跳过全局 JWT 守卫', (controllerTs.match(/@Public\(\)/g) ?? []).length >= 5],
-];
+  ['已移除 pass-apply 路由', !/pass-apply/.test(controllerTs)],
+  ['已移除 reject-apply 路由', !/reject-apply/.test(controllerTs)],
+  ['握手路由均走 AnonGuard', (controllerTs.match(/@UseGuards\(AnonGuard\)/g) ?? []).length >= 3],
+  ['握手路由均 @Public', (controllerTs.match(/@Public\(\)/g) ?? []).length >= 3],
+  ['apply 路由限流 5/min', /@Throttle\(\{ default: \{ ttl: 60_000, limit: 5 \} \}\)\s*\n\s*@Post\('apply'\)/.test(controllerTs)],
+  ['treehole GET /chats 路由存在', /@Get\('chats'\)/.test(treeholeControllerTs)],
+  ['treehole POST /chats/clear 路由存在', /@Post\('chats\/clear'\)/.test(treeholeControllerTs)],
+  ['treehole GET /chat-setting 路由存在', /@Get\('chat-setting'\)/.test(treeholeControllerTs)],
+  ['treehole POST /chat-setting 路由存在', /@Post\('chat-setting'\)/.test(treeholeControllerTs)],
 
-const checks = [
-  ...routes,
-
-  // 后端协议逻辑
-  ['APPLY 申请投递（type=system）', /sendHandshakeMessage\(fromId, peerId, 'APPLY'\)/.test(serviceTs)],
-  ['PASS_APPLY 同意落系统消息 + DIRECT 匹配', /consentHandshake/.test(serviceTs) && /ensureDirectMatch/.test(serviceTs)],
-  ['REJECT 拒绝落系统消息', /sendHandshakeMessage\(operatorId, peerId, 'REJECT'\)/.test(serviceTs)],
-  ['回复触发同意（duoduo 语义：直接回复即同意）', /autoConsentIfPendingApply/.test(serviceTs)],
+  // 握手协议（TYPE=3 content ACTION|||<anonId>；匿名红线：不落 openid/真实 uid）
+  ['握手 content = ACTION|||<anonId>', /content = `\$\{action\}\|\|\|\$\{fromId\}`/.test(serviceTs)],
+  ['握手消息不写 openid（匿名红线）', !/\$\{action\}\|\|\|\$\{openid\}/.test(serviceTs) && !/const openid = \(await this\.resolveAnonOpenid\(fromId\)\) \?\? ''/.test(serviceTs)],
+  ['仅生成 APPLY / PASS_APPLY（无 REJECT 生成）', /export type HandshakeAction = 'APPLY' \| 'PASS_APPLY'/.test(serviceTs) && !/sendHandshakeMessage\([^)]*'REJECT'/.test(serviceTs)],
+  ['解析兼容旧 JSON content', /JSON\.parse\(m\.content\)/.test(serviceTs) && /parsed\.action === 'APPLY'/.test(serviceTs)],
+  ['解析拒绝旧 REJECT 参与协议判定', !/parsed\.action === 'REJECT'/.test(serviceTs)],
+  ['APPLY 申请投递', /sendHandshakeMessage\(fromId, peerId, 'APPLY'\)/.test(serviceTs)],
+  ['PASS_APPLY 同意 + DIRECT 匹配', /consentHandshake/.test(serviceTs) && /ensureDirectMatch/.test(serviceTs)],
+  ['回复触发同意（autoConsentIfPendingApply）', /autoConsentIfPendingApply/.test(serviceTs)],
   ['重复申请拦截（30014）', serviceTs.includes('30014')],
-  ['无待处理申请拦截（30015）', serviceTs.includes('30015')],
   ['已解锁关系拦截（30013）', serviceTs.includes('30013')],
-  ['被拒重申请冷却拦截（30016）', serviceTs.includes('30016') && serviceTs.includes('对方已拒绝你的申请')],
-  ['冷却时长命名常量（24h，无散落魔法数字）', /REJECT_REAPPLY_COOLDOWN_MS = 24 \* 60 \* 60 \* 1000/.test(serviceTs)],
-  ['冷却判定为可注入 now 的纯函数', /export function isWithinRejectCooldown\(rejectCreatedAt: Date, now = Date\.now\(\)\)/.test(serviceTs)],
-  ['冷却只限被拒方（REJECT fromId 为对端才拦）', /latestAction === 'REJECT'\s*&&\s*latest!\.fromId === peerId\s*&&\s*isWithinRejectCooldown/.test(serviceTs)],
-  ['apply 路由限流 5/min（@Throttle）', /@Throttle\(\{ default: \{ ttl: 60_000, limit: 5 \} \}\)\s*\n\s*@Post\('apply'\)/.test(controllerTs)],
+  ['拒绝所有申请拦截（30017）', serviceTs.includes('30017') && serviceTs.includes('对方暂不接受私聊申请')],
+  ['接受私聊方式走 AppConfig（无 schema 变更）', /treehole\.chat_accept_mode\./.test(serviceTs) && /prisma\.appConfig/.test(serviceTs)],
+  ['统一发起入口 initiateDirectChat', /async initiateDirectChat\(/.test(serviceTs) && /this\.chat\.initiateDirectChat\(anonId, targetAnonId, intent\)/.test(treeholeServiceTs)],
+  ['treehole directChat 不直接 upsert 匹配', !/chatMatch\.upsert/.test(treeholeServiceTs)],
+  ['会话列表 listAnonSessions', /async listAnonSessions\(/.test(serviceTs) && /async listAnonChatSessions\(/.test(treeholeServiceTs)],
+  ['清空会话只删自己的会话行（不删消息/对端）', /async clearAnonSessions\(anonId: string\): Promise<\{ deletedSessions: number \}>/.test(serviceTs) && /chatSession\.deleteMany\(\{\s*where: \{ ownerId: anonId \}/.test(serviceTs) && !/clearAnonSessions[\s\S]{0,400}chatMessage\.deleteMany/.test(serviceTs)],
+  ['direct-chat intent 支持 view/apply', /intent: DirectChatIntent = 'apply'/.test(serviceTs) && /if \(intent === 'view'\) return \{ status: 'none', matchId: null, duplicated: false \}/.test(serviceTs)],
+  ['treehole directChat 透传 intent 且校验 DTO', /directChat\(anonId: string, targetAnonId: string, intent: 'view' \| 'apply' = 'apply'\)/.test(treeholeServiceTs) && /initiateDirectChat\(anonId, targetAnonId, intent\)/.test(treeholeServiceTs) && /@Body\(\) dto: DirectChatDto/.test(treeholeControllerTs)],
+  ['chat-setting POST 走 DTO 防空 body', /@Body\(\) dto: SetChatSettingDto/.test(treeholeControllerTs) && /dto\?\.mode/.test(treeholeControllerTs)],
+  ['开场白双参校验', /async getPrologue\(selfId: string, peerId: string\)/.test(serviceTs) && /this\.validateHandshakePeer\(selfId, peerId\);/.test(serviceTs)],
+  ['开场白返回完整候选池（兜底 + 预设）', /const prologues = \[prologue, \.\.\.pool\]/.test(serviceTs)],
+  ['applyDirectChat 复用 initiateDirectChat', /const init = await this\.initiateDirectChat\(fromId, peerId\)/.test(serviceTs) && /init\.duplicated/.test(serviceTs)],
 
-  // P0-27 二次返工：入口收敛（authors/:anonId/chat 不得绕过握手直接建匹配）
-  ['统一发起入口 initiateDirectChat（apply 与 directChat 共用）', /async initiateDirectChat\(/.test(serviceTs) && /this\.chat\.initiateDirectChat\(anonId, targetAnonId\)/.test(treeholeServiceTs)],
-  ['treehole directChat 不再直接 upsert 建 DIRECT 匹配', !/chatMatch\.upsert/.test(treeholeServiceTs)],
-  ['directChat 返回三态 status 字段（chat/pending/passed）', /status: init\.status/.test(treeholeServiceTs) && /duplicated: init\.duplicated/.test(treeholeServiceTs)],
-  ['applyDirectChat 复用 initiateDirectChat（重复申请幂等不重投）', /const init = await this\.initiateDirectChat\(fromId, peerId\)/.test(serviceTs) && /init\.duplicated/.test(serviceTs)],
-  ['markRead 校验 peerId（非匿名/空/自己 30004）', /async markRead\(ownerId: string, peerId: string\): Promise<\{ readAt: string \}> \{\s*\n\s*this\.validateHandshakePeer\(ownerId, peerId\);/.test(serviceTs)],
-  ['getPrologue 双参校验（selfId + peerId）', /async getPrologue\(selfId: string, peerId: string\)/.test(serviceTs) && /this\.validateHandshakePeer\(selfId, peerId\);/.test(serviceTs)],
-  ['prologue 路由传 anonId 入参', /this\.chat\.getPrologue\(anonId, peerId\)/.test(controllerTs)],
-  ['前端作者页 pending 提示不跳转', authorTs.includes("result.status === 'pending'") && authorTs.includes('已发送私聊申请，等待对方同意')],
-  ['前端 MatchResp 带握手三态字段', /status\?: 'chat' \| 'pending' \| 'passed'/.test(serviceFrontTs) && /duplicated\?: boolean/.test(serviceFrontTs)],
-  ['系统消息 content 仅含 action（匿名红线：无 uid）', /JSON\.stringify\(\{ action \}\)/.test(serviceTs)],
+  // 已读回执保留
+  ['markRead 校验 peerId', /async markRead\(ownerId: string, peerId: string\): Promise<\{ readAt: string \}> \{\s*\n\s*this\.validateHandshakePeer\(ownerId, peerId\);/.test(serviceTs)],
   ['已读回执：对端会话记 peerReadAt', /data: \{ peerReadAt: readAt \}/.test(serviceTs)],
-  ['已读回执：WS 推 read-update 给对端', /type: 'read-update'/.test(serviceTs)],
+  ['已读回执：WS 推 read-update', /type: 'read-update'/.test(serviceTs)],
   ['历史拉取返回 peerReadAt', /peerReadAt: session\?\.peerReadAt\?\.toISOString\(\) \?\? null/.test(serviceTs)],
-  ['握手消息走 WS msg 帧（msgType=system）', /msgType: 'system'/.test(serviceTs)],
-  ['会话 lastMessage 握手文案（列表渲染兼容）', serviceTs.includes('[私聊申请]') && serviceTs.includes('[已同意私聊]')],
+  ['im.ts 分发 read-update 帧', imTs.includes("case 'read-update'")],
+  ['握手消息落库 TYPE=3（type=3）', /data: \{ fromId, toId, content, type: '3' \}/.test(serviceTs)],
+  ['握手消息走 WS msg 帧（msgType=3）', /msgType: '3'/.test(serviceTs)],
+  ['握手查询兼容旧 type=system', /type: \{ in: \['3', 'system'\] \}/.test(serviceTs)],
+  ['会话 lastMessage 握手文案', serviceTs.includes('[私聊申请]') && serviceTs.includes('[已同意私聊]')],
 
-  // schema / 迁移
+  // schema / 迁移（保留既有已读回执列，无 schema 新增）
   ['schema：ChatSession.peerReadAt 字段', /peerReadAt\s+DateTime\?/.test(schemaPrisma)],
   ['迁移：chat_sessions 加 peer_read_at 列', migrationSql.includes('ADD COLUMN "peer_read_at"')],
 
-  // 前端渲染契约
+  // 前端聊天页
   ['system 消息渲染分支', chatWxml.includes("wx:if=\"{{item.type === 'system'}}\"")],
-  ['APPLY 卡片带「同意」按钮', chatWxml.includes('catchtap="onAcceptApply"')],
-  ['APPLY 卡片带「拒绝」按钮', chatWxml.includes('catchtap="onRejectApply"')],
-  ['前端同意走 pass-apply 接口', serviceFrontTs.includes("url: '/chat/pass-apply'")],
-  ['前端拒绝走 reject-apply 接口', serviceFrontTs.includes("url: '/chat/reject-apply'")],
+  ['已移除同意按钮', !chatWxml.includes('onAcceptApply') && !chatWxml.includes('>同意<')],
+  ['已移除拒绝按钮', !chatWxml.includes('onRejectApply') && !chatWxml.includes('>拒绝<')],
+  ['前端 TS 无同意/拒绝处理函数', !chatTs.includes('onAcceptApply') && !chatTs.includes('onRejectApply')],
+  ['前端无 pass-apply / reject-apply 接口', !serviceFrontTs.includes('/chat/pass-apply') && !serviceFrontTs.includes('/chat/reject-apply')],
   ['前端申请走 apply 接口', serviceFrontTs.includes("url: '/chat/apply'")],
-  ['开场白接口封装', serviceFrontTs.includes("url: `/chat/prologue?peerId=")],
-  ['开场白展示条在消息列表顶部', chatWxml.includes('class="prologue-bar"')],
-  ['已读标记渲染（已读 tip）', chatWxml.includes('showReadTip') && chatWxml.includes('已读')],
-  ['已读状态本地重算（applyReadState）', chatTs.includes('applyReadState')],
+  ['前端解析 ACTION|||<anonId> 协议', chatTs.includes("content.includes('|||')")],
+  ['旧 JSON 系统消息渲染兼容', /JSON\.parse\(content\)/.test(chatTs) && /parsed\.action === 'APPLY' \|\| parsed\.action === 'PASS_APPLY' \|\| parsed\.action === 'REJECT'/.test(chatTs)],
+  ['回复触发同意本地补 PASS_APPLY', /buildAutoConsentIfNeeded/.test(chatTs)],
+  ['握手提醒（needWarn + 举报）', chatWxml.includes('item.needWarn') && chatTs.includes('needWarn: action ===')],
+  ['开场白一次 2 条 + 换一批 + 追加', /pickPrologues/.test(chatTs) && chatTs.includes('this.data.input + content') && chatWxml.includes('onRefreshPrologue')],
+  ['开场白浮层存在', chatWxml.includes('prologue-sheet') && chatWxml.includes('开场白')],
+  ['已读标记渲染', chatWxml.includes('showReadTip') && chatWxml.includes('已读')],
+  ['已读状态本地重算', chatTs.includes('applyReadState')],
   ['进入会话上报已读', /readAnonChat\(/.test(chatTs)],
   ['WS read-update 处理', chatTs.includes("m.type === 'read-update'")],
-  ['im.ts 分发 read-update 帧', imTs.includes("case 'read-update'")],
-  ['主题根节点 theme-{{theme}}', chatWxml.includes('class="page theme-{{theme}}"')],
+  ['主题根节点 theme-{{theme}}', chatWxml.includes('theme-{{theme}}')],
+  ['气泡皮肤根节点 skin-{{chatSkin}}', chatWxml.includes('skin-{{chatSkin}}') && chatWxss.includes('.skin-sakura')],
   ['几何隔离骨架：scroll-view 内滚', chatWxml.includes('<scroll-view class="msgs" scroll-y')],
   ['几何隔离骨架：底栏非 fixed', !chatWxss.includes('position: fixed') && !chatWxss.includes('position:fixed')],
-  ['系统卡片样式存在', chatWxss.includes('.sys-msg') && chatWxss.includes('.sys-btn.ok')],
+  ['系统提示样式存在', chatWxss.includes('.sys-msg') && chatWxss.includes('.sys-warn')],
+  ['会话列表入口（仅有 peerAnonId 可打开）', /openDirectChat/.test(chatTs) && /startAnonAuthorChat/.test(chatTs)],
+
+  // 前端新页面
+  ['会话列表页：拉取 /treehole/chats', chatIndexTs.includes('listAnonChatSessions') && chatIndexWxml.includes('openSession')],
+  ['会话列表页：打开会话传 view（无握手副作用）', chatIndexTs.includes("startAnonAuthorChat(peerId, 'view')")],
+  ['会话列表页：空态与设置入口', chatIndexWxml.includes('无私聊消息') && chatIndexTs.includes('/pages/treehole/chat-setting/index')],
+  ['聊天设置页：接受私聊方式 picker', chatSettingTs.includes('setAnonChatSetting') && chatSettingWxml.includes('接受私聊方式')],
+  ['聊天设置页：皮肤入口 + 拉黑列表 + 清空', chatSettingWxml.includes('聊天皮肤') && chatSettingWxml.includes('拉黑列表') && chatSettingTs.includes('clearAnonChatSessions')],
+  ['聊天设置页：同步失败真实提示 + 刷新会话列表', chatSettingTs.includes('同步失败，请稍后重试') && chatSettingTs.includes('listAnonChatSessions')],
+  ['前端清空会话返回不含 deletedMessages', !serviceFrontTs.includes('deletedMessages')],
+  ['聊天皮肤页：列表/预览/使用中', chatThemeWxml.includes('使用中') && chatThemeWxml.includes('使用皮肤') && chatThemeTs.includes('setChatSkinId')],
+  ['皮肤工具：本地存储', chatThemeUtilTs.includes('yt_chat_theme') && chatThemeUtilTs.includes('CHAT_SKINS')],
+  ['聊天气泡皮肤无 VIP 标识/门槛', !/vip/i.test(chatThemeUtilTs) && !/vip/i.test(chatThemeWxml) && !/vip/i.test(chatThemeWxss) && !/vip/i.test(chatThemeTs)],
+  ['app.json 注册新页面', appJson.includes('pages/treehole/chat-index/index') && appJson.includes('pages/treehole/chat-setting/index') && appJson.includes('pages/treehole/chat-theme/index')],
+  ['前端作者页私聊按钮保持 apply', authorTs.includes("startAnonAuthorChat(this.data.anonId, 'apply')")],
+  ['前端作者页 pending 提示对齐回复即同意', authorTs.includes("result.status === 'pending'") && authorTs.includes('已发送私聊申请，对方回复即可开始聊天')],
 ];
 
 let failed = 0;

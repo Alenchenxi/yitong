@@ -1,0 +1,115 @@
+/* P8 私聊会话列表（duoduo chatIndex 精简形态） */
+.page {
+  min-height: 100vh;
+  box-sizing: border-box;
+  background: var(--color-bg, #F6F7FB);
+  color: var(--color-text-base, #1D2129);
+}
+.top-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20rpx 30rpx;
+  background: var(--color-bg-1, #FFFFFF);
+  border-bottom: 1rpx solid var(--color-border, #E5E6EB);
+}
+.top-title {
+  font-size: 32rpx;
+  font-weight: 600;
+}
+.btn-config {
+  font-size: 26rpx;
+  color: var(--color-text-link, #2F80ED);
+  padding: 8rpx 12rpx;
+}
+.list { padding: 0 0 40rpx; }
+.chat-row {
+  display: flex;
+  align-items: center;
+  padding: 22rpx 30rpx;
+  background: var(--color-bg-1, #FFFFFF);
+  border-bottom: 1rpx solid var(--color-border, #E5E6EB);
+}
+.avatar {
+  width: 96rpx;
+  height: 96rpx;
+  border-radius: 50%;
+  background: var(--color-bg-2, #F2F3F5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 48rpx;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+.info {
+  flex: 1;
+  min-width: 0;
+  margin-left: 20rpx;
+}
+.row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+.nick {
+  flex: 1;
+  min-width: 0;
+  font-size: 30rpx;
+  font-weight: 600;
+  color: var(--color-text-base, #1D2129);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.time {
+  flex-shrink: 0;
+  font-size: 22rpx;
+  color: var(--color-text-disabled, #C9CDD4);
+}
+.row-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  margin-top: 8rpx;
+}
+.last-msg {
+  flex: 1;
+  min-width: 0;
+  font-size: 26rpx;
+  color: var(--color-text-desc, #86909C);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.unread-dot {
+  flex-shrink: 0;
+  min-width: 32rpx;
+  height: 32rpx;
+  padding: 0 8rpx;
+  box-sizing: border-box;
+  border-radius: 16rpx;
+  background: #F53F3F;
+  color: #FFFFFF;
+  font-size: 20rpx;
+  line-height: 32rpx;
+  text-align: center;
+}
+.empty {
+  text-align: center;
+  padding-top: 200rpx;
+  color: var(--color-text-desc, #86909C);
+}
+.empty-emoji { font-size: 80rpx; margin-bottom: 16rpx; }
+.empty-text { font-size: 28rpx; }
+.loading {
+  text-align: center;
+  color: var(--color-text-disabled, #C9CDD4);
+  font-size: 24rpx;
+  padding: 24rpx 0;
+}

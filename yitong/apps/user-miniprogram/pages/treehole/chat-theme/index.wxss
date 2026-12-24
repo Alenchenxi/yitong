@@ -1,0 +1,146 @@
+/* P8 聊天皮肤（duoduo chatTheme index + detail） */
+.page {
+  min-height: 100vh;
+  box-sizing: border-box;
+  background: var(--color-bg, #F6F7FB);
+  color: var(--color-text-base, #1D2129);
+  padding-bottom: 200rpx;
+}
+.tip {
+  padding: 24rpx 30rpx 0;
+  font-size: 24rpx;
+  color: var(--color-text-desc, #86909C);
+}
+.wrap {
+  display: flex;
+  flex-wrap: wrap;
+  padding-left: 30rpx;
+}
+.single-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-right: 18rpx;
+  margin-top: 30rpx;
+}
+.preview-box {
+  position: relative;
+  width: 218rpx;
+  height: 280rpx;
+  border-radius: 8rpx;
+  overflow: hidden;
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.12);
+}
+.mock-other, .mock-own {
+  position: absolute;
+  border-radius: 16rpx;
+  background: rgba(255, 255, 255, 0.85);
+}
+.mock-other { left: 18rpx; top: 36rpx; width: 120rpx; height: 48rpx; }
+.mock-own { right: 18rpx; top: 110rpx; width: 120rpx; height: 48rpx; background: rgba(255, 255, 255, 0.6); }
+.mock-other.big { left: 40rpx; top: 120rpx; width: 240rpx; height: 96rpx; }
+.mock-own.big { right: 40rpx; top: 280rpx; width: 240rpx; height: 96rpx; }
+.active-mask {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.active-tag {
+  background: rgba(0, 0, 0, 0.6);
+  color: #FFFFFF;
+  border-radius: 39rpx;
+  font-size: 24rpx;
+  padding: 10rpx 16rpx;
+}
+.theme-name {
+  font-size: 26rpx;
+  line-height: 40rpx;
+  margin-top: 12rpx;
+}
+.detail-top {
+  display: flex;
+  align-items: center;
+  padding: 20rpx 30rpx;
+}
+.back-btn {
+  font-size: 28rpx;
+  color: var(--color-text-link, #2F80ED);
+  padding: 8rpx 12rpx;
+}
+.detail-title {
+  flex: 1;
+  text-align: center;
+  font-size: 32rpx;
+  font-weight: 600;
+  margin-right: 80rpx;
+}
+.swiper-box {
+  height: 1090rpx;
+  margin-top: 30rpx;
+  width: 100%;
+}
+.swiper-item-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.preview-big {
+  position: relative;
+  width: 500rpx;
+  height: 1082rpx;
+  border-radius: 20rpx;
+  box-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+  opacity: 0.6;
+  transform: scale(0.94);
+  transition: transform 0.2s ease-in-out, opacity 0.2s ease-in-out;
+}
+.preview-big.on {
+  opacity: 1;
+  transform: scale(1);
+}
+.dot-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 40rpx;
+  width: 100%;
+}
+.dot-item {
+  width: 14rpx;
+  height: 14rpx;
+  margin: 0 7rpx;
+  border-radius: 50%;
+  background: #CCCCCC;
+}
+.dot-active {
+  background: #5D81D0;
+  width: 18rpx;
+  height: 18rpx;
+  margin: 0 5rpx;
+}
+.btn-box {
+  position: fixed;
+  left: 30rpx;
+  bottom: calc(env(safe-area-inset-bottom) + 30rpx);
+  width: 690rpx;
+  height: 90rpx;
+  line-height: 90rpx;
+  border-radius: 45rpx;
+  text-align: center;
+  font-size: 30rpx;
+  background: #F9C801;
+  color: #1D2129;
+  font-weight: 600;
+}
+.btn-box.using {
+  background: var(--color-bg-2, #F2F3F5);
+  color: var(--color-text-disabled, #C9CDD4);
+  font-weight: 400;
+}

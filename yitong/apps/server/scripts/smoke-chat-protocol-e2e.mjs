@@ -1,20 +1,17 @@
 /* eslint-disable no-console */
 /**
- * P0-27 私聊握手协议 e2e smoke（feat/chat-protocol，mock 模式起 server）。
+ * P8 私聊协议 e2e smoke（对齐 duoduo：TYPE=3 系统消息 content=`ACTION|||<anonId>`，不含 openid，无 REJECT/同意按钮）。
  *
- * 覆盖（A/B 主链路 + C/D 拒绝链路与回复触发同意 + E/F 拒绝方反向申请 + G/H 旧接口收敛 + 边界）：
- *   a. A 申请 B（APPLY 系统消息 + 会话 lastMessage），重复申请 30014
- *   b. B 历史可见 APPLY 系统消息；同意（PASS_APPLY + DIRECT 匹配）后 A 可直发
- *   c. 已读回执：B 上报 read → A 历史带 peerReadAt；read/prologue 非匿名 peerId 收紧 30004
- *   d. 开场白 prologue（画像兜底文案）
- *   e. 拒绝链路：C 申请 D → D 拒绝（REJECT）→ C 发消息仍 30003 拦
- *   e2. 返工：被拒方冷却内再申请 → 30016（24h 冷却）；DB 时间旅行把 REJECT createdAt 回拨 25h 后可再申请
- *   f. 回复触发同意（duoduo 语义）：C 再申请 → D 直接回复 → 自动 PASS_APPLY + 消息落库
- *   g. 返工：拒绝方（E 拒了 F 后）立即反向申请 F 不受冷却（→ pending）；被拒方 F 直接回复触发同意（不受冷却影响）
- *   g2. 二次返工：旧接口 authors/:anonId/chat 收敛握手——G/H 全链路（新用户 → pending 不建匹配；
- *       重复幂等不重投；被拒冷却内 → 30016 无匹配不能发消息；拒绝方反向 → pending；互同意 → passed 建匹配；已有 ACTIVE → chat）
- *   h. 边界：已解锁再 pass-apply 30013 / 自我申请 30004
- *   i. 测试数据清理 + 自验证（ChatMessage / ChatSession / ChatMatch / AnonymousProfile / UserRole / User）
+ * 覆盖：
+ *   a. A 申请 B（APPLY|||<anonId> 系统消息 + 会话 lastMessage + 未读；内容不可溯源）
+ *   b. B 直接回复触发自动同意（PASS_APPLY|||<anonId> + DIRECT 匹配）→ A 可直发
+ *   c. 已读回执保留：B 上报 read → A 历史带 peerReadAt；read/prologue 非匿名 30004
+ *   d. 开场白 prologues 候选池（>=2）
+ *   e. 会话列表 GET /treehole/chats（对方昵称/未读/已读清零）+ 清空 POST /treehole/chats/clear（只删自己的会话行，不删消息/对端会话）
+ *   f. 私聊设置（接受私聊方式）：拒绝所有申请 30017；改回需要通过申请后可申请；空 body 不 500；reject-apply 路由已移除（404）
+ *   g. 互相同意：E 申请 F，F 经作者直聊接口反向申请 → passed 建匹配可聊
+ *   h. 作者直聊入口收敛：view 意图无副作用；G 经 authors chat(apply) → pending；H 回复触发同意；G 再调 → chat 可直发
+ *   i. 测试数据清理 + 自验证（含 AppConfig 私聊设置 key）
  *
  * 前置：PostgreSQL/Redis 已运行，Nest server 已启动：PORT=3400 CHAT_WS_PORT=3401 npx nest start
  * 用法：cd apps/server && node scripts/smoke-chat-protocol-e2e.mjs
@@ -31,7 +28,6 @@ function assert(condition, message) {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// 429 退避序列：全局限流（100/min）15s 可解；/chat/apply 路由限流（5/min）需 65s 跨满 60s 窗口
 const BACKOFF_MS = [15_000, 65_000, 65_000];
 
 async function call(method, path, token, body) {
@@ -70,7 +66,6 @@ async function anon(accessToken) {
   return r.body.data;
 }
 
-// 共享 prisma 连接（a2 查库 / 时间旅行 / 清理复用）
 let prismaSingleton = null;
 async function getPrisma() {
   if (!prismaSingleton) {
@@ -80,13 +75,12 @@ async function getPrisma() {
   return prismaSingleton;
 }
 
-// mock openid = mock_<code 前 8 位>：cp-a-user-aaaa→cp-a-use、cp-c-user-cccc→cp-c-use（注意 8 位截断）
+// mock openid = mock_<code 前 8 位>
 const SMOKE_OPENIDS = [
   'mock_cp-a-use', 'mock_cp-b-use', 'mock_cp-c-use', 'mock_cp-d-use',
   'mock_cp-e-use', 'mock_cp-f-use', 'mock_cp-g-use', 'mock_cp-h-use',
 ];
 
-// 幂等前置清理：清掉上次未跑完残留的 cp-* 测试数据（User→UserRole 先删，FK 约束）
 async function preClean() {
   const prisma = await getPrisma();
   const users = await prisma.user.findMany({ where: { openid: { in: SMOKE_OPENIDS } }, select: { id: true } });
@@ -97,28 +91,45 @@ async function preClean() {
   await prisma.chatMessage.deleteMany({ where: { OR: [{ fromId: { in: anonIds } }, { toId: { in: anonIds } }] } });
   await prisma.chatSession.deleteMany({ where: { OR: [{ ownerId: { in: anonIds } }, { peerId: { in: anonIds } }] } });
   await prisma.chatMatch.deleteMany({ where: { OR: [{ anonIdA: { in: anonIds } }, { anonIdB: { in: anonIds } }] } });
+  await prisma.appConfig.deleteMany({
+    where: { key: { in: anonIds.map((id) => `treehole.chat_accept_mode.${id}`) } },
+  });
   await prisma.anonymousProfile.deleteMany({ where: { userId: { in: uids } } });
   await prisma.userRole.deleteMany({ where: { userId: { in: uids } } });
   await prisma.user.deleteMany({ where: { id: { in: uids } } });
   console.log(`  ✓ 前置清理：删除上次残留 ${uids.length} 个测试用户及关联数据`);
 }
 
+function parseAction(content) {
+  if (typeof content !== 'string') return null;
+  const parts = content.split('|||');
+  if (parts.length !== 2) return null;
+  return { action: parts[0], token: parts[1] };
+}
+
 async function main() {
   await preClean();
 
-  // A/B 主链路
+  // ===== A/B 主链路 =====
   const ua = await login('cp-a-user-aaaa');
   const ub = await login('cp-b-user-bbbb');
   const A = await anon(ua);
   const B = await anon(ub);
 
-  // a. A 发起私聊申请
+  // a. A 申请 B
   let r = await call('POST', '/chat/apply', A.anonToken, { peerId: B.anonId });
   assert(r.body?.code === 0 && r.body.data?.status === 'pending', `A 申请 B → pending（HTTP ${r.status}）`);
   r = await call('POST', '/chat/apply', A.anonToken, { peerId: B.anonId });
   assert(r.body?.code === 30014, `A 重复申请 → 30014（实际 ${r.body?.code}）`);
 
-  // a2. B 会话行出现握手文案（lastMessage 渲染兼容——树洞匿名会话按 anonId 存储，直接查库验证）
+  r = await call('GET', `/treehole/messages?peerAnonId=${encodeURIComponent(A.anonId)}`, B.anonToken);
+  const applyMsg = (r.body?.data?.list ?? []).find((m) => m.type === '3' || m.type === 'system');
+  const applyParsed = parseAction(applyMsg?.content);
+  assert(
+    !!applyMsg && applyMsg.type === '3' && applyParsed?.action === 'APPLY' && applyParsed?.token === A.anonId && !/^mock_/.test(applyParsed?.token),
+    `B 历史含 TYPE=3 APPLY|||<anonId> 系统消息（type=${applyMsg?.type}，token=${applyParsed?.token}）`,
+  );
+  assert(!/mock_/.test(applyMsg?.content ?? ''), 'APPLY 系统消息不含 openid');
   {
     const prisma = await getPrisma();
     const sessionB = await prisma.chatSession.findUnique({
@@ -127,177 +138,122 @@ async function main() {
     assert(sessionB?.lastMessage === '[私聊申请]', `B 会话行 lastMessage=[私聊申请]（unread=${sessionB?.unreadCount}）`);
   }
 
-  // b. B 历史可见 APPLY 系统消息
-  r = await call('GET', `/treehole/messages?peerAnonId=${encodeURIComponent(A.anonId)}`, B.anonToken);
-  const applyMsg = (r.body?.data?.list ?? []).find((m) => m.type === 'system');
-  assert(!!applyMsg && JSON.parse(applyMsg.content).action === 'APPLY', 'B 历史含 APPLY 系统消息');
-
-  // b2. B 同意 → passed
-  r = await call('POST', '/chat/pass-apply', B.anonToken, { peerId: A.anonId });
-  assert(r.body?.code === 0 && r.body.data?.status === 'passed', `B 同意 → passed`);
-
-  // b3. A 直发解锁
-  r = await call('POST', '/treehole/messages', A.anonToken, { peerAnonId: B.anonId, content: 'cp 握手后直发' });
+  // b. B 直接回复触发自动同意 → PASS_APPLY|||<anonId> + 建匹配
+  r = await call('POST', '/treehole/messages', B.anonToken, { peerAnonId: A.anonId, content: 'cp 直接回复即同意' });
+  assert(r.body?.code === 0 && r.body.data?.type === 'text', `B 回复触发自动同意（HTTP ${r.status}）`);
+  r = await call('GET', `/treehole/messages?peerAnonId=${encodeURIComponent(B.anonId)}`, A.anonToken);
+  const historyA = r.body?.data?.list ?? [];
+  const passMsg = historyA.find((m) => (m.type === '3' || m.type === 'system') && parseAction(m.content)?.action === 'PASS_APPLY');
+  const passParsed = parseAction(passMsg?.content);
+  assert(
+    !!passMsg && passParsed?.token === B.anonId && !/^mock_/.test(passParsed?.token),
+    `自动同意后历史含 PASS_APPLY|||<anonId>（${passParsed?.token}）`,
+  );
+  assert(!historyA.some((m) => typeof m.content === 'string' && m.content.includes('mock_')), '历史消息内容不含 openid');
+  assert(historyA.some((m) => m.content === 'cp 直接回复即同意'), '回复文本消息在历史中');
+  r = await call('POST', '/treehole/messages', A.anonToken, { peerAnonId: B.anonId, content: 'cp 解锁后直发' });
   assert(r.body?.code === 0 && r.body.data?.type === 'text', `A 握手后直发成功（HTTP ${r.status}）`);
 
-  // c. B 上报已读 → A 历史带 peerReadAt
+  // c. 已读回执保留
   r = await call('POST', '/chat/read', B.anonToken, { peerId: A.anonId });
   assert(r.body?.code === 0 && r.body.data?.readAt, `B 上报已读 → readAt=${r.body?.data?.readAt}`);
   r = await call('GET', `/treehole/messages?peerAnonId=${encodeURIComponent(B.anonId)}`, A.anonToken);
   assert(!!r.body?.data?.peerReadAt, `A 历史响应带 peerReadAt（${r.body?.data?.peerReadAt}）`);
-
-  // d. 开场白
-  r = await call('GET', `/chat/prologue?peerId=${encodeURIComponent(B.anonId)}`, A.anonToken);
-  assert(r.body?.code === 0 && typeof r.body.data?.prologue === 'string' && r.body.data.prologue.length > 0, `开场白文案：${r.body?.data?.prologue}`);
-  r = await call('GET', `/chat/prologue?peerId=anon_not_exists_0000`, A.anonToken);
-  assert(r.body?.code === 0 && r.body.data?.prologue?.includes('打个招呼'), `无画像对端兜底文案（anon_ 前缀仍走兜底）`);
-
-  // d2. 二次返工：read / prologue 非匿名 peerId 收紧（此前 read 静默成功、prologue 返回兜底文案）
   r = await call('POST', '/chat/read', A.anonToken, { peerId: 'real-uid-123' });
   assert(r.body?.code === 30004, `read 非匿名 peerId → 30004（实际 ${r.body?.code}）`);
+
+  // d. 开场白候选池
+  r = await call('GET', `/chat/prologue?peerId=${encodeURIComponent(B.anonId)}`, A.anonToken);
+  assert(
+    r.body?.code === 0 && Array.isArray(r.body.data?.prologues) && r.body.data.prologues.length >= 2 && typeof r.body.data?.prologue === 'string',
+    `开场白候选池 ${r.body?.data?.prologues?.length ?? 0} 条（首条 ${r.body?.data?.prologue}）`,
+  );
   r = await call('GET', `/chat/prologue?peerId=real-uid-123`, A.anonToken);
   assert(r.body?.code === 30004, `prologue 非匿名 peerId → 30004（实际 ${r.body?.code}）`);
-  r = await call('POST', '/chat/read', A.anonToken, { peerId: A.anonId });
-  assert(r.body?.code === 30004, `read 自己作为 peerId → 30004（实际 ${r.body?.code}）`);
 
-  // h. 边界
-  r = await call('POST', '/chat/pass-apply', B.anonToken, { peerId: A.anonId });
-  assert(r.body?.code === 30013, `已解锁再同意 → 30013（实际 ${r.body?.code}）`);
-  r = await call('POST', '/chat/apply', A.anonToken, { peerId: A.anonId });
-  assert(r.body?.code === 30004, `自我申请 → 30004（实际 ${r.body?.code}）`);
+  // e. 会话列表 + 清空
+  r = await call('GET', '/treehole/chats', A.anonToken);
+  const sessions = r.body?.data ?? [];
+  const sessA = sessions.find((s) => s.peerId === B.anonId);
+  assert(!!sessA && sessA.peerNickname && sessA.lastMessage, `A 会话列表含 B（nickname=${sessA?.peerNickname}，unread=${sessA?.unreadCount}）`);
+  r = await call('POST', `/treehole/chats/${encodeURIComponent(B.anonId)}/read`, A.anonToken);
+  assert(r.body?.code === 0, `A 上报已读 HTTP ${r.status}`);
+  r = await call('GET', '/treehole/chats', A.anonToken);
+  const sessA2 = (r.body?.data ?? []).find((s) => s.peerId === B.anonId);
+  assert(sessA2 && sessA2.unreadCount === 0, `A 会话未读清零（unread=${sessA2?.unreadCount}）`);
 
-  // e. C/D 拒绝链路
+  // f. 私聊设置：拒绝所有申请 30017；reject-apply 路由已移除
   const uc = await login('cp-c-user-cccc');
   const ud = await login('cp-d-user-dddd');
   const C = await anon(uc);
   const D = await anon(ud);
-  r = await call('POST', '/chat/apply', C.anonToken, { peerId: D.anonId });
-  assert(r.body?.code === 0 && r.body.data?.status === 'pending', 'C 申请 D → pending');
-  r = await call('POST', '/chat/reject-apply', D.anonToken, { peerId: C.anonId });
-  assert(r.body?.code === 0 && r.body.data?.status === 'rejected', `D 拒绝 → rejected`);
-  r = await call('POST', '/treehole/messages', C.anonToken, { peerAnonId: D.anonId, content: 'cp 被拒后的直发' });
-  assert(r.body?.code === 30003, `被拒后 C 直发仍被拦 → 30003（实际 ${r.body?.code}）`);
+  r = await call('POST', '/treehole/chat-setting', C.anonToken, { mode: -1 });
+  assert(r.body?.code === 0 && r.body.data?.mode === -1, `C 设置拒绝所有申请 → ${r.body?.data?.mode}`);
+  r = await call('GET', '/treehole/chat-setting', C.anonToken);
+  assert(r.body?.code === 0 && r.body.data?.mode === -1, 'C 读取私聊设置为 -1');
+  r = await call('POST', '/chat/apply', D.anonToken, { peerId: C.anonId });
+  assert(r.body?.code === 30017, `C 拒绝所有申请时 D 申请 → 30017（实际 ${r.body?.code}）`);
+  r = await call('POST', '/treehole/chat-setting', C.anonToken, { mode: 0 });
+  assert(r.body?.code === 0 && r.body.data?.mode === 0, 'C 改回需要通过申请');
+  r = await call('POST', '/treehole/chat-setting', C.anonToken);
+  assert(r.status !== 500 && r.body?.code === 30004, `空 body 设置不 500（HTTP ${r.status}，code=${r.body?.code}）`);
+  r = await call('POST', '/treehole/chat-setting', C.anonToken, {});
+  assert(r.status !== 500 && r.body?.code === 30004, `空对象设置不 500（HTTP ${r.status}，code=${r.body?.code}）`);
+  r = await call('POST', '/chat/apply', D.anonToken, { peerId: C.anonId });
+  assert(r.body?.code === 0 && r.body.data?.status === 'pending', `C 改回后 D 申请 → pending（实际 ${r.body?.code}）`);
+  r = await call('POST', '/chat/reject-apply', C.anonToken, { peerId: D.anonId });
+  assert(r.status === 404, `reject-apply 路由已移除（HTTP ${r.status}）`);
+  r = await call('POST', '/chat/pass-apply', C.anonToken, { peerId: D.anonId });
+  assert(r.status === 404, `pass-apply 路由已移除（HTTP ${r.status}）`);
 
-  // e2. 返工断言：被拒方冷却内（24h）再申请 → 30016（防骚扰：不能立即无限重投）
-  r = await call('POST', '/chat/apply', C.anonToken, { peerId: D.anonId });
-  assert(r.body?.code === 30016, `冷却内 C 再申请 → 30016（实际 ${r.body?.code}：${r.body?.message ?? ''}）`);
-
-  // e3. 时间旅行：APPLY 回拨 26h、REJECT 回拨 25h（保持 REJECT 仍是最近一条握手，且已过 24h 冷却），C 可再申请
-  {
-    const prisma = await getPrisma();
-    const rejectMsg = await prisma.chatMessage.findFirst({
-      where: { type: 'system', fromId: D.anonId, toId: C.anonId },
-      orderBy: { createdAt: 'desc' },
-    });
-    assert(!!rejectMsg && JSON.parse(rejectMsg.content).action === 'REJECT', 'DB 中找到 D→C 的 REJECT 消息');
-    const applyMsgCD = await prisma.chatMessage.findFirst({
-      where: { type: 'system', fromId: C.anonId, toId: D.anonId },
-      orderBy: { createdAt: 'desc' },
-    });
-    await prisma.chatMessage.update({
-      where: { id: applyMsgCD.id },
-      data: { createdAt: new Date(Date.now() - 26 * 60 * 60 * 1000) },
-    });
-    await prisma.chatMessage.update({
-      where: { id: rejectMsg.id },
-      data: { createdAt: new Date(Date.now() - 25 * 60 * 60 * 1000) },
-    });
-    console.log('  ✓ 时间旅行：C→D APPLY 回拨 26h、D→C REJECT 回拨 25h（REJECT 仍为最近一条，冷却已过）');
-  }
-  r = await call('POST', '/chat/apply', C.anonToken, { peerId: D.anonId });
-  assert(r.body?.code === 0 && r.body.data?.status === 'pending', '冷却过期后 C 可再次申请 → pending');
-
-  // f. 回复触发同意：D 直接回复（不点同意）
-  r = await call('POST', '/treehole/messages', D.anonToken, { peerAnonId: C.anonId, content: 'cp 直接回复即同意' });
-  assert(r.body?.code === 0 && r.body.data?.type === 'text', `D 直接回复触发同意，消息落库（HTTP ${r.status}）`);
-  r = await call('GET', `/treehole/messages?peerAnonId=${encodeURIComponent(D.anonId)}`, C.anonToken);
-  const history = r.body?.data?.list ?? [];
-  const passMsg = history.find((m) => m.type === 'system' && JSON.parse(m.content).action === 'PASS_APPLY');
-  const directMsg = history.find((m) => m.content === 'cp 直接回复即同意');
-  assert(!!passMsg, '自动同意后历史含 PASS_APPLY 系统消息');
-  assert(!!directMsg, '回复文本消息在历史中');
-
-  // g. 返工断言：拒绝方反向申请不受冷却——E 拒绝 F 后，E 立即向 F 发起申请（latest 是自己发的 REJECT，放行）
+  // g. 互相同意：E 申请 F；F 经作者直聊接口反向申请 → passed 建匹配
   const ue = await login('cp-e-user-eeee');
   const uf = await login('cp-f-user-ffff');
   const E = await anon(ue);
   const F = await anon(uf);
-  r = await call('POST', '/chat/apply', F.anonToken, { peerId: E.anonId });
-  assert(r.body?.code === 0 && r.body.data?.status === 'pending', 'F 申请 E → pending');
-  r = await call('POST', '/chat/reject-apply', E.anonToken, { peerId: F.anonId });
-  assert(r.body?.code === 0 && r.body.data?.status === 'rejected', `E 拒绝 F → rejected`);
   r = await call('POST', '/chat/apply', E.anonToken, { peerId: F.anonId });
-  assert(r.body?.code === 0 && r.body.data?.status === 'pending', `拒绝方 E 冷却内反向申请 F 不受限 → pending（实际 ${r.body?.code}）`);
-  // g2. 被拒方 F 在冷却内直接回复 E 的反向申请 → 回复触发同意，不受冷却影响
-  r = await call('POST', '/treehole/messages', F.anonToken, { peerAnonId: E.anonId, content: 'cp 被拒方回复反向申请' });
-  assert(r.body?.code === 0 && r.body.data?.type === 'text', `被拒方 F 直接回复触发同意（不受冷却影响，HTTP ${r.status}）`);
+  assert(r.body?.code === 0 && r.body.data?.status === 'pending', 'E 申请 F → pending');
+  r = await call('POST', `/treehole/authors/${encodeURIComponent(E.anonId)}/chat`, F.anonToken);
+  assert(r.body?.code === 0 && r.body.data?.status === 'passed' && !!r.body.data?.matchId, `F 反向发起 → 互相同意 passed（status=${r.body?.data?.status}）`);
+  r = await call('POST', '/treehole/messages', E.anonToken, { peerAnonId: F.anonId, content: 'cp 互相同意后直发' });
+  assert(r.body?.code === 0 && r.body.data?.type === 'text', 'E 互相同意后直发成功');
 
-  // g3. 二次返工：旧接口 authors/:anonId/chat（P1-34）收敛到握手协议（G/H 全链路）
+  // h. 作者直聊入口收敛 + view 无副作用 + 回复触发同意
   const ug = await login('cp-g-user-gggg');
   const uh = await login('cp-h-user-hhhh');
   const G = await anon(ug);
   const H = await anon(uh);
-  {
-    const prisma = await getPrisma();
-    const ghMatchCount = () =>
-      prisma.chatMatch.count({
-        where: { OR: [{ anonIdA: { in: [G.anonId, H.anonId] } }, { anonIdB: { in: [G.anonId, H.anonId] } }] },
-      });
-    const ghApplyCount = () =>
-      prisma.chatMessage.count({
-        where: { type: 'system', groupId: null, fromId: G.anonId, toId: H.anonId, content: { contains: 'APPLY' } },
-      });
+  r = await call('POST', `/treehole/authors/${encodeURIComponent(H.anonId)}/chat`, G.anonToken, { intent: 'view' });
+  assert(r.body?.code === 0 && r.body.data?.matchId == null && r.body.data?.status === 'none', `G view 意图无匹配 → matchId null（status=${r.body?.data?.status}）`);
+  r = await call('GET', `/treehole/messages?peerAnonId=${encodeURIComponent(G.anonId)}`, H.anonToken);
+  assert((r.body?.data?.list ?? []).length === 0, 'G view 意图不产生握手消息');
+  r = await call('POST', `/treehole/authors/${encodeURIComponent(H.anonId)}/chat`, G.anonToken);
+  assert(r.body?.code === 0 && r.body.data?.status === 'pending' && r.body.data?.matchId == null, `G 作者直聊（默认 apply）→ pending 且无 matchId`);
+  r = await call('POST', `/treehole/authors/${encodeURIComponent(H.anonId)}/chat`, G.anonToken);
+  assert(r.body?.code === 0 && r.body.data?.status === 'pending' && r.body.data?.duplicated === true, 'G 重复调用幂等 duplicated=true');
+  r = await call('POST', '/treehole/messages', H.anonToken, { peerAnonId: G.anonId, content: 'cp H 回复触发同意' });
+  assert(r.body?.code === 0, 'H 回复触发同意');
+  r = await call('POST', `/treehole/authors/${encodeURIComponent(H.anonId)}/chat`, G.anonToken, { intent: 'view' });
+  assert(r.body?.code === 0 && r.body.data?.status === 'chat' && !!r.body.data?.matchId, `view 已有 ACTIVE 匹配返回 matchId（status=${r.body?.data?.status}）`);
+  r = await call('POST', `/treehole/authors/${encodeURIComponent(H.anonId)}/chat`, G.anonToken);
+  assert(r.body?.code === 0 && r.body.data?.status === 'chat' && !!r.body.data?.matchId, `互同意后 G 作者直聊 → chat（status=${r.body?.data?.status}）`);
+  r = await call('POST', '/treehole/messages', G.anonToken, { peerAnonId: H.anonId, content: 'cp 作者入口握手后直发' });
+  assert(r.body?.code === 0, 'G 握手后直发成功');
 
-    // 1) 新用户（无任何历史）调 authors chat → 已申请 pending，不建匹配
-    r = await call('POST', `/treehole/authors/${encodeURIComponent(H.anonId)}/chat`, G.anonToken);
-    assert(
-      r.body?.code === 0 && r.body.data?.status === 'pending' && r.body.data?.matchId == null,
-      `G 经作者直聊接口发起 → pending 且无 matchId（status=${r.body?.data?.status}）`,
-    );
-    assert(await ghMatchCount() === 0, `G/H 库里没有新建 ChatMatch（count=0）`);
-    assert(await ghApplyCount() === 1, `G→H 投递 1 条 APPLY 系统消息`);
-
-    // 2) 重复调用幂等：仍 pending（duplicated=true），不重投 APPLY、不建匹配
-    r = await call('POST', `/treehole/authors/${encodeURIComponent(H.anonId)}/chat`, G.anonToken);
-    assert(
-      r.body?.code === 0 && r.body.data?.status === 'pending' && r.body.data?.duplicated === true,
-      `G 重复调用 → pending 且 duplicated=true（幂等，不用 30014 报错表达已申请）`,
-    );
-    assert(await ghApplyCount() === 1 && (await ghMatchCount()) === 0, '幂等：APPLY 仍 1 条、无匹配');
-
-    // 3) H 拒绝 → G 冷却内调 authors chat → 30016，无匹配、不能发消息
-    r = await call('POST', '/chat/reject-apply', H.anonToken, { peerId: G.anonId });
-    assert(r.body?.code === 0 && r.body.data?.status === 'rejected', `H 拒绝 G → rejected`);
-    r = await call('POST', `/treehole/authors/${encodeURIComponent(H.anonId)}/chat`, G.anonToken);
-    assert(r.body?.code === 30016, `被拒冷却内 G 调作者直聊 → 30016（实际 ${r.body?.code}：${r.body?.message ?? ''}）`);
-    assert(await ghMatchCount() === 0, `30016 后库里仍无 G/H ChatMatch`);
-    r = await call('POST', '/treehole/messages', G.anonToken, { peerAnonId: H.anonId, content: 'cp 冷却内直发' });
-    assert(r.body?.code === 30003, `冷却内 G 直发消息仍被拦 → 30003（实际 ${r.body?.code}）`);
-
-    // 4) 拒绝方 H 冷却内反向调 authors chat → 放行 pending（REJECT 是自己发的，不受冷却）
-    r = await call('POST', `/treehole/authors/${encodeURIComponent(G.anonId)}/chat`, H.anonToken);
-    assert(
-      r.body?.code === 0 && r.body.data?.status === 'pending',
-      `拒绝方 H 冷却内反向发起 → pending 放行（实际 ${r.body?.code}）`,
-    );
-
-    // 5) 互相同意：G 再调 authors chat（H 的 APPLY 待处理）→ passed + 建匹配
-    r = await call('POST', `/treehole/authors/${encodeURIComponent(H.anonId)}/chat`, G.anonToken);
-    assert(
-      r.body?.code === 0 && r.body.data?.status === 'passed' && !!r.body.data?.matchId,
-      `互相同意 → passed 且返回 matchId（status=${r.body?.data?.status}）`,
-    );
-    assert(await ghMatchCount() === 1, `互同意后 G/H 恰有 1 条 ACTIVE ChatMatch`);
-
-    // 6) 已有 ACTIVE 匹配再调 → chat 照旧可聊
-    r = await call('POST', `/treehole/authors/${encodeURIComponent(H.anonId)}/chat`, G.anonToken);
-    assert(
-      r.body?.code === 0 && r.body.data?.status === 'chat' && !!r.body.data?.matchId,
-      `已有 ACTIVE 匹配 → status='chat' 照旧可聊（status=${r.body?.data?.status}）`,
-    );
-    r = await call('POST', '/treehole/messages', G.anonToken, { peerAnonId: H.anonId, content: 'cp 握手后经作者入口直发' });
-    assert(r.body?.code === 0 && r.body.data?.type === 'text', `握手后 G 经作者入口直发成功（HTTP ${r.status}）`);
-  }
+  // 清空会话列表（A）：只删自己的会话行，不删消息、不删对端会话
+  r = await call('POST', '/treehole/chats/clear', A.anonToken);
+  assert(r.body?.code === 0 && r.body?.data?.deletedSessions === 1, `A 清空私聊列表（deletedSessions=${r.body?.data?.deletedSessions}）`);
+  assert(r.body?.data?.deletedMessages === undefined, '清空接口不再删除消息');
+  r = await call('GET', '/treehole/chats', A.anonToken);
+  assert((r.body?.data ?? []).length === 0, 'A 清空后会话列表为空');
+  r = await call('GET', `/treehole/messages?peerAnonId=${encodeURIComponent(B.anonId)}`, A.anonToken);
+  assert((r.body?.data?.list ?? []).length > 0, 'A 清空后历史仍在（不删消息）');
+  r = await call('GET', '/treehole/chats', B.anonToken);
+  assert((r.body?.data ?? []).some((s) => s.peerId === A.anonId), 'B 会话行仍在（不删对端会话）');
+  r = await call('POST', '/treehole/messages', B.anonToken, { peerAnonId: A.anonId, content: 'cp 清空后 B 再发' });
+  assert(r.body?.code === 0, 'B 在 A 清空后补发成功');
+  r = await call('GET', '/treehole/chats', A.anonToken);
+  assert((r.body?.data ?? []).some((s) => s.peerId === B.anonId), 'A 会话列表随 B 新消息重建');
 
   // i. 清理 + 自验证
   {
@@ -305,6 +261,7 @@ async function main() {
     const anonIds = [A.anonId, B.anonId, C.anonId, D.anonId, E.anonId, F.anonId, G.anonId, H.anonId];
     const profiles = await prisma.anonymousProfile.findMany({ where: { anonId: { in: anonIds } }, select: { userId: true } });
     const allUserIds = [...new Set(profiles.map((p) => p.userId))];
+    const settingKeys = anonIds.map((id) => `treehole.chat_accept_mode.${id}`);
 
     const delMsgs = await prisma.chatMessage.deleteMany({
       where: { OR: [{ fromId: { in: anonIds } }, { toId: { in: anonIds } }] },
@@ -315,25 +272,26 @@ async function main() {
     const delMatches = await prisma.chatMatch.deleteMany({
       where: { OR: [{ anonIdA: { in: anonIds } }, { anonIdB: { in: anonIds } }] },
     });
+    const delConfigs = await prisma.appConfig.deleteMany({ where: { key: { in: settingKeys } } });
     const delProfiles = await prisma.anonymousProfile.deleteMany({ where: { anonId: { in: anonIds } } });
-    // 先删 UserRole（user_id 外键约束，直接删 User 会 FK 报错）
     const delRoles = await prisma.userRole.deleteMany({ where: { userId: { in: allUserIds } } });
     const delUsers = await prisma.user.deleteMany({ where: { id: { in: allUserIds } } });
 
-    // 自验证
     const leftMsgs = await prisma.chatMessage.count({ where: { OR: [{ fromId: { in: anonIds } }, { toId: { in: anonIds } }] } });
     const leftSessions = await prisma.chatSession.count({ where: { OR: [{ ownerId: { in: anonIds } }, { peerId: { in: anonIds } }] } });
     const leftMatches = await prisma.chatMatch.count({ where: { OR: [{ anonIdA: { in: anonIds } }, { anonIdB: { in: anonIds } }] } });
+    const leftConfigs = await prisma.appConfig.count({ where: { key: { in: settingKeys } } });
     const leftProfiles = await prisma.anonymousProfile.count({ where: { anonId: { in: anonIds } } });
     const leftUsers = await prisma.user.count({ where: { id: { in: allUserIds } } });
     assert(
-      leftMsgs === 0 && leftSessions === 0 && leftMatches === 0 && leftProfiles === 0 && leftUsers === 0,
-      `清理自验证全 0（msgs=${leftMsgs} sessions=${leftSessions} matches=${leftMatches} profiles=${leftProfiles} users=${leftUsers}）`,
+      leftMsgs === 0 && leftSessions === 0 && leftMatches === 0 && leftConfigs === 0 && leftProfiles === 0 && leftUsers === 0,
+      `清理自验证全 0（msgs=${leftMsgs} sessions=${leftSessions} matches=${leftMatches} configs=${leftConfigs} profiles=${leftProfiles} users=${leftUsers}）`,
     );
     console.log('\n清理清单：');
     console.log(`  chat_messages / deleteMany / ${delMsgs.count} 行 / 验证剩余 0`);
     console.log(`  chat_sessions / deleteMany / ${delSessions.count} 行 / 验证剩余 0`);
     console.log(`  chat_matches / deleteMany / ${delMatches.count} 行 / 验证剩余 0`);
+    console.log(`  app_configs / deleteMany / ${delConfigs.count} 行 / 验证剩余 0`);
     console.log(`  anonymous_profiles / deleteMany / ${delProfiles.count} 行 / 验证剩余 0`);
     console.log(`  user_roles / deleteMany / ${delRoles.count} 行 / 验证剩余 0`);
     console.log(`  users / deleteMany / ${delUsers.count} 行 / 验证剩余 0`);

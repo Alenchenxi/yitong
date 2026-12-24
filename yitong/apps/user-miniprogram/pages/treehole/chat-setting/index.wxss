@@ -1,0 +1,63 @@
+/* P8 私聊设置（duoduo chatSetting） */
+.page {
+  min-height: 100vh;
+  box-sizing: border-box;
+  background: var(--color-bg, #F6F7FB);
+  color: var(--color-text-base, #1D2129);
+  padding-bottom: 60rpx;
+}
+.setting-area {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 102rpx;
+  padding: 0 30rpx;
+  margin: 20rpx 0;
+  background: var(--color-bg-1, #FFFFFF);
+  font-size: 30rpx;
+}
+.area-text { flex: 1; min-width: 0; }
+.area-value {
+  color: var(--color-text-desc, #86909C);
+  margin-right: 12rpx;
+  font-size: 28rpx;
+}
+.area-arrow {
+  color: var(--color-text-disabled, #C9CDD4);
+  font-size: 36rpx;
+  line-height: 1;
+}
+.setting-area.center { justify-content: center; }
+.setting-area.link { color: var(--color-text-link, #2F80ED); }
+.setting-area.danger { color: #FA5051; }
+.section-title {
+  padding: 12rpx 30rpx;
+  font-size: 24rpx;
+  color: var(--color-text-desc, #86909C);
+}
+.block-card {
+  background: var(--color-bg-1, #FFFFFF);
+  padding: 0 30rpx;
+}
+.block-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 24rpx 0;
+  border-bottom: 1rpx solid var(--color-border, #E5E6EB);
+}
+.block-row:last-child { border-bottom: none; }
+.block-name { font-size: 28rpx; }
+.block-unblock {
+  font-size: 24rpx;
+  color: var(--color-text-link, #2F80ED);
+  padding: 6rpx 16rpx;
+  border: 1rpx solid var(--color-text-link, #2F80ED);
+  border-radius: 28rpx;
+}
+.block-empty {
+  padding: 28rpx 0;
+  text-align: center;
+  font-size: 24rpx;
+  color: var(--color-text-disabled, #C9CDD4);
+}

@@ -11,21 +11,22 @@ import {
   revokeAnonChatMessage,
   readAnonChat,
   blockAnon,
-  passAnonChatApply,
-  rejectAnonChatApply,
   getAnonChatPrologue,
   getAnonAuthor,
+  startAnonAuthorChat,
   type MatchResp,
 } from '../../../services/treehole';
 import { connectIm, onMessage, type WsMessage } from '../../../services/im';
 import { uploadImage, uploadVoice } from '../../../services/upload';
+import { getChatSkinId } from '../../../utils/chat-theme';
 import {
   bindAnonymousContentPageGuard,
   requireAnonymousContentVisibility,
   unbindAnonymousContentVisibility,
 } from '../../../utils/anonymous-content';
 
-// P0-27 私聊握手动作（后端 ChatMessage type='system' 的 content JSON action 字段）
+// P8 私聊握手动作（duoduo TYPE=3 系统消息：content=`ACTION|||<anonId>`，APPLY / PASS_APPLY，无 REJECT）。
+// REJECT 仅保留用于历史旧消息文案渲染兼容，不再生成/提供按钮。
 type SystemAction = 'APPLY' | 'PASS_APPLY' | 'REJECT';
 
 interface Msg {
@@ -39,17 +40,25 @@ interface Msg {
   id?: string; // 服务端消息 id（撤回匹配用，含 HTTP 返回值；远端 WS 推送的消息会带 id）
   deleted?: boolean; // 撤回标记
   createdAt?: string; // P0-27 原始 ISO 时间（已读判断用）
-  systemAction?: SystemAction | null; // P0-27 system 消息动作（APPLY/PASS_APPLY/REJECT）
-  systemText?: string; // P0-27 system 消息展示文案
-  handled?: boolean; // P0-27 APPLY 卡片已处理（同意/拒绝按钮消失）
+  systemAction?: SystemAction | null; // system 消息动作（APPLY/PASS_APPLY；REJECT 仅旧消息）
+  systemText?: string; // system 消息展示文案
+  needWarn?: boolean; // duoduo chatDetail：对方 APPLY / 可疑系统消息显示举报提醒
   read?: boolean; // P0-27 自己这条消息已被对方读
   showReadTip?: boolean; // P0-27 仅最后一条自己的可读消息显示「已读」
 }
 
 const MAX_VOICE_SECONDS = 60;
 
-// P0-27 解析 system 消息 content（后端 JSON.stringify({action})）
+// 解析 TYPE=3 系统消息：
+// 1) 逆向新协议 content = `ACTION|||<anonId>`（旧数据 `ACTION|||openid` 只取首段兼容）
+// 2) 旧版 JSON content = {"action":"APPLY|PASS_APPLY|REJECT"}（历史消息兼容）
 function parseSystemAction(content: string): SystemAction | null {
+  if (!content) return null;
+  if (content.includes('|||')) {
+    const action = content.split('|||')[0];
+    if (action === 'APPLY' || action === 'PASS_APPLY') return action;
+    return null;
+  }
   try {
     const parsed = JSON.parse(content) as { action?: unknown };
     if (parsed.action === 'APPLY' || parsed.action === 'PASS_APPLY' || parsed.action === 'REJECT') {
@@ -61,9 +70,9 @@ function parseSystemAction(content: string): SystemAction | null {
   }
 }
 
-// P0-27 system 卡片文案（duoduo chatDetail 语义：APPLY 对方视角带操作，PASS_APPLY 双方一致）
+// TYPE=3 系统消息展示文案（无同意/拒绝按钮；APPLY 回复即同意）
 function systemDisplayText(action: SystemAction | null, mine: boolean): string {
-  if (action === 'APPLY') return mine ? '已发送私聊申请，等待对方处理' : '对方申请与你私聊';
+  if (action === 'APPLY') return mine ? '已发送私聊申请，等待对方回复' : '对方申请与你私聊，回复即可开始聊天';
   if (action === 'PASS_APPLY') return '已同意私聊，可以开始聊天了';
   if (action === 'REJECT') return mine ? '你已拒绝对方的私聊申请' : '对方拒绝了你的私聊申请';
   return '系统消息';
@@ -124,12 +133,14 @@ Page({
     recording: false,
     playingIdx: -1,
     // P0-27 私聊握手 / 已读回执 / 开场白
-    prologues: [] as string[], // 批2阶段5：输入栏上方开场白浮层多条候选
-    showPrologueSheet: false, // 批2阶段5：开场白浮层显隐
-    prologueLoading: false, // 批2阶段5：开场白加载/换一批中
-    peerNickname: '', // 批2阶段5：DIRECT 会话对方昵称（导航标题）
+    prologues: [] as string[], // P8：一次展示 2 条开场白
+    allPrologues: [] as string[], // P8：全部候选池（换一批轮转用）
+    prologueIndex: 0, // P8：当前批次起始下标
+    showPrologueSheet: false, // 开场白浮层显隐
+    prologueLoading: false, // 开场白加载/换一批中
+    peerNickname: '', // DIRECT 会话对方昵称（导航标题）
     peerReadAtMs: 0, // 对端读到自己的时间（ms；0=未读）
-    applyHandling: false, // APPLY 卡片 同意/拒绝 处理中
+    chatSkin: getChatSkinId(), // P8 聊天气泡皮肤（duoduo chatTheme，本地存储）
     scrollAnchor: '', // 几何隔离骨架：scroll-view 滚动锚点（新消息落底）
   },
 
@@ -174,15 +185,22 @@ Page({
       return;
     }
     if (resumeTarget) {
-      await this.restoreMatch(resumeTarget.matchId, resumeTarget.peerAnonId);
+      if (resumeTarget.matchId) {
+        await this.restoreMatch(resumeTarget.matchId, resumeTarget.peerAnonId);
+      } else {
+        // P8 会话列表入口：仅有 peerAnonId 时走作者直聊协议解析（chat/passed/pending）
+        await this.openDirectChat(resumeTarget.peerAnonId);
+      }
     }
   },
 
-  // 批2阶段5：DIRECT 直聊导航标题显示对方昵称（onLoad / onShow 都兜底刷新）
+  // DIRECT 直聊导航标题显示对方昵称（onLoad / onShow 都兜底刷新）+ P8 皮肤同步
   onShow() {
     if (this.data.matched && this.data.matchKind === 'DIRECT') {
       this.applyDirectNavTitle();
     }
+    const chatSkin = getChatSkinId();
+    if (chatSkin !== this.data.chatSkin) this.setData({ chatSkin });
   },
 
   applyDirectNavTitle() {
@@ -203,22 +221,33 @@ Page({
     }
   },
 
-  // 批2阶段5：开场白多条兼容解析（prologues 缺失时回退 [prologue]）
+  // P8 开场白（duoduo getChatPrologue 语义）：一次展示 2 条 + 换一批轮转 + 点击追加到输入框
   async loadPrologue(peerAnonId: string, refresh = false) {
     if (!peerAnonId || this.data.prologueLoading) return;
     this.setData({ prologueLoading: true });
     try {
       const p = await getAnonChatPrologue(peerAnonId);
       if (this.data.peerAnonId !== peerAnonId) return;
-      const list = Array.isArray(p.prologues)
+      const pool = Array.isArray(p.prologues)
         ? p.prologues.filter((s) => typeof s === 'string' && s.trim().length > 0)
         : p.prologue
           ? [p.prologue]
           : [];
-      if (list.length > 0) {
-        this.setData({ prologues: list, showPrologueSheet: true });
+      if (pool.length > 0) {
+        if (refresh && this.data.allPrologues.length > 0) {
+          // 换一批：在当前候选池里按 2 条步进轮转（duoduo randomSocialPrologue）
+          const next = (this.data.prologueIndex + 2) % this.data.allPrologues.length;
+          this.setData({ prologueIndex: next, prologues: this.pickPrologues(this.data.allPrologues, next), showPrologueSheet: true });
+          return;
+        }
+        this.setData({
+          allPrologues: pool,
+          prologueIndex: 0,
+          prologues: this.pickPrologues(pool, 0),
+          showPrologueSheet: true,
+        });
       } else if (!refresh) {
-        this.setData({ prologues: [], showPrologueSheet: false });
+        this.setData({ prologues: [], allPrologues: [], showPrologueSheet: false });
       }
     } catch {
       // 拉取失败不展示浮层，不阻塞聊天
@@ -227,15 +256,28 @@ Page({
     }
   },
 
+  pickPrologues(pool: string[], start: number): string[] {
+    if (pool.length === 0) return [];
+    const a = pool[start % pool.length];
+    const b = pool[(start + 1) % pool.length];
+    return [a, b].filter((x): x is string => typeof x === 'string');
+  },
+
   onRefreshPrologue() {
     if (this.data.prologueLoading) return;
+    if (this.data.allPrologues.length > 0) {
+      const next = (this.data.prologueIndex + 2) % this.data.allPrologues.length;
+      this.setData({ prologueIndex: next, prologues: this.pickPrologues(this.data.allPrologues, next) });
+      return;
+    }
     void this.loadPrologue(this.data.peerAnonId, true);
   },
 
+  // duoduo onClickPrologue：点击开场白追加到输入框（不替换已有内容）
   onClickPrologue(e: WechatMiniprogram.TouchEvent) {
     const content = e.currentTarget.dataset.content as string;
     if (!content) return;
-    this.setData({ input: content, showPrologueSheet: false });
+    this.setData({ input: this.data.input + content });
   },
 
   closePrologueSheet() {
@@ -246,9 +288,25 @@ Page({
     try {
       const matchId = decodeURIComponent(options.matchId ?? '').trim();
       const peerAnonId = decodeURIComponent(options.peerAnonId ?? '').trim();
-      return matchId && peerAnonId ? { matchId, peerAnonId } : null;
+      if (!peerAnonId) return null;
+      return { matchId, peerAnonId };
     } catch {
       return null;
+    }
+  },
+
+  // P8 会话列表入口：无 matchId 时用 view 意图打开（只查 ACTIVE 匹配，不产生握手副作用）
+  async openDirectChat(peerAnonId: string) {
+    wx.showLoading({ title: '正在进入聊天...', mask: true });
+    try {
+      const r = await startAnonAuthorChat(peerAnonId, 'view');
+      if (!r.imCredential || !r.peerAnonId) throw new Error('会话不可用');
+      await this.applyMatch(r);
+      this.setData({ restoring: false });
+      wx.hideLoading();
+    } catch {
+      wx.hideLoading();
+      this.handleRestoreFailure('暂时无法打开对话');
     }
   },
 
@@ -327,6 +385,8 @@ Page({
       messages: [],
       peerReadAtMs: 0,
       prologues: [],
+      allPrologues: [],
+      prologueIndex: 0,
       showPrologueSheet: false,
       prologueLoading: false,
       peerNickname: '',
@@ -348,8 +408,8 @@ Page({
     this.imMessageUnsubscribe?.();
     this.imMessageUnsubscribe = onMessage((m: WsMessage) => {
       if (m.type === 'msg' && m.fromId === this.data.peerAnonId) {
-        if (m.msgType === 'system') {
-          // P0-27 握手系统消息（APPLY / PASS_APPLY / REJECT）：居中系统卡片
+        if (m.msgType === 'system' || m.msgType === '3') {
+          // P8 握手系统消息（TYPE=3：APPLY / PASS_APPLY）：居中系统提示，无同意/拒绝按钮
           const action = parseSystemAction(m.content ?? '');
           const createdAt = new Date(typeof m.ts === 'number' ? m.ts : Date.now()).toISOString();
           const messages = [
@@ -361,6 +421,7 @@ Page({
               type: 'system' as const,
               systemAction: action,
               systemText: systemDisplayText(action, false),
+              needWarn: action === 'APPLY',
               displayTime: formatMessageTime(createdAt),
               createdAt,
               id: typeof m.id === 'string' ? m.id : undefined,
@@ -479,7 +540,7 @@ Page({
       }
       if (r.waiting) {
         // 无新对象，回到未匹配状态
-        this.setData({ matched: false, matchId: '', peerAnonId: '', matchKind: 'RANDOM', messages: [], peerReadAtMs: 0, prologues: [], showPrologueSheet: false, peerNickname: '' });
+        this.setData({ matched: false, matchId: '', peerAnonId: '', matchKind: 'RANDOM', messages: [], peerReadAtMs: 0, prologues: [], allPrologues: [], prologueIndex: 0, showPrologueSheet: false, peerNickname: '' });
         wx.setNavigationBarTitle({ title: '随机匹配' });
         wx.showToast({ title: '暂无更多对象', icon: 'none' });
       } else {
@@ -500,17 +561,19 @@ Page({
       const resp = await listAnonMessages(this.data.peerAnonId);
       const me = getAnonId();
       const history: Msg[] = resp.list.map((m) => {
-        if (m.type === 'system') {
-          // P0-27 握手/系统消息卡片（content 为 {action} JSON）
+        if (m.type === 'system' || m.type === '3') {
+          // P8 握手/系统消息（TYPE=3：新协议 `ACTION|||<anonId>`；旧消息 JSON/REJECT 渲染兼容）
           const action = parseSystemAction(m.content);
+          const mine = m.fromId === me;
           return {
             id: m.id,
             fromId: m.fromId,
             content: m.content,
-            mine: m.fromId === me,
+            mine,
             type: 'system' as const,
             systemAction: action,
-            systemText: systemDisplayText(action, m.fromId === me),
+            systemText: systemDisplayText(action, mine),
+            needWarn: action === 'APPLY' && !mine,
             displayTime: formatMessageTime(m.createdAt),
             createdAt: m.createdAt,
           };
@@ -579,6 +642,7 @@ Page({
       const m = await sendAnonMessage(peerAnonId, c);
       const messages = [
         ...this.data.messages,
+        ...this.buildAutoConsentIfNeeded(),
         {
           fromId: getAnonId(),
           content: c,
@@ -616,6 +680,7 @@ Page({
           const m = await sendAnonMessage(peerAnonId, url, 'image');
           const messages = [
             ...this.data.messages,
+            ...this.buildAutoConsentIfNeeded(),
             {
               fromId: getAnonId(),
               content: url,
@@ -741,6 +806,7 @@ Page({
       const m = await sendAnonMessage(peerAnonId, url, 'voice', duration);
       const messages = [
         ...this.data.messages,
+        ...this.buildAutoConsentIfNeeded(),
         {
           fromId: getAnonId(),
           content: url,
@@ -807,7 +873,7 @@ Page({
       success: async (r) => {
         if (r.confirm && msg.id) {
           try {
-            await revokeAnonChatMessage(this.data.matchId, msg.id);
+            await revokeAnonChatMessage(this.data.matchId || this.data.peerAnonId, msg.id);
             this.setData({
               messages: this.data.messages.map((m) =>
                 m.id === msg.id ? { ...m, deleted: true, content: '[已撤回]' } : m,
@@ -844,67 +910,38 @@ Page({
     });
   },
 
-  // ===== P0-27 私聊握手（APPLY 卡片操作）=====
+  // ===== P8 私聊握手（duoduo TYPE=3：无同意/拒绝按钮，直接回复即自动同意）=====
 
-  // 同意对方的私聊申请：后端落 PASS_APPLY + 建 DIRECT 匹配（双方会话解锁）
-  async onAcceptApply() {
-    const peerAnonId = this.data.peerAnonId;
-    if (!peerAnonId || this.data.applyHandling) return;
-    this.setData({ applyHandling: true });
-    try {
-      await passAnonChatApply(peerAnonId);
-      this.markApplyHandled();
-      this.appendLocalSystem('PASS_APPLY', true);
-      wx.showToast({ title: '已同意私聊', icon: 'success' });
-    } catch (err) {
-      wx.showToast({ title: (err as { message?: string })?.message ?? '操作失败', icon: 'none' });
-    } finally {
-      this.setData({ applyHandling: false });
-    }
+  // 举报提醒（duoduo needWarn）：复用屏蔽能力隔离骚扰用户
+  onReportUser() {
+    this.blockPeer();
   },
 
-  // 拒绝对方的私聊申请：后端落 REJECT（不建匹配，对方发送仍被拦）
-  async onRejectApply() {
-    const peerAnonId = this.data.peerAnonId;
-    if (!peerAnonId || this.data.applyHandling) return;
-    this.setData({ applyHandling: true });
-    try {
-      await rejectAnonChatApply(peerAnonId);
-      this.markApplyHandled();
-      this.appendLocalSystem('REJECT', true);
-      wx.showToast({ title: '已拒绝私聊申请', icon: 'none' });
-    } catch (err) {
-      wx.showToast({ title: (err as { message?: string })?.message ?? '操作失败', icon: 'none' });
-    } finally {
-      this.setData({ applyHandling: false });
-    }
-  },
-
-  // APPLY 卡片处理完（同意/拒绝）：按钮消失
-  markApplyHandled() {
-    this.setData({
-      messages: this.data.messages.map((m) =>
-        m.type === 'system' && m.systemAction === 'APPLY' && !m.mine ? { ...m, handled: true } : m,
-      ),
-    });
-  },
-
-  // 本地追加握手结果卡片（后端只把系统消息推给对端，自己这边补一条保持视图一致）
-  appendLocalSystem(action: SystemAction, mine: boolean) {
+  // 构造本地系统提示（不落库）：自己视角补齐服务端自动落库的 PASS_APPLY
+  buildLocalSystem(action: SystemAction, mine: boolean): Msg {
     const createdAt = new Date().toISOString();
-    const messages = [
-      ...this.data.messages,
-      {
-        fromId: mine ? getAnonId() : this.data.peerAnonId,
-        content: JSON.stringify({ action }),
-        mine,
-        type: 'system' as const,
-        systemAction: action,
-        systemText: systemDisplayText(action, mine),
-        displayTime: formatMessageTime(createdAt),
-        createdAt,
-      },
-    ];
-    this.setData({ messages, scrollAnchor: `msg-${messages.length - 1}` });
+    return {
+      fromId: mine ? getAnonId() : this.data.peerAnonId,
+      content: `${action}|||`,
+      mine,
+      type: 'system' as const,
+      systemAction: action,
+      systemText: systemDisplayText(action, mine),
+      displayTime: formatMessageTime(createdAt),
+      createdAt,
+    };
+  },
+
+  // 若最近一条握手是「对端 APPLY 待处理」，本次发送会触发服务端自动 PASS_APPLY；
+  // 本地补一条自己视角的系统提示保持视图一致。
+  buildAutoConsentIfNeeded(): Msg[] {
+    const msgs = this.data.messages;
+    for (let i = msgs.length - 1; i >= 0; i -= 1) {
+      const m = msgs[i];
+      if (!m || m.type !== 'system') continue;
+      if (m.systemAction === 'APPLY' && !m.mine) return [this.buildLocalSystem('PASS_APPLY', true)];
+      return [];
+    }
+    return [];
   },
 });

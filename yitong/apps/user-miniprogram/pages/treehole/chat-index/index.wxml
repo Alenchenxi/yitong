@@ -1,0 +1,37 @@
+<view class="page theme-{{theme}}">
+  <view class="top-bar">
+    <view class="top-title">私聊</view>
+    <view class="btn-config" bindtap="goSetting">设置</view>
+  </view>
+
+  <view class="list" wx:if="{{list.length > 0}}">
+    <view
+      class="chat-row"
+      wx:for="{{list}}"
+      wx:key="peerId"
+      data-peer-id="{{item.peerId}}"
+      bindtap="openSession"
+    >
+      <view class="avatar">{{item.avatarText}}</view>
+      <view class="info">
+        <view class="row-head">
+          <text class="nick">{{item.peerNickname || item.shortPeerId}}</text>
+          <text class="time">{{item.timeText}}</text>
+        </view>
+        <view class="row-body">
+          <text class="last-msg">{{item.lastMessage}}</text>
+          <view class="unread-dot" wx:if="{{item.unreadCount > 0}}">{{item.unreadCount > 99 ? '99+' : item.unreadCount}}</view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view class="empty" wx:elif="{{!loading}}">
+    <view class="empty-emoji">💬</view>
+    <view class="empty-text">无私聊消息</view>
+  </view>
+  <view class="loading" wx:if="{{loading}}">加载中...</view>
+</view>
+
+<!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->
+<update-modal />

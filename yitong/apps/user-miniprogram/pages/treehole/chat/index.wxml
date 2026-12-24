@@ -1,4 +1,4 @@
-<view class="page theme-{{theme}}" style="--color-theme: {{themeColor}}; --yt-primary: {{themeColor}};">
+<view class="page theme-{{theme}} skin-{{chatSkin}}" style="--color-theme: {{themeColor}}; --yt-primary: {{themeColor}};">
   <block wx:if="{{!pageReady}}">
     <view class="center">
       <view class="hint">正在加载...</view>
@@ -47,13 +47,13 @@
         id="msg-{{index}}"
         class="message-row {{item.mine ? 'mine' : 'peer'}} {{item.type === 'system' ? 'system-row' : ''}}"
       >
-        <!-- P0-27 私聊握手系统消息（APPLY / PASS_APPLY / REJECT）：居中小卡（duoduo chatDetail 语义） -->
+        <!-- P8 私聊握手系统消息（duoduo TYPE=3：APPLY / PASS_APPLY）：居中提示，无同意/拒绝按钮 -->
         <block wx:if="{{item.type === 'system'}}">
           <view class="sys-msg">
             <view class="sys-msg-text">{{item.systemText}}</view>
-            <view class="sys-msg-actions" wx:if="{{item.systemAction === 'APPLY' && !item.mine && !item.handled}}">
-              <view class="sys-btn ok" catchtap="onAcceptApply">同意</view>
-              <view class="sys-btn" catchtap="onRejectApply">拒绝</view>
+            <view class="sys-warn" wx:if="{{item.needWarn}}">
+              <text>如果对方涉及软文引流、私信骚扰等违规行为，欢迎</text>
+              <text class="sys-warn-link" catchtap="onReportUser">举报</text>
             </view>
           </view>
         </block>
@@ -99,7 +99,7 @@
     <!-- 批2阶段5 开场白浮层：输入栏上方普通文档流布局（非 fixed，与原生 input 几何隔离不重叠） -->
     <view class="prologue-sheet" wx:if="{{showPrologueSheet && prologues.length > 0}}">
       <view class="prologue-head">
-        <text class="prologue-desc">为你准备了几个开场白，点击填入</text>
+        <text class="prologue-desc">为你准备了几个开场白，点击编辑</text>
         <text class="prologue-refresh" bindtap="onRefreshPrologue">{{prologueLoading ? '加载中…' : '换一批'}}</text>
         <text class="prologue-close" bindtap="closePrologueSheet">×</text>
       </view>

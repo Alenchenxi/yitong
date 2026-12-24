@@ -70,8 +70,9 @@ export interface MatchResp {
   peerTags?: string[];    // P1-15 peer 展示标签
   expireAt?: string | null; // P1-17 过期时间 ISO
   // P0-27 握手收敛（仅树洞作者直聊 startAnonAuthorChat 返回）：
-  // 'chat'=已有会话可直聊；'pending'=已发申请待对方同意；'passed'=本次触发互同意可直聊
-  status?: 'chat' | 'pending' | 'passed';
+  // 'chat'=已有会话可直聊；'pending'=已发申请待对方回复；'passed'=本次触发互同意可直聊；
+  // 'none'=view 意图且无匹配（仅打开历史，不产生申请）
+  status?: 'chat' | 'pending' | 'passed' | 'none';
   duplicated?: boolean; // pending 时是否此前已申请过（幂等重入，不重投）
 }
 
@@ -113,7 +114,7 @@ export interface AnonMessageVo {
   fromId: string;
   toId: string;
   content: string;
-  type: string; // P0-14 text / image；P1-18 + voice；P0-27 + system（私聊握手/系统消息）
+  type: string; // P0-14 text / image；P1-18 + voice；P8 握手系统消息（对应用户端 TYPE=3，后端落库 type=3）
   duration: number | null; // P1-18 语音时长（秒），仅 type=voice
   deleted: boolean; // 是否已撤回（服务端 deletedAt 标记）
   createdAt: string;
@@ -251,10 +252,16 @@ export function listAnonAuthorPosts(
   });
 }
 
-export function startAnonAuthorChat(targetAnonId: string): Promise<MatchResp> {
+// P8 直聊入口意图：view=只查 ACTIVE 匹配（打开会话/看历史，不产生握手副作用）；apply=发起私聊申请
+export type AnonDirectChatIntent = 'view' | 'apply';
+export function startAnonAuthorChat(
+  targetAnonId: string,
+  intent: AnonDirectChatIntent = 'apply',
+): Promise<MatchResp> {
   return anonRequest({
     url: `/treehole/authors/${encodeURIComponent(targetAnonId)}/chat`,
     method: 'POST',
+    data: { intent },
   });
 }
 
@@ -499,31 +506,50 @@ export function listAnonMessages(
   return anonRequest({ url: `/treehole/messages${qs}`, method: 'GET' });
 }
 
-// ===== P0-27 私聊握手协议（APPLY / PASS_APPLY / REJECT，树洞匿名身份） =====
+// ===== P8 私聊握手协议（duoduo TYPE=3：`ACTION|||<anonId>`，APPLY / PASS_APPLY，无拒绝按钮与 REJECT）=====
+// 申请后对端直接回复即自动同意（服务端 autoConsentIfPendingApply），前端不提供同意/拒绝按钮。
 
 // 发起私聊申请：status=pending 待对方处理；passed=对端此前也向我申请过，本次即互相同意
 export function applyAnonDirectChat(peerAnonId: string): Promise<{ status: 'pending' | 'passed' }> {
   return anonRequest({ url: '/chat/apply', method: 'POST', data: { peerId: peerAnonId } });
 }
 
-// 同意对方的私聊申请（APPLY 卡片「同意」按钮）
-export function passAnonChatApply(peerAnonId: string): Promise<{ status: 'passed' }> {
-  return anonRequest({ url: '/chat/pass-apply', method: 'POST', data: { peerId: peerAnonId } });
-}
-
-// 拒绝对方的私聊申请（APPLY 卡片「拒绝」按钮）
-export function rejectAnonChatApply(peerAnonId: string): Promise<{ status: 'rejected' }> {
-  return anonRequest({ url: '/chat/reject-apply', method: 'POST', data: { peerId: peerAnonId } });
-}
-
-// 开场白（duoduo getChatPrologue 语义）：批2阶段5 起返回多条 { prologues, prologue }
-// prologue = 首条（兼容旧客户端）；前端按 prologues 缺失回退 [prologue] 兼容解析
+// 开场白（duoduo getChatPrologue 语义）：返回 { prologues, prologue }
+// prologue = 首条（兼容旧客户端）；prologues 为「兜底文案 + 预设池」，前端一次展示 2 条、换一批轮转、点击追加
 export interface AnonChatPrologueResp {
   prologues?: string[];
   prologue?: string;
 }
 export function getAnonChatPrologue(peerAnonId: string): Promise<AnonChatPrologueResp> {
   return anonRequest({ url: `/chat/prologue?peerId=${encodeURIComponent(peerAnonId)}`, method: 'GET' });
+}
+
+// ===== P8 会话列表 / 聊天设置（duoduo chatIndex / chatSetting）=====
+export interface AnonChatSessionVo {
+  peerId: string;
+  peerNickname: string;
+  peerAvatar: string | null;
+  lastMessage: string;
+  lastAt: string;
+  unreadCount: number;
+}
+
+export function listAnonChatSessions(): Promise<AnonChatSessionVo[]> {
+  return anonRequest({ url: '/treehole/chats', method: 'GET' });
+}
+
+// 清空我的私聊会话列表（仅删自己的会话行，不删消息、不删对端会话）
+export function clearAnonChatSessions(): Promise<{ deletedSessions: number }> {
+  return anonRequest({ url: '/treehole/chats/clear', method: 'POST' });
+}
+
+// 接受私聊方式：0=需要通过申请，-1=拒绝所有申请
+export type ChatAcceptMode = 0 | -1;
+export function getAnonChatSetting(): Promise<{ mode: ChatAcceptMode }> {
+  return anonRequest({ url: '/treehole/chat-setting', method: 'GET' });
+}
+export function setAnonChatSetting(mode: ChatAcceptMode): Promise<{ mode: ChatAcceptMode }> {
+  return anonRequest({ url: '/treehole/chat-setting', method: 'POST', data: { mode } });
 }
 
 // P0-16 黑名单/屏蔽（anonToken 鉴权）：屏蔽 / 取消屏蔽 / 我的屏蔽列表

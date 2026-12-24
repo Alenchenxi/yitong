@@ -776,10 +776,13 @@ export class TreeholeService {
   // P1-34 从作者主页发起直聊（P0-27 二次返工：入口收敛到握手协议，行为变更）。
   // 原实现直接 upsert DIRECT 匹配（可立即互发），会绕过握手/冷却——现统一走 chat.initiateDirectChat：
   // - 已有 ACTIVE 匹配（此前握手成功/随机匹配）→ status='chat' 照旧复用，可直接进入会话
-  // - 无匹配 → 落 APPLY 申请，status='pending'（等待对方同意；重复申请幂等不重投，duplicated=true）
-  // - 对端此前也向我申请过 → status='passed' 互相同意，可直接进入会话
-  // - 双向屏蔽 30005 / 被拒 24h 冷却 30016 按握手协议抛错（前端展示服务端文案）
-  async directChat(anonId: string, targetAnonId: string) {
+  // - 无匹配：
+  //   · intent='apply'（默认，作者页「私聊」按钮）→ 落 APPLY 申请，status='pending'（对方回复即同意；
+  //     重复申请幂等不重投，duplicated=true）
+  //   · intent='view'（会话列表打开会话/查看历史）→ 只查 ACTIVE 匹配，不投 APPLY、不改握手状态
+  // - 对端此前也向我申请过（仅 apply）→ status='passed' 互相同意，可直接进入会话
+  // - 双向屏蔽 30005 按握手协议抛错（前端展示服务端文案）
+  async directChat(anonId: string, targetAnonId: string, intent: 'view' | 'apply' = 'apply') {
     if (!targetAnonId) {
       throw new BizException(30004, '匿名用户无效', HttpStatus.BAD_REQUEST);
     }
@@ -787,14 +790,14 @@ export class TreeholeService {
       throw new BizException(30004, '不能和自己聊天', HttpStatus.BAD_REQUEST);
     }
     await this.getVisibleAnonProfile(anonId, targetAnonId);
-    const init = await this.chat.initiateDirectChat(anonId, targetAnonId);
+    const init = await this.chat.initiateDirectChat(anonId, targetAnonId, intent);
     const [imCredential, peerTags] = await Promise.all([
       this.im.getImCredential(anonId),
       this.getDisplayTags(targetAnonId),
     ]);
     return {
-      // P0-27：'chat'=可直聊（matchId 必有）；'pending'=已申请待对方同意（matchId null，不跳转）；
-      // 'passed'=本次触发互同意（matchId 必有，可直聊）
+      // P0-27：'chat'=可直聊（matchId 必有）；'pending'=已申请待对端回复（matchId null，不跳转）；
+      // 'passed'=本次触发互同意（matchId 必有，可直聊）；'none'=view 意图且无 ACTIVE 匹配（仅打开历史）
       status: init.status,
       duplicated: init.duplicated,
       matchId: init.matchId,
@@ -1062,6 +1065,23 @@ export class TreeholeService {
   async listMessages(anonId: string, peerAnonId: string, cursor?: string, limit = 50) {
     if (!peerAnonId) throw new BizException(30004, '消息对象无效', HttpStatus.BAD_REQUEST);
     return this.chat.listMessages(anonId, peerAnonId, cursor, limit);
+  }
+
+  // ===== P8 私聊会话列表 / 聊天设置 =====
+  async listAnonChatSessions(anonId: string) {
+    return this.chat.listAnonSessions(anonId);
+  }
+
+  async clearAnonChatSessions(anonId: string) {
+    return this.chat.clearAnonSessions(anonId);
+  }
+
+  async getChatAcceptMode(anonId: string) {
+    return this.chat.getAcceptMode(anonId);
+  }
+
+  async setChatAcceptMode(anonId: string, mode: unknown) {
+    return this.chat.setAcceptMode(anonId, mode);
   }
 
   // ===== P2-11 群聊消息 =====

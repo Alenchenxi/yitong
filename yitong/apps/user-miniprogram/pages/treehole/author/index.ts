@@ -133,17 +133,17 @@ Page({
   },
 
   // P1-34 作者直聊入口（P0-27 握手收敛后的三态处理）：
-  // chat/passed → 进入会话；pending → 提示已申请等待对方同意，不跳转；
-  // 服务端业务错误（30016 被拒冷却等）由 anonRequest 统一 toast 服务端文案，此处不再覆盖。
+  // chat/passed → 进入会话；pending → 已发申请（apply 意图），提示对方回复即同意、不跳转；
+  // 服务端业务错误（30005 屏蔽等）由 anonRequest 统一 toast 服务端文案，此处不再覆盖。
   async startChat() {
     if (this.data.chatting || this.data.author?.isSelf) return;
     this.setData({ chatting: true });
     wx.showLoading({ title: '正在进入聊天...', mask: true });
     try {
-      const result = await startAnonAuthorChat(this.data.anonId);
+      const result = await startAnonAuthorChat(this.data.anonId, 'apply');
       if (result.status === 'pending') {
         wx.hideLoading();
-        wx.showToast({ title: '已发送私聊申请，等待对方同意', icon: 'none' });
+        wx.showToast({ title: '已发送私聊申请，对方回复即可开始聊天', icon: 'none' });
         return;
       }
       if (!result.matchId || !result.peerAnonId) {

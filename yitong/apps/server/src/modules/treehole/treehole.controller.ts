@@ -11,6 +11,8 @@ import { CreateAnonPostDto } from './dto/create-anon-post.dto';
 import { UpdateAnonProfileDto } from './dto/update-anon-profile.dto';
 import { CreateAnonCommentDto } from './dto/create-anon-comment.dto';
 import { AnonCommentsQueryDto } from './dto/anon-comments-query.dto';
+import { DirectChatDto } from './dto/direct-chat.dto';
+import { SetChatSettingDto } from './dto/set-chat-setting.dto';
 
 @Controller('treehole')
 export class TreeholeController {
@@ -189,9 +191,13 @@ export class TreeholeController {
   @UseGuards(AnonGuard)
   @Throttle({ default: { ttl: 60_000, limit: 10 } })
   @Post('authors/:anonId/chat')
-  async directChat(@Param('anonId') targetAnonId: string, @Req() req: Request) {
+  async directChat(
+    @Param('anonId') targetAnonId: string,
+    @Body() dto: DirectChatDto,
+    @Req() req: Request,
+  ) {
     const anonId = (req as AuthenticatedRequest).user!.uid;
-    return ok(await this.treehole.directChat(anonId, targetAnonId));
+    return ok(await this.treehole.directChat(anonId, targetAnonId, dto?.intent ?? 'apply'));
   }
 
   @Public()
@@ -453,6 +459,42 @@ export class TreeholeController {
   async revokeAnonChatMessage(@Param('chatId') chatId: string, @Param('msgId') msgId: string, @Req() req: Request) {
     const anonId = (req as AuthenticatedRequest).user!.uid;
     return ok(await this.treehole.revokeAnonChatMessage(anonId, chatId, msgId));
+  }
+
+  // ===== P8 私聊会话列表 / 聊天设置（duoduo chatIndex / chatSetting）=====
+  // 我的树洞匿名 1v1 会话列表（含对方匿名昵称/头像、未读；已屏蔽对象不展示）
+  @Public()
+  @UseGuards(AnonGuard)
+  @Get('chats')
+  async listAnonChatSessions(@Req() req: Request) {
+    const anonId = (req as AuthenticatedRequest).user!.uid;
+    return ok(await this.treehole.listAnonChatSessions(anonId));
+  }
+
+  // 清空我的树洞私聊记录（duoduo clearChats）
+  @Public()
+  @UseGuards(AnonGuard)
+  @Post('chats/clear')
+  async clearAnonChatSessions(@Req() req: Request) {
+    const anonId = (req as AuthenticatedRequest).user!.uid;
+    return ok(await this.treehole.clearAnonChatSessions(anonId));
+  }
+
+  // 聊天设置：接受私聊方式（0=需要通过申请，-1=拒绝所有申请）
+  @Public()
+  @UseGuards(AnonGuard)
+  @Get('chat-setting')
+  async getChatSetting(@Req() req: Request) {
+    const anonId = (req as AuthenticatedRequest).user!.uid;
+    return ok({ mode: await this.treehole.getChatAcceptMode(anonId) });
+  }
+
+  @Public()
+  @UseGuards(AnonGuard)
+  @Post('chat-setting')
+  async setChatSetting(@Body() dto: SetChatSettingDto, @Req() req: Request) {
+    const anonId = (req as AuthenticatedRequest).user!.uid;
+    return ok(await this.treehole.setChatAcceptMode(anonId, dto?.mode));
   }
 
   // 进入 1v1 聊天时调：清零对方会话未读（前端 fire-and-forget）

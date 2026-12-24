@@ -1,0 +1,53 @@
+<view class="page theme-{{theme}}">
+  <!-- 列表模式：duoduo chatTheme/index -->
+  <block wx:if="{{!detailMode}}">
+    <view class="tip">选择聊天气泡皮肤，选择后聊天页立即生效</view>
+    <view class="wrap">
+      <view
+        class="single-item"
+        wx:for="{{skins}}"
+        wx:key="id"
+        data-id="{{item.id}}"
+        bindtap="onClickItem"
+      >
+        <view class="preview-box" style="background: {{item.preview}};">
+          <view class="mock-other"></view>
+          <view class="mock-own"></view>
+          <view class="active-mask" wx:if="{{item.id === curId}}">
+            <view class="active-tag">使用中</view>
+          </view>
+        </view>
+        <view class="theme-name">{{item.name}}</view>
+      </view>
+    </view>
+  </block>
+
+  <!-- 预览模式：duoduo chatTheme/detail -->
+  <block wx:else>
+    <view class="detail-top">
+      <view class="back-btn" bindtap="backToList">‹ 返回</view>
+      <view class="detail-title">{{skins[curIndex].name}}</view>
+    </view>
+    <swiper bindchange="onChange" class="swiper-box" current="{{curIndex}}" next-margin="105rpx" previous-margin="105rpx">
+      <swiper-item class="swiper-item-wrap" wx:for="{{skins}}" wx:key="id">
+        <view
+          class="preview-big {{item.id === selectId ? 'on' : ''}}"
+          style="background: {{item.preview}};"
+        >
+          <view class="mock-other big"></view>
+          <view class="mock-own big"></view>
+        </view>
+      </swiper-item>
+    </swiper>
+    <view class="dot-box">
+      <view class="dot-item {{curIndex === index ? 'dot-active' : ''}}" wx:for="{{skins}}" wx:key="id"></view>
+    </view>
+    <view
+      class="btn-box {{selectId === curId ? 'using' : ''}}"
+      bindtap="onClickConfirm"
+    >{{selectId === curId ? '正在使用' : '使用皮肤'}}</view>
+  </block>
+</view>
+
+<!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->
+<update-modal />
