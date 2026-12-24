@@ -165,6 +165,8 @@ const VOTE_MAX_TTL_GRACE_MS = 5 * 60 * 1000; // 客户端计算与服务端到�
 const RECENT_LIKERS_SIZE = 8;
 // P0-32 赞赏墙最近头像 8 个（与点赞墙同规格）
 const RECENT_REWARDERS_SIZE = 8;
+// P7 人品赞赏墙最近头像 8 个
+const RECENT_ADMIRERS_SIZE = 8;
 // 阶段2 搜索交易筛选：种子分区「闲置交易」固定 id bg_xianzhi（子版块同 groupId）
 const TRADE_GROUP_ID = 'bg_xianzhi';
 
@@ -499,10 +501,15 @@ export class ConfessionService {
     if (!post) throw new BizException(20003, '帖子不存在');
     // P0-31 详情附完整投票数据（选项/票数/百分比/我的选择/过期态）+ 点赞墙最近 8 个头像
     // P0-32 详情附赞赏墙最近 8 个赞赏者头像（计数 rewardCount/rewardAmount 在 toPostVo 透出）
-    const [voteVo, recentLikers, recentRewarders] = await Promise.all([
+    // P7 详情附人品赞赏人数/累计/当前用户已赞/最近 8 个赞赏者
+    const admireDetailPromise = this.points
+      ? this.points.getAdmireDetail('POST', id, uid, RECENT_ADMIRERS_SIZE).catch(() => null)
+      : Promise.resolve(null);
+    const [voteVo, recentLikers, recentRewarders, admireDetail] = await Promise.all([
       post.vote ? this.buildVoteVo(id, uid) : Promise.resolve(null),
       this.buildRecentLikers(id, uid),
       this.buildRecentRewarders(id, uid),
+      admireDetailPromise,
     ]);
     // 圈子：浏览量埋点（ContentView 去重，fire-and-forget；今日上头 = 近24h 聚合）
     this.community.recordContentView('post', id, uid).catch(() => undefined);
@@ -510,7 +517,22 @@ export class ConfessionService {
     if (this.points) {
       this.points.recordBrowse(uid, id, post.authorId).catch(() => undefined);
     }
-    return { ...this.toPostVo(post), vote: voteVo, recentLikers, recentRewarders };
+    return {
+      ...this.toPostVo(post),
+      vote: voteVo,
+      recentLikers,
+      recentRewarders,
+      // 匿名帖 authorId 对外置空；isAuthor 仅回给请求者本人，用于隐藏赞赏入口/展示作者操作
+      isAuthor: post.authorId === uid,
+      ...(admireDetail
+        ? {
+            admireCount: admireDetail.count,
+            admireTotal: admireDetail.total,
+            admired: admireDetail.admired,
+            recentAdmirers: admireDetail.recentAdmirers,
+          }
+        : {}),
+    };
   }
 
   // 累计浏览数自增（fire-and-forget；updateMany 避免并发删帖 P2025）
@@ -943,21 +965,25 @@ export class ConfessionService {
           })
         : Promise.resolve([] as never[]),
     ]);
-    const list = topLevel.map((c) =>
+    // P7 人品赞赏：批量查本页评论/回复的赞赏人数/累计/已赞态（失败不阻断评论列表）
+    const commentIds: string[] = [];
+    for (const c of [...topLevel, ...pinned]) {
+      commentIds.push(c.id);
+      for (const r of c.replies) commentIds.push(r.id);
+    }
+    const admireStats = this.points
+      ? await this.points.getAdmireStatsMap('COMMENT', commentIds, uid).catch(() => new Map())
+      : new Map();
+    const toView = (c: (typeof topLevel)[number]) =>
       this.toCommentVo(
         c,
-        c.replies.map((r) => this.toCommentVo(r)),
+        c.replies.map((r) => this.toCommentVo(r, [], 0, admireStats.get(r.id))),
         c._count.replies,
-      ),
-    );
+        admireStats.get(c.id),
+      );
+    const list = topLevel.map(toView);
     // P1-04：第一页将置顶评论合并到顶部（去重）
-    const pinnedVos = pinned.map((c) =>
-      this.toCommentVo(
-        c,
-        c.replies.map((r) => this.toCommentVo(r)),
-        c._count.replies,
-      ),
-    );
+    const pinnedVos = pinned.map(toView);
     const seen = new Set(list.map((c) => c.id));
     const merged = [...pinnedVos.filter((c) => !seen.has(c.id) || true), ...list].filter((c, i, arr) => arr.findIndex((x) => x.id === c.id) === i);
     // pinned 永远置顶，普通评论保持原序
@@ -998,8 +1024,12 @@ export class ConfessionService {
       }),
       this.prisma.comment.count({ where: { postId, parentId: commentId } }),
     ]);
+    const replyIds = replies.map((r) => r.id);
+    const admireStats = this.points
+      ? await this.points.getAdmireStatsMap('COMMENT', replyIds, uid).catch(() => new Map())
+      : new Map();
     return {
-      list: replies.map((r) => this.toCommentVo(r)),
+      list: replies.map((r) => this.toCommentVo(r, [], 0, admireStats.get(r.id))),
       total,
       page,
       pageSize,
@@ -1385,6 +1415,10 @@ export class ConfessionService {
       rewardCount: post.rewardCount, // P0-32 赞赏人数（帖子行冗余计数）
       rewardAmount: post.rewardAmount.toString(), // P0-32 累计赞赏金额（元，字符串透出）
       recentRewarders: [], // P0-32 赞赏墙最近头像仅详情接口填充（getPost 覆盖）
+      admireCount: 0, // P7 人品赞赏人数（详情接口覆盖）
+      admireTotal: 0, // P7 累计获得人品赞赏（详情接口覆盖）
+      admired: false, // P7 当前用户已赞赏该帖（详情接口覆盖）
+      recentAdmirers: [], // P7 赞赏墙最近头像（仅详情接口覆盖）
     };
   }
 
@@ -1764,6 +1798,7 @@ export class ConfessionService {
     },
     replies: CommentVo[] = [],
     replyCount = 0,
+    admire?: { count: number; total: number; admired: boolean },
   ): CommentVo {
     const deleted = !!comment.deletedAt;
     return {
@@ -1782,6 +1817,9 @@ export class ConfessionService {
       likeCount: comment.likeCount,
       liked: !!comment.likes && comment.likes.length > 0,
       pinned: comment.pinned,
+      admireCount: admire?.count ?? 0,
+      admireTotal: admire?.total ?? 0,
+      admired: admire?.admired ?? false,
       createdAt: comment.createdAt.toISOString(),
     };
   }

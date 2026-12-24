@@ -1,8 +1,16 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Optional } from '@nestjs/common';
 import { PointSource, PostStatus, Prisma } from '@prisma/client';
 import { BizException } from '../../common/exceptions/biz.exception';
 import { PrismaService } from '../../prisma/prisma.service';
+import { PublicationPolicyService } from '../publication/publication-policy.service';
 import {
+  ADMIRE_AMOUNT_MAX,
+  ADMIRE_AMOUNT_MIN,
+  ADMIRE_BIZ_TYPE,
+  ADMIRE_INSUFFICIENT_MESSAGE,
+  ADMIRE_RECENT_SCAN_FACTOR,
+  ADMIRE_TARGET_TYPES,
+  ADMIRE_WALL_AVATAR_LIMIT,
   POINTS_DAILY_CAP,
   POINTS_EARNING_SOURCES,
   POINTS_ERR,
@@ -14,6 +22,7 @@ import {
   parseDateOnly,
   parseMonthRange,
   shanghaiDateOnly,
+  type AdmireTargetType,
 } from './points.constants';
 
 // 人品积分体系（P1 后端底座）
@@ -83,6 +92,43 @@ export interface PointTransferResult {
   amount: number;
   fromBalance: number;
   toBalance: number;
+}
+
+export interface AdmireResult {
+  targetType: AdmireTargetType;
+  targetId: string;
+  amount: number; // 本次赞赏人品值
+  total: number; // 目标累计获得人品赞赏
+  count: number; // 目标赞赏人数（去重）
+  admired: boolean; // 当前用户已赞赏该目标
+  balance: number; // 当前用户赞赏后余额
+  already: boolean; // 幂等重放（未重复扣加）
+}
+
+export interface RecentAdmirerVo {
+  userId: string;
+  nickname: string;
+  avatarUrl: string | null;
+  isMe: boolean;
+}
+
+export interface AdmireStats {
+  count: number; // 赞赏人数（去重用户数）
+  total: number; // 累计获得人品赞赏
+  admired: boolean; // 当前用户是否已赞赏
+}
+
+export interface AdmireDetail extends AdmireStats {
+  recentAdmirers: RecentAdmirerVo[]; // 最近 N 个赞赏者公开资料
+}
+
+export interface AdmireWallResult {
+  targetType: AdmireTargetType;
+  targetId: string;
+  avatarList: string[]; // 去重赞赏者头像列表（空串=无头像，前端占位）
+  count: number; // 赞赏人数（去重）
+  total: number; // 累计获得人品赞赏
+  admired: boolean; // 当前用户已赞赏该目标
 }
 
 export interface CheckinResult {
@@ -194,7 +240,14 @@ interface TxClient {
 
 @Injectable()
 export class PointsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly publication?: PublicationPolicyService,
+  ) {}
+
+  private get publicationPolicy(): PublicationPolicyService {
+    return this.publication ?? new PublicationPolicyService(this.prisma);
+  }
 
   // ===== 账户与基础查询 =====
 
@@ -677,6 +730,9 @@ export class PointsService {
 
   /** 双向记账转赠（赞赏/攒局等）：同一事务内支出方 -amount、收入方 +amount，各写一条流水 */
   async transfer(opts: PointTransferOptions): Promise<PointTransferResult> {
+    if (!Number.isInteger(opts.amount)) {
+      throw new BizException(...POINTS_ERR.AMOUNT_INVALID);
+    }
     this.assertAmount(opts.amount);
     if (opts.fromUid === opts.toUid) {
       throw new BizException(...POINTS_ERR.TRANSFER_SELF);
@@ -768,6 +824,306 @@ export class PointsService {
       }
       throw e;
     }
+  }
+
+  // ===== P7 人品赞赏（帖子/评论共用双向流水） =====
+
+  /**
+   * 人品赞赏：向帖子或评论作者转赠人品值（支出方 ADMIRE / 收入方 ADMIRE_INCOME 各一条流水）。
+   * - 余额不足：沿用 81001 错误码，提示「人品值不足」，不透支
+   * - 幂等：user+目标+requestId 唯一键，重复提交不重复扣加（transfer 内部 :out/:in 双键兜底）
+   * - 不能赞赏自己的帖子/评论（81006）
+   */
+  async admire(
+    uid: string,
+    targetType: AdmireTargetType,
+    targetId: string,
+    amount: number,
+    requestId?: string,
+  ): Promise<AdmireResult> {
+    if (!Number.isInteger(amount)) {
+      throw new BizException(...POINTS_ERR.AMOUNT_INVALID);
+    }
+    this.assertAmount(amount);
+    if (amount < ADMIRE_AMOUNT_MIN || amount > ADMIRE_AMOUNT_MAX) {
+      throw new BizException(...POINTS_ERR.AMOUNT_INVALID);
+    }
+    const target = await this.resolveAdmireTarget(targetType, targetId);
+    // 权限/可见性：赞赏者须在目标所属圈子未被封禁且账号有效（与 payment 赞赏/推广同口径）；
+    // resolveAdmireTarget 只做目标可见性 + 作者注销过滤，wall/detail 读路径不校验赞赏者封禁。
+    await this.publicationPolicy.assertCommunityInteractionAllowed(uid, target.communityId);
+    if (target.authorId === uid) {
+      throw new BizException(...POINTS_ERR.TRANSFER_SELF);
+    }
+    const rid =
+      requestId?.trim() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    const idempotencyKey = `admire:${uid}:${target.bizType}:${target.bizId}:${rid}`;
+    let res: PointTransferResult;
+    try {
+      res = await this.transfer({
+        fromUid: uid,
+        toUid: target.authorId,
+        amount,
+        sourceOut: PointSource.ADMIRE,
+        sourceIn: PointSource.ADMIRE_INCOME,
+        idempotencyKey,
+        bizType: target.bizType,
+        bizId: target.bizId,
+        remark: target.bizType === ADMIRE_BIZ_TYPE.POST ? '帖子人品赞赏' : '评论人品赞赏',
+      });
+    } catch (e) {
+      if (e instanceof BizException && e.bizCode === 81001) {
+        throw new BizException(81001, ADMIRE_INSUFFICIENT_MESSAGE, e.getStatus());
+      }
+      throw e;
+    }
+    const [stats, balance] = await Promise.all([
+      this.getAdmireStatsForTarget(target.bizType, target.bizId, uid),
+      res.already ? this.getBalance(uid) : Promise.resolve(res.fromBalance),
+    ]);
+    return {
+      targetType,
+      targetId: target.bizId,
+      amount: res.already ? res.amount : amount,
+      total: stats.total,
+      count: stats.count,
+      admired: true,
+      balance,
+      already: res.already,
+    };
+  }
+
+  /** 赞赏墙：去重赞赏者头像列表 + 人数 + 累计人品（逆向 packagesA/admireWall 口径；读路径全部有上限） */
+  async getAdmireWall(
+    targetType: AdmireTargetType,
+    targetId: string,
+    uid?: string,
+  ): Promise<AdmireWallResult> {
+    const target = await this.resolveAdmireTarget(targetType, targetId);
+    const where: Prisma.PointLedgerWhereInput = {
+      source: PointSource.ADMIRE,
+      bizType: target.bizType,
+      bizId: target.bizId,
+    };
+    const [sumResult, userGroups, recentRows, mine] = await Promise.all([
+      this.prisma.pointLedger.aggregate({ where, _sum: { delta: true } }),
+      this.prisma.pointLedger.groupBy({ by: ['userId'], where }),
+      this.prisma.pointLedger.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: ADMIRE_WALL_AVATAR_LIMIT * ADMIRE_RECENT_SCAN_FACTOR,
+        select: { userId: true },
+      }),
+      uid
+        ? this.prisma.pointLedger.findFirst({
+            where: { ...where, userId: uid },
+            select: { id: true },
+          })
+        : Promise.resolve(null),
+    ]);
+    const total = -(sumResult._sum.delta ?? 0);
+    const count = userGroups.length;
+    const order: string[] = [];
+    const seen = new Set<string>();
+    for (const row of recentRows) {
+      if (seen.has(row.userId)) continue;
+      seen.add(row.userId);
+      order.push(row.userId);
+      if (order.length >= ADMIRE_WALL_AVATAR_LIMIT) break;
+    }
+    const userMap = await this.loadPublicUsers(order);
+    const avatarList = order.map((id) => userMap.get(id)?.avatarUrl ?? '');
+    return {
+      targetType,
+      targetId: target.bizId,
+      avatarList,
+      count,
+      total,
+      admired: !!uid && !!mine,
+    };
+  }
+
+  /** 详情页聚合：人数 / 累计人品 / 当前用户已赞 / 最近 N 个赞赏者公开资料 */
+  async getAdmireDetail(
+    targetType: AdmireTargetType,
+    targetId: string,
+    uid: string,
+    limit = 8,
+  ): Promise<AdmireDetail> {
+    const target = await this.resolveAdmireTarget(targetType, targetId);
+    const safeLimit = Number.isInteger(limit) && limit > 0 ? limit : 8;
+    const where: Prisma.PointLedgerWhereInput = {
+      source: PointSource.ADMIRE,
+      bizType: target.bizType,
+      bizId: target.bizId,
+    };
+    const [sumResult, userGroups, recentRows, mine] = await Promise.all([
+      this.prisma.pointLedger.aggregate({ where, _sum: { delta: true } }),
+      this.prisma.pointLedger.groupBy({ by: ['userId'], where }),
+      this.prisma.pointLedger.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: safeLimit * ADMIRE_RECENT_SCAN_FACTOR,
+        select: { userId: true },
+      }),
+      this.prisma.pointLedger.findFirst({
+        where: { ...where, userId: uid },
+        select: { id: true },
+      }),
+    ]);
+    const total = -(sumResult._sum.delta ?? 0);
+    const count = userGroups.length;
+    const recentIds: string[] = [];
+    const seen = new Set<string>();
+    for (const row of recentRows) {
+      if (seen.has(row.userId)) continue;
+      seen.add(row.userId);
+      recentIds.push(row.userId);
+      if (recentIds.length >= safeLimit) break;
+    }
+    const userMap = await this.loadPublicUsers(recentIds);
+    const recentAdmirers: RecentAdmirerVo[] = recentIds.map((id) => {
+      const u = userMap.get(id);
+      return {
+        userId: id,
+        nickname: u?.nickname ?? '用户',
+        avatarUrl: u?.avatarUrl ?? null,
+        isMe: id === uid,
+      };
+    });
+    return { count, total, admired: !!mine, recentAdmirers };
+  }
+
+  /** 批量统计（评论列表用）：按目标 ID 返回人数/累计人品/当前用户是否已赞（groupBy bizId+userId 聚合） */
+  async getAdmireStatsMap(
+    targetType: AdmireTargetType,
+    targetIds: string[],
+    uid?: string,
+  ): Promise<Map<string, AdmireStats>> {
+    const result = new Map<string, AdmireStats>();
+    const ids = [...new Set(targetIds.filter((id) => !!id))];
+    for (const id of ids) result.set(id, { count: 0, total: 0, admired: false });
+    if (ids.length === 0) return result;
+    const bizType = this.admireBizType(targetType);
+    const groups = await this.prisma.pointLedger.groupBy({
+      by: ['bizId', 'userId'],
+      where: { source: PointSource.ADMIRE, bizType, bizId: { in: ids } },
+      _sum: { delta: true },
+    });
+    for (const group of groups) {
+      if (!group.bizId) continue;
+      const cur = result.get(group.bizId) ?? { count: 0, total: 0, admired: false };
+      cur.count += 1;
+      cur.total += -(group._sum.delta ?? 0);
+      if (uid && group.userId === uid) cur.admired = true;
+      result.set(group.bizId, cur);
+    }
+    return result;
+  }
+
+  private async getAdmireStatsForTarget(
+    bizType: string,
+    bizId: string,
+    uid: string,
+  ): Promise<AdmireStats> {
+    const groups = await this.prisma.pointLedger.groupBy({
+      by: ['bizId', 'userId'],
+      where: { source: PointSource.ADMIRE, bizType, bizId },
+      _sum: { delta: true },
+    });
+    let total = 0;
+    let admired = false;
+    for (const group of groups) {
+      total += -(group._sum.delta ?? 0);
+      if (group.userId === uid) admired = true;
+    }
+    return { count: groups.length, total, admired };
+  }
+
+  private admireBizType(targetType: AdmireTargetType): string {
+    if (!ADMIRE_TARGET_TYPES.includes(targetType)) {
+      throw new BizException(20003, '赞赏目标不存在', HttpStatus.NOT_FOUND);
+    }
+    return ADMIRE_BIZ_TYPE[targetType];
+  }
+
+  private async resolveAdmireTarget(
+    targetType: AdmireTargetType,
+    targetId: string,
+  ): Promise<{ authorId: string; bizType: string; bizId: string; communityId: string }> {
+    const bizType = this.admireBizType(targetType);
+    const bizId = (targetId ?? '').trim();
+    if (!bizId) throw new BizException(20003, '赞赏目标不存在', HttpStatus.NOT_FOUND);
+    if (targetType === 'POST') {
+      const post = await this.prisma.post.findFirst({
+        where: { id: bizId, status: PostStatus.APPROVED, visibility: 'PUBLIC', deletedAt: null },
+        select: {
+          id: true,
+          authorId: true,
+          communityId: true,
+          author: { select: { deletedAt: true } },
+        },
+      });
+      if (!post) throw new BizException(20003, '帖子不存在', HttpStatus.NOT_FOUND);
+      // 可见性过滤（对 wall/detail 读路径同样生效，不校验赞赏者封禁）+ 注销作者不可被赞赏
+      const visible = await this.prisma.post.findFirst({
+        where: {
+          id: post.id,
+          AND: [this.publicationPolicy.postVisibilityFilter(post.communityId)],
+        },
+        select: { id: true },
+      });
+      if (!visible || post.author.deletedAt) {
+        throw new BizException(20003, '帖子不存在', HttpStatus.NOT_FOUND);
+      }
+      return { authorId: post.authorId, bizType, bizId: post.id, communityId: post.communityId };
+    }
+    const comment = await this.prisma.comment.findFirst({
+      where: { id: bizId, deletedAt: null },
+      select: {
+        id: true,
+        authorId: true,
+        author: { select: { deletedAt: true } },
+        post: { select: { id: true, communityId: true, status: true, visibility: true, deletedAt: true } },
+      },
+    });
+    if (
+      !comment ||
+      !comment.post ||
+      comment.post.deletedAt ||
+      comment.post.status !== PostStatus.APPROVED ||
+      comment.post.visibility !== 'PUBLIC'
+    ) {
+      throw new BizException(20005, '评论不存在', HttpStatus.NOT_FOUND);
+    }
+    const visible = await this.prisma.post.findFirst({
+      where: {
+        id: comment.post.id,
+        AND: [this.publicationPolicy.postVisibilityFilter(comment.post.communityId)],
+      },
+      select: { id: true },
+    });
+    if (!visible) throw new BizException(20005, '评论不存在', HttpStatus.NOT_FOUND);
+    if (comment.author.deletedAt) {
+      throw new BizException(20003, '评论不存在', HttpStatus.NOT_FOUND);
+    }
+    return {
+      authorId: comment.authorId,
+      bizType,
+      bizId: comment.id,
+      communityId: comment.post.communityId,
+    };
+  }
+
+  private async loadPublicUsers(ids: string[]): Promise<
+    Map<string, { id: string; nickname: string; avatarUrl: string | null }>
+  > {
+    if (ids.length === 0) return new Map();
+    const users = await this.prisma.user.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, nickname: true, avatarUrl: true },
+    });
+    return new Map(users.map((u) => [u.id, u]));
   }
 
   // ===== 任务发放（业务模块钩子 / 接口触发） =====

@@ -27,7 +27,9 @@ import type { CreateBoostOrderDto } from './dto/boost.dto';
 import type { CreateRewardOrderDto } from './dto/reward.dto';
 import type { PublishJobDto } from './dto/payment.dto';
 
-// 错误码 5xxxx 支付段（API §3）：50001 订单不存在 / 50002 订单已完成或无效 / 50003 金额不匹配 / 50004 单价未配置 / 50005 退款不可用 / 50006 推广档位不存在或已下架 / 50007 内容不可推广 / 50008 新道具未生效（对用户提示「当前支付人数过多，请稍后重试」）/ 50009 赞赏档位不存在或已下架（P0-32）/ 50010 赞赏不可自助退款（P0-32 返工：产品拍板「赞赏不可退」）
+// 错误码 5xxxx 支付段（API §3）：50001 订单不存在 / 50002 订单已完成或无效 / 50003 金额不匹配 / 50004 单价未配置 / 50005 退款不可用 / 50006 推广档位不存在或已下架 / 50007 内容不可推广 / 50008 新道具未生效（对用户提示「当前支付人数过多，请稍后重试」）/ 50009 赞赏档位不存在或已下架（P0-32）/ 50010 赞赏不可自助退款（P0-32 返工：产品拍板「赞赏不可退」）/ 50011 人民币赞赏已下线（P7：改用人品赞赏）
+export const REWARD_DISCONTINUED_CODE = 50011;
+export const REWARD_DISCONTINUED_MESSAGE = '人民币赞赏已下线，请使用人品赞赏';
 
 // 岗位付费发布道具 ID 不再静态映射，由 XpayPropSyncService 按价格动态生成（jp_d30_p9000，价格编码进 ID）。
 // 管理端改价后自动上传+发布新道具；微信侧约 10~15 分钟生效，期间下单抛 50008（提示「当前支付人数过多，请稍后重试」）。
@@ -350,15 +352,15 @@ export class PaymentService {
     };
   }
 
-  // ===== 帖子赞赏（POST_REWARD，P0-32）=====
+  // ===== 帖子赞赏（POST_REWARD，P0-32；P7 起人民币赞赏下线，仅保留历史数据与后台档位接口）=====
 
-  // 帖子赞赏下单：按 RewardPlan 档位计价，WXPAY_V3 通道（JSAPI prepay → wx.requestPayment）。
-  // 金额服务端按 plan.price 算，前端只传 planCode，绝不接受前端金额。
-  // 资金流向平台商户收款（不做作者打款/分账）；树洞 AnonymousPost 不支持（只做表白墙 Post）。
-  // - 凭证齐全：JSAPI 下单返回 wxPayParams（前端原样透传 wx.requestPayment），订单留 PENDING 等支付回调履约；
-  // - 凭证缺失 + dev：mock 支付直接完成（fulfillOrder 全链路：流水 + 计数 + 通知）；
-  // - 凭证缺失 + prod：抛 90003（fail-closed）。
-  async createRewardOrder(uid: string, postId: string, dto: CreateRewardOrderDto) {
+  // P7：人民币赞赏下线，拒绝所有新单（50011）；历史 PostReward / PaymentOrder 保留不删。
+  async createRewardOrder(_uid: string, _postId: string, _dto: CreateRewardOrderDto): Promise<never> {
+    throw new BizException(REWARD_DISCONTINUED_CODE, REWARD_DISCONTINUED_MESSAGE, HttpStatus.GONE);
+  }
+
+  // P0-32 历史下单实现（P7 下线后不再对外提供新单，保留供追溯/历史单核对）
+  private async createRewardOrderLegacy(uid: string, postId: string, dto: CreateRewardOrderDto) {
     // 档位校验（缺失/停用 50009）
     const plan = await this.prisma.rewardPlan.findUnique({ where: { code: dto.planCode } });
     if (!plan || !plan.enabled) {

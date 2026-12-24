@@ -55,6 +55,20 @@ export interface PostVo {
   rewardCount?: number; // P0-32 赞赏人数（详情接口返回）
   rewardAmount?: string; // P0-32 累计赞赏金额（元，字符串避免精度问题；详情接口返回）
   recentRewarders?: RecentRewarderVo[]; // P0-32 赞赏墙：最近 8 个赞赏者头像（仅详情接口返回）
+  // P7 人品赞赏（帖子维度，与 P0-32 人民币 PostReward 隔离）
+  admireCount?: number; // 赞赏人数（去重）
+  admireTotal?: number; // 累计获得人品赞赏
+  admired?: boolean; // 当前用户已赞赏该帖
+  recentAdmirers?: RecentAdmirerVo[]; // 最近 8 个赞赏者公开资料（仅详情接口返回）
+  isAuthor?: boolean; // 当前用户是否帖子作者（仅详情接口返回；匿名帖 authorId 为空时仍可判定本人）
+}
+
+// P7 人品赞赏者公开信息（头像昵称 + isMe；无 phone/wechat）
+export interface RecentAdmirerVo {
+  userId: string;
+  nickname: string;
+  avatarUrl: string | null;
+  isMe: boolean;
 }
 
 // P0-32 赞赏者公开信息（实名/匿名帖均返回公开头像昵称 + isMe，无 phone/wechat）
@@ -153,6 +167,9 @@ export interface CommentVo {
   likeCount: number; // P1-02 评论点赞数
   liked: boolean; // P1-02 当前用户是否已赞
   pinned: boolean; // P1-04 热评置顶
+  admireCount?: number; // P7 人品赞赏人数（去重）
+  admireTotal?: number; // P7 累计获得人品赞赏
+  admired?: boolean; // P7 当前用户已赞赏该评论
   createdAt: string;
 }
 

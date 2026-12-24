@@ -159,7 +159,7 @@ check('选项常量 2~6/20 字', /VOTE_MIN_OPTIONS = 2/.test(confessionService) 
 console.log('== 5. 服务端读路径 ==');
 check('postInclude 带 vote 存在性', /vote: \{ select: \{ id: true \} \}/.test(confessionService));
 check('toPostVo 透出 hasVote', /hasVote: !!post\.vote/.test(confessionService));
-check('getPost 附完整投票 + recentLikers', /this\.buildVoteVo\(id, uid\)[\s\S]*?this\.buildRecentLikers\(id, uid\)[\s\S]*?vote: voteVo, recentLikers/.test(confessionService));
+check('getPost 附完整投票 + recentLikers', /this\.buildVoteVo\(id, uid\)[\s\S]*?this\.buildRecentLikers\(id, uid\)[\s\S]*?vote: voteVo,\s*recentLikers/.test(confessionService));
 check('recentLikers 最近 8 个（RECENT_LIKERS_SIZE = 8）', /RECENT_LIKERS_SIZE = 8/.test(confessionService));
 check('listLikers 游标分页（take limit+1）', /take: clampedLimit \+ 1/.test(confessionService));
 check('listLikers 只选公开字段（id/nickname/avatarUrl）', /user: \{ select: \{ id: true, nickname: true, avatarUrl: true \} \}/.test(confessionService));
@@ -197,7 +197,7 @@ check('投票交互：onVoteOption + votable 才可点', detailTs.includes('asyn
 check('TS 投票视图预计算（barStyle/percent 无 WXML 表达式）', detailTs.includes('barStyle: `width:${o.percent}%`'));
 check('notFound 状态页（已删除/下架）', detailWxml.includes('帖子不存在或已被删除') && detailTs.includes('notFound: true'));
 check('notFound 分流 20003', /code === 20003/.test(detailTs));
-check('弹层打开隐藏底部输入栏（全部弹层：点赞/赞赏墙/赞赏档位）', /wx:if="\{\{!likersVisible && !rewardersVisible && !rewardSheetVisible\}\}"/.test(detailWxml));
+check('弹层打开隐藏底部输入栏（全部弹层：点赞/赞赏）', /wx:if="\{\{!likersVisible && !admireSheetVisible\}\}"/.test(detailWxml));
 check('分享标题带作者昵称', detailTs.includes('${p.authorNickname}：${p.content.slice(0, 20)}'));
 check('分享 imageUrl 取首图/视频封面', /p\.images\[0\] \|\| p\.videoCover \|\| undefined/.test(detailTs));
 check('分享 path 沿用 id 参数（兼容）', /path: `\/pages\/post-detail\/index\?id=\$\{this\.postId\}`/.test(detailTs));
@@ -239,7 +239,7 @@ const likersBlock = detailWxml.slice(detailWxml.indexOf('likers-mask'));
 check('点赞弹层 WXML 无方法调用', !/\.(indexOf|map|filter|slice|trim|join)\(/.test(likersBlock));
 const createVoteBlock = createWxml.slice(createWxml.indexOf('发起投票'), createWxml.indexOf('<!-- 匿名 -->'));
 check('发帖投票区块 WXML 无方法调用', !/\.(indexOf|map|filter|slice|trim|join)\(/.test(createVoteBlock));
-check('详情页底栏弹层互斥（几何防穿透补充）', /wx:if="\{\{!likersVisible && !rewardersVisible && !rewardSheetVisible\}\}"/.test(detailWxml));
+check('详情页底栏弹层互斥（几何防穿透补充）', /wx:if="\{\{!likersVisible && !admireSheetVisible\}\}"/.test(detailWxml));
 
 console.log(`\n结果：${pass} 通过 / ${fail} 失败`);
 if (fail > 0) {

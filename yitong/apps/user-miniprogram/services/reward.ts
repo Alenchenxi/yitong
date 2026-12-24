@@ -1,52 +1,80 @@
 import { request } from './request';
-import type { WxPayParams } from './payment';
 
-// P0-32 帖子赞赏：档位 + 下单 + 赞赏者列表
-// 红线：金额一律服务端按 RewardPlan 算，前端只传 planCode（下单 DTO 只有 planCode，无 amount 字段）
+// P7 人品赞赏（对齐逆向 components/admireRP + packagesA/admireWall）：
+// 预设 20/66/99/233 + 自定义金额；可赞帖子 / 评论；双向人品流水由服务端完成（ADMIRE / ADMIRE_INCOME）。
+// 人民币赞赏（旧 RewardPlan/PostReward）已于 P7 下线，前端不再提供人民币赞赏入口。
 
-export interface RewardPlanVo {
-  code: string; // REWARD_1 / REWARD_5 / REWARD_10
-  name: string;
-  price: string; // 元（字符串避免精度问题）
+export type AdmireTargetType = 'POST' | 'COMMENT';
+
+// 逆向 components/admireRP 预设档位
+export const ADMIRE_PRESETS: number[] = [20, 66, 99, 233];
+
+// 人品概览（GET /points/summary；此处只取余额，供赞赏弹层「当前人品」展示）
+export interface PointsSummaryVo {
+  balance: number;
+  makeupCards: number;
+  checkinStreak: number;
+  todayCheckedIn: boolean;
+  todayEarned: number;
+  dailyCap: number;
+  remaining: number;
+  capped: boolean;
 }
 
-// 赞赏下单结果：dev mock 直接完成时 wxPayParams=null；生产带 wxPayParams 原样透传 wx.requestPayment
-export interface RewardOrderVo {
-  orderId: string;
-  amount: string;
-  status: 'PENDING' | 'PAID' | 'REFUNDING' | 'REFUNDED' | 'CLOSED';
-  postId: string;
-  wxPayParams: WxPayParams | null;
-}
-
-// P0-32 赞赏者公开信息（实名/匿名帖均返回公开头像昵称 + isMe 高亮标识，无 phone/wechat）
-export interface RecentRewarderVo {
+// 赞赏者公开信息（无 phone/wechat）
+export interface AdmireUserVo {
   userId: string;
   nickname: string;
   avatarUrl: string | null;
   isMe: boolean;
 }
 
-// P0-32 赞赏用户列表分页结果（游标 = 赞赏时间倒序；形态与点赞墙 likers 一致）
-export interface PostRewardersResult {
-  list: RecentRewarderVo[];
+// 人品赞赏结果：target 累计、赞赏人数、当前用户已赞态、赞赏后余额、幂等重放标记
+export interface AdmireResultVo {
+  targetType: AdmireTargetType;
+  targetId: string;
+  amount: number;
   total: number;
-  nextCursor: string | null;
-  hasMore: boolean;
+  count: number;
+  admired: boolean;
+  balance: number;
+  already: boolean;
 }
 
-// 启用中的赞赏档位（详情页赞赏弹层展示）
-export function listRewardPlans(postId: string) {
-  return request<RewardPlanVo[]>({ url: `/posts/${postId}/reward-plans` });
+// 赞赏墙数据：avatarList 去重头像（空串=无头像），count=人数，total=累计人品
+export interface AdmireWallVo {
+  targetType: AdmireTargetType;
+  targetId: string;
+  avatarList: string[];
+  count: number;
+  total: number;
+  admired: boolean;
 }
 
-// 赞赏下单（body 只有 planCode；5/min 限流；金额服务端算）
-export function createPostReward(postId: string, planCode: string) {
-  return request<RewardOrderVo>({ url: `/posts/${postId}/reward`, method: 'POST', data: { planCode } });
+export function getPointsSummary() {
+  return request<PointsSummaryVo>({ url: '/points/summary' });
 }
 
-// 赞赏用户列表（游标分页，赞赏时间倒序）
-export function listPostRewarders(postId: string, cursor?: string, limit = 20) {
-  const qs = `?limit=${limit}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
-  return request<PostRewardersResult>({ url: `/posts/${postId}/rewarders${qs}` });
+// 人品赞赏（帖子 / 评论）：requestId 为客户端幂等键（重复提交 / 网络重试复用同一值）
+export function admireTarget(targetType: AdmireTargetType, targetId: string, amount: number, requestId: string) {
+  return request<AdmireResultVo>({
+    url: '/points/admire',
+    method: 'POST',
+    data: { targetType, targetId, amount, requestId },
+  });
+}
+
+export function admirePost(postId: string, amount: number, requestId: string) {
+  return admireTarget('POST', postId, amount, requestId);
+}
+
+export function admireComment(commentId: string, amount: number, requestId: string) {
+  return admireTarget('COMMENT', commentId, amount, requestId);
+}
+
+// 独立赞赏墙数据（N 人已赞赏 / 共获得 X 人品赞赏 + 头像列表）
+export function getAdmireWall(targetType: AdmireTargetType, targetId: string) {
+  return request<AdmireWallVo>({
+    url: `/points/admire/wall?targetType=${targetType}&targetId=${encodeURIComponent(targetId)}`,
+  });
 }

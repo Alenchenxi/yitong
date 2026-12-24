@@ -33,3 +33,35 @@ export class PointLedgerQueryDto {
   @Max(50)
   limit?: number = 20;
 }
+
+// P7 人品赞赏：可赞帖子 / 评论；预设 20/66/99/233 或自定义正整数金额
+// requestId 为客户端幂等键（防重复提交/重复扣加，重试复用同一 requestId）
+export class AdmireDto {
+  @IsIn(['POST', 'COMMENT'])
+  targetType!: 'POST' | 'COMMENT';
+
+  @IsString()
+  @MaxLength(64)
+  targetId!: string;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(999999)
+  amount!: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  requestId?: string;
+}
+
+// P7 赞赏墙查询：targetType=POST|COMMENT + targetId
+export class AdmireWallQueryDto {
+  @IsIn(['POST', 'COMMENT'])
+  targetType!: 'POST' | 'COMMENT';
+
+  @IsString()
+  @MaxLength(64)
+  targetId!: string;
+}

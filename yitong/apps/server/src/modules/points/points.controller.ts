@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpStatus, Post, Query, Req } from '@nestjs/com
 import { ok } from '../../common/dto/api-response';
 import { BizException } from '../../common/exceptions/biz.exception';
 import type { AuthenticatedRequest } from '../auth/types';
-import { MakeupCheckinDto, PointLedgerQueryDto, ShareTaskDto } from './dto';
+import { MakeupCheckinDto, PointLedgerQueryDto, ShareTaskDto, AdmireDto, AdmireWallQueryDto } from './dto';
 import { PointsService } from './points.service';
 
 @Controller('points')
@@ -51,5 +51,21 @@ export class PointsController {
   @Get('ledger')
   async ledger(@Query() q: PointLedgerQueryDto, @Req() req: AuthenticatedRequest) {
     return ok(await this.points.listLedger(req.user!.uid, q.cursor, q.limit ?? 20));
+  }
+
+  // P7 人品赞赏（帖子/评论）：余额校验 + 双向流水（ADMIRE / ADMIRE_INCOME）；requestId 幂等
+  @Post('admire')
+  async admire(@Body() dto: AdmireDto, @Req() req: AuthenticatedRequest) {
+    const uid = req.user!.uid;
+    if (!uid) throw new BizException(10001, '未登录', HttpStatus.UNAUTHORIZED);
+    return ok(
+      await this.points.admire(uid, dto.targetType, dto.targetId, dto.amount, dto.requestId),
+    );
+  }
+
+  // P7 赞赏墙：N 人已赞赏 / 共获得 X 人品赞赏 + 赞赏者头像
+  @Get('admire/wall')
+  async admireWall(@Query() q: AdmireWallQueryDto, @Req() req: AuthenticatedRequest) {
+    return ok(await this.points.getAdmireWall(q.targetType, q.targetId, req.user?.uid));
   }
 }

@@ -1,0 +1,31 @@
+<view class="page theme-{{theme}} theme-color-{{themeColorName}}" style="--color-theme: {{themeColor}}; --yt-primary: {{themeColor}};">
+  <block wx:if="{{avatarList.length > 0}}">
+    <view class="text-container">
+      <view class="division"></view>
+      <view class="info-text">{{countText}}</view>
+      <view class="division"></view>
+    </view>
+    <view class="avatar-container">
+      <view class="single-avatar" wx:for="{{avatarItems}}" wx:key="index">
+        <image wx:if="{{item.url}}" class="avatar-img" src="{{item.url}}" mode="aspectFill"></image>
+        <view wx:else class="avatar-ph">{{item.text}}</view>
+      </view>
+    </view>
+    <view class="text-container">
+      <view class="division"></view>
+      <view class="info-text">{{totalText}}</view>
+      <view class="division"></view>
+    </view>
+  </block>
+  <block wx:else>
+    <view class="holder-back">
+      <block wx:if="{{hasLoad}}">
+        <view class="empty-wrap" bindtap="retry">
+          <view class="empty-emoji">🤍</view>
+          <view class="empty-text">{{emptyText}}</view>
+        </view>
+      </block>
+      <view class="loading" wx:else>加载中...</view>
+    </view>
+  </block>
+</view>

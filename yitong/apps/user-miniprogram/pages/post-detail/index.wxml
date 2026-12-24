@@ -110,8 +110,8 @@
         <view class="op-item {{post.tracked ? 'active' : ''}}" bindtap="onTrack">{{post.tracked ? '⚑ 已马住' : '⚐ 马住'}}</view>
       </view>
       <view class="op-group">
-        <!-- P0-32 赞赏入口（💛 形态照 duoduo；自己帖不显示，服务端同口径 20014；P7 再改人品赞赏） -->
-        <view class="op-item reward-link" wx:if="{{!isAuthor}}" bindtap="openRewardSheet">💛 赞赏<text wx:if="{{post.rewardCount > 0}}"> {{post.rewardCount}}</text></view>
+        <!-- P7 人品赞赏入口（💛；自己帖不显示，服务端同口径 81006；已赞赏态 + number） -->
+        <view class="op-item admire-link {{post.admired ? 'active' : ''}}" wx:if="{{!isAuthor}}" bindtap="openPostAdmire">💛 {{post.admireActionText}}</view>
         <view class="op-item like-op {{post.liked ? 'liked' : ''}}" bindtap="onLike">♥ 点赞<text wx:if="{{post.likeCount > 0}}"> {{post.likeCount}}</text></view>
       </view>
     </view>
@@ -134,17 +134,17 @@
         <view class="divider-line"></view>
       </view>
     </view>
-    <!-- P0-32 赞赏墙：头像横排 + 「N 人赞赏 · 共 X 元」（金额 TS 预计算串）+ 查看全部（复用点赞墙弹层交互） -->
-    <view class="reward-wall" wx:if="{{post.rewardCount > 0}}" bindtap="openRewarders">
-      <view class="reward-wall-avatars">
-        <view class="rw-avatar {{item.isMe ? 'me' : ''}}" wx:for="{{post.recentRewarders}}" wx:key="userId">
+    <!-- P7 人品赞赏墙：头像横排 + 「N 人已赞赏 · 共获得 X 人品赞赏」TS 预计算 + 查看全部（进入独立赞赏墙页） -->
+    <view class="admire-wall" wx:if="{{post.admireCount > 0}}" bindtap="goPostAdmireWall">
+      <view class="admire-wall-avatars">
+        <view class="rw-avatar {{item.isMe ? 'me' : ''}}" wx:for="{{post.recentAdmirers}}" wx:key="userId">
           <image wx:if="{{item.avatarUrl}}" class="rw-img" src="{{item.avatarUrl}}" mode="aspectFill"></image>
           <view wx:else class="rw-img rw-ph">{{item.nickname[0]}}</view>
           <view class="rw-me-badge" wx:if="{{item.isMe}}">我</view>
         </view>
-        <text class="reward-wall-count">{{post.rewardSummaryText}}</text>
+        <text class="admire-wall-count">{{post.admireSummaryText}}</text>
       </view>
-      <text class="reward-wall-more">查看全部 ›</text>
+      <text class="admire-wall-more">查看全部 ›</text>
     </view>
     <!-- P1-10 作者操作（自己的帖） -->
     <view class="author-actions" wx:if="{{isAuthor}}">
@@ -178,6 +178,7 @@
         <image wx:if="{{item.image && !item.deleted}}" class="c-image" src="{{item.image}}" mode="aspectFill" data-src="{{item.image}}" catchtap="previewCommentImage"></image>
         <view class="c-actions" wx:if="{{!item.deleted}}">
           <text class="c-reply" data-parent-id="{{item.id}}" data-nickname="{{item.authorNickname}}" catchtap="startReply">回复</text>
+          <text class="c-admire {{item.admired ? 'active' : ''}}" wx:if="{{item.authorId !== myUserId}}" data-id="{{item.id}}" catchtap="openCommentAdmire">💛 {{item.admireActionText}}</text>
           <text class="c-like {{item.liked ? 'liked' : ''}}" data-id="{{item.id}}" catchtap="onCommentLike">
             <text class="c-like-icon">{{item.liked ? '♥' : '♡'}}</text>
             <text class="c-like-count" wx:if="{{item.likeCount > 0}}">{{item.likeCount}}</text>
@@ -193,6 +194,7 @@
               <image wx:if="{{r.image && !r.deleted}}" class="c-image reply-image" src="{{r.image}}" mode="aspectFill" data-src="{{r.image}}" catchtap="previewCommentImage"></image>
             </view>
             <view class="reply-actions" wx:if="{{!r.deleted}}">
+              <text class="c-admire r-admire {{r.admired ? 'active' : ''}}" wx:if="{{r.authorId !== myUserId}}" data-id="{{r.id}}" catchtap="openCommentAdmire">💛 {{r.admireActionText}}</text>
               <text class="c-like r-like {{r.liked ? 'liked' : ''}}" data-id="{{r.id}}" catchtap="onCommentLike">
                 <text class="c-like-icon">{{r.liked ? '♥' : '♡'}}</text>
                 <text class="c-like-count" wx:if="{{r.likeCount > 0}}">{{r.likeCount}}</text>
@@ -216,7 +218,7 @@
   </view>
   </scroll-view>
 
-  <view class="bar" wx:if="{{!likersVisible && !rewardersVisible && !rewardSheetVisible}}">
+  <view class="bar" wx:if="{{!likersVisible && !admireSheetVisible}}">
     <!-- P3 开放评论：作者关闭评论时隐藏输入框，仅展示提示 -->
     <view class="bar-closed" wx:if="{{post.allowComment === false}}">
       <text>作者已关闭评论</text>
@@ -273,53 +275,43 @@
   </view>
 </view>
 
-<!-- P0-32 赞赏档位半屏弹层（1/5/10 元 + 确认；金额服务端按档位算，此处只展示） -->
-<view class="likers-mask" wx:if="{{rewardSheetVisible}}" bindtap="closeRewardSheet">
-  <view class="likers-panel reward-sheet" catchtap="stopBubble">
-    <view class="likers-title">赞赏帖子</view>
-    <view class="reward-sheet-tip">赞赏金额将赠予支持作者，感谢你的鼓励</view>
-    <view class="reward-plan-list">
-      <view
-        class="reward-plan {{selectedRewardCode === item.code ? 'on' : ''}}"
-        wx:for="{{rewardPlans}}"
-        wx:key="code"
-        data-code="{{item.code}}"
-        catchtap="selectRewardPlan"
-      >
-        <text class="reward-plan-name">{{item.name}}</text>
-        <text class="reward-plan-price">¥{{item.price}}</text>
-        <text class="reward-plan-check" wx:if="{{selectedRewardCode === item.code}}">✓</text>
-      </view>
-      <view class="likers-empty" wx:if="{{rewardPlans.length === 0}}">暂无可用的赞赏档位</view>
+<!-- P7 人品赞赏半屏弹层（对齐逆向 components/admireRP：预设 20/66/99/233 + 自定义 + 赞赏墙入口） -->
+<view class="likers-mask" wx:if="{{admireSheetVisible}}" bindtap="closeAdmireSheet">
+  <view class="likers-panel admire-sheet" catchtap="stopBubble">
+    <view class="admire-sheet-head">
+      <text class="likers-title admire-sheet-title">{{admireSheetTitle}}</text>
+      <text class="admire-wall-link" catchtap="goAdmireWallFromSheet">赞赏墙 ＞</text>
     </view>
-    <!-- P0-32 返工：赞赏前明确告知不可退（用户 2026-12-21 拍板「赞赏不可退，赞赏前需说明」） -->
-    <view class="reward-refund-warning">赞赏为自愿赠予支持作者，付款后不可退款</view>
-    <view class="reward-confirm-btn {{rewarding ? 'disabled' : ''}}" bindtap="confirmReward">{{rewarding ? '支付中…' : '确认赞赏（不可退款）'}}</view>
-    <view class="likers-close" bindtap="closeRewardSheet">取消</view>
-  </view>
-</view>
-
-<!-- P0-32 赞赏用户列表半屏弹层（公开资料：头像/昵称；isMe 高亮「我」；形态与点赞墙弹层一致） -->
-<view class="likers-mask" wx:if="{{rewardersVisible}}" bindtap="closeRewarders">
-  <view class="likers-panel" catchtap="stopBubble">
-    <view class="likers-title">赞赏的人（{{rewardersTotal}}）</view>
-    <scroll-view scroll-y class="likers-body">
+    <view class="admire-preset-list">
       <view
-        class="liker-item {{item.isMe ? 'me' : ''}}"
-        wx:for="{{rewardersList}}"
-        wx:key="userId"
-        data-id="{{item.userId}}"
-        catchtap="openUserProfile"
+        class="admire-preset {{selectedAdmireIndex === index ? 'on' : ''}}"
+        wx:for="{{admirePresets}}"
+        wx:key="*this"
+        data-index="{{index}}"
+        catchtap="selectAdmirePreset"
       >
-        <image wx:if="{{item.avatarUrl}}" class="liker-avatar" src="{{item.avatarUrl}}" mode="aspectFill"></image>
-        <view wx:else class="liker-avatar liker-ph">{{item.nickname[0]}}</view>
-        <text class="liker-nick">{{item.nickname}}</text>
-        <text class="liker-me" wx:if="{{item.isMe}}">我</text>
+        <text class="admire-preset-num">{{item}}</text>
+        <text class="admire-preset-unit">人品</text>
       </view>
-      <view class="likers-more" wx:if="{{rewardersHasMore}}" bindtap="loadMoreRewarders">{{rewardersLoading ? '加载中…' : '查看更多'}}</view>
-      <view class="likers-empty" wx:if="{{rewardersList.length === 0 && !rewardersLoading}}">还没有人赞赏</view>
-    </scroll-view>
-    <view class="likers-close" bindtap="closeRewarders">关闭</view>
+      <view class="admire-preset admire-custom-wrap {{selectedAdmireIndex === -1 ? 'on' : ''}}">
+        <input
+          class="admire-custom-input"
+          type="number"
+          maxlength="6"
+          value="{{customAdmireValue}}"
+          placeholder="输入其他数值"
+          placeholder-class="admire-custom-placeholder"
+          bindinput="onCustomAdmireInput"
+          bindfocus="onFocusCustomAdmire"
+        />
+      </view>
+    </view>
+    <view class="admire-sheet-tip">赞赏为自愿赠予对方的人品值，赞赏后不可撤回</view>
+    <view class="admire-confirm-btn {{admiring ? 'disabled' : ''}}" bindtap="confirmAdmire">
+      <text>{{admiring ? '赞赏中…' : '确定'}}</text>
+      <text class="admire-confirm-score" wx:if="{{admireScoreLoaded}}">（当前人品：{{admireAllScore}}）</text>
+    </view>
+    <view class="likers-close" bindtap="closeAdmireSheet">取消</view>
   </view>
 </view>
 

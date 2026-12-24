@@ -1,10 +1,15 @@
-import { Body, Controller, Get, Param, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpStatus, Param, Post, Query, Req } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { Request } from 'express';
 import { ok } from '../../common/dto/api-response';
+import { BizException } from '../../common/exceptions/biz.exception';
 import type { AuthenticatedRequest } from '../auth/types';
 import { ConfessionService } from '../confession/confession.service';
-import { PaymentService } from './payment.service';
+import {
+  PaymentService,
+  REWARD_DISCONTINUED_CODE,
+  REWARD_DISCONTINUED_MESSAGE,
+} from './payment.service';
 import { CreateRewardOrderDto } from './dto/reward.dto';
 
 // P0-32 帖子赞赏路由（挂在 posts/:id/* 下，PaymentModule 提供——PaymentModule 已导入 ConfessionModule）：
@@ -19,10 +24,10 @@ export class RewardController {
     private readonly confession: ConfessionService,
   ) {}
 
-  // 赞赏档位（1/5/10 元，全局启用档位；详情页赞赏弹层展示用）
+  // 赞赏档位：P7 人民币赞赏已下线，不再读 RewardPlan 表，直接返回空列表（保留旧路由兼容老客户端）
   @Get('posts/:id/reward-plans')
   async rewardPlans(@Param('id') _id: string) {
-    return ok(await this.payment.listRewardPlans());
+    return ok([]);
   }
 
   // 赞赏下单：按档位服务端计价 → 创建 PaymentOrder（scene=POST_REWARD，channel=WXPAY_V3）
@@ -34,8 +39,11 @@ export class RewardController {
     @Body() dto: CreateRewardOrderDto,
     @Req() req: Request,
   ) {
-    const uid = (req as AuthenticatedRequest).user!.uid;
-    return ok(await this.payment.createRewardOrder(uid, id, dto));
+    // P7：人民币赞赏下线，拒绝新单返回 50011（历史 PostReward/PaymentOrder 保留不删）
+    void id;
+    void dto;
+    void req;
+    throw new BizException(REWARD_DISCONTINUED_CODE, REWARD_DISCONTINUED_MESSAGE, HttpStatus.GONE);
   }
 
   // 赞赏用户列表（游标分页，赞赏时间倒序；公开资料 + isMe，形态与点赞墙 likers 一致）

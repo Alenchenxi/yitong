@@ -50,6 +50,24 @@ export const POINTS_TASK_MESSAGES = {
   DAILY_CAP_REACHED: '今日人品已达上限',
 } as const;
 
+// ===== P7 人品赞赏 =====
+// 预设档位（对齐逆向 components/admireRP：20/66/99/233）+ 自定义金额
+export const ADMIRE_PRESETS = [20, 66, 99, 233] as const;
+export const ADMIRE_AMOUNT_MIN = 1;
+export const ADMIRE_AMOUNT_MAX = 999999;
+// 流水 bizType：帖子/评论共用 PointLedger.bizId 关联目标 ID
+export const ADMIRE_BIZ_TYPE = {
+  POST: 'admire_post',
+  COMMENT: 'admire_comment',
+} as const;
+export type AdmireTargetType = 'POST' | 'COMMENT';
+export const ADMIRE_TARGET_TYPES: AdmireTargetType[] = ['POST', 'COMMENT'];
+// 读路径上限：赞赏墙头像最多 50 个；按流水倒序多取 3 倍扫描量以容忍同一用户多次赞赏后再去重截断
+export const ADMIRE_WALL_AVATAR_LIMIT = 50;
+export const ADMIRE_RECENT_SCAN_FACTOR = 3;
+// 赞赏余额不足提示（逆向文案「人品值不足」；沿用 81001 错误码段，与 P1 余额不足同码）
+export const ADMIRE_INSUFFICIENT_MESSAGE = '人品值不足';
+
 // 每日 0 点重置按北京时间（UTC+8，无夏令时）
 const SHANGHAI_OFFSET_MS = 8 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;

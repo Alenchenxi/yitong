@@ -56,6 +56,14 @@ const [
   detailWxss,
   opsTs,
   opsWxml,
+  pointsService,
+  pointsController,
+  pointsConstants,
+  admineWallTs,
+  admineWallWxml,
+  admineWallWxss,
+  admineWallJson,
+  appJson,
 ] = await Promise.all([
   readFile(path.join(serverRoot, 'prisma/schema.prisma'), 'utf8'),
   readFile(path.join(serverRoot, 'prisma/migrations/20261221133000_post_reward/migration.sql'), 'utf8'),
@@ -77,6 +85,14 @@ const [
   readFile(path.join(miniRoot, 'pages/post-detail/index.wxss'), 'utf8'),
   readFile(path.join(miniRoot, 'components/admin-panels/ops/index.ts'), 'utf8'),
   readFile(path.join(miniRoot, 'components/admin-panels/ops/index.wxml'), 'utf8'),
+  readFile(path.join(serverRoot, 'src/modules/points/points.service.ts'), 'utf8'),
+  readFile(path.join(serverRoot, 'src/modules/points/points.controller.ts'), 'utf8'),
+  readFile(path.join(serverRoot, 'src/modules/points/points.constants.ts'), 'utf8'),
+  readFile(path.join(miniRoot, 'pages/post-detail/admire-wall.ts'), 'utf8'),
+  readFile(path.join(miniRoot, 'pages/post-detail/admire-wall.wxml'), 'utf8'),
+  readFile(path.join(miniRoot, 'pages/post-detail/admire-wall.wxss'), 'utf8'),
+  readFile(path.join(miniRoot, 'pages/post-detail/admire-wall.json'), 'utf8'),
+  readFile(path.join(miniRoot, 'app.json'), 'utf8'),
 ]);
 
 let pass = 0;
@@ -119,8 +135,11 @@ check('迁移：无存量回填（无数据 DML）', !/(?<!ON )UPDATE(?! CASCADE
 
 console.log('== 2. 金额红线（不信前端金额）==');
 check('下单 DTO 只有 planCode（无 amount 字段）', /class CreateRewardOrderDto[\s\S]*?planCode!: string;[\s\S]*?\n\}/.test(rewardDto) && !/amount/.test(rewardDto));
-check('前端下单只传 planCode', /data: \{ planCode \}/.test(rewardServiceFront));
-check('服务端金额 = RewardPlan.price（查库）', /prisma\.rewardPlan\.findUnique\(\{ where: \{ code: dto\.planCode \} \}\)/.test(paymentService) && /amount: plan\.price/.test(paymentService));
+// P7：人民币赞赏下线，前端 services/reward.ts 改为人品口径，不再提供 planCode 下单
+check('P7：前端已移除人民币赞赏下单（无 planCode / createPostReward / wx.requestPayment）', !/planCode|createPostReward|listRewardPlans|listPostRewarders|listPostRewarders/.test(rewardServiceFront) && !/createPostReward\(/.test(detailTs) && !/wx\.requestPayment/.test(detailTs) && !/syncOrderStatus/.test(detailTs));
+check('服务端历史金额红线保留（RewardPlan.price 查库，仅历史代码追溯）', /prisma\.rewardPlan\.findUnique\(\{ where: \{ code: dto\.planCode \} \}\)/.test(paymentService) && /amount: plan\.price/.test(paymentService));
+check('P7：人民币赞赏下单拒绝新单 50011（控制器 + 服务双保险）', /REWARD_DISCONTINUED_CODE = 50011/.test(paymentService) && /throw new BizException\(REWARD_DISCONTINUED_CODE, REWARD_DISCONTINUED_MESSAGE/.test(paymentService) && /throw new BizException\(REWARD_DISCONTINUED_CODE, REWARD_DISCONTINUED_MESSAGE/.test(rewardController) && /人民币赞赏已下线/.test(paymentService));
+check('P7：历史 PostReward/PaymentOrder 数据模型与查询保留不删', /model PostReward/.test(schemaPrisma) && /model PaymentOrder/.test(schemaPrisma) && /postReward\.create\(/.test(paymentService) && /POST_REWARD/.test(paymentService) && /posts\/:id\/rewarders/.test(rewardController));
 check('JSAPI 金额按订单 amount 换算分（不经前端）', /Math\.round\(Number\(order\.amount\.toString\(\)\) \* 100\)/.test(paymentService));
 check('PENDING 订单复用匹配含 amount（防跨档位错配）', /amount: plan\.price,\s*\n\s*status: PayStatus\.PENDING/.test(paymentService));
 check('订单通道 WXPAY_V3（wx.requestPayment 实付）', /channel: PayChannel\.WXPAY_V3/.test(paymentService));
@@ -178,7 +197,7 @@ check('管理端改价只影响新订单（无 xpay 同步链路）', !/beginSyn
 console.log('== 6. 服务端读路径（VO / 赞赏墙）==');
 check('PostVo 加 rewardCount/rewardAmount/recentRewarders', /rewardCount\?: number;[\s\S]*?rewardAmount\?: string;[\s\S]*?recentRewarders\?: RecentRewarderVo\[\]/.test(confessionTypes));
 check('RecentRewarderVo / PostRewardersResult 类型', /interface RecentRewarderVo[\s\S]*?isMe: boolean;[\s\S]*?interface PostRewardersResult/.test(confessionTypes));
-check('getPost 附 recentRewarders（buildRecentRewarders）', /buildRecentRewarders\(id, uid\)/.test(confessionService) && /recentLikers, recentRewarders\]/.test(confessionService));
+check('getPost 附 recentRewarders（buildRecentRewarders）', /buildRecentRewarders\(id, uid\)/.test(confessionService) && /recentLikers,\s*\n?\s*recentRewarders/.test(confessionService));
 check('最近 8 个赞赏者（RECENT_REWARDERS_SIZE）', /RECENT_REWARDERS_SIZE = 8/.test(confessionService));
 check('toPostVo 透出 rewardCount/rewardAmount（字符串）', /rewardCount: post\.rewardCount[\s\S]*?rewardAmount: post\.rewardAmount\.toString\(\)/.test(confessionService));
 check('listRewarders 游标分页（与 likers 同形态）', /async listRewarders\(/.test(confessionService) && /orderBy: \[\{ createdAt: 'desc' \}, \{ id: 'desc' \}\]/.test(confessionService));
@@ -192,47 +211,52 @@ check('post_reward 归入 system 分类', /'post_reward', \/\/ P0-32[\s\S]*?'com
 console.log('== 8. 种子 ==');
 check('RewardPlan 种子 3 档（REWARD_1/5/10 = 1/5/10 元）', /REWARD_1[\s\S]*?REWARD_5[\s\S]*?REWARD_10/.test(seedTs) && /reward plans ensured/.test(seedTs));
 
-console.log('== 9. 前端 service ==');
-check('services/reward.ts：RewardPlanVo/RewardOrderVo/RecentRewarderVo/PostRewardersResult 类型', /interface RewardPlanVo[\s\S]*?interface RewardOrderVo[\s\S]*?interface RecentRewarderVo[\s\S]*?interface PostRewardersResult/.test(rewardServiceFront));
-check('listRewardPlans/createPostReward/listPostRewarders 函数', /export function listRewardPlans\(/.test(rewardServiceFront) && /export function createPostReward\(/.test(rewardServiceFront) && /export function listPostRewarders\(/.test(rewardServiceFront));
-check('RewardOrderVo：dev mock 时 wxPayParams=null', /wxPayParams: WxPayParams \| null;/.test(rewardServiceFront));
-check('services/confession.ts：PostVo 加赞赏字段', /rewardCount\?: number;[\s\S]*?rewardAmount\?: string;[\s\S]*?recentRewarders\?: RecentRewarderVo\[\]/.test(confessionServiceFront));
+console.log('== 9. P7 前端 service（人品口径） ==');
+check('services/reward.ts：ADMIRE_PRESETS 20/66/99/233', /ADMIRE_PRESETS[^=]*=\s*\[20,\s*66,\s*99,\s*233\]/.test(rewardServiceFront));
+check('services/reward.ts：getPointsSummary/admirePost/admireComment/getAdmireWall', /export function getPointsSummary\(/.test(rewardServiceFront) && /export function admirePost\(/.test(rewardServiceFront) && /export function admireComment\(/.test(rewardServiceFront) && /export function getAdmireWall\(/.test(rewardServiceFront));
+check('services/reward.ts：按 targetType POST/COMMENT 调 /points/admire + requestId 幂等', /url: '\/points\/admire'/.test(rewardServiceFront) && /requestId/.test(rewardServiceFront) && /type AdmireTargetType = 'POST' \| 'COMMENT'/.test(rewardServiceFront));
+check('services/confession.ts：PostVo 加 P7 人品赞赏字段', /admireCount\?: number;[\s\S]*?admireTotal\?: number;[\s\S]*?admired\?: boolean;[\s\S]*?recentAdmirers\?: RecentAdmirerVo\[\]/.test(confessionServiceFront));
+check('services/confession.ts：CommentVo 加已赞态与 number', /admireCount\?: number;[\s\S]*?admireTotal\?: number;[\s\S]*?admired\?: boolean;/.test(confessionServiceFront));
 
-console.log('== 10. 详情页交互 ==');
-check('赞赏入口（💛，自己帖隐藏）', /reward-link[\s\S]*?wx:if="\{\{!isAuthor\}\}"/.test(detailWxml));
-check('赞赏墙块（rewardCount > 0 才显示）', /class="reward-wall" wx:if="\{\{post\.rewardCount > 0\}\}"/.test(detailWxml));
-check('赞赏墙头像（recentRewarders + isMe 徽标）', /wx:for="\{\{post\.recentRewarders\}\}"[\s\S]*?rw-me-badge/.test(detailWxml));
-check('汇总文案 TS 预计算（rewardSummaryText，WXML 零表达式）', /rewardSummaryText: p\.rewardCount[\s\S]*?formatYuan/.test(detailTs) && /\{\{post\.rewardSummaryText\}\}/.test(detailWxml));
-check('金额展示 formatYuan（去 Decimal 尾零）', /function formatYuan\(/.test(detailTs));
-check('档位弹层（1/5/10 元 + 确认赞赏）', /rewardSheetVisible[\s\S]*?reward-plan[\s\S]*?确认赞赏/.test(detailWxml));
-// P0-32 返工：赞赏前明确告知不可退（提示条 + 确认文案）
-check('返工：弹层确认按钮上方不可退款提示条', /reward-refund-warning[\s\S]*?赞赏为自愿赠予支持作者，付款后不可退款/.test(detailWxml));
-check('返工：确认文案为「确认赞赏（不可退款）」', /确认赞赏（不可退款）/.test(detailWxml));
-check('返工：不可退提示样式（浅黄底 + 红字，--yt-* 主题变量）', /\.reward-refund-warning \{[\s\S]*?var\(--yt-primary-lighter[\s\S]*?var\(--yt-danger/.test(detailWxss));
-check('确认赞赏调下单（只传 planCode）', /createPostReward\(this\.postId, this\.data\.selectedRewardCode\)/.test(detailTs));
-check('wx.requestPayment 五要素原样透传', /wx\.requestPayment\(\{[\s\S]*?timeStamp: params\.timeStamp[\s\S]*?paySign: params\.paySign/.test(detailTs));
-check('支付成功 syncOrderStatus 兜底对账', /syncOrderStatus\(result\.orderId\)/.test(detailTs));
-check('dev mock 分支（wxPayParams=null 直接成功）', /if \(!result\.wxPayParams\)/.test(detailTs));
-check('赞赏成功后刷新详情（refreshPost）', /rewardSheetVisible: false[\s\S]*?refreshPost\(\)/.test(detailTs));
-check('赞赏用户列表弹层（游标分页 + openUserProfile）', /rewardersVisible[\s\S]*?wx:for="\{\{rewardersList\}\}"[\s\S]*?openUserProfile/.test(detailWxml));
-check('弹层打开隐藏底部输入栏（原生 input 穿透规避）', /!likersVisible && !rewardersVisible && !rewardSheetVisible/.test(detailWxml));
-check('支付中防连点（rewarding 守卫）', /this\.data\.rewarding\) return/.test(detailTs) && /rewarding: true/.test(detailTs));
-check('支付中不允许关闭弹层', /if \(this\.data\.rewarding\) return; \/\/ 支付进行中不允许关闭/.test(detailTs));
-check('赞赏样式（reward-wall/rw-avatar/reward-plan）', /\.reward-wall \{/.test(detailWxss) && /\.rw-avatar \{/.test(detailWxss) && /\.reward-plan \{/.test(detailWxss));
+console.log('== 10. 详情页交互（P7 人品赞赏） ==');
+check('赞赏入口（💛，自己帖隐藏，已赞态 + number）', /admire-link[\s\S]*?openPostAdmire[\s\S]*?admireActionText/.test(detailWxml) && /wx:if="\{\{!isAuthor\}\}"/.test(detailWxml));
+check('赞赏墙块（admireCount > 0 才显示）', /class="admire-wall" wx:if="\{\{post\.admireCount > 0\}\}"/.test(detailWxml));
+check('赞赏墙头像（recentAdmirers + isMe 徽标）', /wx:for="\{\{post\.recentAdmirers\}\}"[\s\S]*?rw-me-badge/.test(detailWxml));
+check('汇总文案 TS 预计算（N 人已赞赏 · 共获得 X 人品赞赏）', /buildAdmireSummaryText/.test(detailTs) && /人已赞赏 · 共获得/.test(detailTs) && /人品赞赏/.test(detailTs) && /\{\{post\.admireSummaryText\}\}/.test(detailWxml));
+check('评论/回复操作行接人品赞赏（已赞态 + number）', /c-admire[\s\S]*?openCommentAdmire/.test(detailWxml) && /r-admire[\s\S]*?openCommentAdmire/.test(detailWxml));
+check('评论长按菜单「赞赏」接入（非本人评论）', /key: 'admire'/.test(detailTs) && /openAdmireSheet\('COMMENT', comment\.id\)/.test(detailTs) && /comment\.authorId !== myId/.test(detailTs));
+check('赞赏弹层：预设 20/66/99/233 + 自定义输入 + 赞赏墙入口', /赞赏墙 ＞/.test(detailWxml) && /admirePresets[\s\S]*?admire-preset[\s\S]*?admire-custom-input/.test(detailWxml));
+check('赞赏弹层：当前人品展示 + 确认按钮', /当前人品：\{\{admireAllScore\}\}/.test(detailWxml) && /confirmAdmire/.test(detailWxml));
+check('余额校验：前端不满足提示「人品值不足」+ 服务端 81001 同文案', /人品值不足/.test(detailTs) && new RegExp('ADMIRE_INSUFFICIENT_MESSAGE = \'人品值不足\'').test(pointsConstants));
+check('未选数值提示「请选择数值」（逆向 admineRP 文案）', /请选择数值/.test(detailTs));
+check('自定义金额二次确认「确认赞赏 X 人品?」', /确认赞赏 \$\{amount\} 人品\?/.test(detailTs));
+check('赞赏请求幂等 requestId + 防连点（admiring 守卫）', /admireRequestId/.test(detailTs) && /if \(this\.data\.admiring\) return/.test(detailTs) && /admiring: true/.test(detailTs));
+check('赞赏成功后就地更新目标已赞态与 number + 刷新帖子', /applyAdmireResult/.test(detailTs) && /admireTotal: result\.total/.test(detailTs) && /refreshPost\(\)/.test(detailTs));
+check('人民币赞赏前端入口已移除（无 ¥ 档位 / 不可退款 / wx.requestPayment）', !/¥\{\{item\.price\}\}/.test(detailWxml) && !/不可退款/.test(detailWxml) && !/wx\.requestPayment/.test(detailTs) && !/rewardPlans/.test(detailTs));
+check('弹层打开隐藏底部输入栏（原生 input 穿透规避）', /!likersVisible && !admireSheetVisible/.test(detailWxml));
+check('赞赏样式（admire-wall/admire-preset/rw-avatar/c-admire）', /\.admire-wall \{/.test(detailWxss) && /\.admire-preset \{/.test(detailWxss) && /\.rw-avatar \{/.test(detailWxss) && /\.c-admire \{/.test(detailWxss));
 
-console.log('== 11. 管理端 ops 面板 ==');
+console.log('== 11. 管理端 ops 面板（历史档位配置保留不破坏） ==');
 check('ops 面板加 reward sub-tab（赞赏价）', /reward: '赞赏价'/.test(opsTs) && /'reward',/.test(opsTs));
 check('ops 加载赞赏档位', /getRewardPlans\(\)/.test(opsTs));
 check('ops 改价（saveRewardPrice + 60004 口径 >0 校验）', /saveRewardPrice[\s\S]*?请输入大于 0 的赞赏价/.test(opsTs));
 check('ops 启停（toggleRewardPlan）', /toggleRewardPlan/.test(opsTs) && /updateRewardPlan\(code, \{ enabled: !enabled \}\)/.test(opsTs));
 check('ops wxml：赞赏价区块（列表 + 编辑行 + 启停按钮）', /sub === 'reward'/.test(opsWxml) && /editingRewardCode/.test(opsWxml) && /toggleRewardPlan/.test(opsWxml));
 
+console.log('== 11.5 独立赞赏墙页 ==');
+check('app.json 注册 pages/post-detail/admire-wall', /"pages\/post-detail\/admire-wall"/.test(appJson));
+check('赞赏墙页：N 人已赞赏 / 共获得 X 人品赞赏 / 空态「还没有人赞赏」', /人已赞赏/.test(admineWallTs) && /共获得 \$\{r\.total \?\? 0\} 人品赞赏/.test(admineWallTs) && /还没有人赞赏/.test(admineWallTs));
+check('赞赏墙页：头像网格 + 空态模板', /avatarList\.length > 0/.test(admineWallWxml) && /avatarItems/.test(admineWallWxml) && /emptyText/.test(admineWallWxml));
+check('赞赏墙页：getAdmireWall + 路由参数 targetType/targetId', /getAdmireWall\(this\.data\.targetType, this\.data\.targetId\)/.test(admineWallTs) && /targetId=/.test(detailTs));
+check('赞赏墙页样式（头像 70rpx 网格 + 分隔线）', /\.single-avatar \{[\s\S]*?width: 70rpx[\s\S]*?height: 70rpx/.test(admineWallWxss) && /\.avatar-container \{/.test(admineWallWxss) && /\.division \{/.test(admineWallWxss));
+check('赞赏墙页 json 标题「赞赏墙」', /"navigationBarTitleText": "赞赏墙"/.test(admineWallJson));
+
 console.log('== 12. WXML 合规（新增块零方法调用/数组对象字面量）==');
 const rewardWxmlBlocks = [
-  ['stats 赞赏入口', detailWxml.match(/<!-- P0-32 赞赏入口[\s\S]*?\n\s*<!-- P0-31 点赞墙/)?.[0] ?? ''],
-  ['赞赏墙块', detailWxml.match(/<!-- P0-32 赞赏墙：[\s\S]*?\n\s*<!-- P1-10 作者操作/)?.[0] ?? ''],
-  ['赞赏档位弹层', detailWxml.match(/<!-- P0-32 赞赏档位半屏弹层[\s\S]*?\n\s*<!-- P0-32 赞赏用户列表半屏弹层/)?.[0] ?? ''],
-  ['赞赏用户列表弹层', detailWxml.match(/<!-- P0-32 赞赏用户列表半屏弹层[\s\S]*?\n\s*<!-- P2-81/)?.[0] ?? ''],
+  ['P7 赞赏入口', detailWxml.match(/<!-- P7 人品赞赏入口[\s\S]*?\n\s*<!-- P0-31 点赞墙/)?.[0] ?? ''],
+  ['P7 赞赏墙块', detailWxml.match(/<!-- P7 人品赞赏墙：[\s\S]*?\n\s*<!-- P1-10 作者操作/)?.[0] ?? ''],
+  ['P7 赞赏弹层', detailWxml.match(/<!-- P7 人品赞赏半屏弹层[\s\S]*?\n\s*<!-- P2-81/)?.[0] ?? ''],
+  ['P7 赞赏墙页', admineWallWxml],
   ['ops 赞赏价区块', opsWxml.match(/<!-- 赞赏价（P0-32[\s\S]*?\n\s*<!-- 广告位 Banner/)?.[0] ?? ''],
 ];
 for (const [name, block] of rewardWxmlBlocks) {

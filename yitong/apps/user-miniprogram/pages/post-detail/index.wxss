@@ -292,6 +292,15 @@
 .c-like.liked { color: #ff4d6d; }
 .c-like-icon { font-size: 26rpx; line-height: 1; }
 .c-like-count { font-size: 22rpx; }
+/* P7 人品赞赏（评论操作行 + 已赞赏态） */
+.c-admire {
+  display: inline-block;
+  font-size: 22rpx;
+  color: #86909C;
+  padding: 4rpx 0;
+}
+.c-admire.active { color: var(--yt-primary, #F9C801); font-weight: 500; }
+.r-admire { flex-shrink: 0; }
 .c-pin {
   display: inline-block;
   font-size: 20rpx;
@@ -783,15 +792,19 @@
   color: #1D2129;
   font-size: 26rpx;
 }
-/* ===== P0-32 帖子赞赏 ===== */
-/* 赞赏入口（💛，与举报/收藏并排；duoduo reward 形态） */
-.reward-link {
+/* ===== P7 人品赞赏（对齐逆向 components/admireRP + packagesA/admireWall） ===== */
+/* 赞赏入口（💛，与点赞并排；已赞赏态高亮 + number） */
+.admire-link {
   color: var(--yt-text-weak);
   font-size: 22rpx;
 }
+.admire-link.active {
+  color: var(--yt-primary, #F9C801);
+  font-weight: 600;
+}
 
-/* 赞赏墙（与点赞墙同形态：头像横排 + 汇总 + 查看全部；主色底浅金） */
-.reward-wall {
+/* 人品赞赏墙（与点赞墙同形态：头像横排 + 汇总 + 查看全部；主色底浅金） */
+.admire-wall {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -800,7 +813,7 @@
   background: #FFF8E1;
   border-radius: 12rpx;
 }
-.reward-wall-avatars {
+.admire-wall-avatars {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -842,57 +855,88 @@
   background: #F9C801;
   border-radius: 999rpx;
 }
-.reward-wall-count {
+.admire-wall-count {
   margin-left: 8rpx;
   font-size: 22rpx;
   color: #86909C;
 }
-.reward-wall-more {
+.admire-wall-more {
   font-size: 22rpx;
   color: #735700;
 }
 
-/* 赞赏档位半屏弹层（复用 likers 弹层骨架） */
-.reward-sheet-tip {
+/* 人品赞赏半屏弹层（复用 likers 弹层骨架；逆向 admineRP 版式：标题 + 赞赏墙入口 + 档位格子 + 确认） */
+.admire-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.admire-sheet-title {
+  margin-bottom: 0;
+}
+.admire-wall-link {
+  font-size: 24rpx;
+  color: #86909C;
+  padding: 8rpx 0 8rpx 16rpx;
+}
+.admire-preset-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+  margin: 20rpx 0 16rpx;
+}
+.admire-preset {
+  width: calc(25% - 12rpx);
+  height: 120rpx;
+  box-sizing: border-box;
+  border: 2rpx solid #E5E6EB;
+  border-radius: 12rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.admire-preset.on {
+  border-color: #F9C801;
+  background: #FFFBEA;
+}
+.admire-preset-num {
+  font-size: 36rpx;
+  font-weight: 700;
+  color: #1D2129;
+  line-height: 1.2;
+}
+.admire-preset-unit {
+  margin-top: 4rpx;
+  font-size: 20rpx;
+  color: #86909C;
+}
+.admire-custom-wrap {
+  width: calc(100% - 0rpx);
+  height: 88rpx;
+  padding: 0 20rpx;
+}
+.admire-custom-input {
+  width: 100%;
+  height: 88rpx;
+  font-size: 28rpx;
+  text-align: center;
+  color: #1D2129;
+}
+.admire-custom-placeholder {
+  color: #C9CDD4;
+  font-size: 24rpx;
+}
+.admire-sheet-tip {
   font-size: 22rpx;
   color: #86909C;
   margin-bottom: 16rpx;
 }
-.reward-plan-list {
+.admire-confirm-btn {
   display: flex;
-  flex-direction: column;
-}
-.reward-plan {
-  display: flex;
-  align-items: center;
-  padding: 20rpx 16rpx;
-  border: 2rpx solid #F2F3F5;
-  border-radius: 12rpx;
-  margin-bottom: 12rpx;
-}
-.reward-plan.on {
-  border-color: #F9C801;
-  background: #FFFBEA;
-}
-.reward-plan-name {
-  flex: 1;
-  font-size: 26rpx;
-  color: #1D2129;
-}
-.reward-plan-price {
-  font-size: 28rpx;
-  font-weight: 600;
-  color: #735700;
-}
-.reward-plan-check {
-  margin-left: 12rpx;
-  font-size: 26rpx;
-  color: #F9C801;
-  font-weight: 600;
-}
-.reward-confirm-btn {
+  align-items: baseline;
+  justify-content: center;
   margin-top: 8rpx;
-  text-align: center;
   padding: 20rpx 0;
   font-size: 28rpx;
   font-weight: 600;
@@ -900,18 +944,12 @@
   background: #F9C801;
   border-radius: 999rpx;
 }
-.reward-confirm-btn.disabled {
+.admire-confirm-btn.disabled {
   opacity: 0.6;
 }
-
-/* P0-32 返工：赞赏前不可退款提示（醒目红字 + 浅黄底，--yt-* 主题变量体系，暗色经主题变量适配） */
-.reward-refund-warning {
-  margin: 4rpx 0 12rpx;
-  padding: 14rpx 20rpx;
-  background: var(--yt-primary-lighter, #FFFBEA);
-  border: 2rpx solid var(--yt-warning, #FFB020);
-  border-radius: 10rpx;
+.admire-confirm-score {
+  margin-left: 8rpx;
   font-size: 22rpx;
-  color: var(--yt-danger, #F53F3F);
-  text-align: center;
+  font-weight: 400;
+  color: #735700;
 }
