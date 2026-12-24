@@ -33,6 +33,8 @@ function postRow(overrides: Record<string, unknown> = {}) {
     boostUntil: null,
     topicId: null,
     publishAt: null,
+    rewardCount: 0,
+    rewardAmount: '0',
     createdAt: now,
     editedAt: null,
     deletedAt: null,
@@ -61,6 +63,11 @@ function buildService(options: {
   const prisma = {
     user: { findUnique: jest.fn().mockResolvedValue({ openid: 'openid_user_1' }) },
     circle: { findUnique: jest.fn().mockResolvedValue({ id: 'circle_1' }) },
+    // P3 版块必选校验：默认返回启用叶子版块（无子版块）
+    board: {
+      findFirst: jest.fn().mockResolvedValue({ id: 'bd_tg_qushi', parentId: null }),
+      count: jest.fn().mockResolvedValue(0),
+    },
     post: {
       create,
       findMany,
@@ -124,6 +131,7 @@ function buildService(options: {
     { create: jest.fn().mockResolvedValue(undefined) } as never,
     community as never,
     publicationPolicy as never,
+    { schedule: jest.fn() } as never,
   );
   return {
     service,
@@ -145,7 +153,7 @@ describe('ConfessionService 平台发布治理', () => {
       'user_1',
       'openid_1',
       'circle_1',
-      { content: '平台公告' },
+      { content: '平台公告', boardId: 'bd_tg_qushi' },
     );
 
     expect(publicationPolicy.assertCommunityInteractionAllowed).toHaveBeenCalledWith(
@@ -166,7 +174,7 @@ describe('ConfessionService 平台发布治理', () => {
   it('普通用户发帖也应写入全圈可见且不标记平台发布', async () => {
     const { service, create } = buildService({ publisherScope: PublicationScope.COMMUNITY });
 
-    const result = await service.createPost('user_1', 'openid_1', 'circle_1', { content: '全圈表白' });
+    const result = await service.createPost('user_1', 'openid_1', 'circle_1', { content: '全圈表白', boardId: 'bd_tg_qushi' });
 
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -219,6 +227,7 @@ describe('ConfessionService 平台发布治理', () => {
     await expect(
       service.createPost('user_1', 'openid_1', 'circle_1', {
         content: '不应写入',
+        boardId: 'bd_tg_qushi',
       }),
     ).rejects.toBe(denied);
 
@@ -232,7 +241,7 @@ describe('ConfessionService 平台发布治理', () => {
     });
 
     await expect(
-      service.createPost('user_1', 'openid_1', 'circle_1', { content: '不应写入' }),
+      service.createPost('user_1', 'openid_1', 'circle_1', { content: '不应写入', boardId: 'bd_tg_qushi' }),
     ).rejects.toBe(denied);
 
     expect(moderation.checkText).toHaveBeenCalled();

@@ -44,19 +44,19 @@ function assert(cond, msg) {
 
   // 1) 草稿 / 私密 / 公开各发一篇
   const draft = await call('POST', `/circles/${circle.id}/posts`, A.accessToken, {
-    content: '我的草稿 1', visibility: 'DRAFT',
+    content: '我的草稿 1', visibility: 'DRAFT', boardId: 'bd_tg_qushi',
   });
   assert(draft.body.code === 0 && draft.body.data.visibility === 'DRAFT', 'create DRAFT');
   const draftId = draft.body.data.id;
 
   const priv = await call('POST', `/circles/${circle.id}/posts`, A.accessToken, {
-    content: '我的私密 1', visibility: 'PRIVATE',
+    content: '我的私密 1', visibility: 'PRIVATE', boardId: 'bd_tg_qushi',
   });
   assert(priv.body.code === 0 && priv.body.data.visibility === 'PRIVATE', 'create PRIVATE');
   const privId = priv.body.data.id;
 
   const pub = await call('POST', `/circles/${circle.id}/posts`, A.accessToken, {
-    content: '公开 1', visibility: 'PUBLIC',
+    content: '公开 1', visibility: 'PUBLIC', boardId: 'bd_tg_qushi',
   });
   assert(pub.body.code === 0 && pub.body.data.visibility === 'PUBLIC', 'create PUBLIC');
   const pubId = pub.body.data.id;

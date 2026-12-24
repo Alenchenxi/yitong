@@ -1,3 +1,4 @@
+<view class="post-detail-root theme-{{theme}} theme-color-{{themeColorName}}">
 <single-page-guide wx:if="{{singlePage}}" />
 <!-- P0-31 分享深链进入已删除/下架帖：明确状态页（20003） -->
 <view class="not-found" wx:if="{{notFound}}">
@@ -6,6 +7,14 @@
   <button class="not-found-btn" size="mini" bindtap="goConfession">逛逛表白墙</button>
 </view>
 <view class="page" wx:if="{{post}}">
+  <!-- 几何隔离骨架（AGENTS §8）：内容区 scroll-view 内滚，评论底栏普通布局常驻底部，原生 input 不再穿透 -->
+  <scroll-view
+    class="page-body"
+    scroll-y
+    scroll-top="{{bodyScrollTop}}"
+    bindscroll="onBodyScroll"
+    bindscrolltolower="onReachBottom"
+  >
   <!-- 详情头：头像昵称时间 + 正文 + 图 -->
   <view class="detail-card">
     <view class="header">
@@ -64,17 +73,19 @@
         <view
           wx:for="{{post.vote.options}}"
           wx:key="index"
-          class="vote-option {{item.result ? 'result' : 'radio'}} {{item.mine ? 'mine' : ''}} {{post.vote.votable ? 'votable' : ''}}"
+          class="vote-option {{item.result ? 'result' : 'radio'}} {{item.mine ? 'mine' : ''}} {{item.selected ? 'selected' : ''}} {{post.vote.votable ? 'votable' : ''}}"
           data-index="{{item.index}}"
           bindtap="onVoteOption"
         >
           <view class="vote-option-bar {{item.mine ? 'mine' : ''}}" wx:if="{{item.result}}" style="{{item.barStyle}}"></view>
           <view class="vote-option-row">
-            <view class="vote-option-radio" wx:if="{{!item.result}}"></view>
+            <view class="vote-option-radio {{item.selected ? 'on' : ''}}" wx:if="{{!item.result}}"></view>
+            <image wx:if="{{item.image}}" class="vote-option-img" src="{{item.image}}" mode="aspectFill"></image>
             <text class="vote-option-text">{{item.label}}</text>
             <text class="vote-option-num" wx:if="{{item.result}}">{{item.percentText}}</text>
           </view>
         </view>
+        <view class="vote-confirm" wx:if="{{post.vote.multiple && post.vote.votable}}" bindtap="onVoteConfirm">{{voting ? '投票中…' : '确认投票'}}</view>
         <view class="vote-card-foot">
           <text>{{post.vote.totalText}}</text>
           <text wx:if="{{post.vote.expireText}}">{{post.vote.expireText}}</text>
@@ -183,28 +194,35 @@
     <view class="tip" wx:if="{{loading}}">加载中...</view>
     <view class="tip" wx:elif="{{!hasMore && commentList.length > 0}}">没有更多评论了</view>
   </view>
-</view>
+  </scroll-view>
 
-<view class="bar" wx:if="{{post && !likersVisible && !rewardersVisible && !rewardSheetVisible}}">
-  <view class="reply-bar" wx:if="{{reply}}">
-    <text class="reply-hint">回复 {{reply.nickname}}</text>
-    <text class="reply-cancel" catchtap="cancelReply">×</text>
-  </view>
-  <view class="bar-row">
-    <input
-      class="input"
-      placeholder="{{reply ? '回复 ' + reply.nickname + '…' : (focus ? '写下你的评论…' : '说点什么…')}}"
-      value="{{commentText}}"
-      bindinput="onInput"
-      focus="{{focus}}"
-      confirm-type="send"
-      bindconfirm="sendComment"
-      adjust-position
-    />
-    <view class="like-btn {{post.liked ? 'liked' : ''}}" bindtap="onLike">
-      <text>{{post.liked ? '♥' : '♡'}}</text>
+  <view class="bar" wx:if="{{!likersVisible && !rewardersVisible && !rewardSheetVisible}}">
+    <!-- P3 开放评论：作者关闭评论时隐藏输入框，仅展示提示 -->
+    <view class="bar-closed" wx:if="{{post.allowComment === false}}">
+      <text>作者已关闭评论</text>
     </view>
-    <button class="send-btn" size="mini" bindtap="sendComment" disabled="{{!commentText || sending}}">发送</button>
+    <block wx:else>
+      <view class="reply-bar" wx:if="{{reply}}">
+        <text class="reply-hint">回复 {{reply.nickname}}</text>
+        <text class="reply-cancel" catchtap="cancelReply">×</text>
+      </view>
+      <view class="bar-row">
+        <input
+          class="input"
+          placeholder="{{reply ? '回复 ' + reply.nickname + '…' : (focus ? '写下你的评论…' : '说点什么…')}}"
+          value="{{commentText}}"
+          bindinput="onInput"
+          focus="{{focus}}"
+          confirm-type="send"
+          bindconfirm="sendComment"
+          adjust-position
+        />
+        <view class="like-btn {{post.liked ? 'liked' : ''}}" bindtap="onLike">
+          <text>{{post.liked ? '♥' : '♡'}}</text>
+        </view>
+        <button class="send-btn" size="mini" bindtap="sendComment" disabled="{{!commentText || sending}}">发送</button>
+      </view>
+    </block>
   </view>
 </view>
 
@@ -284,3 +302,4 @@
 
 <!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->
 <update-modal />
+</view>

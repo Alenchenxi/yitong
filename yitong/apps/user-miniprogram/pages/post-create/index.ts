@@ -1,6 +1,6 @@
 import type { AppInstance } from '../../app';
-import { listCircles, createPost, editPost, type Circle, type PostVo, type PeizhenInfo, type PostVotePayload } from '../../services/confession';
-import { listBoardGroups, getBoardGroupBoards, type BoardVo, type SubBoardVo } from '../../services/board';
+import { listCircles, createPost, editPost, hotKeywords, type Circle, type PostVo, type PeizhenInfo, type PostVotePayload } from '../../services/confession';
+import { listReleaseTopics, type BoardVo, type SubBoardVo } from '../../services/board';
 import { uploadImages, uploadImage, uploadVideo } from '../../services/upload';
 import {
   bindAnonymousContentVisibility,
@@ -15,10 +15,12 @@ interface TagItem {
   selected: boolean;
 }
 
-/** P0-31 投票选项（本地 id 供 wx:key 稳定 diff；text 提交前 trim 校验） */
+/** P0-31/P3 投票选项（本地 id 供 wx:key 稳定 diff；text 提交前 trim 校验；P3 支持选项图） */
 interface VoteOptionItem {
   id: number;
   text: string;
+  imagePath: string; // 本地待上传路径
+  imageUrl: string; // 已上传 URL（编辑回填/上传后）
 }
 
 /** P0-30 版块选择器数据：分区 → 顶级版块（含子版块） */
@@ -27,6 +29,18 @@ interface BoardSection {
   name: string;
   intro: string | null;
   boards: BoardVo[];
+}
+
+/** P3 select-topic 页回传的版块选择（duoduo selectedTopicItemRelease 同口径） */
+interface TopicSelection {
+  groupId: string;
+  groupName: string;
+  topicId: string;
+  topicName: string;
+  topicIntro: string;
+  subBoardId: string;
+  subBoardName: string;
+  subBoards: SubBoardVo[];
 }
 
 /** P0-30 陪诊结构化表单（编辑草稿回填 / 提交归一都用这个形状） */
@@ -39,6 +53,9 @@ interface PeizhenForm {
 }
 
 interface PageData {
+  theme: 'light' | 'dark'; // P4 主题骨架：根节点 theme-{{theme}} 驱动 --color-* / --yt-* 变量
+  themeColorName: string;
+  themeColor: string;
   circles: Circle[];
   selectedCircleId: string;
   selectedCircleName: string;
@@ -63,27 +80,31 @@ interface PageData {
   visibility: 'PUBLIC' | 'PRIVATE' | 'DRAFT'; // P1-11 可见性选择
   scheduleEnabled: boolean; // P2-06 定时发布开关
   publishAt: string; // P2-06 定时发布时间（显示用，YYYY-MM-DD HH:mm）
-  // ===== P0-30 版块选择器 =====
+  allowComment: boolean; // P3 开放评论（默认 true）
+  hotKeywords: string[]; // P3 热搜词条（DuoRelease hot-keyword-box）
+  // ===== P0-30/P3 版块/话题选择 =====
   boardSections: BoardSection[]; // 分区+版块树（进入时拉取；失败容错为空数组=选择器不可用）
   boardsLoaded: boolean; // 版块数据加载完成（空态文案区分）
-  selectedBoardId: string; // 选中版块（空=不选，发「全部」流）
-  selectedBoardName: string; // 选中版块名（显示用）
+  selectedTopicId: string; // 选中的顶级版块/话题 id
+  selectedTopicName: string; // 选中的顶级版块/话题名
+  selectedTopicIntro: string; // 版块介绍（选中后展示）
+  subBoards: SubBoardVo[]; // 选中顶级版块的子版块列表（有则必须选子版块）
+  selectedSubBoardId: string; // 选中子版块 id（无子版块时为空）
+  selectedSubBoardName: string; // 选中子版块名
+  selectedBoardId: string; // 最终提交的版块 id（子版块优先；必选）
+  selectedBoardName: string; // 选中版块展示名（话题 › 子版块）
   selectedGroupId: string; // 选中版块所属分区（发帖自查判断闲置交易分区用）
-  showBoardPicker: boolean; // 版块选择弹层
-  activeGroupId: string; // 弹层当前分区 tab
-  pickerStage: 'boards' | 'sub'; // 弹层阶段：选版块 / 选子版块
-  subParent: BoardVo | null; // 子版块阶段的父版块
   isPeizhen: boolean; // 选中版块为陪诊（展示结构化表单）
   // ===== P0-30 陪诊结构化表单 =====
   peizhen: PeizhenForm;
   peizhenServices: TagItem[]; // 需要的服务（多选 chips，数据驱动选中态）
-  // ===== P0-31 发起投票 =====
+  // ===== P0-31/P3 发起投票 =====
   voteEnabled: boolean; // 投票开关（匿名帖置灰并联动关闭）
   voteTitle: string; // 批2阶段5 投票主题（≤30 字，选填）
-  voteOptions: VoteOptionItem[]; // 选项（带本地 id 供 wx:key；文案 2~6 项）
+  voteOptions: VoteOptionItem[]; // 选项（带本地 id 供 wx:key；文案 2~6 项；P3 可带选项图）
   nextOptionId: number; // 本地选项 id 自增（保证 wx:key 唯一，增删稳定 diff）
-  voteExpireDate: string; // 截止日期（YYYY-MM-DD；空=默认 7 天）
-  voteExpireTime: string; // 截止时间（HH:MM；日期选了时间为空时按 23:59 提交）
+  voteMultiple: boolean; // P3 可多选（false=单选 1 / true=多选 2）
+  voteDays: string; // P3 投票有效期（天，1~30，必填；提交换算 expireAt）
   editHasVote: boolean; // 编辑模式：原帖已带投票（不可改，隐藏投票区块显示提示）
   // ===== 批2阶段5 版块选中自查弹窗（duoduo checkTipModal 时机）=====
   selfCheckVisible: boolean;
@@ -130,10 +151,14 @@ const HELP_SELF_CHECK_TIPS = [
   '是否搜索过历史贴文',
   '是否尝试过不同的关键词组合',
 ];
-// 上次所选版块记忆（Storage）：发帖人高频重复发同版块（陪诊/闲置），记忆省两次点击；首次用户默认不选
+// 上次所选版块记忆（Storage）：发帖人高频重复发同版块（陪诊/闲置），记忆省两次点击；首次用户须显式选择
 const BOARD_MEMORY_KEY = 'yitong_post_board_memory';
-// 版块未选默认文案
-const BOARD_UNSELECTED_NAME = '不选（进全部流）';
+// 版块未选默认文案（P3 版块必选，duoduo 口径：请选择版块）
+const BOARD_UNSELECTED_NAME = '请选择版块';
+// P3 投票有效期（duoduo：最短 1 天，最长 30 天）
+const VOTE_MIN_DAYS = 1;
+const VOTE_MAX_DAYS = 30;
+const DAY_MS = 24 * 3600 * 1000;
 
 // 就诊日期/时间格式（与服务端 DTO 同口径；picker 产出即此格式，提交前再校验）
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -141,6 +166,9 @@ const TIME_RE = /^\d{2}:\d{2}$/;
 
 Page({
   data: {
+    theme: 'light' as 'light' | 'dark',
+    themeColorName: 'yellow',
+    themeColor: '#F9C801',
     circles: [],
     selectedCircleId: '',
     selectedCircleName: '选择分类',
@@ -165,24 +193,31 @@ Page({
     visibility: 'PUBLIC',
     scheduleEnabled: false,
     publishAt: '',
+    allowComment: true, // P3 开放评论（默认开放）
+    hotKeywords: [],
     boardSections: [],
     boardsLoaded: false,
+    selectedTopicId: '',
+    selectedTopicName: '',
+    selectedTopicIntro: '',
+    subBoards: [],
+    selectedSubBoardId: '',
+    selectedSubBoardName: '',
     selectedBoardId: '',
     selectedBoardName: BOARD_UNSELECTED_NAME,
     selectedGroupId: '',
-    showBoardPicker: false,
-    activeGroupId: '',
-    pickerStage: 'boards',
-    subParent: null,
     isPeizhen: false,
     peizhen: { hospital: '', visitDate: '', visitTime: '', department: '', reward: '' },
     peizhenServices: PEIZHEN_SERVICE_OPTIONS.map((name) => ({ name, selected: false })),
     voteEnabled: false,
     voteTitle: '',
-    voteOptions: [{ id: 0, text: '' }, { id: 1, text: '' }],
+    voteOptions: [
+      { id: 0, text: '', imagePath: '', imageUrl: '' },
+      { id: 1, text: '', imagePath: '', imageUrl: '' },
+    ],
     nextOptionId: 2,
-    voteExpireDate: '',
-    voteExpireTime: '',
+    voteMultiple: false,
+    voteDays: '',
     editHasVote: false,
     selfCheckVisible: false,
     selfCheckKind: '',
@@ -194,10 +229,17 @@ Page({
   } as PageData,
 
   cursor: 0,
+  themeUnsubscribe: null as (() => void) | null,
 
   async onLoad(options: { circleId?: string; editId?: string; boardId?: string; boardName?: string }) {
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
+    // P4 主题骨架：跟随全局主题（切主题广播实时刷新）
+    this.themeUnsubscribe = app.subscribeTheme((theme) => {
+      const themeState = app.getThemeState();
+      this.setData({ theme, themeColorName: themeState.themeColorName, themeColor: themeState.themeColor });
+      app.syncThemeChrome();
+    });
     bindAnonymousContentVisibility(this, (enabled) => {
       this.updateAnonymousContentVisibility(enabled);
     });
@@ -243,6 +285,7 @@ Page({
           initial.isAnonymous = !!draft.isAnonymous;
         }
         initial.visibility = draft.visibility ?? 'PUBLIC';
+        initial.allowComment = draft.allowComment !== false; // P3 开放评论回填（旧帖默认开放）
         // 标记标签选中态
         const tags = PRESET_TAGS.map((name) => ({ name, selected: (draft.tags ?? []).includes(name) }));
         initial.tags = tags;
@@ -274,134 +317,139 @@ Page({
     }
 
     this.setData(initial as PageData);
-    // P0-30 版块选择器：进入时拉分区+版块；入口带入 boardId > 编辑草稿 boardId > 上次记忆 > 默认不选
+    // P3 热搜词条（DuoRelease hot-keyword-box；失败静默不阻塞发帖）
+    void this.loadHotKeywords();
+    // P0-30/P3 版块选择器：进入时拉分区+版块；入口带入 boardId > 编辑草稿 boardId > 上次记忆（仅全新发帖）> 未选（必选，须用户选）
     void this.loadBoardSections(options.boardId);
   },
 
   onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
     unbindAnonymousContentVisibility(this);
   },
 
-  // ===== P0-30 版块选择器 =====
+  // ===== P3 热搜词条（DuoRelease hot-keyword-box） =====
 
-  /** 拉分区 + 各分区版块树（单分区失败跳过不阻塞；全失败容错为空=选择器仅显示空态） */
+  async loadHotKeywords() {
+    try {
+      const r = await hotKeywords();
+      this.setData({ hotKeywords: r.list.map((i) => i.keyword).filter((kw) => !!kw).slice(0, 10) });
+    } catch {
+      // 热搜加载失败静默，不阻塞发帖
+    }
+  },
+
+  onClickHotKeyword(e: WechatMiniprogram.TouchEvent) {
+    const kw = e.currentTarget.dataset.keyword as string;
+    if (!kw) return;
+    wx.navigateTo({ url: `/pages/confession-search/index?keyword=${encodeURIComponent(kw)}` });
+  },
+
+  // ===== P0-30/P3 版块/话题选择（DuoRelease：版块/子版块必选；选择页 pages/post-create/select-topic） =====
+
+  /** 拉分区 + 各分区版块树（GET /board/topics 一次拉取；失败容错为空=选择器仅显示空态） */
   async loadBoardSections(presetBoardId?: string) {
     let sections: BoardSection[] = [];
     try {
-      const groups = await listBoardGroups();
-      for (const g of groups) {
-        try {
-          const r = await getBoardGroupBoards(g.id);
-          sections.push({ id: g.id, name: g.name, intro: g.intro, boards: r.boards });
-        } catch {
-          // 单分区失败跳过（选择器仍可用，缺的分区不显示）
-        }
-      }
+      const groups = await listReleaseTopics();
+      sections = groups.map((g) => ({ id: g.group.id, name: g.group.name, intro: g.group.intro, boards: g.boards }));
     } catch {
-      // 全量失败：选择器空态，不阻塞发帖（可不选版块发「全部」流）
+      // 全量失败：选择器空态，不阻塞进入页面（提交时仍会要求选版块）
     }
 
-    const patch: Partial<PageData> = {
-      boardSections: sections,
-      boardsLoaded: true,
-      activeGroupId: sections.length > 0 ? sections[0]!.id : '',
-    };
-
-    // 选择优先级：入口带入 boardId > 编辑草稿 boardId（已在 data）> 上次记忆 > 不选
-    const memory = wx.getStorageSync<{ id: string; name: string } | null>(BOARD_MEMORY_KEY);
+    const patch: Partial<PageData> = { boardSections: sections, boardsLoaded: true };
+    // 选择优先级：入口带入 boardId > 编辑草稿 boardId（已在 data）> 上次记忆（仅全新发帖）> 未选（必选，须用户选）
+    // P3 返工：编辑场景不读上次记忆，避免把被编辑帖的版块静默替换成上次发帖所选版块
+    const isEdit = !!this.data.editId;
+    const memory = isEdit ? null : wx.getStorageSync<{ id: string; name: string } | null>(BOARD_MEMORY_KEY);
     const target = presetBoardId || this.data.selectedBoardId || memory?.id || '';
     if (target) {
       const found = this.findBoard(sections, target);
       if (found) {
-        patch.selectedBoardId = found.board.id;
-        patch.selectedBoardName = found.board.name;
-        patch.selectedGroupId = found.groupId;
-        patch.isPeizhen = found.board.id === PEIZHEN_BOARD_ID;
-        patch.activeGroupId = found.groupId;
+        const top = found.parent ?? (found.board as BoardVo);
+        const children = found.parent ? found.parent.children : (found.board as BoardVo).children ?? [];
+        const sub: SubBoardVo | null = found.parent ? (found.board as SubBoardVo) : children[0] ?? null;
+        const boardId = sub?.id ?? top.id;
+        Object.assign(patch, {
+          selectedTopicId: top.id,
+          selectedTopicName: top.name,
+          selectedTopicIntro: top.intro ?? '',
+          subBoards: children,
+          selectedSubBoardId: sub?.id ?? '',
+          selectedSubBoardName: sub?.name ?? '',
+          selectedBoardId: boardId,
+          selectedBoardName: sub ? `${top.name} › ${sub.name}` : top.name,
+          selectedGroupId: found.groupId,
+          isPeizhen: boardId === PEIZHEN_BOARD_ID,
+        } satisfies Partial<PageData>);
       } else if (this.data.editId && this.data.selectedBoardId === target) {
-        // 编辑草稿的版块已失效（停用/删除）：回退不选，避免提交时被服务端 40021 拒
-        patch.selectedBoardId = '';
-        patch.selectedBoardName = BOARD_UNSELECTED_NAME;
-        patch.selectedGroupId = '';
-        patch.isPeizhen = false;
+        // 编辑草稿的版块已失效（停用/删除）：回退未选，避免提交时被服务端 40021 拒
+        Object.assign(patch, {
+          selectedTopicId: '',
+          selectedTopicName: '',
+          selectedTopicIntro: '',
+          subBoards: [],
+          selectedSubBoardId: '',
+          selectedSubBoardName: '',
+          selectedBoardId: '',
+          selectedBoardName: BOARD_UNSELECTED_NAME,
+          selectedGroupId: '',
+          isPeizhen: false,
+        } satisfies Partial<PageData>);
       }
-      // 记忆的版块失效：静默忽略（保持不选）
+      // 记忆的版块失效：静默忽略（保持未选）
     }
     this.setData(patch as PageData);
+    // 编辑模式仍无有效版块（存量帖无版块 / 版块已停用）：保持未选并提示用户重新选择
+    const nextBoardId = patch.selectedBoardId !== undefined ? patch.selectedBoardId : this.data.selectedBoardId;
+    if (isEdit && !nextBoardId) {
+      wx.showToast({ title: '请选择版块', icon: 'none' });
+    }
   },
 
-  /** 在分区树中找版块（含子版块），返回 { board, groupId } */
-  findBoard(sections: BoardSection[], boardId: string): { board: BoardVo | SubBoardVo; groupId: string } | null {
+  /** 在分区树中找版块（含子版块），返回 { board, parent(子版块时为父版块), groupId } */
+  findBoard(
+    sections: BoardSection[],
+    boardId: string,
+  ): { board: BoardVo | SubBoardVo; parent: BoardVo | null; groupId: string } | null {
     for (const s of sections) {
       for (const b of s.boards) {
-        if (b.id === boardId) return { board: b, groupId: s.id };
+        if (b.id === boardId) return { board: b, parent: null, groupId: s.id };
         const child = b.children.find((c) => c.id === boardId);
-        if (child) return { board: child, groupId: s.id };
+        if (child) return { board: child, parent: b, groupId: s.id };
       }
     }
     return null;
   },
 
-  openBoardPicker() {
-    this.setData({
-      showBoardPicker: true,
-      pickerStage: 'boards',
-      subParent: null,
-      // 默认定位到已选版块所在分区（未选则保持当前/第一个分区）
-      activeGroupId: this.data.selectedGroupId || this.data.activeGroupId || this.data.boardSections[0]?.id || '',
+  /** 打开版块/话题选择页（duoduo pages/release/selectTopic；eventChannel 回传选择结果） */
+  openTopicPicker() {
+    wx.navigateTo({
+      url: `/pages/post-create/select-topic/index?topicId=${encodeURIComponent(
+        this.data.selectedTopicId,
+      )}&subId=${encodeURIComponent(this.data.selectedSubBoardId)}`,
+      events: {
+        selectTopic: (selection: TopicSelection) => this.applyTopicSelection(selection),
+      },
     });
   },
-  closeBoardPicker() {
-    this.setData({ showBoardPicker: false, pickerStage: 'boards', subParent: null });
-  },
 
-  /** 弹层分区 tab 切换（duoduo picker-tabs 形态） */
-  onSwitchGroup(e: WechatMiniprogram.TouchEvent) {
-    const id = e.currentTarget.dataset.id as string;
-    if (!id) return;
-    this.setData({ activeGroupId: id, pickerStage: 'boards', subParent: null });
-  },
-
-  /** 点顶级版块：有子版块 → 进子版块选择；无 → 直接选中 */
-  onTapBoard(e: WechatMiniprogram.TouchEvent) {
-    const { board, group } = e.currentTarget.dataset as { board: BoardVo; group: string };
-    if (!board?.id) return;
-    if (board.children && board.children.length > 0) {
-      this.setData({ pickerStage: 'sub', subParent: board });
-      return;
-    }
-    this.applyBoard(board.id, board.name, group);
-  },
-
-  /** 子版块阶段：选子版块 */
-  onPickSubBoard(e: WechatMiniprogram.TouchEvent) {
-    const { id, name } = e.currentTarget.dataset as { id: string; name: string };
-    if (!id) return;
-    this.applyBoard(id, name, this.data.activeGroupId);
-  },
-
-  /** 子版块阶段：不选子版块，直接选父版块本身（父版块帖流含子版块聚合） */
-  onPickParentDirect() {
-    const parent = this.data.subParent;
-    if (!parent) return;
-    this.applyBoard(parent.id, parent.name, this.data.activeGroupId);
-  },
-
-  /** 子版块阶段：返回版块列表 */
-  backToBoards() {
-    this.setData({ pickerStage: 'boards', subParent: null });
-  },
-
-  /** 应用选中版块：更新选择态 + 记忆 + 离开陪诊版块时清空陪诊表单（防陈旧数据随帖提交） */
-  applyBoard(boardId: string, boardName: string, groupId: string) {
+  /** 应用 select-topic 页回传选择：更新选择态 + 记忆 + 离开陪诊版块时清空陪诊表单 */
+  applyTopicSelection(sel: TopicSelection) {
+    const boardId = sel.subBoardId || sel.topicId;
     const isPeizhen = boardId === PEIZHEN_BOARD_ID;
+    const displayName = sel.subBoardId ? `${sel.topicName} › ${sel.subBoardName}` : sel.topicName;
     const patch: Partial<PageData> = {
+      selectedTopicId: sel.topicId,
+      selectedTopicName: sel.topicName,
+      selectedTopicIntro: sel.topicIntro,
+      subBoards: sel.subBoards,
+      selectedSubBoardId: sel.subBoardId,
+      selectedSubBoardName: sel.subBoardName,
       selectedBoardId: boardId,
-      selectedBoardName: boardName,
-      selectedGroupId: groupId,
-      showBoardPicker: false,
-      pickerStage: 'boards',
-      subParent: null,
+      selectedBoardName: displayName,
+      selectedGroupId: sel.groupId,
       isPeizhen,
     };
     if (!isPeizhen) {
@@ -409,10 +457,32 @@ Page({
       patch.peizhen = { hospital: '', visitDate: '', visitTime: '', department: '', reward: '' };
       patch.peizhenServices = PEIZHEN_SERVICE_OPTIONS.map((name) => ({ name, selected: false }));
     }
-    wx.setStorageSync(BOARD_MEMORY_KEY, { id: boardId, name: boardName });
+    wx.setStorageSync(BOARD_MEMORY_KEY, { id: boardId, name: displayName });
     this.setData(patch as PageData);
     // 批2阶段5：选中版块触发发帖自查（按所属分区；每版块只弹一次）
-    this.maybeShowSelfCheck(boardId, groupId);
+    this.maybeShowSelfCheck(boardId, sel.groupId);
+  },
+
+  /** 发帖页内子版块 chips 切换（duoduo sub-topic-wrap；有子版块时必须选中其一） */
+  onTapSubBoard(e: WechatMiniprogram.TouchEvent) {
+    const { id, name } = e.currentTarget.dataset as { id?: string; name?: string };
+    if (!id || id === this.data.selectedSubBoardId) return;
+    const isPeizhen = id === PEIZHEN_BOARD_ID;
+    const displayName = `${this.data.selectedTopicName || ''} › ${name || ''}`.replace(/^ › /, '');
+    const patch: Partial<PageData> = {
+      selectedSubBoardId: id,
+      selectedSubBoardName: name || '',
+      selectedBoardId: id,
+      selectedBoardName: displayName,
+      isPeizhen,
+    };
+    if (!isPeizhen) {
+      patch.peizhen = { hospital: '', visitDate: '', visitTime: '', department: '', reward: '' };
+      patch.peizhenServices = PEIZHEN_SERVICE_OPTIONS.map((n) => ({ name: n, selected: false }));
+    }
+    wx.setStorageSync(BOARD_MEMORY_KEY, { id, name: displayName });
+    this.setData(patch as PageData);
+    this.maybeShowSelfCheck(id, this.data.selectedGroupId);
   },
 
   /** 批2阶段5 发帖自查：闲置交易分区 / 求助分区版块首次选中时弹（Storage 按版块 id 记录已读） */
@@ -459,9 +529,15 @@ Page({
     }
   },
 
-  /** 清空版块选择（回到「不选」，进全部流） */
+  /** 清空版块选择（回到未选，提交必填会拦截） */
   clearBoard() {
     this.setData({
+      selectedTopicId: '',
+      selectedTopicName: '',
+      selectedTopicIntro: '',
+      subBoards: [],
+      selectedSubBoardId: '',
+      selectedSubBoardName: '',
       selectedBoardId: '',
       selectedBoardName: BOARD_UNSELECTED_NAME,
       selectedGroupId: '',
@@ -498,7 +574,7 @@ Page({
     this.setData({ peizhenServices: items });
   },
 
-  // ===== P0-31 发起投票 =====
+  // ===== P0-31/P3 发起投票（DuoRelease：选项图 / 可多选 / 有效期 1-30 天） =====
 
   toggleVote() {
     // 匿名帖不允许带投票（防刷票；服务端同口径 20008）
@@ -529,12 +605,17 @@ Page({
       return;
     }
     const id = this.data.nextOptionId;
-    this.setData({ voteOptions: [...this.data.voteOptions, { id, text: '' }], nextOptionId: id + 1 });
+    this.setData({
+      voteOptions: [...this.data.voteOptions, { id, text: '', imagePath: '', imageUrl: '' }],
+      nextOptionId: id + 1,
+    });
   },
 
+  /** 删除选项：前 2 项不可删（duoduo 仅 index>=2 显示删除按钮） */
   removeVoteOption(e: WechatMiniprogram.TouchEvent) {
     const idx = Number((e.currentTarget.dataset as { idx?: unknown }).idx);
     if (!Number.isInteger(idx)) return;
+    if (idx < 2) return;
     if (this.data.voteOptions.length <= 2) {
       wx.showToast({ title: '至少 2 个选项', icon: 'none' });
       return;
@@ -544,12 +625,53 @@ Page({
     this.setData({ voteOptions: options });
   },
 
-  onVoteExpireDateChange(e: WechatMiniprogram.PickerChange) {
-    this.setData({ voteExpireDate: e.detail.value as string });
+  /** P3 为投票选项选图（每项最多 1 张，上传在提交时统一进行） */
+  chooseVoteOptionImage(e: WechatMiniprogram.TouchEvent) {
+    const idx = Number((e.currentTarget.dataset as { idx?: unknown }).idx);
+    if (!Number.isInteger(idx)) return;
+    wx.chooseMedia({
+      count: 1,
+      mediaType: ['image'],
+      sizeType: ['compressed'],
+      sourceType: ['album', 'camera'],
+      success: (res) => {
+        const path = res.tempFiles[0]?.tempFilePath;
+        if (!path) return;
+        const options = this.data.voteOptions.map((o) => ({ ...o }));
+        const target = options[idx];
+        if (!target) return;
+        target.imagePath = path;
+        target.imageUrl = '';
+        this.setData({ voteOptions: options });
+      },
+    });
   },
 
-  onVoteExpireTimeChange(e: WechatMiniprogram.PickerChange) {
-    this.setData({ voteExpireTime: e.detail.value as string });
+  removeVoteOptionImage(e: WechatMiniprogram.TouchEvent) {
+    const idx = Number((e.currentTarget.dataset as { idx?: unknown }).idx);
+    if (!Number.isInteger(idx)) return;
+    const options = this.data.voteOptions.map((o) => ({ ...o }));
+    const target = options[idx];
+    if (!target) return;
+    target.imagePath = '';
+    target.imageUrl = '';
+    this.setData({ voteOptions: options });
+  },
+
+  previewVoteOptionImage(e: WechatMiniprogram.TouchEvent) {
+    const idx = Number((e.currentTarget.dataset as { idx?: unknown }).idx);
+    if (!Number.isInteger(idx)) return;
+    const o = this.data.voteOptions[idx];
+    const url = o ? o.imagePath || o.imageUrl : '';
+    if (url) wx.previewImage({ current: url, urls: [url] });
+  },
+
+  onVoteMultipleChange(e: WechatMiniprogram.SwitchChange) {
+    this.setData({ voteMultiple: !!e.detail.value });
+  },
+
+  onVoteDaysInput(e: WechatMiniprogram.Input) {
+    this.setData({ voteDays: e.detail.value.replace(/[^\d]/g, '').slice(0, 2) });
   },
 
   // 匿名开关联动：开匿名自动关投票（匿名帖不允许带投票）
@@ -565,38 +687,66 @@ Page({
     if (this.data.isAnonymous && this.data.showAnonymousPublish) {
       return '匿名帖不支持投票，请关闭匿名或投票';
     }
-    const options = this.data.voteOptions.map((o) => o.text.trim()).filter((o) => o.length > 0);
-    if (options.length < 2) return '投票至少填 2 个选项';
+    const raw = this.data.voteOptions;
+    if (raw.length < 2) return '投票至少填 2 个选项';
+    if (raw.length > 6) return '投票最多 6 个选项';
+    for (const o of raw) {
+      if (!o.text.trim()) return '请填写选项';
+    }
+    const options = raw.map((o) => o.text.trim());
     const seen = new Set<string>();
     for (const o of options) {
       if (seen.has(o)) return '投票选项不能重复';
       seen.add(o);
     }
-    // 截止时间：不选 = 服务端默认 7 天；选了日期须晚于当前（时间空按 23:59）
-    if (this.data.voteExpireDate) {
-      const time = this.data.voteExpireTime || '23:59';
-      const t = new Date(`${this.data.voteExpireDate}T${time}:00`);
-      if (Number.isNaN(t.getTime()) || t.getTime() <= Date.now()) return '投票截止时间须晚于当前';
+    // P3 有效期：必填，1~30 天（duoduo 最短 1 天、最长 30 天）
+    const daysStr = this.data.voteDays.trim();
+    if (!/^\d+$/.test(daysStr)) return `请填写投票有效期（${VOTE_MIN_DAYS}-${VOTE_MAX_DAYS} 天）`;
+    const days = Number(daysStr);
+    if (days < VOTE_MIN_DAYS || days > VOTE_MAX_DAYS) {
+      return `投票有效期须为 ${VOTE_MIN_DAYS}-${VOTE_MAX_DAYS} 天`;
     }
     return '';
   },
 
-  /** 归一化投票表单 → 提交载荷（开关关/编辑已有投票帖返回 null=不携带；调用前先过 validateVoteForm） */
-  buildVotePayload(): PostVotePayload | null {
+  /** 归一化投票表单 → 提交载荷（含选项图上传；开关关/编辑已有投票帖返回 null=不携带；调用前先过 validateVoteForm） */
+  async buildVotePayload(): Promise<PostVotePayload | null> {
     if (!this.data.voteEnabled) return null;
     if (this.data.editId && this.data.editHasVote) return null;
-    const options = this.data.voteOptions.map((o) => o.text.trim()).filter((o) => o.length > 0);
+    const days = Number(this.data.voteDays.trim());
+    if (!Number.isInteger(days) || days < VOTE_MIN_DAYS || days > VOTE_MAX_DAYS) return null;
+    const options = this.data.voteOptions.map((o) => ({ ...o, text: o.text.trim() }));
     if (options.length < 2) return null;
-    const title = this.data.voteTitle.trim();
-    const titlePart = title ? { title } : {};
-    if (this.data.voteExpireDate) {
-      const time = this.data.voteExpireTime || '23:59';
-      const t = new Date(`${this.data.voteExpireDate}T${time}:00`);
-      if (!Number.isNaN(t.getTime()) && t.getTime() > Date.now()) {
-        return { ...titlePart, options, expireAt: t.toISOString() };
+    let uploading = false;
+    const optionImages: string[] = [];
+    try {
+      for (const o of options) {
+        if (o.imagePath && !o.imageUrl) {
+          if (!uploading) {
+            uploading = true;
+            this.setData({ uploading: true });
+            wx.showLoading({ title: '上传选项图...', mask: true });
+          }
+          o.imageUrl = await uploadImage(o.imagePath, 'posts');
+        }
+        optionImages.push(o.imageUrl || '');
       }
+    } finally {
+      if (uploading) this.setData({ uploading: false });
     }
-    return { ...titlePart, options };
+    const title = this.data.voteTitle.trim();
+    return {
+      ...(title ? { title } : {}),
+      type: this.data.voteMultiple ? 2 : 1,
+      options: options.map((o) => o.text),
+      optionImages,
+      expireAt: new Date(Date.now() + days * DAY_MS).toISOString(),
+    };
+  },
+
+  // P3 开放评论开关（默认开放；关闭后服务端拦截新评论）
+  onAllowCommentChange(e: WechatMiniprogram.SwitchChange) {
+    this.setData({ allowComment: !!e.detail.value });
   },
 
   updateAnonymousContentVisibility(enabled: boolean) {
@@ -773,6 +923,15 @@ Page({
       wx.showToast({ title: '请选择分类', icon: 'none' });
       return;
     }
+    // P3 版块/子版块必选（DuoRelease checkPost 同口径：请选择版块 / 请选择子版块）
+    if (!this.data.selectedBoardId) {
+      wx.showToast({ title: '请选择版块', icon: 'none' });
+      return;
+    }
+    if (this.data.subBoards.length > 0 && !this.data.selectedSubBoardId) {
+      wx.showToast({ title: '请选择子版块', icon: 'none' });
+      return;
+    }
     // 陪诊结构化字段格式校验（选填，但填了必须合规；日期/时间来自 picker 天然合规，此处兜底）
     if (this.data.isPeizhen) {
       const p = this.data.peizhen;
@@ -786,7 +945,7 @@ Page({
       }
     }
 
-    // P0-31 投票表单校验（匿名互斥 / 2~6 项 / 不重复 / 截止时间未来）
+    // P0-31/P3 投票表单校验（匿名互斥 / 2~6 项 / 不重复 / 有效期 1-30 天）
     const voteError = this.validateVoteForm();
     if (voteError) {
       wx.showToast({ title: voteError, icon: 'none' });
@@ -833,10 +992,9 @@ Page({
       }
       publishAtIso = t.toISOString();
     }
-    // P0-30 版块 + 陪诊信息载荷；P0-31 投票载荷（编辑已有投票帖恒 null=不携带）
-    const boardId = this.data.selectedBoardId || null;
+    // P0-30/P3 版块（必选）+ 陪诊信息载荷；P3 开放评论；投票载荷在 try 内（含选项图上传）
+    const boardId = this.data.selectedBoardId;
     const peizhenInfo = this.buildPeizhenPayload();
-    const vote = this.buildVotePayload();
     let successToast = '';
     let failedMessage = '';
     try {
@@ -873,6 +1031,8 @@ Page({
         videoUrl = this.data.keptVideoUrl;
         videoCover = this.data.keptVideoCover || undefined;
       }
+      // P3 投票载荷（含选项图上传；编辑已有投票帖恒 null=不携带）
+      const vote = await this.buildVotePayload();
       wx.showLoading({ title: this.data.editId ? '保存中...' : '发布中...', mask: true });
       const selectedTagNames = this.data.tags.filter((t) => t.selected).map((t) => t.name);
       if (this.data.editId) {
@@ -884,7 +1044,8 @@ Page({
           videoUrl,
           videoCover,
           visibility: this.data.visibility,
-          boardId, // P0-30：null=清空版块（编辑可撤回版块选择）
+          allowComment: this.data.allowComment,
+          boardId, // P0-30/P3：必选版块（子版块优先）
           peizhenInfo, // P0-30：非陪诊版块服务端恒清（防残留）
           vote, // P0-31：仅从未有过投票的帖可新增（服务端同口径 20007）
         });
@@ -900,9 +1061,10 @@ Page({
           videoCover,
           visibility: this.data.visibility,
           publishAt: publishAtIso,
-          boardId, // P0-30：null=不进版块（进「全部」流）
+          allowComment: this.data.allowComment,
+          boardId, // P0-30/P3：必选版块（子版块优先）
           peizhenInfo, // P0-30：仅陪诊版块携带（服务端强校验）
-          vote, // P0-31：发起投票（可空；匿名帖服务端 20008 拒）
+          vote, // P0-31/P3：发起投票（可空；匿名帖服务端 20008 拒）
         });
         const t = publishAtIso
           ? '已设置定时发布'

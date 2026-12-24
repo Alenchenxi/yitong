@@ -49,6 +49,11 @@ export function listBoardGroups(): Promise<BoardGroupVo[]> {
   return request<BoardGroupVo[]>({ url: '/board/groups' });
 }
 
+/** P3 发帖器版块/话题选择页：全部分区 + 版块（含子版块，无帖子计数） */
+export function listReleaseTopics(): Promise<BoardGroupBoardsVo[]> {
+  return request<BoardGroupBoardsVo[]>({ url: '/board/topics' });
+}
+
 /**
  * 某分区下的版块列表（duoduo getTopicsInGroup 语义：分区信息 + 版块 + 介绍 + 子版块 + 当前圈子帖子数）
  * @param communityId 圈子作用域（缺省服务端取当前圈子）

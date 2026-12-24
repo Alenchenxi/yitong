@@ -50,7 +50,10 @@ Page({
     anonymousContentEnabled: false,
   } as PageData,
 
-  onLoad() {
+  onLoad(options?: { keyword?: string }) {
+    // P3 发帖器热搜词条点击直达搜索（?keyword=xxx）：预填关键词，onShow 鉴权后自动搜索
+    const kw = options?.keyword ? decodeURIComponent(options.keyword) : '';
+    if (kw) this.setData({ q: kw });
     bindAnonymousContentVisibility(this, (enabled) => {
       const changed = enabled !== this.data.anonymousContentEnabled;
       this.updateAnonymousContentVisibility(enabled);
@@ -78,6 +81,7 @@ Page({
     this.updateAnonymousContentVisibility(anonymousContentEnabled);
     this.setData({ history: getHistory() });
     this.loadHot();
+    if (this.data.q && !this.data.hasSearched) void this.runSearch();
   },
 
   async loadHot() {

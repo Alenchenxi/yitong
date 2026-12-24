@@ -85,6 +85,7 @@ function assert(cond, msg) {
   const circle = (await call('GET', '/circles', A.accessToken)).body.data[0];
   const postRes = await call('POST', `/circles/${circle.id}/posts`, A.accessToken, {
     content: `smoke ${sfx} 测试 校园 食堂`,
+    boardId: 'bd_tg_qushi',
     tags: ['校园', '食堂', `kw_${sfx}`],
   });
   assert(postRes.body.code === 0, 'create post');

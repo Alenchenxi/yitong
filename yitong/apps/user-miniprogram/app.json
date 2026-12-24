@@ -12,6 +12,7 @@
     "pages/profile/edit/index",
     "pages/post-detail/index",
     "pages/post-create/index",
+    "pages/post-create/select-topic/index",
     "pages/confession-search/index",
     "pages/confession/today-hit/index",
     "pages/confession/activity/index",

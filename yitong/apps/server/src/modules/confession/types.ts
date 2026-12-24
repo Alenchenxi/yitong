@@ -35,6 +35,7 @@ export interface PostVo {
   boosted: boolean; // 内容推广：付费置顶曝光中（boostUntil > now）
   boostUntil: string | null; // 推广到期时间 ISO
   publishAt: string | null; // P2-06 定时发布时间
+  allowComment: boolean; // P3 开放评论（false=作者关闭评论）
   createdAt: string;
   updatedAt?: string; // CR-008 排序用更新时间（编辑时刷新；列表排序键）
   editedAt: string | null; // P1-10 最后编辑时间
@@ -81,19 +82,23 @@ export interface PostRewardersResult {
   hasMore: boolean;
 }
 
-// P0-31 投票详情 VO（百分比/过期态均在服务端算好，前端零表达式）
+// P0-31/P3 投票详情 VO（百分比/过期态均在服务端算好，前端零表达式）
 export interface PostVoteOptionVo {
   index: number; // 选项下标（投票提交回传）
   text: string; // 选项文案
+  image: string | null; // P3 选项图 URL（null=无图）
   count: number; // 该项票数
   percent: number; // 该项百分比（0-100 整数；总票数 0 时恒 0）
 }
 
 export interface PostVoteVo {
   title: string; // 投票主题（存量/未填兜底空串）
+  type: 1 | 2; // P3 投票类型：1=单选 2=多选
+  multiple: boolean; // type === 2
   options: PostVoteOptionVo[];
-  totalCount: number; // 总投票人数
-  myOptionIndex: number | null; // 当前用户的选择（null=未投）
+  totalCount: number; // 总投票人数（去重用户数）
+  myOptionIndex: number | null; // 当前用户的选择（兼容旧前端：单选/多选首选项；null=未投）
+  myOptionIndexes: number[]; // P3 当前用户的选择下标列表（多选为多值）
   status: 'active' | 'ended'; // 过期态由 expireAt 派生
   expired: boolean; // status === 'ended'
   expireAt: string | null; // 截止时间 ISO（null=永久有效）

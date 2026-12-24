@@ -73,7 +73,7 @@ function assert(cond, msg) {
   const circle = (await call('GET', '/circles', A.accessToken)).body.data[0];
 
   // 用 B 发帖（admin 操作不踢自己）
-  const post = await call('POST', `/circles/${circle.id}/posts`, B.accessToken, { content: '目标帖' });
+  const post = await call('POST', `/circles/${circle.id}/posts`, B.accessToken, { content: '目标帖', boardId: 'bd_tg_qushi' });
   assert(post.body.code === 0, 'B 发帖');
   const pid = post.body.data.id;
 

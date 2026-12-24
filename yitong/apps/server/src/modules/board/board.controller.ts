@@ -28,6 +28,12 @@ export class BoardController {
     return ok(await this.board.getGroupBoards(id, req.user!.uid, q.communityId));
   }
 
+  /** P3 发帖器版块选择页：全部分区 + 版块（含子版块，不含帖子计数）；注意须声明在 :id 之前 */
+  @Get('topics')
+  async releaseTopics() {
+    return ok(await this.board.listReleaseTopics());
+  }
+
   /** 单个版块详情（介绍弹窗用） */
   @Get(':id')
   async boardDetail(

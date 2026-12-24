@@ -41,6 +41,7 @@ export interface PostVo {
   boosted: boolean; // 内容推广：付费置顶曝光中
   boostUntil: string | null; // 推广到期时间 ISO
   publishAt: string | null; // P2-06 定时发布时间
+  allowComment: boolean; // P3 开放评论（false=作者关闭评论）
   createdAt: string;
   updatedAt?: string; // CR-008 排序用更新时间（编辑时刷新；列表排序键）
   editedAt: string | null; // P1-10
@@ -88,30 +89,36 @@ export interface PostLikersResult {
   hasMore: boolean;
 }
 
-// P0-31 投票详情（百分比/过期态后端算好，前端零表达式）
+// P0-31/P3 投票详情（百分比/过期态后端算好，前端零表达式）
 export interface PostVoteOptionVo {
   index: number;
   text: string;
+  image?: string | null; // P3 选项图 URL（null=无图）
   count: number;
   percent: number;
 }
 
 export interface PostVoteVo {
   title?: string; // 投票主题（服务端 PostVote.title，旧数据为空串；前端空则兜底「投票」）
+  type?: 1 | 2; // P3 投票类型：1=单选 2=多选（旧数据兜底 1）
+  multiple?: boolean; // P3 type === 2
   options: PostVoteOptionVo[];
   totalCount: number;
   myOptionIndex: number | null;
+  myOptionIndexes?: number[]; // P3 多选选择下标列表
   status: 'active' | 'ended';
   expired: boolean;
   expireAt: string | null;
   createdAt: string;
 }
 
-// P0-31 发起投票载荷（2~6 个选项、每项 ≤20 字；expireAt 不传=服务端默认 7 天）
-// 批2阶段5：新增可选投票主题 title（≤30 字）
+// P0-31/P3 发起投票载荷（2~6 个选项、每项 ≤20 字；expireAt 不传=服务端默认 7 天）
+// P3 对齐 DuoRelease：type 1 单选 / 2 多选；optionImages 与 options 下标对齐（空串=无图）；有效期前端按 1~30 天换算 expireAt
 export interface PostVotePayload {
   title?: string;
+  type?: 1 | 2;
   options: string[];
+  optionImages?: string[];
   expireAt?: string;
 }
 
@@ -124,7 +131,8 @@ export interface CreatePostPayload {
   videoCover?: string;
   visibility?: PostVisibility; // P1-11
   publishAt?: string; // P2-06 定时发布（ISO）
-  boardId?: string | null; // P0-30 版块归属（null=清空版块，进「全部」流）
+  allowComment?: boolean; // P3 开放评论（默认 true）
+  boardId?: string | null; // P0-30/P3 版块归属（必选；编辑可省略保持）
   peizhenInfo?: PeizhenInfo | null; // P0-30 陪诊结构化信息（仅陪诊版块；null=清空）
   vote?: PostVotePayload | null; // P0-31 发起投票（仅实名帖；编辑仅可给无投票的帖新增）
 }
@@ -249,7 +257,8 @@ export function createPost(circleId: string, payload: CreatePostPayload) {
       videoCover: payload.videoCover,
       visibility: payload.visibility,
       publishAt: payload.publishAt,
-      boardId: payload.boardId, // P0-30 版块归属
+      allowComment: payload.allowComment, // P3 开放评论
+      boardId: payload.boardId, // P0-30/P3 版块归属
       peizhenInfo: payload.peizhenInfo, // P0-30 陪诊结构化信息
       vote: payload.vote, // P0-31 发起投票（可空）
     },
@@ -330,9 +339,10 @@ export function listPostLikers(postId: string, cursor?: string, limit = 20) {
   return request<PostLikersResult>({ url: `/posts/${postId}/likers${qs}` });
 }
 
-// P0-31 投一票（单选；返回最新投票 VO）
-export function castVote(postId: string, optionIndex: number) {
-  return request<PostVoteVo>({ url: `/posts/${postId}/vote`, method: 'POST', data: { optionIndex } });
+// P0-31/P3 投票（单选传 number 兼容旧调用；多选传 number[]；返回最新投票 VO）
+export function castVote(postId: string, optionIndex: number | number[]) {
+  const data = Array.isArray(optionIndex) ? { optionIndexes: optionIndex } : { optionIndex };
+  return request<PostVoteVo>({ url: `/posts/${postId}/vote`, method: 'POST', data });
 }
 
 export function reportPost(postId: string, reason?: string) {
@@ -390,7 +400,8 @@ export function editPost(postId: string, payload: CreatePostPayload) {
       videoUrl: payload.videoUrl,
       videoCover: payload.videoCover,
       visibility: payload.visibility,
-      boardId: payload.boardId, // P0-30 版块归属（null=清空，undefined=不变）
+      allowComment: payload.allowComment, // P3 开放评论
+      boardId: payload.boardId, // P0-30/P3 版块归属（undefined=不变，null 拒绝 40021）
       peizhenInfo: payload.peizhenInfo, // P0-30 陪诊结构化信息
       vote: payload.vote, // P0-31 发起投票（可空）
     },

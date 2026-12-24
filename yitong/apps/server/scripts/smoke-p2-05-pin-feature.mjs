@@ -47,10 +47,10 @@ function assert(cond, msg) {
 
   // 发 2 帖
   const p1 = await call('POST', `/circles/${circleId}/posts`, A.accessToken, {
-    content: `P2-05帖1_${sfx}`, images: [], isAnonymous: false, visibility: 'PUBLIC',
+    content: `P2-05帖1_${sfx}`, boardId: 'bd_tg_qushi', images: [], isAnonymous: false, visibility: 'PUBLIC',
   });
   const p2 = await call('POST', `/circles/${circleId}/posts`, A.accessToken, {
-    content: `P2-05帖2_${sfx}`, images: [], isAnonymous: false, visibility: 'PUBLIC',
+    content: `P2-05帖2_${sfx}`, boardId: 'bd_tg_qushi', images: [], isAnonymous: false, visibility: 'PUBLIC',
   });
   const id1 = p1.body.data.id;
   const id2 = p2.body.data.id;

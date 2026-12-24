@@ -184,7 +184,7 @@ function assertEq(actual, expected, message) {
 
     // ===== 契约点1+2：普通用户发帖 + 落库 =====
     console.log('\n[契约点1] 普通用户发表白墙帖');
-    const created = await call('POST', `/circles/${circleId}/posts`, a.token, { content: content('新帖') });
+    const created = await call('POST', `/circles/${circleId}/posts`, a.token, { content: content('新帖'), boardId: 'bd_tg_qushi' });
     assert(created.body?.code === 0, '普通用户发表白墙帖成功（未被 posts_publication_scope_check 拒）', `status=${created.status} ${JSON.stringify(created.body)}`);
     const newId = created.body.data.id;
     const newRow = await prisma.post.findUnique({

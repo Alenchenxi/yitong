@@ -375,3 +375,134 @@
   color: #1D2129;
   font-weight: 600;
 }
+
+/* ===== P3 热搜词条（DuoRelease hot-keyword-box） ===== */
+.hot-keyword-box {
+  display: flex;
+  align-items: center;
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 16rpx 20rpx;
+  margin-bottom: 20rpx;
+}
+.hot-keyword-label {
+  flex-shrink: 0;
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #1D2129;
+  margin-right: 16rpx;
+}
+.hot-keyword-scroll {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.hot-keyword-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 12rpx;
+}
+.hot-keyword-item {
+  flex-shrink: 0;
+  padding: 8rpx 20rpx;
+  border-radius: 999rpx;
+  background: #F7F8FA;
+  font-size: 24rpx;
+  color: #4E5969;
+}
+.hot-keyword-item.special {
+  color: #C59A00;
+  background: #FFF7D1;
+}
+
+/* ===== P3 版块/子版块选择（DuoRelease tip-container / sub-topic-wrap） ===== */
+.sub-topic-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  margin: -8rpx 0 16rpx;
+  padding: 0 8rpx;
+}
+.sub-topic-item {
+  padding: 8rpx 24rpx;
+  border-radius: 999rpx;
+  border: 1rpx solid #E5E6EB;
+  background: #fff;
+  font-size: 24rpx;
+  color: #4E5969;
+}
+.sub-topic-item.on {
+  background: #F9C801;
+  border-color: #F9C801;
+  color: #1D2129;
+  font-weight: 600;
+}
+.topic-intro-tip {
+  margin: -8rpx 8rpx 20rpx;
+  font-size: 22rpx;
+  color: #86909C;
+  line-height: 1.5;
+}
+
+/* ===== P3 投票（选项图 / 可多选 / 有效期） ===== */
+.vote-opt-img-wrap {
+  position: relative;
+  margin-left: 12rpx;
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 8rpx;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.vote-opt-img {
+  width: 100%;
+  height: 100%;
+}
+.vote-opt-img-del {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 28rpx;
+  height: 28rpx;
+  line-height: 24rpx;
+  text-align: center;
+  font-size: 22rpx;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.5);
+  border-radius: 0 0 0 8rpx;
+}
+.vote-opt-img-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 12rpx;
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 8rpx;
+  border: 2rpx dashed #E5E6EB;
+  background: #FFF7D1;
+  color: #C59A00;
+  font-size: 22rpx;
+  flex-shrink: 0;
+}
+.vote-more-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 20rpx;
+}
+.vote-days-input {
+  width: 140rpx;
+  margin-left: 16rpx;
+  padding: 12rpx 20rpx;
+  background: #F7F8FA;
+  border-radius: 8rpx;
+  font-size: 26rpx;
+  color: #1D2129;
+  text-align: center;
+}
+.vote-days-unit {
+  margin-left: 12rpx;
+  font-size: 26rpx;
+  color: #4E5969;
+}

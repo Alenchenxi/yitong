@@ -159,7 +159,7 @@ async function cleanup(prisma) {
     assert(feedFallback.body.code === 0 && Array.isArray(feedFallback.body.data.list), '读路径 feed 缺省兜底默认圈（不抛错）');
     // 写路径（发帖）未加入 → 80014 请先加入圈子
     const someCircle = (await call('GET', '/circles', A.accessToken)).body.data[0];
-    const writeReject = await call('POST', `/circles/${someCircle.id}/posts`, A.accessToken, { content: `未加入发帖_${sfx}` });
+    const writeReject = await call('POST', `/circles/${someCircle.id}/posts`, A.accessToken, { content: `未加入发帖_${sfx}`, boardId: 'bd_tg_qushi' });
     assert(writeReject.status === 403 && writeReject.body.code === 80014, '未加入圈子发帖 → 80014 请先加入圈子');
 
     // ============ 2. A 创建圈子（category/region/location）→ OWNER + memberCount 1 + 置 active ============
@@ -202,7 +202,7 @@ async function cleanup(prisma) {
 
     // ============ 4. 表白墙帖圈属隔离 ============
     const circle = (await call('GET', '/circles', A.accessToken)).body.data[0];
-    const post = await call('POST', `/circles/${circle.id}/posts`, A.accessToken, { content: `圈子帖_${sfx}` });
+    const post = await call('POST', `/circles/${circle.id}/posts`, A.accessToken, { content: `圈子帖_${sfx}`, boardId: 'bd_tg_qushi' });
     assert(post.body.code === 0, 'A 发帖成功');
     const pid = post.body.data.id;
     created.postIds.push(pid);

@@ -46,7 +46,7 @@ function assert(cond, msg) {
   // 1) 定时发布：publishAt 近未来（5s 后）-> 返回 visibility=DRAFT + publishAt；等 cron 到点转 PUBLIC
   const near = new Date(Date.now() + 5000).toISOString();
   const p1 = await call('POST', `/circles/${circleId}/posts`, A.accessToken, {
-    content: `P2-06定时帖_${sfx}`, images: [], isAnonymous: false, visibility: 'PUBLIC', publishAt: near,
+    content: `P2-06定时帖_${sfx}`, boardId: 'bd_tg_qushi', images: [], isAnonymous: false, visibility: 'PUBLIC', publishAt: near,
   });
   assert(p1.body.code === 0, '定时发布建帖成功');
   assert(p1.body.data.visibility === 'DRAFT', `定时帖暂存 DRAFT got ${p1.body.data.visibility}`);
@@ -64,14 +64,14 @@ function assert(cond, msg) {
   // 4) 过去时间 publishAt 拒绝
   const past = new Date(Date.now() - 1000).toISOString();
   const badPast = await call('POST', `/circles/${circleId}/posts`, A.accessToken, {
-    content: 'x', images: [], visibility: 'PUBLIC', publishAt: past,
+    content: 'x', boardId: 'bd_tg_qushi', images: [], visibility: 'PUBLIC', publishAt: past,
   });
   assert(badPast.body.code === 20003, `过去时间被拒 20003 got ${badPast.body.code}`);
 
   // 5) 私密 + publishAt 拒绝
   const future = new Date(Date.now() + 86400000).toISOString();
   const badPrivate = await call('POST', `/circles/${circleId}/posts`, A.accessToken, {
-    content: 'x', images: [], visibility: 'PRIVATE', publishAt: future,
+    content: 'x', boardId: 'bd_tg_qushi', images: [], visibility: 'PRIVATE', publishAt: future,
   });
   assert(badPrivate.body.code === 20003, `私密+定时被拒 20003 got ${badPrivate.body.code}`);
 
@@ -94,7 +94,7 @@ function assert(cond, msg) {
 
   // 8) 立即发布（无 publishAt）仍正常
   const p2 = await call('POST', `/circles/${circleId}/posts`, A.accessToken, {
-    content: `P2-06即时帖_${sfx}`, images: [], visibility: 'PUBLIC',
+    content: `P2-06即时帖_${sfx}`, boardId: 'bd_tg_qushi', images: [], visibility: 'PUBLIC',
   });
   assert(p2.body.code === 0 && p2.body.data.visibility === 'PUBLIC', '即时发布仍 PUBLIC');
   assert(p2.body.data.publishAt === null, '即时帖 publishAt=null');

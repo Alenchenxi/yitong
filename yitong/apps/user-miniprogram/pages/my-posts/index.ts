@@ -128,6 +128,7 @@ Page({
             boosted: false,
             boostUntil: null,
             publishAt: null,
+            allowComment: true, // P3 收藏占位卡无评论入口
             createdAt: fav.createdAt,
             editedAt: null,
             platformPublished: false,

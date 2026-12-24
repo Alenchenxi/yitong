@@ -15,7 +15,7 @@ import { PointsService } from '../points/points.service';
 import { CommunityService } from '../community/community.service';
 import { PublicationPolicyService } from '../publication/publication-policy.service';
 import { CreateCommentDto } from './dto/create-comment.dto';
-import { CreatePostDto, PeizhenInfoDto, PostVoteDto } from './dto/create-post.dto';
+import { CreatePostDto, EditPostDto, PeizhenInfoDto, PostVoteDto } from './dto/create-post.dto';
 import { FeedQueryDto } from './dto/feed-query.dto';
 import {
   PEIZHEN_BOARD_ID,
@@ -159,6 +159,8 @@ const VOTE_MAX_OPTIONS = 6;
 const VOTE_OPTION_MAX_LEN = 20;
 const VOTE_TITLE_MAX_LEN = 30;
 const VOTE_DEFAULT_TTL_MS = 7 * 24 * 3600 * 1000;
+const VOTE_MAX_TTL_MS = 30 * 24 * 3600 * 1000; // P3 对齐 DuoRelease：投票有效期最长 30 天
+const VOTE_MAX_TTL_GRACE_MS = 5 * 60 * 1000; // 客户端计算与服务端到达的时间差宽限
 const RECENT_LIKERS_SIZE = 8;
 // P0-32 赞赏墙最近头像 8 个（与点赞墙同规格）
 const RECENT_REWARDERS_SIZE = 8;
@@ -190,6 +192,26 @@ export class ConfessionService {
     invalidateFeedCache();
   }
 
+  // P3 返工：版块选择统一校验（创建/编辑复用）——
+  // 必选（null/undefined 拒 40021「请选择版块」）；版块存在 + 启用 + 所属分区启用；
+  // 选中父版块且存在启用子版块时必须选子版块（40021「请选择子版块」）
+  private async assertBoardSelectable(boardId: string | null | undefined): Promise<void> {
+    if (!boardId) {
+      throw new BizException(40021, '请选择版块', HttpStatus.BAD_REQUEST);
+    }
+    const board = await this.prisma.board.findFirst({
+      where: { id: boardId, status: BoardStatus.ENABLED, group: { status: BoardStatus.ENABLED } },
+      select: { id: true, parentId: true },
+    });
+    if (!board) throw new BizException(40021, '版块不存在或已停用', HttpStatus.BAD_REQUEST);
+    if (!board.parentId) {
+      const childCount = await this.prisma.board.count({
+        where: { parentId: board.id, status: BoardStatus.ENABLED },
+      });
+      if (childCount > 0) throw new BizException(40021, '请选择子版块', HttpStatus.BAD_REQUEST);
+    }
+  }
+
   async createPost(
     uid: string,
     openid: string,
@@ -199,16 +221,10 @@ export class ConfessionService {
     const circle = await this.prisma.circle.findUnique({ where: { id: circleId } });
     if (!circle) throw new BizException(20001, '圈子不存在');
 
-    // P0-30 版块归属：可空（null=不选版块，只进「全部」流）；
-    // 校验版块存在 + 启用 + 所属分区启用（子版块同样可选，分区停用则其下版块一律不可选）
-    const boardId = dto.boardId ?? null;
-    if (boardId) {
-      const board = await this.prisma.board.findFirst({
-        where: { id: boardId, status: BoardStatus.ENABLED, group: { status: BoardStatus.ENABLED } },
-        select: { id: true },
-      });
-      if (!board) throw new BizException(40021, '版块不存在或已停用', HttpStatus.BAD_REQUEST);
-    }
+    // P0-30/P3 版块归属：必选（DuoRelease 版块/子版块必选）；
+    // 校验版块存在 + 启用 + 所属分区启用；选中版块若有启用子版块则必须选到子版块（不能停在父版块）
+    const boardId = dto.boardId;
+    await this.assertBoardSelectable(boardId);
     // P0-30 陪诊结构化信息：仅陪诊版块允许携带；归一化（trim/空串置 null/去重/真实日期时间校验），全空落 null
     const peizhenInfo = this.resolveCreatePeizhenInfo(boardId, dto.peizhenInfo);
 
@@ -258,7 +274,7 @@ export class ConfessionService {
     // P0-31 投票：匿名帖不允许带投票（防刷票）；选项归一（trim/去空/去重/2~6 项/每项 ≤20 字）+ 截止时间校验；
     // 选项文案落库前走内容安全（先取 openid，与正文同链路）——草稿/私密帖同样检查：
     // 投票创建后不可编辑，草稿转公开时不会有第二次审核机会，此处 fail-closed
-    let voteInput: { title: string | null; options: string[]; expireAt: Date } | null = null;
+    let voteInput: { title: string | null; options: string[]; optionImages: string[]; type: 1 | 2; expireAt: Date } | null = null;
     if (dto.vote) {
       if (dto.isAnonymous) {
         throw new BizException(20008, '匿名帖不支持发起投票', HttpStatus.BAD_REQUEST);
@@ -269,6 +285,10 @@ export class ConfessionService {
       }
       for (const opt of voteInput.options) {
         await this.moderation.checkText(opt, openid);
+      }
+      // P3 选项图内容安全（已上传 URL；空串跳过）
+      for (const img of voteInput.optionImages) {
+        if (img) await this.moderation.checkImage(img);
       }
     }
 
@@ -296,12 +316,23 @@ export class ConfessionService {
           visibilityScope: ContentVisibilityScope.ALL_COMMUNITIES,
           visibility,
           publishAt,
-          boardId, // P0-30 版块归属（null=不进版块）
+          allowComment: dto.allowComment !== false, // P3 开放评论（默认 true）
+          boardId, // P0-30 版块归属（必选）
           // P0-30 陪诊结构化信息（Json；全空落 undefined → DB null）
           ...(peizhenInfo ? { peizhenInfo: peizhenInfo as unknown as Prisma.InputJsonValue } : {}),
-          // P0-31 投票（一帖一投票；与帖子同事务创建）
+          // P0-31/P3 投票（一帖一投票；与帖子同事务创建）
           ...(voteInput
-            ? { vote: { create: { title: voteInput.title, options: voteInput.options, expireAt: voteInput.expireAt } } }
+            ? {
+                vote: {
+                  create: {
+                    title: voteInput.title,
+                    options: voteInput.options,
+                    optionImages: voteInput.optionImages,
+                    type: voteInput.type,
+                    expireAt: voteInput.expireAt,
+                  },
+                },
+              }
             : {}),
         },
         include: postInclude(uid),
@@ -490,9 +521,9 @@ export class ConfessionService {
   }
 
   // P1-10 帖子编辑（仅作者；过内容安全；status 保持 APPROVED；UPDATE editedAt）
-  // P0-30：boardId/peizhenInfo 可编辑——boardId 不传=保持、传 null=清空、传值=校验后切换；
+  // P0-30/P3：boardId/peizhenInfo 可编辑——boardId 不传=保持、传值=校验后切换、传 null=拒绝（必选口径）；
   //        切到非陪诊版块时联动清空 peizhenInfo（防残留）
-  async editPost(uid: string, postId: string, openid: string, dto: CreatePostDto): Promise<PostVo> {
+  async editPost(uid: string, postId: string, openid: string, dto: EditPostDto): Promise<PostVo> {
     const post = await this.prisma.post.findFirst({
       where: { id: postId, deletedAt: null },
       select: {
@@ -512,17 +543,14 @@ export class ConfessionService {
     await this.publicationPolicy.assertOwnerCanManage(uid, post.publisherScope);
     await this.publicationPolicy.assertCommunityInteractionAllowed(uid, post.communityId);
 
-    // P0-30 版块归属编辑：undefined=保持现值；null=清空；字符串=校验（存在+启用+分区启用）后切换
-    let boardIdForUpdate: string | null | undefined;
+    // P3 返工：版块必选口径与创建一致——undefined=保持现值；传值=校验（存在+启用+分区启用+子版块规则）后切换；
+    // 显式传 null=清空不再允许（与创建必选一致，抛 40021「请选择版块」）
+    let boardIdForUpdate: string | undefined;
     if (dto.boardId === null) {
-      boardIdForUpdate = null;
-    } else if (dto.boardId) {
-      const board = await this.prisma.board.findFirst({
-        where: { id: dto.boardId, status: BoardStatus.ENABLED, group: { status: BoardStatus.ENABLED } },
-        select: { id: true },
-      });
-      if (!board) throw new BizException(40021, '版块不存在或已停用', HttpStatus.BAD_REQUEST);
-      boardIdForUpdate = board.id;
+      await this.assertBoardSelectable(null);
+    } else if (dto.boardId !== undefined) {
+      await this.assertBoardSelectable(dto.boardId);
+      boardIdForUpdate = dto.boardId;
     }
     const finalBoardId = boardIdForUpdate !== undefined ? boardIdForUpdate : post.boardId;
     // P0-30 陪诊信息编辑：显式携带但最终版块非陪诊 → 与 createPost 同口径抛 20003；
@@ -550,7 +578,7 @@ export class ConfessionService {
 
     // P0-31 投票编辑：已有投票且携带 vote → 400 拒（投票创建后不可改）；
     // 从未有过投票的帖允许新增（与创建同校验：匿名帖拒、选项归一、截止时间、选项文案走内容安全）
-    let voteCreate: { title: string | null; options: string[]; expireAt: Date } | null = null;
+    let voteCreate: { title: string | null; options: string[]; optionImages: string[]; type: 1 | 2; expireAt: Date } | null = null;
     if (dto.vote) {
       if (post.vote) {
         throw new BizException(20007, '帖子已带投票，不能修改投票', HttpStatus.BAD_REQUEST);
@@ -564,6 +592,9 @@ export class ConfessionService {
       }
       for (const opt of voteCreate.options) {
         await this.moderation.checkText(opt, openid);
+      }
+      for (const img of voteCreate.optionImages) {
+        if (img) await this.moderation.checkImage(img);
       }
     }
 
@@ -581,9 +612,21 @@ export class ConfessionService {
         updatedAt: new Date(), // CR-008 编辑刷新更新时间（最新流排序键）
         boardId: boardIdForUpdate, // P0-30 undefined=保持
         peizhenInfo: peizhenForUpdate, // P0-30 undefined=保持
-        // P0-31 仅允许给从未有过投票的帖新增投票（voteCreate 为 null 时不触碰既有投票）
+        // P3 开放评论：不传=保持原值；显式传布尔则覆盖
+        ...(dto.allowComment !== undefined ? { allowComment: dto.allowComment } : {}),
+        // P0-31/P3 仅允许给从未有过投票的帖新增投票（voteCreate 为 null 时不触碰既有投票）
         ...(voteCreate
-          ? { vote: { create: { title: voteCreate.title, options: voteCreate.options, expireAt: voteCreate.expireAt } } }
+          ? {
+              vote: {
+                create: {
+                  title: voteCreate.title,
+                  options: voteCreate.options,
+                  optionImages: voteCreate.optionImages,
+                  type: voteCreate.type,
+                  expireAt: voteCreate.expireAt,
+                },
+              },
+            }
           : {}),
       },
       include: postInclude(uid),
@@ -730,9 +773,13 @@ export class ConfessionService {
         visibility: 'PUBLIC',
         AND: [this.publicationPolicy.postVisibilityFilter(communityId)],
       },
-      select: { id: true, authorId: true },
+      select: { id: true, authorId: true, allowComment: true },
     });
     if (!post) throw new BizException(20003, '帖子不存在');
+    // P3 开放评论：作者关闭评论的帖子拒绝新评论（回复同受此约束）
+    if (post.allowComment === false) {
+      throw new BizException(20015, '该帖已关闭评论', HttpStatus.BAD_REQUEST);
+    }
     await this.publicationPolicy.assertCommunityInteractionAllowed(uid, communityId);
 
     await this.moderation.checkText(dto.content, openid);
@@ -1304,6 +1351,7 @@ export class ConfessionService {
       boosted: post.boostUntil ? post.boostUntil.getTime() > Date.now() : false, // 内容推广
       boostUntil: post.boostUntil ? post.boostUntil.toISOString() : null,
       publishAt: post.publishAt ? post.publishAt.toISOString() : null, // P2-06
+      allowComment: post.allowComment !== false, // P3 开放评论（存量默认 true）
       createdAt: post.createdAt.toISOString(),
       updatedAt: (post.updatedAt ?? post.createdAt).toISOString(), // CR-008 排序键透出
       editedAt: post.editedAt ? post.editedAt.toISOString() : null,
@@ -1321,14 +1369,22 @@ export class ConfessionService {
 
   // ===== P0-31 点赞墙 / 投票 =====
 
-  // 投票输入归一：标题 trim/空→null/≤30 字；选项 trim/去空/去重/数量 2~6/每项 ≤20 字；截止时间不传 = 默认 7 天（须为未来时间）
-  private normalizeVoteInput(dto: PostVoteDto): { title: string | null; options: string[]; expireAt: Date } {
+  // 投票输入归一：标题 trim/空→null/≤30 字；选项 trim/去空/去重/数量 2~6/每项 ≤20 字；
+  // P3：type 1 单选 / 2 多选；optionImages 与 options 下标对齐（可选，空串=无图）；截止时间不传=默认 7 天，最长 30 天
+  private normalizeVoteInput(dto: PostVoteDto): {
+    title: string | null;
+    options: string[];
+    optionImages: string[];
+    type: 1 | 2;
+    expireAt: Date;
+  } {
     const titleRaw = (dto.title ?? '').trim();
     if (titleRaw.length > VOTE_TITLE_MAX_LEN) {
       throw new BizException(20006, `投票主题不超过 ${VOTE_TITLE_MAX_LEN} 字`, HttpStatus.BAD_REQUEST);
     }
     const title = titleRaw.length > 0 ? titleRaw : null;
-    const options = (dto.options ?? []).map((o) => (o ?? '').trim()).filter((o) => o.length > 0);
+    const rawOptions = (dto.options ?? []).map((o) => (o ?? '').trim());
+    const options = rawOptions.filter((o) => o.length > 0);
     if (options.length < VOTE_MIN_OPTIONS || options.length > VOTE_MAX_OPTIONS) {
       throw new BizException(
         20006,
@@ -1346,6 +1402,17 @@ export class ConfessionService {
       }
       seen.add(o);
     }
+    let optionImages = options.map(() => '');
+    if (dto.optionImages && dto.optionImages.length > 0) {
+      if (
+        dto.optionImages.length !== rawOptions.length ||
+        rawOptions.some((o) => o.length === 0)
+      ) {
+        throw new BizException(20006, '投票选项图片与选项数量不匹配', HttpStatus.BAD_REQUEST);
+      }
+      optionImages = dto.optionImages.map((img) => (img ?? '').trim());
+    }
+    const type: 1 | 2 = dto.type === 2 ? 2 : 1;
     let expireAt = new Date(Date.now() + VOTE_DEFAULT_TTL_MS);
     if (dto.expireAt) {
       const t = new Date(dto.expireAt);
@@ -1355,46 +1422,63 @@ export class ConfessionService {
       if (t.getTime() <= Date.now()) {
         throw new BizException(20009, '投票截止时间须晚于当前时间', HttpStatus.BAD_REQUEST);
       }
+      if (t.getTime() - Date.now() > VOTE_MAX_TTL_MS + VOTE_MAX_TTL_GRACE_MS) {
+        throw new BizException(20009, '投票有效期最长为 30 天', HttpStatus.BAD_REQUEST);
+      }
       expireAt = t;
     }
-    return { title, options, expireAt };
+    return { title, options, optionImages, type, expireAt };
   }
 
-  // 投票详情 VO：票数按 optionIndex 聚合，百分比/过期态服务端算好（前端 WXML 零表达式）
+  // 投票详情 VO：票数按 optionIndex 聚合（多选时百分比按参与人数算），百分比/过期态服务端算好（前端 WXML 零表达式）
   private async buildVoteVo(postId: string, uid: string): Promise<PostVoteVo | null> {
-    const [vote, grouped, mine] = await Promise.all([
+    const [vote, grouped, mineRows, voterGroups] = await Promise.all([
       this.prisma.postVote.findUnique({ where: { postId } }),
       this.prisma.postVoteRecord.groupBy({
         by: ['optionIndex'],
         where: { postId },
         _count: { _all: true },
       }),
-      this.prisma.postVoteRecord.findUnique({
-        where: { postId_userId: { postId, userId: uid } },
+      this.prisma.postVoteRecord.findMany({
+        where: { postId, userId: uid },
         select: { optionIndex: true },
+        orderBy: { optionIndex: 'asc' },
+      }),
+      // P3 返工：参与人数改 DB 侧 groupBy 去重（原 findMany distinct 在 Prisma 层内存去重）
+      this.prisma.postVoteRecord.groupBy({
+        by: ['userId'],
+        where: { postId },
+        _count: { _all: true },
       }),
     ]);
     if (!vote) return null;
     const countByIndex = new Map<number, number>();
-    let totalCount = 0;
     for (const g of grouped) {
       countByIndex.set(g.optionIndex, g._count._all);
-      totalCount += g._count._all;
     }
+    // 参与人数按去重用户数（多选一次提交多条记录只算 1 人）
+    const totalCount = voterGroups.length;
+    const myIndexes = [...new Set(mineRows.map((r) => r.optionIndex))];
+    const isMultiple = vote.type === 2;
     const expired = vote.expireAt ? vote.expireAt.getTime() <= Date.now() : false;
     return {
       title: vote.title ?? '', // 存量数据 title 为 null，VO 兜底空串
+      type: isMultiple ? 2 : 1,
+      multiple: isMultiple,
       options: vote.options.map((text, index) => {
         const count = countByIndex.get(index) ?? 0;
+        const image = vote.optionImages?.[index] ?? '';
         return {
           index,
           text,
+          image: image || null,
           count,
           percent: totalCount > 0 ? Math.round((count * 100) / totalCount) : 0,
         };
       }),
       totalCount,
-      myOptionIndex: mine ? mine.optionIndex : null,
+      myOptionIndex: myIndexes[0] ?? null, // 兼容旧前端（单选/多选首选项）
+      myOptionIndexes: myIndexes, // P3 多选选择下标列表
       status: expired ? 'ended' : 'active',
       expired,
       expireAt: vote.expireAt ? vote.expireAt.toISOString() : null,
@@ -1555,8 +1639,8 @@ export class ConfessionService {
     };
   }
 
-  // 投一票（单选）：过期/重复/越界拒；成功返回最新投票 VO（前端直接替换渲染）
-  async castVote(uid: string, postId: string, optionIndex: number): Promise<PostVoteVo> {
+  // 投票（P3：单选传 optionIndex / 多选传 optionIndexes）：过期/重复/越界/单选多传拒；成功返回最新投票 VO
+  async castVote(uid: string, postId: string, dto: { optionIndex?: number; optionIndexes?: number[] }): Promise<PostVoteVo> {
     const communityId = await this.community.getActiveCommunityId(uid);
     const post = await this.prisma.post.findFirst({
       where: {
@@ -1573,19 +1657,58 @@ export class ConfessionService {
 
     const vote = await this.prisma.postVote.findUnique({
       where: { postId },
-      select: { options: true, expireAt: true },
+      select: { options: true, expireAt: true, type: true },
     });
     if (!vote) throw new BizException(20010, '该帖子没有投票', HttpStatus.NOT_FOUND);
     if (vote.expireAt && vote.expireAt.getTime() <= Date.now()) {
       throw new BizException(20011, '投票已截止', HttpStatus.BAD_REQUEST);
     }
-    if (!Number.isInteger(optionIndex) || optionIndex < 0 || optionIndex >= vote.options.length) {
+    const rawIndexes =
+      dto.optionIndexes && dto.optionIndexes.length > 0
+        ? dto.optionIndexes
+        : dto.optionIndex !== undefined
+          ? [dto.optionIndex]
+          : [];
+    const indexes = [...new Set(rawIndexes)].sort((a, b) => a - b);
+    if (indexes.length === 0) {
       throw new BizException(20013, '投票选项无效', HttpStatus.BAD_REQUEST);
     }
+    const isMultiple = vote.type === 2;
+    if (!isMultiple && indexes.length !== 1) {
+      throw new BizException(20013, '该投票为单选', HttpStatus.BAD_REQUEST);
+    }
+    for (const optionIndex of indexes) {
+      if (!Number.isInteger(optionIndex) || optionIndex < 0 || optionIndex >= vote.options.length) {
+        throw new BizException(20013, '投票选项无效', HttpStatus.BAD_REQUEST);
+      }
+    }
+    const existed = await this.prisma.postVoteRecord.count({ where: { postId, userId: uid } });
+    if (existed > 0) {
+      throw new BizException(20012, '已投过票，不能重复投票', HttpStatus.BAD_REQUEST);
+    }
     try {
-      await this.prisma.postVoteRecord.create({ data: { postId, userId: uid, optionIndex } });
+      await this.prisma.$transaction(async (tx) => {
+        // P3 返工：count+createMany 非原子，且唯一键含 optionIndex（并发传不同选项不会命中 P2002）；
+        // 事务内先锁 post_votes 行串行化同帖投票，再在锁内复查 + 写入，保证并发恰一成功
+        await tx.$queryRaw`SELECT id FROM post_votes WHERE post_id = ${postId} FOR UPDATE`;
+        const lockedExisted = await tx.postVoteRecord.count({ where: { postId, userId: uid } });
+        if (lockedExisted > 0) {
+          throw new BizException(20012, '已投过票，不能重复投票', HttpStatus.BAD_REQUEST);
+        }
+        await tx.postVoteRecord.createMany({
+          data: indexes.map((optionIndex) => ({ postId, userId: uid, optionIndex })),
+        });
+        // 自愈兜底：createMany 成功后复查该用户记录数；> 本次写入条数说明并发交错写入，
+        // 回滚该用户全部投票记录并抛 20012（事务抛错整体回滚，不留半票）
+        const afterCount = await tx.postVoteRecord.count({ where: { postId, userId: uid } });
+        if (afterCount > indexes.length) {
+          await tx.postVoteRecord.deleteMany({ where: { postId, userId: uid } });
+          throw new BizException(20012, '已投过票，不能重复投票', HttpStatus.BAD_REQUEST);
+        }
+      });
     } catch (e) {
-      // 唯一约束（postId+userId）命中 = 已投过票
+      if (e instanceof BizException) throw e;
+      // 唯一约束（postId+userId+optionIndex）命中 = 并发重复提交
       if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
         throw new BizException(20012, '已投过票，不能重复投票', HttpStatus.BAD_REQUEST);
       }

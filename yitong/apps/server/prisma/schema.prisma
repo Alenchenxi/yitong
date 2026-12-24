@@ -319,6 +319,7 @@ model Post {
   boardId             String?                @map("board_id") // P0-28 版块归属；null=旧频道时代存量帖（未回填/无对应版块）
   peizhenInfo         Json?                  @map("peizhen_info") // P0-30 陪诊版块结构化信息（仅 boardId=陪诊版块的帖子携带；纯信息发布，无接单/支付）
   publishAt           DateTime?              @map("publish_at") // P2-06 定时发布时间（到点 DRAFT->PUBLIC + 审核）
+  allowComment        Boolean                @default(true) @map("allow_comment") // P3 开放评论（false=作者关闭评论；存量默认 true）
   createdAt           DateTime               @default(now()) @map("created_at")
   updatedAt           DateTime               @default(now()) @map("updated_at") // CR-008 排序用更新时间（仅编辑时刷新，非自动 @updatedAt；迁移回填=created_at）
   editedAt            DateTime?              @map("edited_at") // P1-10 最后编辑时间
@@ -419,20 +420,22 @@ model PostLike {
 // P0-31 帖子投票（仅表白墙实名帖； postId 唯一 = 一帖一投票）
 // 状态不落列：过期态由 expireAt 与当前时间比较派生（active/ended），避免定时任务同步状态
 model PostVote {
-  id        String           @id @default(cuid())
-  postId    String           @unique @map("post_id")
-  options   String[] // 选项文案（2~6 项，每项 ≤20 字，创建后不可改）
-  title     String?          @map("title") // 投票主题（可选，≤30 字；存量数据为 null，VO 兜底空串）
-  expireAt  DateTime?        @map("expire_at") // 截止时间可空 = 永久有效；服务端默认创建时间 + 7 天
-  createdAt DateTime         @default(now()) @map("created_at")
-  post      Post             @relation(fields: [postId], references: [id])
-  records   PostVoteRecord[]
+  id           String           @id @default(cuid())
+  postId       String           @unique @map("post_id")
+  options      String[] // 选项文案（2~6 项，每项 ≤20 字，创建后不可改）
+  optionImages String[]         @default([]) @map("option_images") // P3 选项图（与 options 下标对齐；空串=该选项无图）
+  type         Int              @default(1) // P3 投票类型：1=单选 2=多选（存量默认单选）
+  title        String?          @map("title") // 投票主题（可选，≤30 字；存量数据为 null，VO 兜底空串）
+  expireAt     DateTime?        @map("expire_at") // 截止时间可空 = 永久有效；服务端默认创建时间 + 7 天
+  createdAt    DateTime         @default(now()) @map("created_at")
+  post         Post             @relation(fields: [postId], references: [id])
+  records      PostVoteRecord[]
 
   @@index([expireAt])
   @@map("post_votes")
 }
 
-// P0-31 投票记录（单选：postId+userId 唯一 = 一人一票；optionIndex 指向 PostVote.options 下标）
+// P0-31 投票记录（一人一票；单选=1 条记录，多选同一次提交写多条；optionIndex 指向 PostVote.options 下标）
 model PostVoteRecord {
   id          String   @id @default(cuid())
   postId      String   @map("post_id")
@@ -442,8 +445,9 @@ model PostVoteRecord {
   vote        PostVote @relation(fields: [postId], references: [postId])
   user        User     @relation(fields: [userId], references: [id])
 
-  @@unique([postId, userId])
+  @@unique([postId, userId, optionIndex])
   @@index([postId, optionIndex])
+  @@index([postId, userId])
   @@map("post_vote_records")
 }
 

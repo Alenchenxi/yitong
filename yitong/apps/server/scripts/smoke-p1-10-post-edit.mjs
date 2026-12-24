@@ -44,7 +44,7 @@ function assert(cond, msg) {
 
   // A 发帖
   const post = await call('POST', `/circles/${circle.id}/posts`, A.accessToken, {
-    content: '原文 1', tags: ['校园'],
+    content: '原文 1', tags: ['校园'], boardId: 'bd_tg_qushi',
   });
   assert(post.body.code === 0, 'A 发帖');
   const pid = post.body.data.id;

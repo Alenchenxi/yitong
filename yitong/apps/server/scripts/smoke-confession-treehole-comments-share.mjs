@@ -265,7 +265,7 @@ async function cleanup(prisma) {
     created.cmPostCountBefore.cm_default = (
       await prisma.community.findUnique({ where: { id: 'cm_default' }, select: { postCount: true } })
     )?.postCount;
-    const cPost = await call('POST', `/circles/${circleId}/posts`, A.accessToken, { content: `ctcs 表白墙 ${marker}` });
+    const cPost = await call('POST', `/circles/${circleId}/posts`, A.accessToken, { content: `ctcs 表白墙 ${marker}`, boardId: 'bd_tg_qushi' });
     assertEq(cPost.body.code, 0, '创建表白墙帖', JSON.stringify(cPost.body).slice(0, 120));
     const cPostId = cPost.body.data.id;
     created.postIds.push(cPostId);

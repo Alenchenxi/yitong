@@ -398,6 +398,7 @@ export class SquareService {
     featured: boolean;
     boostUntil: Date | null;
     publishAt: Date | null;
+    allowComment?: boolean; // P3 开放评论（存量调用方可能未带字段，可选入参）
     createdAt: Date;
     updatedAt?: Date; // CR-008（存量调用方可能未带字段，可选入参）
     editedAt: Date | null;
@@ -435,6 +436,7 @@ export class SquareService {
       boosted: boostActive,
       boostUntil: post.boostUntil ? post.boostUntil.toISOString() : null,
       publishAt: post.publishAt ? post.publishAt.toISOString() : null,
+      allowComment: post.allowComment !== false, // P3 开放评论（存量默认 true）
       createdAt: post.createdAt.toISOString(),
       editedAt: post.editedAt ? post.editedAt.toISOString() : null,
       updatedAt: (post.updatedAt ?? post.createdAt).toISOString(), // CR-008 排序键透出

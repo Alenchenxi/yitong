@@ -33,6 +33,37 @@ export class BoardService {
   }
 
   /**
+   * P3 发帖器版块/话题选择页数据（duoduo pages/release/selectTopic 的 getTopics scene=release）：
+   * 一次返回全部启用分区 + 各分区启用版块（含子版块，按 sortOrder 排序；发帖选择页不需要帖子计数）。
+   */
+  async listReleaseTopics(): Promise<BoardGroupBoardsVo[]> {
+    const groups = await this.listGroups();
+    const boards = await this.prisma.board.findMany({
+      where: { status: BoardStatus.ENABLED, group: { status: BoardStatus.ENABLED } },
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+      select: { id: true, groupId: true, parentId: true, name: true, intro: true },
+    });
+    return groups.map((group) => {
+      const list = boards.filter((b) => b.groupId === group.id);
+      const byId = new Map(list.map((b) => [b.id, b]));
+      const childrenOf = new Map<string, SubBoardVo[]>();
+      const tops: BoardVo[] = [];
+      for (const b of list) {
+        const vo: SubBoardVo = { id: b.id, name: b.name, intro: b.intro, postCount: 0 };
+        if (b.parentId && byId.has(b.parentId)) {
+          const children = childrenOf.get(b.parentId) ?? [];
+          children.push(vo);
+          childrenOf.set(b.parentId, children);
+        } else {
+          tops.push({ id: vo.id, name: vo.name, intro: vo.intro, postCount: 0, children: [] });
+        }
+      }
+      for (const top of tops) top.children = childrenOf.get(top.id) ?? [];
+      return { group, boards: tops };
+    });
+  }
+
+  /**
    * 某分区下的版块列表（duoduo getTopicsInGroup 语义）：
    * 分区信息 + 版块列表（含介绍、子版块、当前圈子帖子数；父版块计数含子版块）。
    */
@@ -287,6 +318,7 @@ export class BoardService {
     featured: boolean;
     boostUntil: Date | null;
     publishAt: Date | null;
+    allowComment?: boolean; // P3 开放评论（存量调用方可能未带字段，可选入参）
     createdAt: Date;
     updatedAt?: Date;
     editedAt: Date | null;
@@ -323,6 +355,7 @@ export class BoardService {
       boosted: boostActive,
       boostUntil: post.boostUntil ? post.boostUntil.toISOString() : null,
       publishAt: post.publishAt ? post.publishAt.toISOString() : null,
+      allowComment: post.allowComment !== false, // P3 开放评论（存量默认 true）
       createdAt: post.createdAt.toISOString(),
       editedAt: post.editedAt ? post.editedAt.toISOString() : null,
       updatedAt: (post.updatedAt ?? post.createdAt).toISOString(),

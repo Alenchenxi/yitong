@@ -16,7 +16,7 @@ import type { AuthenticatedRequest } from '../auth/types';
 import { ConfessionService } from './confession.service';
 import { CommentsQueryDto } from './dto/comments-query.dto';
 import { CreateCommentDto } from './dto/create-comment.dto';
-import { CastVoteDto, CreatePostDto } from './dto/create-post.dto';
+import { CastVoteDto, CreatePostDto, EditPostDto } from './dto/create-post.dto';
 import { FeedQueryDto } from './dto/feed-query.dto';
 import { LocateCommentQueryDto } from './dto/locate-comment-query.dto';
 import { MyPostsQueryDto } from './dto/my-posts-query.dto';
@@ -190,7 +190,7 @@ export class ConfessionController {
     return ok(await this.confession.listLikers(uid, id, cursor, limit ? Number(limit) : 20));
   }
 
-  // P0-31 投一票（单选；过期 20011 / 重复 20012 / 越界 20013；返回最新投票 VO）
+  // P0-31/P3 投票（单选 optionIndex / 多选 optionIndexes；过期 20011 / 重复 20012 / 越界 20013；返回最新投票 VO）
   @Throttle({ default: { ttl: 60_000, limit: 30 } }) // 投票 30/min
   @Post('posts/:id/vote')
   async castVote(
@@ -199,7 +199,7 @@ export class ConfessionController {
     @Req() req: Request,
   ) {
     const uid = (req as AuthenticatedRequest).user!.uid;
-    return ok(await this.confession.castVote(uid, id, dto.optionIndex));
+    return ok(await this.confession.castVote(uid, id, dto));
   }
 
   @Post('posts/:id/report')
@@ -210,7 +210,7 @@ export class ConfessionController {
 
   // P1-10 编辑帖子
   @Put('posts/:id')
-  async editPost(@Param('id') id: string, @Body() dto: CreatePostDto, @Req() req: Request) {
+  async editPost(@Param('id') id: string, @Body() dto: EditPostDto, @Req() req: Request) {
     const user = (req as AuthenticatedRequest).user!;
     return ok(await this.confession.editPost(user.uid, id, user.openid, dto));
   }

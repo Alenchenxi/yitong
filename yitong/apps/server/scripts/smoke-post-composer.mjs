@@ -38,6 +38,7 @@ const detailTs = read('apps/user-miniprogram/pages/post-detail/index.ts');
 const detailWxml = read('apps/user-miniprogram/pages/post-detail/index.wxml');
 const boardPageTs = read('apps/user-miniprogram/pages/board/board/index.ts');
 const boardPageWxml = read('apps/user-miniprogram/pages/board/board/index.wxml');
+const selectTopicTs = read('apps/user-miniprogram/pages/post-create/select-topic/index.ts');
 
 // ===== 1. 数据模型与迁移 =====
 assert(schema.includes('peizhenInfo') && schema.includes('@map("peizhen_info")'), 'Post 模型加 peizhenInfo Json 字段（peizhen_info 列）');
@@ -56,7 +57,11 @@ assert(peizhen.includes('export function isValidVisitDate'), '就诊日期真实
 assert(peizhen.includes('export function isValidVisitTime'), '就诊时间时分范围校验函数存在');
 
 // ===== 3. DTO 契约 =====
-assert(dto.includes('boardId?: string | null'), 'CreatePostDto 加可空 boardId');
+assert(
+  /export class CreatePostDto extends PostFieldsDto[\s\S]*?boardId!: string;/.test(dto) &&
+    /export class EditPostDto extends PostFieldsDto[\s\S]*?boardId\?: string \| null;/.test(dto),
+  'P3 CreatePostDto 版块必选 / EditPostDto boardId 可省略',
+);
 assert(dto.includes('export class PeizhenInfoDto'), 'CreatePostDto 内嵌陪诊结构化 DTO');
 assert(dto.includes('hospital?: string | null') && dto.includes('@MaxLength(50)'), '就诊医院 ≤50 校验');
 assert(dto.includes('department?: string | null') && dto.includes('@MaxLength(30)'), '科室 ≤30 校验');
@@ -77,9 +82,9 @@ assert(
     confessionService.includes("'陪诊信息仅陪诊版块支持'"),
   '陪诊信息仅陪诊版块允许携带（非陪诊版块携带抛 20003）',
 );
-assert(confessionService.includes('boardId, // P0-30 版块归属'), 'createPost 落库 Post.boardId（null=不进版块）');
+assert(confessionService.includes('boardId, // P0-30 版块归属（必选）'), 'createPost 落库 Post.boardId（P3 必选）');
 assert(confessionService.includes('peizhenInfo as unknown as Prisma.InputJsonValue'), 'createPost 落库陪诊 Json 字段');
-assert(confessionService.includes('boardIdForUpdate'), 'editPost 支持版块编辑（undefined=保持/null=清空/传值=切换）');
+assert(confessionService.includes('boardIdForUpdate'), 'editPost 支持版块编辑（undefined=保持/null 拒绝 40021/传值=切换）');
 assert(confessionService.includes('Prisma.JsonNull'), 'editPost 切走陪诊版块时清空陪诊信息（JsonNull）');
 assert(confessionService.includes('normalizePeizhenInfo'), '陪诊信息归一化（trim/空串置 null/去重/全空落 null）');
 assert(
@@ -114,33 +119,35 @@ assert(svcConfession.includes('boardId?: string | null') && svcConfession.includ
 assert(svcConfession.includes('boardId: payload.boardId') && svcConfession.includes('peizhenInfo: payload.peizhenInfo'), 'createPost 请求体携带 boardId/peizhenInfo');
 assert(
   svcConfession.includes('boardId: payload.boardId') && svcConfession.includes('peizhenInfo: payload.peizhenInfo'),
-  'editPost 请求体携带 boardId/peizhenInfo（null=清空）',
+  'editPost 请求体携带 boardId/peizhenInfo（null 拒绝 40021）',
 );
 assert(svcConfession.includes('export interface PeizhenInfo'), '前端 PeizhenInfo 类型存在');
 assert(svcConfession.includes('boardName: string | null'), '前端 PostVo 加 boardName');
 
-// ===== 7. 发帖页：版块选择器（duoduo createPost 形态） =====
-assert(createTs.includes('listBoardGroups') && createTs.includes('getBoardGroupBoards'), '进入发帖页拉分区+版块（服务端下发，不写死）');
+// ===== 7. 发帖页：版块/话题选择（P3 duoduo selectTopic / 版块必选） =====
+assert(createTs.includes('listReleaseTopics'), '进入发帖页拉分区+版块（GET /board/topics，服务端下发，不写死）');
 assert(createTs.includes("const XIANZHI_GROUP_ID = 'bg_xianzhi'"), '闲置交易分区固定 id 常量');
 assert(createTs.includes("const PEIZHEN_BOARD_ID = 'bd_qz_peizhen'"), '陪诊版块固定 id 常量');
 assert(createTs.includes('BOARD_MEMORY_KEY'), '上次所选版块 Storage 记忆 key 存在');
 assert(createTs.includes('options.boardId'), '支持从版块页带 boardId 进入（预选版块）');
-assert(createTs.includes('activeGroupId') && createTs.includes('onSwitchGroup'), '选择器分区 tab 切换（先选分区）');
-assert(createTs.includes('pickerStage') && createTs.includes("pickerStage: 'sub'"), '选到有子版块的版块时再选子版块（免费赠送三子版块）');
-assert(createTs.includes('onPickParentDirect'), '子版块阶段可选「不发子版块」直接选父版块');
-assert(createWxml.includes('class="board-tab {{activeGroupId === item.id ? \'active\' : \'\'}}"'), '选择器分区 tab 渲染');
-assert(createWxml.includes('board-cell-intro') && createWxml.includes('{{board.intro}}'), '版块带介绍展示');
-assert(createWxml.includes('boardId') === false || true, 'WXML 不引用 boardId 数据（选择态由 TS 维护）');
-assert(createWxml.includes('bindtap="openBoardPicker"'), '发帖页版块选择入口存在');
-assert(createTs.includes('clearBoard'), '可清空版块选择回到「全部」流');
-assert(createTs.includes('findBoard'), '选择优先级：入口带入 > 编辑草稿 > 上次记忆 > 不选');
+assert(
+  createTs.includes('openTopicPicker') && createTs.includes('/pages/post-create/select-topic/index'),
+  'P3 版块选择走独立 select-topic 页（duoduo pages/release/selectTopic）',
+);
+assert(selectTopicTs.includes('listReleaseTopics') && selectTopicTs.includes("emit?.('selectTopic'"), 'select-topic 页拉取版块并 eventChannel 回传选择');
+assert(createTs.includes('subBoards') && createTs.includes('onTapSubBoard'), '父版块有子版块时展示子版块 chips');
+assert(createTs.includes("'请选择版块'") && createTs.includes("'请选择子版块'"), '版块/子版块必选校验文案（duoduo checkPost 同口径）');
+assert(createWxml.includes('bindtap="openTopicPicker"'), '发帖页版块选择入口存在');
+assert(createTs.includes('hotKeywords') && createWxml.includes('hot-keyword-box'), 'P3 热搜词条（DuoRelease hot-keyword-box）');
+assert(createTs.includes('clearBoard'), '保留清空版块选择能力（自查取消回广场）');
+assert(createTs.includes('findBoard'), '选择优先级：入口带入 > 编辑草稿 > 上次记忆 > 未选');
 
 // ===== 8. 发帖页：发帖自查（一致性批2阶段5 改为原版选版块触发） =====
 assert(
   !createTs.includes('const TRADE_KEYWORDS') && !createTs.includes('切换分区'),
   '旧提交时关键词扫弹窗逻辑已移除',
 );
-assert(createTs.includes('maybeShowSelfCheck(boardId, groupId)'), '自查在选中版块回调时触发');
+assert(createTs.includes('maybeShowSelfCheck(boardId, sel.groupId)'), '自查在选中版块回调时触发');
 assert(createTs.includes('闲置类发帖的自查要求') && createTs.includes('求助类发帖的自查要求'), '自查标题按分区（闲置类/求助类）');
 assert(
   createTs.includes('我同意并继续') && createTs.includes('放弃发帖') && createTs.includes('都做了,继续发帖') && createTs.includes('前往搜索'),
@@ -175,7 +182,10 @@ assert(createTs.includes('publishAt: publishAtIso'), '定时发布能力保留')
 assert(createTs.includes('toggleEmoji') && createTs.includes('EMOJIS'), '表情面板能力保留');
 
 // ===== 11. 提交载荷 =====
-assert(createTs.includes('const boardId = this.data.selectedBoardId || null'), '提交 boardId（不选=null 进全部流）');
+assert(
+  createTs.includes('const boardId = this.data.selectedBoardId;') && createTs.includes("'请选择版块'") && createTs.includes("'请选择子版块'"),
+  '提交 boardId（P3 必选；子版块优先）',
+);
 assert(createTs.includes('peizhenInfo, // P0-30'), 'createPost/editPost 载荷携带 peizhenInfo');
 
 // ===== 12. 帖子卡与详情页展示 =====

@@ -1,4 +1,20 @@
-<view class="page">
+<view class="page theme-{{theme}} theme-color-{{themeColorName}}">
+  <!-- P3 热搜词条（DuoRelease hot-keyword-box；点击进搜索页） -->
+  <view class="hot-keyword-box" wx:if="{{hotKeywords.length > 0}}">
+    <view class="hot-keyword-label">热搜</view>
+    <scroll-view scroll-x class="hot-keyword-scroll" enhanced show-scrollbar="{{false}}">
+      <view class="hot-keyword-row">
+        <view
+          class="hot-keyword-item {{index <= 2 ? 'special' : ''}}"
+          wx:for="{{hotKeywords}}"
+          wx:key="*this"
+          data-keyword="{{item}}"
+          bindtap="onClickHotKeyword"
+        >#{{item}}</view>
+      </view>
+    </scroll-view>
+  </view>
+
   <!-- 分类选择 -->
   <view class="row" bindtap="openCirclePicker">
     <text class="label">分类</text>
@@ -8,18 +24,27 @@
     </view>
   </view>
 
-  <!-- P0-30 版块选择（duoduo createPost 形态：可空，不选=进「全部」流） -->
-  <view class="row" bindtap="openBoardPicker">
+  <!-- P0-30/P3 版块/话题选择（必选；duoduo selectTopic 页：父版块有子版块时须选子版块） -->
+  <view class="row" bindtap="openTopicPicker">
     <text class="label">版块</text>
     <view class="value">
       <text class="{{selectedBoardId ? '' : 'placeholder'}}">{{selectedBoardName}}</text>
       <text class="arrow">›</text>
     </view>
   </view>
-  <view class="row board-clear-row" wx:if="{{selectedBoardId}}" catchtap="clearBoard">
-    <text class="board-clear-tip">已选版块：{{selectedBoardName}}</text>
-    <text class="board-clear-btn">不选版块，发到全部</text>
+  <!-- 子版块 chips（duoduo sub-topic-wrap；有子版块时必选其一） -->
+  <view class="sub-topic-wrap" wx:if="{{subBoards.length > 0}}">
+    <view
+      class="sub-topic-item {{selectedSubBoardId === item.id ? 'on' : ''}}"
+      wx:for="{{subBoards}}"
+      wx:key="id"
+      data-id="{{item.id}}"
+      data-name="{{item.name}}"
+      bindtap="onTapSubBoard"
+    >{{item.name}}</view>
   </view>
+  <!-- 版块介绍提示（duoduo tip-container） -->
+  <view class="topic-intro-tip" wx:if="{{selectedTopicIntro}}">{{selectedTopicIntro}}</view>
 
   <!-- 正文 + 表情入口 -->
   <view class="textarea-wrap">
@@ -124,7 +149,7 @@
     <view class="section-tip pz-safety">陪诊为信息发布版块：见面和付款前请先核实对方身份，平台不介入接单与付款</view>
   </view>
 
-  <!-- P0-31 发起投票（开关 + 2~6 选项可增删 + 截止时间可空；编辑已有投票帖只显示提示） -->
+  <!-- P0-31/P3 发起投票（DuoRelease：主题 + 2~6 选项〔可带选项图〕+ 可多选 + 有效期 1~30 天；编辑已有投票帖只显示提示） -->
   <view class="section" wx:if="{{editId && editHasVote}}">
     <view class="section-title">投票 <text class="section-tip">该帖已带投票，编辑不能修改投票</text></view>
   </view>
@@ -132,31 +157,48 @@
     <view class="vote-toggle-row">
       <view class="anon-label">
         <text class="label">发起投票</text>
-        <text class="anon-tip">单选投票，看看大家的选择</text>
+        <text class="anon-tip">{{voteMultiple ? '多选投票，看看大家的选择' : '单选投票，看看大家的选择'}}</text>
       </view>
       <switch checked="{{voteEnabled}}" bindchange="toggleVote" color="#F9C801" disabled="{{isAnonymous}}" />
     </view>
     <block wx:if="{{voteEnabled}}">
-      <!-- 批2阶段5 投票主题（≤30 字，选填） -->
+      <!-- 投票主题（≤30 字，选填） -->
       <view class="vote-opt-row">
         <input class="vote-opt-input" value="{{voteTitle}}" bindinput="onVoteTitleInput" maxlength="30" placeholder="投票主题（≤30 字，选填）" placeholder-class="vote-opt-placeholder" />
       </view>
+      <!-- 选项：文案（≤20 字）+ 选项图（每项可选 1 张）；前 2 项不可删 -->
       <view class="vote-opt-row" wx:for="{{voteOptions}}" wx:key="id">
         <input class="vote-opt-input" value="{{item.text}}" data-idx="{{index}}" bindinput="onVoteOptionInput" maxlength="20" placeholder="选项 {{index + 1}}（≤20 字）" placeholder-class="vote-opt-placeholder" />
-        <text class="vote-opt-del" wx:if="{{voteOptions.length > 2}}" data-idx="{{index}}" catchtap="removeVoteOption">×</text>
+        <view class="vote-opt-img-wrap" wx:if="{{item.imagePath || item.imageUrl}}">
+          <image class="vote-opt-img" src="{{item.imagePath || item.imageUrl}}" mode="aspectFill" data-idx="{{index}}" bindtap="previewVoteOptionImage"></image>
+          <view class="vote-opt-img-del" data-idx="{{index}}" catchtap="removeVoteOptionImage">×</view>
+        </view>
+        <view class="vote-opt-img-add" wx:else data-idx="{{index}}" bindtap="chooseVoteOptionImage">图</view>
+        <text class="vote-opt-del" wx:if="{{index >= 2}}" data-idx="{{index}}" catchtap="removeVoteOption">×</text>
       </view>
       <view class="vote-opt-add" wx:if="{{voteOptions.length < 6}}" bindtap="addVoteOption">＋ 添加选项（{{voteOptions.length}}/6）</view>
-      <view class="vote-expire-row">
-        <text class="pz-label">截止时间</text>
-        <picker mode="date" value="{{voteExpireDate}}" bindchange="onVoteExpireDateChange">
-          <view class="pz-value {{voteExpireDate ? '' : 'pz-placeholder'}}">{{voteExpireDate || '默认 7 天'}}</view>
-        </picker>
-        <picker wx:if="{{voteExpireDate}}" mode="time" value="{{voteExpireTime}}" bindchange="onVoteExpireTimeChange">
-          <view class="pz-value {{voteExpireTime ? '' : 'pz-placeholder'}}">{{voteExpireTime || '23:59'}}</view>
-        </picker>
+      <!-- 可多选（duoduo：type 1 单选 / 2 多选） -->
+      <view class="vote-more-row">
+        <text class="pz-label">可多选</text>
+        <switch checked="{{voteMultiple}}" bindchange="onVoteMultipleChange" color="#F9C801" />
       </view>
-      <view class="section-tip">匿名帖不支持投票；投票发布后不可修改</view>
+      <!-- 投票有效期（duoduo：最短 1 天，最长 30 天，必填） -->
+      <view class="vote-expire-row">
+        <text class="pz-label">投票有效期</text>
+        <input class="vote-days-input" type="number" value="{{voteDays}}" bindinput="onVoteDaysInput" maxlength="2" placeholder="1-30" placeholder-class="vote-opt-placeholder" />
+        <text class="vote-days-unit">天</text>
+      </view>
+      <view class="section-tip">有效期最短 1 天、最长 30 天；匿名帖不支持投票；投票发布后不可修改</view>
     </block>
+  </view>
+
+  <!-- P3 开放评论（duoduo changeCommentDisable：默认开启，关闭后服务端拦截新评论） -->
+  <view class="row">
+    <view class="anon-label">
+      <text class="label">开放评论</text>
+      <text class="anon-tip">{{allowComment ? '所有人可评论本帖' : '关闭后他人不可评论'}}</text>
+    </view>
+    <switch checked="{{allowComment}}" bindchange="onAllowCommentChange" color="#F9C801" />
   </view>
 
   <!-- 匿名 -->
@@ -201,7 +243,7 @@
   <button
     class="submit"
     bindtap="submit"
-    disabled="{{submitting || !hasContent || !selectedCircleId}}"
+    disabled="{{submitting || !hasContent || !selectedCircleId || !selectedBoardId}}"
   >{{submitting ? '发布中...' : (visibility === 'DRAFT' ? '保存草稿' : visibility === 'PRIVATE' ? '保存私密' : (showAnonymousPublish && isAnonymous ? '匿名发布' : '发布'))}}</button>
 </view>
 
@@ -220,78 +262,6 @@
         bindtap="pickCircle"
       >{{item.icon ? item.icon + ' ' : ''}}{{item.name}}</view>
     </scroll-view>
-  </view>
-</view>
-
-<!-- P0-30 版块选择弹层（duoduo createPost 形态：分区 tab → 版块（带介绍）→ 子版块） -->
-<view class="mask" wx:if="{{showBoardPicker}}" bindtap="closeBoardPicker">
-  <view class="picker board-picker" catchtap="">
-    <view class="picker-title">选择版块</view>
-    <!-- 版块树加载失败/为空：空态提示（不阻塞发帖） -->
-    <view class="board-empty" wx:if="{{boardsLoaded && boardSections.length === 0}}">
-      <view class="board-empty-text">版块加载失败，可先不选版块发布</view>
-    </view>
-    <!-- 分区 tabs -->
-    <scroll-view scroll-x class="board-tabs" show-scrollbar="{{false}}" wx:if="{{boardSections.length > 0}}">
-      <view class="board-tab-row">
-        <view
-          wx:for="{{boardSections}}"
-          wx:key="id"
-          class="board-tab {{activeGroupId === item.id ? 'active' : ''}}"
-          data-id="{{item.id}}"
-          bindtap="onSwitchGroup"
-        >{{item.name}}</view>
-      </view>
-    </scroll-view>
-    <!-- 版块列表（带介绍；当前分区） -->
-    <scroll-view scroll-y class="board-body" wx:if="{{boardSections.length > 0}}">
-      <block wx:if="{{pickerStage === 'boards'}}">
-        <block wx:for="{{boardSections}}" wx:key="id">
-          <view class="board-list" wx:if="{{activeGroupId === item.id}}">
-            <view
-              wx:for="{{item.boards}}"
-              wx:for-item="board"
-              wx:key="id"
-              class="board-cell {{selectedBoardId === board.id ? 'board-cell-on' : ''}}"
-              data-board="{{board}}"
-              data-group="{{item.id}}"
-              bindtap="onTapBoard"
-            >
-              <view class="board-cell-name">
-                {{board.name}}
-                <text class="board-cell-sub" wx:if="{{board.children.length > 0}}">{{board.children.length}} 个子版块</text>
-              </view>
-              <view class="board-cell-intro" wx:if="{{board.intro}}">{{board.intro}}</view>
-            </view>
-          </view>
-        </block>
-      </block>
-      <!-- 子版块阶段（免费赠送类：先父版块再子版块） -->
-      <block wx:else>
-        <view class="sub-head">
-          <view class="sub-back" bindtap="backToBoards">‹ 返回版块</view>
-          <view class="sub-title">{{subParent.name}}</view>
-        </view>
-        <view class="board-list">
-          <view
-            wx:for="{{subParent.children}}"
-            wx:key="id"
-            class="board-cell {{selectedBoardId === item.id ? 'board-cell-on' : ''}}"
-            data-id="{{item.id}}"
-            data-name="{{item.name}}"
-            bindtap="onPickSubBoard"
-          >
-            <view class="board-cell-name">{{item.name}}</view>
-            <view class="board-cell-intro" wx:if="{{item.intro}}">{{item.intro}}</view>
-          </view>
-          <view class="board-cell board-cell-direct" bindtap="onPickParentDirect">
-            <view class="board-cell-name">不发子版块</view>
-            <view class="board-cell-intro">直接发到「{{subParent.name}}」（帖流含全部子版块）</view>
-          </view>
-        </view>
-      </block>
-    </scroll-view>
-    <view class="board-cancel" bindtap="closeBoardPicker">取消</view>
   </view>
 </view>
 

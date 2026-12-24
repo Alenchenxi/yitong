@@ -108,6 +108,7 @@ function assert(cond, msg) {
   await sleep(15000);
   const p0 = await call('POST', `/circles/${circleId}/posts`, U.accessToken, {
     content: `${uniqKey}_0 内容文案`,
+    boardId: 'bd_tg_qushi',
     images: [],
     isAnonymous: false,
     visibility: 'PUBLIC',

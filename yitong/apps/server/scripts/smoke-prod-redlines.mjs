@@ -390,6 +390,7 @@ async function cleanup(prisma) {
     // PRIVATE 跳过内容审核但不影响举报契约（reportPost 仅校验帖子存在）
     const createPostResp = await call('POST', `/circles/${circleId}/posts`, r1Token, {
       content: `smoke test R1 ${marker}`,
+      boardId: 'bd_tg_qushi',
       visibility: 'PRIVATE',
     });
     assert(createPostResp.body?.code === 0, 'R1: 创建帖子成功', JSON.stringify(createPostResp.body));

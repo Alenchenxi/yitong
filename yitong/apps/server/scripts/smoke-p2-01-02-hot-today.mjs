@@ -56,6 +56,7 @@ function assert(cond, msg) {
   for (let i = 0; i < 3; i++) {
     const p = await call('POST', `/circles/${circleId}/posts`, A.accessToken, {
       content: `P2测试帖${i}_${sfx}`,
+      boardId: 'bd_tg_qushi',
       images: [],
       isAnonymous: false,
       visibility: 'PUBLIC',

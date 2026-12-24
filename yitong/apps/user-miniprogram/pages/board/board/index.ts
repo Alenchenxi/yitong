@@ -225,11 +225,15 @@ Page({
     }
   },
 
-  /** P0-30 版块页发布入口：带 boardId 进发帖页（预选本版块） */
+  /** P0-30/P3 版块页发布入口：带 boardId 进发帖页（预选本版块；选中子版块时带子版块 id） */
   onPublish() {
     if (!this.data.boardId) return;
+    const childId = this.data.selectedChildId;
+    const sub = this.data.subChips.find((c) => c.id === childId);
+    const id = childId || this.data.boardId;
+    const name = sub ? sub.name : this.data.boardName;
     wx.navigateTo({
-      url: `/pages/post-create/index?boardId=${this.data.boardId}&boardName=${encodeURIComponent(this.data.boardName)}`,
+      url: `/pages/post-create/index?boardId=${encodeURIComponent(id)}&boardName=${encodeURIComponent(name)}`,
     });
   },
 });

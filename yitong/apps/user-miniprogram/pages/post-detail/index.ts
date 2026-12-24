@@ -35,23 +35,26 @@ import { isSinglePageMode } from '../../utils/single-page';
 interface VoteOptionView {
   index: number;
   text: string;
+  image: string | null; // P3 选项图 URL（null=无图）
   count: number;
   percent: number;
   barStyle: string; // 'width:42%'（WXML 禁对象字面量/方法调用，TS 拼好）
   mine: boolean; // 我的选项
+  selected: boolean; // P3 多选预选态（未提交前）
   result: boolean; // 批2阶段5：投后/截止展示进度条+序号+百分比；否则 radio 形态
   label: string; // 预计算展示文案（result ? '1. 选项' : '选项'）
   percentText: string; // 预计算百分比串（'42%'）
 }
 interface VoteCardView {
   title: string; // 批2阶段5 投票主题（空则「投票」）
+  multiple: boolean; // P3 是否多选
   options: VoteOptionView[];
   totalCount: number;
   totalText: string; // 预计算「N人参与」
-  voted: boolean; // 当前用户已投（myOptionIndex !== null）
+  voted: boolean; // 当前用户已投（myOptionIndexes 非空）
   votable: boolean; // 未投 && 未截止（可点选投票）
   expired: boolean;
-  statusText: string; // 单选 / 已投 / 已截止
+  statusText: string; // 单选 / 多选 / 已投 / 已截止
   expireText: string; // '' / 'N 天后截止' / '已于 x 截止'
 }
 type PostVoView = Omit<PostVo, 'vote'> & {
@@ -96,6 +99,10 @@ interface ReplyState {
 }
 
 interface PageData {
+  theme: 'light' | 'dark'; // P4 主题骨架：根节点 theme-{{theme}} 驱动 --color-* / --yt-* 变量
+  themeColorName: string;
+  themeColor: string;
+  bodyScrollTop: number; // 几何隔离骨架：scroll-view 内滚位置（锚点定位走 scroll-top）
   post: PostVoView | null;
   commentList: CommentView[];
   page: number;
@@ -139,26 +146,36 @@ function calcImgLayout(n: number): '' | 'one' | 'two' | 'three' {
   return 'three';
 }
 
-// P0-31 投票卡视图：数值/文案全在 TS 算好（百分比串、状态、截止文案）
+// P0-31/P3 投票卡视图：数值/文案全在 TS 算好（百分比串、状态、截止文案；多选/选项图对齐 DuoRelease）
 function toVoteView(v: PostVoteVo | null | undefined): VoteCardView | null {
   if (!v) return null;
-  const voted = v.myOptionIndex !== null && v.myOptionIndex !== undefined;
+  const multiple = v.multiple === true || v.type === 2;
+  const mineIndexes =
+    v.myOptionIndexes && v.myOptionIndexes.length > 0
+      ? v.myOptionIndexes
+      : v.myOptionIndex !== null && v.myOptionIndex !== undefined
+        ? [v.myOptionIndex]
+        : [];
+  const voted = mineIndexes.length > 0;
   const votable = !v.expired && !voted;
   const showResult = voted || v.expired; // 投后/截止展示结果；未投且未截止展示 radio 选项
-  const statusText = v.expired ? '已截止' : voted ? '已投' : '单选';
+  const statusText = v.expired ? '已截止' : voted ? '已投' : multiple ? '多选' : '单选';
   let expireText = '';
   if (v.expireAt) {
     expireText = v.expired ? `已于 ${formatTime(v.expireAt)} 截止` : `${formatTime(v.expireAt)} 截止`;
   }
   return {
     title: (v.title ?? '').trim() || '投票',
+    multiple,
     options: v.options.map((o) => ({
       index: o.index,
       text: o.text,
+      image: o.image ?? null,
       count: o.count,
       percent: o.percent,
       barStyle: `width:${o.percent}%`,
-      mine: v.myOptionIndex === o.index,
+      mine: mineIndexes.includes(o.index),
+      selected: false,
       result: showResult,
       label: showResult ? `${o.index + 1}. ${o.text}` : o.text,
       percentText: `${o.percent}%`,
@@ -222,6 +239,10 @@ function toCommentView(c: CommentVo): CommentView {
 
 Page({
   data: {
+    theme: 'light' as 'light' | 'dark',
+    themeColorName: 'yellow',
+    themeColor: '#F9C801',
+    bodyScrollTop: 0,
     post: null,
     commentList: [],
     page: 1,
@@ -261,9 +282,18 @@ Page({
 
   postId: '',
   anchorCommentId: '',
+  themeUnsubscribe: null as (() => void) | null,
+  currentScrollTop: 0,
 
   onLoad(options: { id?: string; focus?: string; commentId?: string }) {
     wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
+    const app = getApp<AppInstance>();
+    // P4 主题骨架：跟随全局主题（切主题广播实时刷新）
+    this.themeUnsubscribe = app.subscribeTheme((theme) => {
+      const themeState = app.getThemeState();
+      this.setData({ theme, themeColorName: themeState.themeColorName, themeColor: themeState.themeColor });
+      app.syncThemeChrome();
+    });
     if (isSinglePageMode()) {
       this.setData({ singlePage: true });
       return;
@@ -279,6 +309,11 @@ Page({
     // P1-01 跳转定位：从消息/我的评论进入时带 commentId
     this.anchorCommentId = options.commentId ?? '';
     this.load();
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   // P1-10 作者编辑帖子
@@ -381,9 +416,9 @@ Page({
       // 展开目标 thread 的全部回复
       await this.expandAllReplies(loc.threadRootId);
       this.setData({ anchorId: commentId });
-      // 等渲染后滚动到锚点
+      // 等渲染后滚动到锚点（几何隔离骨架下改用 scroll-view scroll-top，wx.pageScrollTo 对 scroll-view 无效）
       setTimeout(() => {
-        wx.pageScrollTo({ selector: `#c-${commentId}`, duration: 300, offsetTop: -160 });
+        this.scrollToAnchor(commentId);
       }, 300);
     } catch {
       wx.showToast({ title: '评论不存在或已删除', icon: 'none' });
@@ -487,6 +522,32 @@ Page({
     this.loadMore();
   },
 
+  // 几何隔离骨架：内容区 scroll-view 滚动跟踪（锚点定位/触底加载走 scroll-view 事件）
+  onBodyScroll(e: WechatMiniprogram.ScrollViewScroll) {
+    this.currentScrollTop = e.detail.scrollTop;
+  },
+
+  // 锚点定位滚动：测量目标评论相对 scroll-view 可视区的位置，换算 scroll-top
+  scrollToAnchor(commentId: string) {
+    const q = wx.createSelectorQuery();
+    q.select('.page-body').boundingClientRect();
+    q.select('.page-body').scrollOffset();
+    q.select(`#c-${commentId}`).boundingClientRect();
+    q.exec((res) => {
+      const box = res[0] as { top?: number } | null;
+      const offset = res[1] as { scrollTop?: number } | null;
+      const rect = res[2] as { top?: number } | null;
+      if (!box || !offset || !rect) return;
+      if (typeof box.top !== 'number' || typeof offset.scrollTop !== 'number' || typeof rect.top !== 'number') return;
+      const delta = rect.top - box.top - 12;
+      let next = Math.max(0, offset.scrollTop + delta);
+      // 相同 scroll-top 值不会触发 scroll-view 更新，错开 1px 保证重复定位同一评论也能滚动
+      if (Math.abs(next - this.data.bodyScrollTop) < 1) next += 1;
+      this.currentScrollTop = next;
+      this.setData({ bodyScrollTop: next });
+    });
+  },
+
   onInput(e: WechatMiniprogram.Input) {
     this.setData({ commentText: e.detail.value });
   },
@@ -507,6 +568,11 @@ Page({
   async sendComment() {
     const text = this.data.commentText.trim();
     if (!text || this.data.sending) return;
+    // P3 开放评论：作者关闭评论时前端拦截（服务端同口径 20015）
+    if (this.data.post && this.data.post.allowComment === false) {
+      wx.showToast({ title: '作者已关闭评论', icon: 'none' });
+      return;
+    }
     const reply = this.data.reply;
     this.setData({ sending: true });
     try {
@@ -711,17 +777,39 @@ Page({
     await this.loadRewarders(false);
   },
 
-  // 投一票（单选）：votable 才可点；成功后用服务端最新 VO 替换渲染
+  // 投一票（P3：单选点击即投；多选先勾选再点「确认投票」）；votable 才可点；成功后用服务端最新 VO 替换渲染
   // 批2阶段5：失败/响应丢失走 refreshVote 刷新结果（含加载/重试态）
   async onVoteOption(e: WechatMiniprogram.TouchEvent) {
     const post = this.data.post;
     if (!post || !post.vote || !post.vote.votable) return;
     const idx = Number((e.currentTarget.dataset as { index?: unknown }).index);
     if (!Number.isInteger(idx)) return;
+    if (post.vote.multiple) {
+      // 多选：本地切换选中态，点「确认投票」统一提交
+      const options = post.vote.options.map((o) => (o.index === idx ? { ...o, selected: !o.selected } : { ...o }));
+      this.setData({ 'post.vote.options': options } as Record<string, unknown>);
+      return;
+    }
     if (this.data.voting) return; // 防连点
+    await this.submitVote([idx]);
+  },
+
+  /** 多选确认投票 */
+  async onVoteConfirm() {
+    const post = this.data.post;
+    if (!post || !post.vote || !post.vote.votable || this.data.voting) return;
+    const selected = post.vote.options.filter((o) => o.selected).map((o) => o.index);
+    if (selected.length === 0) {
+      wx.showToast({ title: '请选择投票选项', icon: 'none' });
+      return;
+    }
+    await this.submitVote(selected);
+  },
+
+  async submitVote(indexes: number[]) {
     this.setData({ voting: true, voteRefreshFailed: false } as Partial<PageData>);
     try {
-      const vo = await castVote(this.postId, idx);
+      const vo = await castVote(this.postId, indexes.length > 1 || this.data.post?.vote?.multiple ? indexes : indexes[0]!);
       this.setData({ 'post.vote': toVoteView(vo) } as Record<string, unknown>);
       wx.showToast({ title: '投票成功', icon: 'success' });
     } catch {

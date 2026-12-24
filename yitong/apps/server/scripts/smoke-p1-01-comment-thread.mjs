@@ -87,6 +87,7 @@ async function waitNotif(token, predicate, timeoutMs = 5000) {
   // A 发帖
   const postRes = await call('POST', `/circles/${(await call('GET', '/circles', A.accessToken)).body.data[0].id}/posts`, A.accessToken, {
     content: `smoke ${sfx} 测试帖`,
+    boardId: 'bd_tg_qushi',
   });
   assert(postRes.body.code === 0, `创建帖`);
   const postId = postRes.body.data.id;

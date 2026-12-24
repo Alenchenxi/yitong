@@ -23,7 +23,7 @@ import { PEIZHEN_SERVICES } from '../peizhen';
 // P0-09 增强：标签（最多 5 个，每个 1-12 字）、匿名/实名、视频（URL+封面）
 // P1-11：visibility=PUBLIC/PRIVATE/DRAFT；草稿（DRAFT）和私密（PRIVATE）跳过内容审核+限仅作者可见
 // P2-06：publishAt 定时发布（未来时间），到点 DRAFT->PUBLIC + 审核
-// P0-30：boardId 版块归属（可空；null=不进版块，只进「全部」流；编辑时传 null 清空版块）；
+// P0-30/P3：boardId 版块归属（创建必选；编辑 undefined=保持、传值=切换，null 拒 40021）；
 //        peizhenInfo 陪诊版块结构化信息（仅 boardId=陪诊版块时允许携带，全字段可空）
 // P0-31：vote 发起投票（可空；2~6 个选项、每项 ≤20 字、截止时间可空默认 7 天；匿名帖不允许带投票）
 
@@ -68,12 +68,19 @@ export class PeizhenInfoDto {
 
 // P0-31 发起投票：2~6 个选项、每项 ≤20 字；截止时间可空（默认创建时间 + 7 天）
 // 匿名帖不允许带投票（防刷票，服务端强校验）；投票创建后不可修改（编辑仅允许给从未有过投票的帖新增）
+// P3 对齐 DuoRelease：type=1 单选 / 2 多选；optionImages 与 options 下标对齐（可选，空串=无图）；有效期 1~30 天（前端换算 expireAt，服务端校验上限）
 export class PostVoteDto {
   // 投票主题（可选，≤30 字；不传/null/空白 = 无主题，VO 返回空串）
   @IsOptional()
   @IsString()
   @MaxLength(30)
   title?: string | null;
+
+  // P3 投票类型：1=单选（默认）2=多选
+  @IsOptional()
+  @IsInt()
+  @IsIn([1, 2])
+  type?: 1 | 2;
 
   @IsArray()
   @ArrayMinSize(2)
@@ -83,20 +90,40 @@ export class PostVoteDto {
   @MaxLength(20, { each: true })
   options!: string[];
 
-  // 截止时间（ISO 8601，须为未来时间；不传/null=默认 7 天后截止；显式传 null 表示永久有效不做截止）
+  // P3 选项图（可选；若传则长度须与 options 一致，每项为已上传 URL 或空串）
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(6)
+  @IsString({ each: true })
+  @MaxLength(2048, { each: true })
+  optionImages?: string[];
+
+  // 截止时间（ISO 8601，须为未来时间且不超过 30 天；不传/null=默认 7 天后截止）
   @IsOptional()
   @IsDateString()
   expireAt?: string | null;
 }
 
+// P3 投票提交：单选传 optionIndex；多选传 optionIndexes（1~6 个下标）；两者至少传一个（服务端归一校验）
 export class CastVoteDto {
+  @IsOptional()
   @IsInt()
   @Min(0)
   @Max(5)
-  optionIndex!: number;
+  optionIndex?: number;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(6)
+  @IsInt({ each: true })
+  @Min(0, { each: true })
+  @Max(5, { each: true })
+  optionIndexes?: number[];
 }
 
-export class CreatePostDto {
+// 发帖/编辑共用字段（不含 boardId：创建必选、编辑可省略保持原版块）
+export class PostFieldsDto {
   @IsString()
   @MinLength(1)
   @MaxLength(2000)
@@ -140,10 +167,10 @@ export class CreatePostDto {
   @IsDateString()
   publishAt?: string;
 
-  // P0-30 版块归属：可空；不传/null=不选版块（进「全部」流）。版块存在/启用/分区启用由服务校验
+  // P3 开放评论：默认 true（开放）；false = 关闭评论（服务端拦截新评论）
   @IsOptional()
-  @IsString()
-  boardId?: string | null;
+  @IsBoolean()
+  allowComment?: boolean;
 
   // P0-30 陪诊结构化信息：仅所选版块为陪诊（bd_qz_peizhen）时允许携带，服务端强校验
   @IsOptional()
@@ -156,4 +183,20 @@ export class CreatePostDto {
   @Type(() => PostVoteDto)
   @ValidateNested()
   vote?: PostVoteDto | null;
+}
+
+export class CreatePostDto extends PostFieldsDto {
+  // P0-30/P3 版块归属：必选（DuoRelease 版块/子版块必选）。版块存在/启用/分区启用/子版块规则由服务校验
+  @IsString()
+  @MinLength(1)
+  @MaxLength(80)
+  boardId!: string;
+}
+
+// P1-10 编辑帖子：内容/媒体/投票等与创建同校验；boardId 可省略（undefined=保持原版块，传值=切换并校验；P3 返工：null 不再允许清空，服务层拒 40021）
+export class EditPostDto extends PostFieldsDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  boardId?: string | null;
 }

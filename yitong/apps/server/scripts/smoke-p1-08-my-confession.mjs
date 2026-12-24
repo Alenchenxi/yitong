@@ -57,8 +57,8 @@ function assert(cond, msg) {
   const circle = (await call('GET', '/circles', A.accessToken)).body.data[0];
 
   // A 发 2 个帖子
-  const p1 = await call('POST', `/circles/${circle.id}/posts`, A.accessToken, { content: `我的发布1 ${sfx}` });
-  const p2 = await call('POST', `/circles/${circle.id}/posts`, A.accessToken, { content: `我的发布2 ${sfx}` });
+  const p1 = await call('POST', `/circles/${circle.id}/posts`, A.accessToken, { content: `我的发布1 ${sfx}`, boardId: 'bd_tg_qushi' });
+  const p2 = await call('POST', `/circles/${circle.id}/posts`, A.accessToken, { content: `我的发布2 ${sfx}`, boardId: 'bd_tg_qushi' });
   assert(p1.body.code === 0 && p2.body.code === 0, 'A 发 2 个帖子');
   const postIds = [p1.body.data.id, p2.body.data.id];
 

@@ -533,6 +533,7 @@ async function createTestUser(prisma, openid, nickname, role) {
     assert(boostCircle !== null, '契约点9：seed 表白圈存在', JSON.stringify(boostCircle));
     const boostPostResp = await call('POST', `/circles/${boostCircle.id}/posts`, merchantToken, {
       content: `M6_BOOST_${marker} 内容推广 smoke 测试帖子`,
+      boardId: 'bd_tg_qushi',
       visibility: 'PUBLIC',
     });
     assert(boostPostResp.body?.code === 0, '契约点9：创建 APPROVED/PUBLIC 测试帖子成功', JSON.stringify(boostPostResp.body));

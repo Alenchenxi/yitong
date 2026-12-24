@@ -45,10 +45,10 @@ function assert(cond, msg) {
   const circles = await call('GET', '/circles', A.accessToken);
   const circleId = circles.body.data[0].id;
   const p1 = await call('POST', `/circles/${circleId}/posts`, A.accessToken, {
-    content: `P2-03帖1_${sfx}`, images: [], isAnonymous: false, visibility: 'PUBLIC',
+    content: `P2-03帖1_${sfx}`, boardId: 'bd_tg_qushi', images: [], isAnonymous: false, visibility: 'PUBLIC',
   });
   const p2 = await call('POST', `/circles/${circleId}/posts`, A.accessToken, {
-    content: `P2-04帖2_${sfx}`, images: [], isAnonymous: false, visibility: 'PUBLIC',
+    content: `P2-04帖2_${sfx}`, boardId: 'bd_tg_qushi', images: [], isAnonymous: false, visibility: 'PUBLIC',
   });
   const pid1 = p1.body.data.id;
   const pid2 = p2.body.data.id;

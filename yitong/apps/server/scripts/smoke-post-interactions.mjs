@@ -140,13 +140,13 @@ check('PostVoteDto：options ArrayMinSize(2)', createPostDto.includes('@ArrayMin
 check('PostVoteDto：options ArrayMaxSize(6)', createPostDto.includes('@ArrayMaxSize(6)'));
 check('PostVoteDto：每项 MaxLength(20)', /@MaxLength\(20, \{ each: true \}\)/.test(createPostDto));
 check('PostVoteDto：expireAt 可空 IsDateString', /expireAt\?: string \| null;/.test(createPostDto));
-check('CastVoteDto：optionIndex IsInt + Min(0) + Max(5)', /@IsInt\(\)[\s\S]*?@Min\(0\)[\s\S]*?@Max\(5\)[\s\S]*?optionIndex!: number;/.test(createPostDto));
+check('CastVoteDto：optionIndex 单选 / optionIndexes 多选（0~5）', /@IsOptional\(\)[\s\S]*?@IsInt\(\)[\s\S]*?@Min\(0\)[\s\S]*?@Max\(5\)[\s\S]*?optionIndex\?: number;/.test(createPostDto) && /optionIndexes\?: number\[\];/.test(createPostDto));
 check('CreatePostDto：vote 可空嵌套校验', /@Type\(\(\) => PostVoteDto\)[\s\S]*?vote\?: PostVoteDto \| null;/.test(createPostDto));
 
 console.log('== 4. 服务端写路径 ==');
 check('createPost：匿名帖带投票抛 20008', confessionService.includes("'匿名帖不支持发起投票'"));
 check('createPost：投票选项走 checkText（openid 入参）', /for \(const opt of voteInput\.options\) \{[\s\S]*?checkText\(opt, openid\)/.test(confessionService));
-check('createPost：事务内创建投票', /vote: \{ create: \{ title: voteInput\.title, options: voteInput\.options, expireAt: voteInput\.expireAt \} \}/.test(confessionService));
+check('createPost：事务内创建投票（含选项图/多选类型）', /optionImages: voteInput\.optionImages[\s\S]*?type: voteInput\.type[\s\S]*?expireAt: voteInput\.expireAt/.test(confessionService));
 check('editPost：已有投票拒 20007', confessionService.includes("'帖子已带投票，不能修改投票'"));
 check('editPost：给无投票帖新增走同链路校验', /voteCreate = this\.normalizeVoteInput\(dto\.vote\)/.test(confessionService));
 check('castVote：无投票 20010', confessionService.includes("'该帖子没有投票'"));
@@ -165,7 +165,7 @@ check('listLikers 游标分页（take limit+1）', /take: clampedLimit \+ 1/.tes
 check('listLikers 只选公开字段（id/nickname/avatarUrl）', /user: \{ select: \{ id: true, nickname: true, avatarUrl: true \} \}/.test(confessionService));
 check('listLikers 不返回 phone/wechat（剔除注释后扫描）', !/phone/.test((confessionService.split('listLikers')[1]?.split('castVote')[0] ?? '').split(String.fromCharCode(10)).filter((l) => !l.trim().startsWith('//')).join('')));
 check('投票 VO：percent 服务端算好', /Math\.round\(\(count \* 100\) \/ totalCount\)/.test(confessionService));
-check('投票 VO：myOptionIndex / expired / status 派生', /myOptionIndex: mine \? mine\.optionIndex : null/.test(confessionService) && /status: expired \? 'ended' : 'active'/.test(confessionService));
+check('投票 VO：myOptionIndex/myOptionIndexes / expired / status 派生', /myOptionIndex: myIndexes\[0\] \?\? null/.test(confessionService) && /myOptionIndexes: myIndexes/.test(confessionService) && /status: expired \? 'ended' : 'active'/.test(confessionService));
 check('square.service toPostVo 同步 hasVote', /hasVote: !!post\.vote/.test(squareService));
 check('board.service toPostVo 同步 hasVote', /hasVote: !!post\.vote/.test(boardService));
 check('square.service 帖子查询 include vote', /vote: \{ select: \{ id: true \} \}/.test(squareService));
@@ -197,7 +197,7 @@ check('投票交互：onVoteOption + votable 才可点', detailTs.includes('asyn
 check('TS 投票视图预计算（barStyle/percent 无 WXML 表达式）', detailTs.includes('barStyle: `width:${o.percent}%`'));
 check('notFound 状态页（已删除/下架）', detailWxml.includes('帖子不存在或已被删除') && detailTs.includes('notFound: true'));
 check('notFound 分流 20003', /code === 20003/.test(detailTs));
-check('弹层打开隐藏底部输入栏（全部弹层：点赞/赞赏墙/赞赏档位）', /wx:if="{{post && !likersVisible && !rewardersVisible && !rewardSheetVisible}}"/.test(detailWxml));
+check('弹层打开隐藏底部输入栏（全部弹层：点赞/赞赏墙/赞赏档位）', /wx:if="\{\{!likersVisible && !rewardersVisible && !rewardSheetVisible\}\}"/.test(detailWxml));
 check('分享标题带作者昵称', detailTs.includes('${p.authorNickname}：${p.content.slice(0, 20)}'));
 check('分享 imageUrl 取首图/视频封面', /p\.images\[0\] \|\| p\.videoCover \|\| undefined/.test(detailTs));
 check('分享 path 沿用 id 参数（兼容）', /path: `\/pages\/post-detail\/index\?id=\$\{this\.postId\}`/.test(detailTs));
@@ -208,11 +208,11 @@ console.log('== 9. 发帖页（投票创建区块）==');
 check('投票开关（switch + toggleVote）', createWxml.includes('发起投票') && createWxml.includes('bindchange="toggleVote"'));
 check('选项输入 wx:for + 增删（addVoteOption/removeVoteOption）', createWxml.includes('onVoteOptionInput') && createWxml.includes('addVoteOption') && createWxml.includes('removeVoteOption'));
 check('选项数量上限 6（提示 + maxlength 20）', createWxml.includes('{{voteOptions.length}}/6') && createWxml.includes('maxlength="20"'));
-check('截止时间 date/time picker 可空（默认 7 天文案）', createWxml.includes('onVoteExpireDateChange') && createWxml.includes('onVoteExpireTimeChange') && createWxml.includes('默认 7 天'));
+check('P3 投票规则（有效期 1~30 天 / 可多选 / 选项图）', createWxml.includes('onVoteDaysInput') && createWxml.includes('投票有效期') && createWxml.includes('onVoteMultipleChange') && createWxml.includes('chooseVoteOptionImage'));
 check('匿名帖互斥（开匿名自动关投票 + 校验文案）', createTs.includes('匿名帖不支持投票') && /toggleAnonymous\(\)[\s\S]*?voteEnabled: false/.test(createTs));
 check('编辑已有投票帖：提示不可改 + 载荷不携带', createWxml.includes('该帖已带投票，编辑不能修改投票') && /if \(this\.data\.editId && this\.data\.editHasVote\) return null;/.test(createTs));
 check('validateVoteForm（2~6 项/不重复/截止未来/匿名互斥）', createTs.includes('validateVoteForm(): string') && createTs.includes('投票选项不能重复'));
-check('buildVotePayload → doSubmit 载荷 vote', /const vote = this\.buildVotePayload\(\);/.test(createTs) && /vote, \/\/ P0-31/.test(createTs));
+check('buildVotePayload → doSubmit 载荷 vote', /const vote = await this\.buildVotePayload\(\);/.test(createTs) && /vote, \/\/ P0-31\/P3/.test(createTs));
 check('编辑模式标记 editHasVote（draft.hasVote）', /initial\.editHasVote = !!draft\.hasVote;/.test(createTs));
 check('样式：vote-opt-input/vote-opt-add 存在', createWxss.includes('.vote-opt-input') && createWxss.includes('.vote-opt-add'));
 
@@ -239,7 +239,7 @@ const likersBlock = detailWxml.slice(detailWxml.indexOf('likers-mask'));
 check('点赞弹层 WXML 无方法调用', !/\.(indexOf|map|filter|slice|trim|join)\(/.test(likersBlock));
 const createVoteBlock = createWxml.slice(createWxml.indexOf('发起投票'), createWxml.indexOf('<!-- 匿名 -->'));
 check('发帖投票区块 WXML 无方法调用', !/\.(indexOf|map|filter|slice|trim|join)\(/.test(createVoteBlock));
-check('详情页底栏弹层互斥（几何防穿透补充）', /post && !likersVisible/.test(detailWxml));
+check('详情页底栏弹层互斥（几何防穿透补充）', /wx:if="\{\{!likersVisible && !rewardersVisible && !rewardSheetVisible\}\}"/.test(detailWxml));
 
 console.log(`\n结果：${pass} 通过 / ${fail} 失败`);
 if (fail > 0) {

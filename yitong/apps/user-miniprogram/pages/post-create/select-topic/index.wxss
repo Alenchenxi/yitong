@@ -1,0 +1,100 @@
+/* P3 发帖器版块选择页（duoduo pages/release/selectTopic 形态） */
+.page {
+  min-height: 100vh;
+  padding: 20rpx 24rpx 60rpx;
+  box-sizing: border-box;
+  background: var(--color-bg-2, #f5f6f8);
+}
+
+.group-wrap {
+  display: flex;
+  border-radius: 16rpx;
+  overflow: hidden;
+  margin-bottom: 20rpx;
+  background: var(--color-bg-1, #fff);
+}
+
+.group-head {
+  position: relative;
+  width: 168rpx;
+  flex-shrink: 0;
+  padding: 24rpx 20rpx;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.group-title {
+  display: block;
+  font-size: 28rpx;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #fff;
+}
+.group-line {
+  width: 40rpx;
+  height: 4rpx;
+  margin-top: 12rpx;
+  background: rgba(255, 255, 255, 0.85);
+}
+.group-title-deco {
+  position: absolute;
+  left: -16rpx;
+  bottom: -36rpx;
+  font-size: 80rpx;
+  font-weight: 700;
+  line-height: 1;
+  color: #fff;
+  opacity: 0.12;
+  white-space: nowrap;
+}
+
+.topic-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2rpx;
+  background: var(--color-border, #f0f0f0);
+}
+.topic-item {
+  padding: 20rpx 16rpx;
+  background: var(--color-bg-1, #fff);
+  min-height: 116rpx;
+  box-sizing: border-box;
+}
+.topic-item-on {
+  background: var(--yt-primary-soft, #fff7d1);
+}
+.topic-name {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--yt-text-main, #1d2129);
+  line-height: 1.4;
+  word-break: break-all;
+}
+.topic-sub {
+  margin-top: 6rpx;
+  font-size: 20rpx;
+  color: #c59a00;
+}
+.topic-intro {
+  margin-top: 6rpx;
+  font-size: 20rpx;
+  color: var(--color-text-desc, #86909c);
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.load-tip,
+.yt-empty,
+.retry-btn {
+  text-align: center;
+  padding: 60rpx 0;
+  font-size: 26rpx;
+  color: var(--color-text-desc, #86909c);
+}
+.retry-btn {
+  color: var(--color-text-link, #c59a00);
+}
