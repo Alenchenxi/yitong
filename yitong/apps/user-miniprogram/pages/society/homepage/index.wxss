@@ -48,25 +48,6 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.nav-share {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0 0 0 12rpx;
-  padding: 0 22rpx;
-  height: 56rpx;
-  line-height: 1;
-  border-radius: 999rpx;
-  border: 1rpx solid var(--color-border);
-  background: var(--color-bg-2);
-  color: var(--color-text-base);
-  font-size: 24rpx;
-  box-sizing: border-box;
-}
-.nav-share::after {
-  border: none;
-}
 
 /* ===== 加载态 ===== */
 .loading-tip {
