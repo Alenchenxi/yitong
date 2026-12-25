@@ -80,13 +80,13 @@
   align-items: center;
   flex-wrap: nowrap;
 }
-.adm-item--column .adm-item-actions button {
+.adm-item--column .adm-item-actions .adm-action-btn {
   flex: 1;
   margin: 0;
   min-width: 0;
   white-space: nowrap;
 }
-.adm-item--column .adm-item-actions button + button {
+.adm-item--column .adm-item-actions .adm-action-btn + .adm-action-btn {
   margin-left: 12rpx;
 }
 
