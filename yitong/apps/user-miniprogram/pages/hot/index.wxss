@@ -54,26 +54,43 @@
   background: var(--color-theme);
 }
 .hot-history-tip {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin: 0 24rpx 12rpx;
-  padding: 12rpx 20rpx;
+  margin: 0 30rpx 12rpx;
+  padding: 20rpx 20rpx 20rpx 24rpx;
   border-radius: 8rpx;
-  background: var(--color-bg-2);
-  font-size: 24rpx;
-  color: var(--color-text-desc);
+  background: var(--color-text-link);
+  font-size: 28rpx;
+  line-height: 42rpx;
+  color: #FFFFFF;
   box-sizing: border-box;
+}
+.hot-history-tip::before {
+  content: "";
+  position: absolute;
+  right: 76rpx;
+  top: -24rpx;
+  width: 0;
+  height: 0;
+  border: 16rpx solid transparent;
+  border-bottom: 12rpx solid var(--color-text-link);
+  z-index: 30;
+}
+.theme-dark .hot-history-tip {
+  color: var(--color-bg);
 }
 .hot-history-tip-text {
   flex: 1;
-  line-height: 40rpx;
+  line-height: 42rpx;
 }
 .hot-history-tip-close {
   margin-left: 16rpx;
   font-size: 32rpx;
   line-height: 1;
-  color: var(--color-text-disabled);
+  color: currentColor;
+  opacity: 0.85;
 }
 
 /* ===== 通用区块 ===== */
@@ -82,7 +99,7 @@
 }
 .hot-ten-item {
   box-sizing: border-box;
-  padding: 24rpx 30rpx;
+  padding: 20rpx 30rpx;
   margin-bottom: 8rpx;
   background: var(--color-bg-1);
 }
@@ -95,22 +112,25 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 52rpx;
-  height: 36rpx;
+  width: 44rpx;
+  height: 30rpx;
   border-radius: 6rpx;
   margin-right: 16rpx;
   flex-shrink: 0;
 }
 .tag-index-top {
   background: var(--color-theme);
-  color: #1D2129;
+  color: var(--color-bg-1);
+}
+.theme-dark .tag-index-top {
+  color: var(--color-bg);
 }
 .tag-index-normal {
   background: var(--color-bg-2);
   color: var(--color-text-desc);
 }
 .tag-index-inner {
-  font-size: 22rpx;
+  font-size: 20rpx;
   font-weight: 700;
   line-height: normal;
 }
@@ -126,13 +146,14 @@
 .item-title {
   flex: 1;
   min-width: 0;
-  font-size: 32rpx;
-  line-height: 46rpx;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 34rpx;
+  line-height: 50rpx;
   font-weight: 600;
   color: var(--color-text-base);
   overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 .item-title.hot-read {
   color: var(--color-text-disabled);
@@ -140,9 +161,9 @@
 .item-cover {
   width: 190rpx;
   height: 126rpx;
-  border-radius: 8rpx;
+  border-radius: 4rpx;
   overflow: hidden;
-  margin-left: 24rpx;
+  margin-left: 30rpx;
   flex-shrink: 0;
   background: var(--color-bg-2);
 }
@@ -211,7 +232,7 @@
   display: flex;
   align-items: center;
   box-sizing: border-box;
-  padding: 24rpx 30rpx 24rpx 42rpx;
+  padding: 20rpx 40rpx;
   margin-bottom: 8rpx;
   background: var(--color-bg-1);
 }
@@ -219,6 +240,7 @@
   position: absolute;
   left: 12rpx;
   top: 18rpx;
+  z-index: 10;
   width: 48rpx;
   padding: 8rpx 0 10rpx;
   border-radius: 8rpx;
@@ -227,7 +249,10 @@
 }
 .top-badge-top {
   background: var(--color-theme);
-  color: #1D2129;
+  color: var(--color-bg-1);
+}
+.theme-dark .top-badge-top {
+  color: var(--color-bg);
 }
 .top-badge-normal {
   background: var(--color-bg-3);
@@ -245,8 +270,8 @@
   margin-top: 4rpx;
 }
 .board-logo {
-  width: 112rpx;
-  height: 112rpx;
+  width: 128rpx;
+  height: 128rpx;
   border-radius: 16rpx;
   margin-right: 20rpx;
   flex-shrink: 0;
@@ -267,7 +292,9 @@
   align-items: baseline;
 }
 .board-name {
-  font-size: 30rpx;
+  min-width: 0;
+  font-size: 32rpx;
+  line-height: 48rpx;
   font-weight: 700;
   color: var(--color-text-base);
   overflow: hidden;
@@ -294,22 +321,23 @@
   margin-right: 8rpx;
 }
 .board-activity-num {
-  font-size: 26rpx;
+  font-size: 24rpx;
+  line-height: 36rpx;
   font-weight: 700;
   color: var(--color-text-warning);
   margin-right: 12rpx;
 }
 .board-activity-detail {
   font-size: 20rpx;
-  color: var(--color-text-disabled);
+  color: var(--color-text-desc);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 .board-last {
   margin-top: 8rpx;
-  font-size: 24rpx;
-  line-height: 36rpx;
+  font-size: 26rpx;
+  line-height: 40rpx;
   color: var(--color-text-desc);
   overflow: hidden;
   white-space: nowrap;
@@ -340,12 +368,12 @@
   align-items: center;
   justify-content: center;
   height: 80rpx;
-  font-size: 26rpx;
+  font-size: 28rpx;
   color: var(--color-text-link);
 }
 .time-machine-icon {
   margin-right: 10rpx;
-  font-size: 26rpx;
+  font-size: 28rpx;
 }
 .time-machine-label {
   overflow: hidden;
@@ -359,7 +387,8 @@
   background: var(--color-bg);
 }
 .date-string {
-  font-size: 30rpx;
+  font-size: 32rpx;
+  line-height: 42rpx;
   font-weight: 700;
   color: var(--color-text-base);
   margin-right: 16rpx;
@@ -384,8 +413,8 @@
   margin-bottom: 16rpx;
 }
 .sk-badge {
-  width: 52rpx;
-  height: 36rpx;
+  width: 44rpx;
+  height: 30rpx;
   border-radius: 6rpx;
   margin-right: 16rpx;
   background: var(--color-bg-2);
@@ -403,9 +432,10 @@
 }
 .sk-title {
   flex: 1;
-  height: 44rpx;
+  min-width: 0;
+  height: 100rpx;
   border-radius: 6rpx;
-  margin-right: 24rpx;
+  margin-right: 30rpx;
   background: var(--color-bg-2);
 }
 .sk-cover {
@@ -442,8 +472,8 @@
   flex-shrink: 0;
 }
 .sk-board-logo {
-  width: 112rpx;
-  height: 112rpx;
+  width: 128rpx;
+  height: 128rpx;
   border-radius: 16rpx;
   margin-right: 20rpx;
   background: var(--color-bg-2);
@@ -451,6 +481,7 @@
 }
 .sk-board-info {
   flex: 1;
+  min-width: 0;
 }
 .sk-board-name {
   width: 180rpx;

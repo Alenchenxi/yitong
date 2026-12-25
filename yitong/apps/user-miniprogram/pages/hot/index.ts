@@ -10,10 +10,10 @@ import {
 
 // P0-33 热榜页（交互对照 reverse/out/duoduo/src/pages/classify 原版实现）：
 // 单页长滚动 + 顶部吸顶三段锚点（校内十大 / 热门版块 / 历史热帖）+ scroll-spy 高亮；
-// 1) 校内十大：01~10 排行行（前 3 高亮）、meta（评论/点赞/阅读）、标题单行截断、封面缩略图、
+// 1) 校内十大：01~10 排行行（前 3 高亮）、meta（评论/点赞/阅读）、标题两行截断（34/50rpx）、封面缩略图、
 //    版块标签 + 作者头像/昵称/相对时间、骨架加载；本地 Storage `hotReadSnsId` 记录已读置灰；
 // 2) 热门版块：TOP 徽章（前 3 特殊底色）、首字圆标、版块名、活跃度（近 24h 新帖 + 近 24h 评论）、
-//    最新帖摘要；点击进版块页；
+//    最新帖摘要（可点直达帖子详情，无 lastPostId 不响应且不冒泡）；整行点击进版块页；
 // 3) 历史热帖：进入过校内十大前三的帖子按打标时间倒序、按日分组（分组头只显示原版 dateString 日期字符串）、触底分页；
 //    顶部首次提示条（Storage `showHotHistoryTip` 只展示一次）+ 原版同款两列 multiSelector 时光机
 //    （近期 1~24 小时前 / 13 个自然月逐日〔原版：当年 1 月..当月 + 上年对应月..12 月〕，
@@ -418,6 +418,13 @@ Page({
     wx.navigateTo({
       url: `/pages/board/board/index?boardId=${encodeURIComponent(id)}&boardName=${encodeURIComponent(name || '版块')}`,
     });
+  },
+
+  // 最新帖摘要行直达帖子详情（catchtap 不冒泡进版块；无 lastPostId 时无效）
+  onTapBoardLastPost(e: WechatMiniprogram.TouchEvent) {
+    const id = e.currentTarget.dataset.id as string | undefined;
+    if (!id) return;
+    wx.navigateTo({ url: `/pages/post-detail/index?id=${encodeURIComponent(id)}` });
   },
 
   // ===== 历史热帖 + 时间机器 =====

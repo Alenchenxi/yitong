@@ -126,7 +126,11 @@
             <text class="board-activity-num">{{item.activityScore}}</text>
             <text class="board-activity-detail">{{item.activityDetailText}}</text>
           </view>
-          <view class="board-last {{item.hasLastPost ? '' : 'board-last-empty'}}">{{item.lastPostPreview}}</view>
+          <view
+            class="board-last {{item.hasLastPost ? '' : 'board-last-empty'}}"
+            data-id="{{item.lastPostId}}"
+            catchtap="onTapBoardLastPost"
+          >{{item.lastPostPreview}}</view>
         </view>
       </view>
     </block>

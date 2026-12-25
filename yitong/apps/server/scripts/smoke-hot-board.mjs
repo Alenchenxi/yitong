@@ -166,6 +166,22 @@ const checks = [
   ['WXML 合规：时间/热度/排名/日期文案均 TS 预计算', hotPageTs.includes('metaText:') && hotPageTs.includes('activityDetailText:') && hotPageTs.includes('dateString,') && hotPageTs.includes('rankText:')],
   ['WXSS：只用 --color-* 主题变量（不硬编码 #F9C801 / 珊瑚红；无 fixed 底栏）', wxssNoComments.includes('var(--color-theme)') && !wxssNoComments.includes('#F9C801') && !wxssNoComments.includes('#FF6B6B') && !/position:\s*fixed/.test(wxssNoComments)],
 
+  // ===== P18-12 热榜/时间机器对齐（阶段 1 视觉 + 阶段 2 最新帖直达） =====
+  ['热榜页 P18-12：.item-title 两行截断（-webkit-line-clamp:2 / 34rpx / 50rpx / 去 nowrap）', (() => {
+    const m = /\.item-title\s*\{([^}]*)\}/.exec(wxssNoComments);
+    return !!m && /display:\s*-webkit-box/.test(m[1]) && /-webkit-box-orient:\s*vertical/.test(m[1]) && /-webkit-line-clamp:\s*2/.test(m[1]) && /font-size:\s*34rpx/.test(m[1]) && /line-height:\s*50rpx/.test(m[1]) && !/white-space\s*:\s*nowrap/.test(m[1]) && !/text-overflow\s*:/.test(m[1]);
+  })()],
+  ['热榜页 P18-12：提示条蓝底气泡（.hot-history-tip::before 箭头 / var(--color-text-link) / 28-42 / 头部不 overflow hidden）', (() => {
+    const tip = /\.hot-history-tip\s*\{([^}]*)\}/.exec(wxssNoComments);
+    const arrow = /\.hot-history-tip::before\s*\{([^}]*)\}/.exec(wxssNoComments);
+    const header = /\.hot-header\s*\{([^}]*)\}/.exec(wxssNoComments);
+    return !!tip && !!arrow && !!header && /position:\s*relative/.test(tip[1]) && /background:\s*var\(--color-text-link\)/.test(tip[1]) && /font-size:\s*28rpx/.test(tip[1]) && /line-height:\s*42rpx/.test(tip[1]) && /content:\s*""/.test(arrow[1]) && /border-bottom:\s*12rpx solid var\(--color-text-link\)/.test(arrow[1]) && /right:\s*76rpx/.test(arrow[1]) && /top:\s*-24rpx/.test(arrow[1]) && !/overflow:\s*hidden/.test(header[1]);
+  })()],
+  ['热榜页 P18-12：热门版块最新帖行 catchtap 直达详情（data-id=lastPostId 不冒泡，整行 bindtap 进版块保留）', /<view[^>]*class="board-last[^>]*data-id="\{\{item\.lastPostId\}\}"[^>]*catchtap="onTapBoardLastPost"/.test(hotPageWxml) && /class="board-item"[\s\S]*?bindtap="onTapBoard"/.test(hotPageWxml)],
+  ['热榜页 P18-12：onTapBoardLastPost 无 lastPostId 无效 + 跳转帖子详情', (() => {
+    const m = /onTapBoardLastPost\(e: WechatMiniprogram\.TouchEvent\) \{[\s\S]*?\n  \},/.exec(hotPageTs);
+    return !!m && m[0].includes('if (!id) return;') && m[0].includes('/pages/post-detail/index?id=') && m[0].includes('encodeURIComponent(id)');
+  })()],
   // ===== 文档 =====
   ['任务规划：P0-33 热榜行（状态待实现/已完成）', /\| P0-33 \|.*热榜.*\| (待实现|已完成) \|/.test(taskPlanMd)],
   ['改动记录：含 P0-33 热榜条目（已审查）', changeLogMd.includes('feat(hot-board)') && changeLogMd.includes('reverse/out/duoduo/src/pages/classify') && changeLogMd.includes('已审查')],
