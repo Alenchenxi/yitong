@@ -359,7 +359,15 @@ check(
   /myVisitors/.test(visitorsTs)
     && /openProfile/.test(visitorsTs)
     && /最近访问/.test(visitorsWxml)
-    && /查看主页/.test(visitorsWxml),
+    && /item\.btnText/.test(visitorsWxml)
+    && /查看主页/.test(visitorsTs),
+);
+check(
+  'P18-5 个人主页：查看完整资料入口 / 历史发帖 / 三态访客渲染',
+  /查看完整资料/.test(homepageWxml)
+    && /历史发帖/.test(homepageWxml)
+    && /isIncognito/.test(visitorsWxml)
+    && /accessible/.test(visitorsWxml),
 );
 check(
   '主页页：人气值/成就徽章/VIP/最近访客/性别年龄/MBTI/家乡/拉黑 + 保留介绍/标签/相册/关注/动态',
