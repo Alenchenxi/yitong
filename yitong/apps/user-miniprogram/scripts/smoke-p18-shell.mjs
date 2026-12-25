@@ -142,7 +142,7 @@ assert.match(badgePlatform, /background:\s*var\(--yt-primary-light,\s*#FFF7D1\)/
 assert.match(badgePlatform, /color:\s*var\(--yt-text-main,\s*#735700\)/, 'badge-platform 文字走主题 token');
 assert.match(badgePlatform, /border:\s*1rpx solid var\(--yt-primary-dark,\s*#E3BD22\)/, 'badge-platform 边框走主题 token');
 const badgePin = rule(pcWxss, '.badge-pin');
-assert.match(badgePin, /background:\s*var\(--yt-primary,\s*#F9C801\)/, 'badge-pin 背景走主题 token');
+assert.match(badgePin, /background:\s*var\(--yt-primary-light,\s*#FFF7D1\)/, 'badge-pin 背景走主题浅底 token');
 assert.match(badgePin, /color:\s*var\(--yt-text-main,\s*#1D2129\)/, 'badge-pin 文字走主题 token');
 const badgeFeature = rule(pcWxss, '.badge-feature');
 assert.match(badgeFeature, /background:\s*#D92B4B/i, 'badge-feature 改深红底');
