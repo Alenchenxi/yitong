@@ -7,16 +7,90 @@
     bindscrolltoupper="onChatScrollTop"
   >
     <block wx:if="{{detail}}">
-      <!-- 局情卡片 -->
-      <view class="hero-card">
-        <view class="hero-top">
-          <view class="tag-wrap">
-            <view class="tag-badge" style="background: {{detail.tagColor}};">{{detail.badge}}</view>
-            <text class="tag-name" style="color: {{detail.tagColor}};">{{detail.tagName}}</text>
-            <text class="state-pill state-{{detail.state}}">{{stateText}}</text>
-            <text wx:if="{{detail.genderFree}}" class="mode-pill">不限性别</text>
+      <!-- 局内成员：START 可折叠 mini 条 / 横滑卡 -->
+      <view wx:if="{{detail.state === 'START' && showMini}}" class="mini-card">
+        <view class="mini-head">
+          <text class="section-title">局情</text>
+          <text class="mini-toggle" catchtap="toggleMiniView">展开</text>
+        </view>
+        <view class="mini-avatars">
+          <block wx:for="{{detail.members}}" wx:key="seatNo">
+            <block wx:if="{{item.hasSeat}}">
+              <image wx:if="{{item.avatarUrl}}" class="mini-avatar" src="{{item.avatarUrl}}" mode="aspectFill" />
+              <view wx:else class="mini-avatar mini-avatar-text">{{item.avatarText}}</view>
+            </block>
+          </block>
+          <text class="mini-count">{{detail.memberCount}}/{{detail.total}}</text>
+        </view>
+      </view>
+
+      <view wx:else class="seats-card">
+        <view class="section-head">
+          <text class="section-title">局内成员</text>
+          <view class="section-right">
+            <text class="section-sub">{{detail.memberCount}}/{{detail.total}} 人 · 空位 {{detail.missingTotal}}</text>
+            <text wx:if="{{detail.state === 'START'}}" class="mini-toggle" catchtap="toggleMiniView">收起</text>
           </view>
-          <view class="more-btn" bindtap="onMore">···</view>
+        </view>
+        <scroll-view scroll-x class="seats-scroll" scroll-with-animation="{{true}}">
+          <view class="seats-row">
+            <view
+              wx:for="{{detail.members}}"
+              wx:key="seatNo"
+              class="seat-item"
+              data-seat="{{item.seatNo}}"
+              bindtap="onSeatTap"
+            >
+              <block wx:if="{{item.hasSeat}}">
+                <image wx:if="{{item.avatarUrl}}" class="seat-avatar" src="{{item.avatarUrl}}" mode="aspectFill" />
+                <view wx:else class="seat-avatar seat-avatar-placeholder">{{item.avatarText}}</view>
+              </block>
+              <view wx:else class="seat-avatar seat-avatar-empty">＋</view>
+              <view class="seat-label seat-label-{{item.gender}} {{item.isHost ? 'seat-label-host' : ''}}">{{item.isHost ? '局长' : item.seatText}}</view>
+            </view>
+          </view>
+        </scroll-view>
+        <view wx:if="{{!detail.isIn}}" class="privacy-tip">入局后可查看全部成员资料与局内私聊</view>
+      </view>
+
+      <!-- 局情卡片 -->
+      <view class="hero-card {{detail.state === 'DISBANDED' ? 'hero-card-no-action' : ''}}">
+        <view class="hero-head">
+          <text class="section-title">局情</text>
+          <view class="more-wrap">
+            <view class="more-btn" catchtap="onMore">···</view>
+            <view wx:if="{{showOperation}}" class="operation-mask" catchtap="hideOperation" catchtouchstart="hideOperation"></view>
+            <view class="operation-list {{showOperation ? 'operation-list-show' : ''}}">
+              <view class="operate-arrow"></view>
+              <view wx:if="{{detail.flags.canEdit}}" class="operate-item" data-action="edit" catchtap="onOperateItem">编辑</view>
+              <view wx:if="{{detail.flags.canDisband}}" class="operate-item" data-action="disband" catchtap="onOperateItem">解散</view>
+              <view wx:if="{{!detail.isHost}}" class="operate-item" data-action="report" catchtap="onOperateItem">举报</view>
+            </view>
+          </view>
+        </view>
+
+        <view class="tag-wrap">
+          <view class="tag-badge" style="background: {{detail.tagColor}};">{{detail.badge}}</view>
+          <text class="tag-name" style="color: {{detail.tagColor}};">{{detail.tagName}}</text>
+          <text class="state-pill state-{{detail.state}}">{{stateText}}</text>
+          <text wx:if="{{detail.genderFree}}" class="mode-pill">不限性别</text>
+        </view>
+
+        <view class="host-row" bindtap="onHostTap">
+          <image wx:if="{{detail.hostCard.avatarUrl}}" class="host-avatar" src="{{detail.hostCard.avatarUrl}}" mode="aspectFill" />
+          <view wx:else class="host-avatar host-avatar-text">{{hostAvatarText}}</view>
+          <view class="host-info">
+            <view class="host-name-row">
+              <text class="host-name">{{detail.hostCard.nickname}}</text>
+              <text class="host-gender">{{hostGenderSymbol}}</text>
+              <text class="host-tag">局长</text>
+            </view>
+            <view class="host-time">更新于 {{detail.timeText}}</view>
+          </view>
+          <view class="gather-info">
+            <text class="gather-num">{{detail.memberCount}}/{{detail.total}}</text>
+            <text class="gather-label">已攒人数</text>
+          </view>
         </view>
 
         <view class="hero-content">{{detail.content}}</view>
@@ -42,70 +116,29 @@
           <text class="location-arrow">›</text>
         </view>
 
-        <view class="host-row" bindtap="onHostTap">
-          <image wx:if="{{detail.hostCard.avatarUrl}}" class="host-avatar" src="{{detail.hostCard.avatarUrl}}" mode="aspectFill" />
-          <view wx:else class="host-avatar host-avatar-text">{{hostAvatarText}}</view>
-          <view class="host-info">
-            <view class="host-name-row">
-              <text class="host-name">{{detail.hostCard.nickname}}</text>
-              <text class="host-gender">{{hostGenderSymbol}}</text>
-              <text class="host-tag">局长</text>
-            </view>
-            <view class="host-time">更新于 {{detail.timeText}}</view>
-          </view>
-          <view class="gather-info">
-            <text class="gather-num">{{detail.memberCount}}/{{detail.total}}</text>
-            <text class="gather-label">已攒人数</text>
-          </view>
-        </view>
-
         <view wx:if="{{detail.state === 'DISBANDED'}}" class="state-tip">该攒局已解散</view>
         <view wx:else class="action-bar">
-          <view wx:if="{{detail.flags.canJoin}}" class="action-btn action-primary" bindtap="onJoin">我想去</view>
-          <view wx:if="{{detail.flags.canRefresh && detail.missingTotal > 0}}" class="action-btn action-warn" bindtap="onRefresh">擦亮</view>
-          <view wx:if="{{detail.flags.canStart && detail.missingTotal <= 0}}" class="action-btn action-primary" bindtap="onStart">开始</view>
-          <view wx:if="{{detail.flags.canExit}}" class="action-btn action-danger" bindtap="onExit">退局</view>
+          <view wx:if="{{detail.flags.canJoin}}" class="action-btn action-primary action-wide" bindtap="onJoin">我想去</view>
+          <view wx:if="{{detail.flags.canRefresh && detail.missingTotal > 0}}" class="action-btn action-primary action-wide" bindtap="onRefresh">擦亮</view>
+          <view wx:if="{{detail.flags.canStart && detail.missingTotal <= 0}}" class="action-btn action-primary action-wide" bindtap="onStart">开始</view>
+          <view wx:if="{{detail.flags.canExit}}" class="action-btn action-danger action-wide" bindtap="onExit">退局</view>
           <button class="action-btn action-share" open-type="share">分享</button>
         </view>
       </view>
 
-      <!-- 局内成员席位 -->
-      <view class="seats-card">
-        <view class="section-head">
-          <text class="section-title">局内成员</text>
-          <text class="section-sub">{{detail.memberCount}}/{{detail.total}} 人 · 空位 {{detail.missingTotal}}</text>
-        </view>
-        <view class="seats-grid">
-          <view
-            wx:for="{{detail.members}}"
-            wx:key="seatNo"
-            class="seat-item"
-            data-seat="{{item.seatNo}}"
-            bindtap="onSeatTap"
-          >
-            <block wx:if="{{item.hasSeat}}">
-              <image wx:if="{{item.avatarUrl}}" class="seat-avatar" src="{{item.avatarUrl}}" mode="aspectFill" />
-              <view wx:else class="seat-avatar seat-avatar-placeholder">{{item.avatarText}}</view>
-            </block>
-            <view wx:else class="seat-avatar seat-avatar-empty">＋</view>
-            <view class="seat-label seat-label-{{item.gender}}">{{item.seatText}}</view>
-          </view>
-        </view>
-        <view wx:if="{{!detail.isIn}}" class="privacy-tip">入局后可查看全部成员资料与局内私聊</view>
+      <!-- 贴顶标签：公开讨论 / 局内私聊 -->
+      <view class="tabs-row {{tab === 'private' ? 'tabs-row-private' : ''}}">
+        <view class="tab-btn {{tab === 'public' ? 'tab-btn-on' : ''}}" data-tab="public" bindtap="switchTab">公开讨论</view>
+        <view
+          wx:if="{{detail.isIn}}"
+          class="tab-btn tab-btn-private {{tab === 'private' ? 'tab-btn-private-on' : ''}}"
+          data-tab="private"
+          bindtap="switchTab"
+        >局内私聊</view>
       </view>
 
-      <!-- 公开讨论 / 局内私聊 -->
-      <view class="discuss-card">
-        <view class="tabs-row">
-          <view class="tab-btn {{tab === 'public' ? 'tab-btn-on' : ''}}" data-tab="public" bindtap="switchTab">公开讨论</view>
-          <view
-            wx:if="{{detail.isIn}}"
-            class="tab-btn {{tab === 'private' ? 'tab-btn-on' : ''}}"
-            data-tab="private"
-            bindtap="switchTab"
-          >局内私聊</view>
-        </view>
-
+      <!-- 评论 / 私聊列表 -->
+      <view class="discuss-card {{tab === 'private' ? 'discuss-card-private' : ''}}">
         <!-- 公开讨论 -->
         <block wx:if="{{tab === 'public'}}">
           <view wx:if="{{comments.length === 0 && !commentsLoading}}" class="empty-tip">暂无讨论</view>
@@ -195,8 +228,8 @@
                     catchtap="onPreviewChatImage"
                   />
                   <text wx:else>{{msg.content}}</text>
+                  <view class="chat-time">{{msg.timeText}}</view>
                 </view>
-                <view class="chat-time">{{msg.timeText}}</view>
               </view>
               <image wx:if="{{msg.avatarUrl}}" class="chat-avatar" src="{{msg.avatarUrl}}" mode="aspectFill" />
               <view wx:else class="chat-avatar chat-avatar-placeholder">{{msg.avatarText}}</view>
@@ -219,8 +252,8 @@
                     catchtap="onPreviewChatImage"
                   />
                   <text wx:else>{{msg.content}}</text>
+                  <view class="chat-time">{{msg.timeText}}</view>
                 </view>
-                <view class="chat-time">{{msg.timeText}}</view>
               </view>
             </view>
           </block>
@@ -235,7 +268,7 @@
 
   <!-- 底部输入区（几何隔离：普通布局常驻底部，不 fixed；P13 举报弹层打开时隐藏原生输入区） -->
   <view wx:if="{{detail && detail.state !== 'DISBANDED' && !reportSheetVisible}}" class="input-area" id="input-area">
-    <!-- @ 成员选择 -->
+    <!-- @ 成员选择（留在 input-area 内非 fixed） -->
     <view wx:if="{{showAtList}}" class="at-sheet">
       <view class="at-sheet-head">
         <text class="at-sheet-title">选择要 @ 的成员</text>
@@ -262,6 +295,7 @@
       <text class="reply-chip-text">回复 @{{replyNickname}}</text>
       <text class="reply-chip-close" catchtap="clearReply">✕</text>
     </view>
+    <view wx:if="{{tab === 'private' && atNickname}}" class="at-hint">将 @{{atNickname}}</view>
 
     <view class="input-row">
       <view
@@ -270,14 +304,12 @@
         catchtap="onAtTap"
       >@</view>
       <view class="input-wrap">
-        <textarea
+        <input
           class="chat-input"
-          auto-height="{{true}}"
           maxlength="500"
           value="{{inputValue}}"
           placeholder="{{sendPlaceholder}}"
           placeholder-class="input-placeholder"
-          show-confirm-bar="{{false}}"
           confirm-type="send"
           focus="{{inputFocus}}"
           bindinput="onInput"
@@ -289,10 +321,7 @@
         </view>
       </view>
       <view class="image-btn" catchtap="onChooseImage">🖼</view>
-    </view>
-    <view class="input-foot">
-      <text wx:if="{{tab === 'private' && atNickname}}" class="at-hint">将 @{{atNickname}}</text>
-      <view class="send-btn {{sending ? 'send-btn-disabled' : ''}}" bindtap="onSend">发送</view>
+      <view class="send-btn send-btn-{{tab}} {{sending ? 'send-btn-disabled' : ''}}" bindtap="onSend">发送</view>
     </view>
   </view>
 

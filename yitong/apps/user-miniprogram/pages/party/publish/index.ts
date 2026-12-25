@@ -292,10 +292,6 @@ Page({
     this.recalcCost();
   },
 
-  onBack() {
-    wx.navigateBack();
-  },
-
   async onSubmit() {
     if (this.data.submitting) return;
     if (this.data.model === 'release' && this.data.selectedTagId <= 0) {

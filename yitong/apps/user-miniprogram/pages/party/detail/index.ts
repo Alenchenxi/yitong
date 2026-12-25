@@ -111,6 +111,8 @@ Page({
     cardCanExpel: false,
     scrollInto: '',
     selectedSeatNo: -1,
+    showMini: false,
+    showOperation: false,
     reportSheetVisible: false, // P13：举报弹层打开时隐藏底部原生输入区
   },
 
@@ -144,6 +146,9 @@ Page({
     if (!app.requireAuth()) return;
     this.setData({ myUid: app.globalData.user?.id ?? '' });
     if (this.data.showPersonalCard) this.closeCard();
+    if (this.data.showOperation || this.data.showAtList) {
+      this.setData({ showOperation: false, showAtList: false });
+    }
     if (!this.data.id) return;
     await this.reloadDetail();
   },
@@ -195,6 +200,7 @@ Page({
       hostGenderSymbol: genderSymbolOf(detail.hostCard.gender),
       tab,
       sendPlaceholder: this.placeholderFor(tab),
+      showMini: detail.state === 'START',
     });
     if (!detail.isIn || detail.state === 'DISBANDED') {
       this.teardownRealtime();
@@ -478,10 +484,16 @@ Page({
     };
     this.setData({
       showPersonalCard: true,
+      showOperation: false,
+      showAtList: false,
       cardInfo: display,
       cardSeatNo: seatNo,
       cardCanExpel: !!detail && detail.isHost && seatNo !== 0,
     });
+  },
+
+  toggleMiniView() {
+    this.setData({ showMini: !this.data.showMini });
   },
 
   closeCard() {
@@ -595,6 +607,7 @@ Page({
   onRefresh() {
     const detail = this.data.detail;
     if (!detail) return;
+    this.setData({ showOperation: false, showAtList: false });
     if (detail.refreshCount >= 3) {
       wx.showToast({ title: '最多擦亮三次', icon: 'none' });
       return;
@@ -649,30 +662,38 @@ Page({
   onMore() {
     const detail = this.data.detail;
     if (!detail) return;
-    const items: string[] = [];
-    if (detail.flags.canEdit) items.push('编辑');
-    if (detail.flags.canDisband) items.push('解散');
-    if (!detail.isHost) items.push('举报');
-    if (items.length === 0) {
-      wx.showToast({ title: '暂无可执行操作', icon: 'none' });
-      return;
+    const next = !this.data.showOperation;
+    if (next) {
+      const hasAction = detail.flags.canEdit || detail.flags.canDisband || !detail.isHost;
+      if (!hasAction) {
+        wx.showToast({ title: '暂无可执行操作', icon: 'none' });
+        return;
+      }
     }
-    wx.showActionSheet({
-      itemList: items,
-      success: (res) => {
-        const action = items[res.tapIndex];
-        if (action === '编辑') {
-          wx.navigateTo({ url: `/pages/party/publish/index?model=update&id=${encodeURIComponent(this.data.id)}` });
-        } else if (action === '解散') {
-          this.onDisband();
-        } else if (action === '举报') {
-          this.onReport();
-        }
-      },
+    this.setData({
+      showOperation: next,
+      ...(next ? { showAtList: false } : {}),
     });
   },
 
+  hideOperation() {
+    if (this.data.showOperation) this.setData({ showOperation: false });
+  },
+
+  onOperateItem(e: WechatMiniprogram.TouchEvent) {
+    const action = String(e.currentTarget.dataset.action ?? '');
+    this.setData({ showOperation: false });
+    if (action === 'edit') {
+      wx.navigateTo({ url: `/pages/party/publish/index?model=update&id=${encodeURIComponent(this.data.id)}` });
+    } else if (action === 'disband') {
+      this.onDisband();
+    } else if (action === 'report') {
+      this.onReport();
+    }
+  },
+
   onReport() {
+    this.setData({ showOperation: false, showAtList: false });
     const sheet = this.selectComponent('#reportSheet') as unknown as ReportSheetInstance | null;
     if (sheet) void sheet.open({ title: '举报' });
   },
@@ -725,7 +746,11 @@ Page({
       this.setData({ atNickname: '', sendPlaceholder: this.placeholderFor(this.data.tab) });
       return;
     }
-    this.setData({ showAtList: !this.data.showAtList });
+    const next = !this.data.showAtList;
+    this.setData({
+      showAtList: next,
+      ...(next ? { showOperation: false } : {}),
+    });
   },
 
   onAtSelect(e: WechatMiniprogram.TouchEvent) {

@@ -31,14 +31,33 @@ page {
 }
 
 .section-title {
-  font-size: 30rpx;
+  font-size: 32rpx;
   font-weight: 700;
   color: var(--color-text-base, #1d2129);
-  margin-bottom: 18rpx;
+  margin-bottom: 20rpx;
 }
 
 .section-title-inline {
   margin-bottom: 0;
+}
+
+.title-with-mark {
+  display: flex;
+  align-items: center;
+}
+
+.q-mark {
+  margin-left: 10rpx;
+  width: 32rpx;
+  height: 32rpx;
+  line-height: 28rpx;
+  text-align: center;
+  border-radius: 50%;
+  border: 2rpx solid var(--color-text-desc, #86909c);
+  box-sizing: border-box;
+  font-size: 22rpx;
+  font-weight: 700;
+  color: var(--color-text-desc, #86909c);
 }
 
 .tag-grid {
@@ -48,35 +67,47 @@ page {
 }
 
 .tag-chip {
+  position: relative;
   display: flex;
   align-items: center;
-  height: 64rpx;
-  padding: 0 24rpx 0 12rpx;
-  border-radius: 999rpx;
+  justify-content: center;
+  width: 126rpx;
+  height: 68rpx;
+  padding: 0 12rpx;
+  border-radius: 14rpx;
   background: var(--color-bg-2, #f2f3f5);
-  border: 2rpx solid transparent;
+  border: 2rpx solid var(--color-border, #e5e6eb);
+  overflow: hidden;
   font-size: 26rpx;
+  font-weight: 600;
   color: var(--color-text-body, #4e5969);
   box-sizing: border-box;
 }
 
-.tag-chip-on {
-  background: var(--yt-primary-light, #fff7d1);
-  border-color: var(--color-theme, #f9c801);
-  color: var(--yt-primary-dark, #c59a00);
-  font-weight: 700;
+.tag-bar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 10rpx;
+  transition: width 0.25s ease-out;
 }
 
-.tag-badge {
-  width: 40rpx;
-  height: 40rpx;
-  line-height: 40rpx;
-  text-align: center;
-  border-radius: 50%;
+.tag-chip-on .tag-bar {
+  width: 100%;
+}
+
+.tag-text {
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tag-chip-on {
   color: #ffffff;
-  font-size: 22rpx;
   font-weight: 700;
-  margin-right: 12rpx;
 }
 
 .textarea-wrap {
@@ -310,34 +341,26 @@ page {
 .bottom-bar {
   display: flex;
   align-items: center;
-  gap: 16rpx;
   padding: 18rpx 24rpx calc(18rpx + env(safe-area-inset-bottom));
   background: var(--color-bg-1, #ffffff);
   border-top: 1rpx solid var(--color-border, #e5e6eb);
   flex-shrink: 0;
 }
 
-.cancel-btn {
-  width: 180rpx;
-  height: 88rpx;
-  line-height: 88rpx;
-  text-align: center;
-  border-radius: 999rpx;
-  background: var(--color-bg-2, #f2f3f5);
-  color: var(--color-text-body, #4e5969);
-  font-size: 28rpx;
-  font-weight: 600;
-}
-
 .confirm-btn {
   flex: 1;
-  height: 88rpx;
+  height: 94rpx;
   border-radius: 999rpx;
   background: var(--color-theme, #f9c801);
+  box-shadow: 0 8rpx 20rpx rgba(29, 33, 41, 0.12);
   display: flex;
   align-items: center;
   justify-content: center;
   color: #1d2129;
+}
+
+.theme-dark .confirm-btn {
+  color: #f4e4b8;
 }
 
 .confirm-btn-disabled {
@@ -345,12 +368,12 @@ page {
 }
 
 .confirm-btn-text {
-  font-size: 30rpx;
+  font-size: 32rpx;
   font-weight: 800;
 }
 
 .confirm-btn-cost {
-  font-size: 24rpx;
+  font-size: 26rpx;
   font-weight: 600;
   margin-left: 4rpx;
 }

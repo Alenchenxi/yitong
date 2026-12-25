@@ -11,8 +11,8 @@
           data-id="{{item.id}}"
           bindtap="onTagTap"
         >
-          <view class="tag-badge" style="background: {{item.color}};">{{item.badge}}</view>
-          <text>{{item.name}}</text>
+          <view class="tag-bar" style="background: {{item.color}};"></view>
+          <text class="tag-text">{{item.name}}</text>
         </view>
       </view>
     </view>
@@ -26,6 +26,7 @@
           auto-height="{{true}}"
           maxlength="999"
           value="{{content}}"
+          cursor-spacing="20"
           placeholder="在此输入活动详情，如时间、地点和活动内容，禁止以任何形式拉群或宣传群聊"
           placeholder-class="input-placeholder"
           show-confirm-bar="{{false}}"
@@ -60,7 +61,10 @@
     <!-- 总人数 -->
     <view class="section">
       <view class="section-head">
-        <view class="section-title section-title-inline">总人数</view>
+        <view class="title-with-mark">
+          <text class="section-title section-title-inline">总人数</text>
+          <view class="q-mark">?</view>
+        </view>
         <view class="gender-mode" bindtap="onSwitchFreeGender">
           <view class="switch-dot {{genderFree ? 'switch-dot-on' : ''}}"></view>
           <text>{{genderFree ? '不限性别' : '限制性别'}}</text>
@@ -103,7 +107,6 @@
 
   <!-- 底栏普通布局（几何隔离：内容区独立滚动，原生输入不会穿透） -->
   <view class="bottom-bar">
-    <view class="cancel-btn" bindtap="onBack">取消</view>
     <view class="confirm-btn {{submitting ? 'confirm-btn-disabled' : ''}}" bindtap="onSubmit">
       <text class="confirm-btn-text">确定</text>
       <text wx:if="{{costText}}" class="confirm-btn-cost">{{costText}}</text>
