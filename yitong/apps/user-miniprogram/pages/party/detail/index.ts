@@ -31,6 +31,7 @@ import {
   type PartySeatVo,
 } from '../../../services/party';
 import { uploadImage } from '../../../services/upload';
+import { reportShareTask } from '../../../services/points';
 import type { ReportSheetInstance, ReportSubmitDetail } from '../../../services/report';
 
 interface CardDisplay extends PartyProfileCardVo {
@@ -879,6 +880,7 @@ Page({
   // ===== 分享 =====
 
   onShareAppMessage() {
+    void reportShareTask('miniprogram').catch(() => undefined);
     const detail = this.data.detail;
     const content = detail?.content ?? '攒局';
     return {
@@ -889,6 +891,7 @@ Page({
   },
 
   onShareTimeline() {
+    void reportShareTask('miniprogram').catch(() => undefined);
     const detail = this.data.detail;
     return {
       title: (detail?.content ?? '攒局').slice(0, 30),

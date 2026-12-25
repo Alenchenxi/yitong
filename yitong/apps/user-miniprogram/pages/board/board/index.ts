@@ -7,6 +7,7 @@ import {
   type BoardPostsSort,
 } from '../../../services/board';
 import { toggleLike, type PostVo } from '../../../services/confession';
+import { reportShareTask } from '../../../services/points';
 import { getNavigationLayout } from '../../../utils/navigation';
 import {
   bindAnonymousContentVisibility,
@@ -185,6 +186,7 @@ Page({
   },
 
   onShareAppMessage() {
+    void reportShareTask('miniprogram').catch(() => undefined);
     const name = this.data.boardName || '版块';
     const boardId = this.data.boardId;
     return {

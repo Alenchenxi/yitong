@@ -179,6 +179,7 @@ Page({
 
   // 分享到朋友圈：仅 Android 右上角入口，打开为单页模式
   onShareTimeline() {
+    void reportShareTask('miniprogram').catch(() => undefined);
     return { title: '表白墙', query: '' };
   },
 });

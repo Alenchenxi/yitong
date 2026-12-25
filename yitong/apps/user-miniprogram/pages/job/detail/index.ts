@@ -19,6 +19,7 @@ import {
   type JobAppVo,
 } from '../../../services/job';
 import { checkFavorite, toggleFavorite } from '../../../services/favorite';
+import { reportShareTask } from '../../../services/points';
 import { requestJobApplySubscribe } from '../../../services/subscribe-message';
 import type { ReportSheetInstance, ReportSubmitDetail } from '../../../services/report';
 
@@ -252,6 +253,7 @@ Page({
 
   // P0-19 分享
   onShareAppMessage() {
+    void reportShareTask('miniprogram').catch(() => undefined);
     const post = this.data.post;
     return {
       title: post ? `${post.title} · ${post.salary}` : '温州大学校园墙兼职',
@@ -261,6 +263,7 @@ Page({
 
   // 分享到朋友圈：仅 Android 右上角入口，打开为单页模式
   onShareTimeline() {
+    void reportShareTask('miniprogram').catch(() => undefined);
     const post = this.data.post;
     return {
       title: post ? `${post.title} · ${post.salary}` : '温州大学校园墙兼职',

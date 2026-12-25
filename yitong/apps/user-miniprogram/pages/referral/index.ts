@@ -1,5 +1,6 @@
 import type { AppInstance } from '../../app';
 import { getMyReferralCode, getMyReferralStats, type ReferralRecordVo } from '../../services/referral';
+import { reportShareTask } from '../../services/points';
 
 Page({
   data: {
@@ -47,6 +48,7 @@ Page({
 
   // 分享给好友（携带邀请码）
   onShareAppMessage() {
+    void reportShareTask('miniprogram').catch(() => undefined);
     const code = this.data.code;
     return {
       title: '来温州大学校园墙找家教/兼职吧！输入我的邀请码 ' + code + ' 一起玩',
@@ -55,6 +57,7 @@ Page({
   },
 
   onShareTimeline() {
+    void reportShareTask('miniprogram').catch(() => undefined);
     const code = this.data.code;
     return {
       title: '来温州大学校园墙找家教/兼职吧！邀请码 ' + code,

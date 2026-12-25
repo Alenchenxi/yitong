@@ -42,6 +42,7 @@ import {
   unbindJobModuleVisibility,
 } from '../../utils/job-module';
 import { connectIm, getImToken, getImStatus, isLoggedIn } from '../../services/im';
+import { reportShareTask } from '../../services/points';
 import { bindThemePage, themePageInitData, type ThemePageData } from '../../stores/theme';
 
 // 家教小程序入口：外部小程序 AppID（不传 path，打开家教小程序首页）
@@ -890,6 +891,7 @@ Page({
   },
 
   onShareAppMessage() {
+    void reportShareTask('miniprogram').catch(() => undefined);
     const community = this.data.community;
     if (!community) {
       return { title: '来温州大学校园墙发现校园生活', path: '/pages/square/index' };
@@ -902,6 +904,7 @@ Page({
   },
 
   onShareTimeline() {
+    void reportShareTask('miniprogram').catch(() => undefined);
     const community = this.data.community;
     if (!community) {
       return { title: '来温州大学校园墙发现校园生活', query: '' };

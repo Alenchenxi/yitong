@@ -1,4 +1,5 @@
 import { getCommunity, getCommunityInviteCode, type CommunityInviteCodeVo, type CommunityVo } from '../../../services/community';
+import { reportShareTask } from '../../../services/points';
 
 interface InvitePageData {
   community: CommunityVo | null;
@@ -212,6 +213,7 @@ Page({
 
 
   onShareAppMessage() {
+    void reportShareTask('miniprogram').catch(() => undefined);
     const community = this.data.community;
     return {
       title: community ? `邀请你加入「${community.name}」圈子` : '邀请你加入圈子',
@@ -220,6 +222,7 @@ Page({
     };
   },
   onShareTimeline() {
+    void reportShareTask('miniprogram').catch(() => undefined);
     const community = this.data.community;
     return {
       title: community ? '邀请你加入「' + community.name + '」圈子' : '邀请你加入圈子',

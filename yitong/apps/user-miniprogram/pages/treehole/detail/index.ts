@@ -21,6 +21,7 @@ import {
   unbindAnonymousContentVisibility,
 } from '../../../utils/anonymous-content';
 import { isSinglePageMode } from '../../../utils/single-page';
+import { reportShareTask } from '../../../services/points';
 import type { ReportSheetInstance, ReportSubmitDetail } from '../../../services/report';
 
 type AnonCommentView = AnonCommentVo & { timeText: string; anonShort: string };
@@ -318,6 +319,7 @@ Page({
 
   // 转发给微信好友：详情页转发按钮 + 右上角菜单分享
   onShareAppMessage() {
+    void reportShareTask('miniprogram').catch(() => undefined);
     const post = this.data.post;
     return {
       title: post ? post.content.slice(0, 20) : '秘密校园匿名分享',
@@ -327,6 +329,7 @@ Page({
 
   // 分享到朋友圈：仅 Android 右上角入口，打开为单页模式
   onShareTimeline() {
+    void reportShareTask('miniprogram').catch(() => undefined);
     const post = this.data.post;
     return {
       title: post ? post.content.slice(0, 20) : '秘密校园匿名分享',

@@ -1,6 +1,7 @@
 import type { AppInstance } from '../../../app';
 import { bindThemePage, themePageInitData } from '../../../stores/theme';
 import { getPartyBanner } from '../../../services/party';
+import { reportShareTask } from '../../../services/points';
 
 Page({
   data: {
@@ -64,6 +65,7 @@ Page({
   },
 
   onShareAppMessage() {
+    void reportShareTask('miniprogram').catch(() => undefined);
     const url = this.data.imageUrl;
     return {
       title: this.data.title,

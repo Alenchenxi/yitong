@@ -99,6 +99,7 @@ Page({
 
   // 分享到朋友圈：仅 Android 右上角入口，打开为单页模式
   onShareTimeline() {
+    void reportShareTask('miniprogram').catch(() => undefined);
     return {
       title: this.data.topic?.title ? `#${this.data.topic.title}#` : '活动专题',
       query: `id=${this.topicId}`,

@@ -9,6 +9,7 @@ import {
 import { bindThemePage, themePageInitData } from '../../../stores/theme';
 import { formatTime } from '../../../utils/auth';
 import { getNavigationLayout } from '../../../utils/navigation';
+import { reportShareTask } from '../../../services/points';
 
 interface PostView {
   id: string;
@@ -287,6 +288,7 @@ Page({
   },
 
   onShareAppMessage() {
+    void reportShareTask('miniprogram').catch(() => undefined);
     const society = this.data.society;
     return {
       title: society ? `${society.name} - 社团主页` : '社团主页',

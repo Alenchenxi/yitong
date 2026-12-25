@@ -14,6 +14,7 @@ import {
   type DashboardRange,
 } from '../../../services/job';
 import { isSinglePageMode } from '../../../utils/single-page';
+import { reportShareTask } from '../../../services/points';
 
 const STATUS_TEXT: Record<JobPostVo['status'], string> = {
   PENDING: '待发布',
@@ -203,6 +204,7 @@ Page({
 
   // 朋友分享保留（路径带 id）
   onShareAppMessage() {
+    void reportShareTask('miniprogram').catch(() => undefined);
     const post = this.data.post;
     return {
       title: post ? `${post.title} · ${post.salary}` : '温州大学校园墙兼职',
@@ -212,6 +214,7 @@ Page({
 
   // 分享到朋友圈：仅 Android 右上角入口，打开为单页模式
   onShareTimeline() {
+    void reportShareTask('miniprogram').catch(() => undefined);
     const post = this.data.post;
     return {
       title: post ? `${post.title} · ${post.salary}` : '温州大学校园墙兼职',

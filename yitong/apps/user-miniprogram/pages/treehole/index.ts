@@ -9,6 +9,7 @@ import {
 } from '../../services/treehole';
 import { formatTime } from '../../utils/auth';
 import { isSinglePageMode } from '../../utils/single-page';
+import { reportShareTask } from '../../services/points';
 import {
   bindAnonymousContentPageGuard,
   unbindAnonymousContentVisibility,
@@ -208,6 +209,7 @@ Page({
 
   // 转发给微信好友：列表卡片转发按钮 + 右上角菜单分享
   onShareAppMessage(e: { target?: { dataset?: { id?: string } } }) {
+    void reportShareTask('miniprogram').catch(() => undefined);
     const id = e?.target?.dataset?.id ?? this.data.posts[0]?.id ?? '';
     return {
       title: '秘密校园匿名分享',
@@ -217,6 +219,7 @@ Page({
 
   // 分享到朋友圈：仅 Android 右上角入口，打开为单页模式
   onShareTimeline() {
+    void reportShareTask('miniprogram').catch(() => undefined);
     return { title: '秘密校园匿名分享', query: '' };
   },
 

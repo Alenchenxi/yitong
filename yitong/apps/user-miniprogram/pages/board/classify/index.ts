@@ -9,6 +9,7 @@ import {
   type SubBoardVo,
 } from '../../../services/board';
 import type { PostVo } from '../../../services/confession';
+import { reportShareTask } from '../../../services/points';
 import { getNavigationLayout } from '../../../utils/navigation';
 import {
   bindAnonymousContentVisibility,
@@ -405,6 +406,7 @@ Page({
   },
 
   onShareAppMessage() {
+    void reportShareTask('miniprogram').catch(() => undefined);
     const name = this.data.groupName || '版块';
     return {
       title: `温州大学校园墙-${name}`,
