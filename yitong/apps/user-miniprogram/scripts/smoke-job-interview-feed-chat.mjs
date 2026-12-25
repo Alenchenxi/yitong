@@ -26,7 +26,7 @@ const candidatesTs = read('apps/user-miniprogram/components/merchant-panels/cand
 const candidatesWxml = read('apps/user-miniprogram/components/merchant-panels/candidates/index.wxml');
 
 assert.match(tutorTypes, /TUTOR_SYNC_SOURCE = 'SENYANG_TUTOR'/, 'sync source identity must remain stable');
-assert.match(tutorTypes, /TUTOR_SYNC_PUBLISHER = '温州大学校园墙家教'/, 'publisher name must use the campus-wall brand');
+assert.match(tutorTypes, /TUTOR_SYNC_PUBLISHER = '燚桐家教'/, 'publisher name must use the campus-wall brand');
 assert.match(tutorPolicy, /TUTOR_SYNC_LEGACY_PUBLISHERS/, 'policy must recognize legacy publisher rows');
 assert.match(migration, /WHERE "source" = 'SENYANG_TUTOR'/, 'job rename must target sync bindings');
 assert.match(migration, /system_tutor_sync_user/, 'system publisher migration must use its stable identity');

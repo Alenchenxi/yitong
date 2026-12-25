@@ -1,7 +1,7 @@
 export const TUTOR_SYNC_SOURCE = 'SENYANG_TUTOR';
-export const TUTOR_SYNC_PUBLISHER = '温州大学校园墙家教';
-// 历史同步发布者别名：森阳家教（早期）、燚桐家教（20260904193000 迁移曾写入，品牌改名未回填）
-export const TUTOR_SYNC_LEGACY_PUBLISHERS = ['森阳家教', '燚桐家教'] as const;
+export const TUTOR_SYNC_PUBLISHER = '燚桐家教';
+// 历史同步发布者别名：森阳家教（早期）；当前发布者燚桐家教由 TUTOR_SYNC_PUBLISHER 纳入判定
+export const TUTOR_SYNC_LEGACY_PUBLISHERS = ['森阳家教'] as const;
 export const TUTOR_SYNC_CONTACT = '13057867818';
 export const TUTOR_SYNC_CONTACT_INSTRUCTION = `此岗位需联系${TUTOR_SYNC_CONTACT}（同微信）`;
 

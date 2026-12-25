@@ -1356,7 +1356,7 @@ describe('数据库与部署静态契约', () => {
 
   it('发布主体迁移保持同步源并精确更新系统身份和binding岗位', () => {
     const migration = readFileSync(publisherRenameMigrationPath, 'utf8');
-    expect(TUTOR_SYNC_PUBLISHER).toBe('温州大学校园墙家教');
+    expect(TUTOR_SYNC_PUBLISHER).toBe('燚桐家教');
     expect(migration).toContain('"openid" = \'internal:tutor-sync:senyang\'');
     expect(migration).toContain('"source" = \'SENYANG_TUTOR\'');
     expect(migration).toContain('"publisher_name" = \'燚桐家教\'');

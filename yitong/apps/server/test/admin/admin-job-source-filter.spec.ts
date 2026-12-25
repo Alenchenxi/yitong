@@ -23,7 +23,7 @@ const circleAccess: AdminAccessContext = {
   communityIds: ['community_a'],
 };
 
-const tutorPublisherNames = ['温州大学校园墙家教', '森阳家教', '燚桐家教'];
+const tutorPublisherNames = ['燚桐家教', '森阳家教'];
 
 function makePost(overrides: Record<string, unknown> = {}) {
   return {
@@ -48,7 +48,7 @@ const tutorPost = makePost({
   id: 'job_tutor',
   title: '家教同步岗',
   applyMode: JobApplyMode.CONTACT_ONLY,
-  publisherName: '温州大学校园墙家教',
+  publisherName: '燚桐家教',
 });
 const legacyTutorPost = makePost({
   id: 'job_tutor_legacy',
@@ -143,7 +143,7 @@ describe('admin job-posts source filter', () => {
       JobApplyMode.CONTACT_ONLY,
       JobApplyMode.CONTACT_ONLY,
     ]);
-    expect(result.list.map((item) => item.publisherName)).toEqual(['温州大学校园墙家教', '森阳家教']);
+    expect(result.list.map((item) => item.publisherName)).toEqual(['燚桐家教', '森阳家教']);
   });
 
   it('treats 燚桐家教 legacy publisher as TUTOR', async () => {
