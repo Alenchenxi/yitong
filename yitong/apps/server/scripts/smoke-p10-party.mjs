@@ -148,6 +148,7 @@ check('通知：全部 party_ 前缀（加入/退出/评论/回复/私聊/开始
 check('非成员资料脱敏：host 外成员 uid/昵称/头像/资料卡全部 null', /const visible = isIn \|\| seatNo === 0/.test(partyService) && /userId: visible \? m\.userId : null/.test(partyService) && /card: visible \? this\.toProfileCard\(m\.user\) : null/.test(partyService));
 check('举报写 ModerationRecord(targetType=party + host 发布者 scope + 归属圈 communityId)；上传类型加 party', /targetType: 'party'/.test(partyService) && /resolveForUser\(party\.hostId\)/.test(partyService) && /targetPublisherScope: publisherScope/.test(partyService) && /targetCommunityId: party\.communityId \?\? null/.test(partyService) && /'party'/.test(uploadService));
 check('admin 举报队列适配 party：摘要/详情/权限/下架解散', /case 'party'/.test(adminService) && /攒局「\$\{p\.content\.slice\(0, 20\)\}」/.test(adminService) && /targetType === 'party'/.test(adminService) && /state: \{ not: PartyState\.DISBANDED \}/.test(adminService));
+check('P13 举报：复用公共 ReportDto + AppConfig 解析原因 + 自定义原因内容安全 checkText(举报人 openid)', /from '\.\.\/\.\.\/common\/dto\/report\.dto'/.test(partyDto) && /export \{ ReportDto \}/.test(partyDto) && !/ReportPartyDto/.test(partyController) && /resolveReportReason\(dto\)/.test(partyController) && /checkReportReason/.test(partyService) && /openid: true/.test(partyService) && /moderation\.checkText\(finalReason, reporter\?\.openid\)/.test(partyService) && /AppConfigModule/.test(partyModule));
 check('设备/位置：chooseLocation 选点 + 图片最多9张', /chooseLocation/.test(publishTs) && /PARTY_MAX_IMAGES/.test(partyUtilsTs) && /images\.length < maxImages/.test(publishWxml));
 
 console.log('== 3. 后端：路由与 DTO ==');
@@ -165,6 +166,7 @@ check('搜索页：关键词确认 + 热门/标签 + 有空位 + 分页', /bindc
 check('我加入的局：全部 + 标签筛选 + 空态', /activeTagId === -1/.test(joinListWxml) && /onTagTap/.test(joinListWxml));
 check('发布/修改：主题/详情/图片/位置/总人数/不限性别/人数加减/人品预估', /onTagTap/.test(publishWxml) && /onChooseImages/.test(publishWxml) && /onChooseLocation/.test(publishWxml) && /onSwitchFreeGender/.test(publishWxml) && /onOperateNumber/.test(publishWxml) && /costText/.test(publishWxml) && /estimateCreateCost/.test(publishTs) && /estimateUpdateCost/.test(publishTs));
 check('详情：局情/成员席位/入局须知/退局须知/擦亮/开始/解散/评论/局内私聊/资料卡/踢出/举报', /onSeatTap/.test(detailWxml) && /onJoin/.test(detailWxml) && /onExit/.test(detailWxml) && /onRefresh/.test(detailWxml) && /onStart/.test(detailWxml) && /onMore/.test(detailWxml) && /onCommentTap/.test(detailWxml) && /switchTab/.test(detailWxml) && /showPersonalCard/.test(detailWxml) && /expelFromCard/.test(detailWxml) && /joinGuideText/.test(detailTs) && /exitGuideText/.test(detailTs) && /reportParty/.test(detailTs));
+check('详情举报接 P13 report-sheet：弹层打开隐藏底部原生输入区 + 统一 reasonId/customReason 入参', /<report-sheet id="reportSheet"/.test(detailWxml) && /!reportSheetVisible/.test(detailWxml) && /onReportSheetVisibility/.test(detailTs) && /onReportSheetSubmit/.test(detailTs) && /ReportSubmitDetail/.test(detailTs) && !/PARTY_REPORT_REASONS/.test(partyUtilsTs) && /toReportPayload\(payload\)/.test(partyServiceTs));
 check('局内私聊：WS joinRoom group:party-<id> + onRoomMessage + 轮询兜底 + @成员', /joinRoom\(`group:party-\$\{this\.data\.id\}`\)/.test(detailTs) && /onRoomMessage/.test(detailTs) && /startPolling/.test(detailTs) && /showAtList/.test(detailWxml) && /onAtSelect/.test(detailTs));
 check('攒局消息页：按局聚合 + 全部已读 + 点击清理未读并进私聊', /onReadAll/.test(messagesWxml) && /onItemTap/.test(messagesWxml) && /readAllPartyMessages/.test(partyServiceTs) && /tab=private/.test(await read('apps/user-miniprogram/pages/party/messages/index.ts')));
 check('Banner 页：图片预览 + 分享', /onPreview/.test(bannerWxml) && /bindtap="onPreview"/.test(bannerWxml));
@@ -445,9 +447,13 @@ async function cleanup(prisma) {
     assertEq(interact.body?.code, 0, 'GET /notifications?category=interact');
     assert(interact.body.data.list.some((n) => n.targetType === 'party' && n.interactGroup === 'party'), 'P9 互动消息含攒局消息分组');
 
-    // 举报
+    // 举报（P13：兼容旧 reason + 内置 reasonId + 其他 customReason）
     const reportRes = await call('POST', `/parties/${partyId}/report`, B.accessToken, { reason: '测试举报' });
-    assertEq(reportRes.body?.code, 0, 'B 举报攒局');
+    assertEq(reportRes.body?.code, 0, 'B 举报攒局（旧 reason 兼容）');
+    const reportByIdRes = await call('POST', `/parties/${partyId}/report`, B.accessToken, { reasonId: '广告引流' });
+    assertEq(reportByIdRes.body?.code, 0, 'B 举报攒局（reasonId）');
+    const reportCustomRes = await call('POST', `/parties/${partyId}/report`, B.accessToken, { reasonId: '其他', customReason: '测试自定义举报' });
+    assertEq(reportCustomRes.body?.code, 0, 'B 举报攒局（customReason）');
 
     // 24h 内退局（B 余额 100 → 扣 100，不透支）
     const exitRes = await call('POST', `/parties/${partyId}/exit`, B.accessToken, {});

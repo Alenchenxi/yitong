@@ -243,12 +243,8 @@ export class ExpelMemberDto {
   seatNo!: number;
 }
 
-export class ReportPartyDto {
-  @IsOptional()
-  @IsString()
-  @MaxLength(200)
-  reason?: string;
-}
+// P13 举报入参统一复用公共 ReportDto（reasonId/customReason/旧 reason 兼容）
+export { ReportDto } from '../../common/dto/report.dto';
 
 export class CreatePartyCommentDto {
   @IsOptional()

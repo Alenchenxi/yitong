@@ -1034,4 +1034,28 @@ describe('PartyService (P10)', () => {
       leaveFreeHours: 24,
     });
   });
+
+  it('P13 举报原因内容安全：report 落库前 checkText（传举报人 openid），敏感原因 90002 不落库', async () => {
+    const { service, prisma, moderation } = buildService();
+    prisma.party.findUnique.mockResolvedValue({ id: 'p1', hostId: 'host_1', communityId: 'cm_default' });
+    prisma.user.findUnique.mockResolvedValue({ openid: 'openid_reporter' });
+
+    await service.report('u9', 'p1', '  广告引流  ');
+    expect(moderation.checkText).toHaveBeenCalledWith('广告引流', 'openid_reporter');
+    expect(prisma.moderationRecord.create).toHaveBeenLastCalledWith({
+      data: {
+        targetType: 'party',
+        targetId: 'p1',
+        targetPublisherScope: 'COMMUNITY',
+        targetCommunityId: 'cm_default',
+        reason: '广告引流',
+        reporterId: 'u9',
+      },
+    });
+
+    prisma.moderationRecord.create.mockClear();
+    moderation.checkText.mockRejectedValueOnce({ bizCode: 90002 });
+    await expectBiz(service.report('u9', 'p1', '敏感自定义原因'), 90002);
+    expect(prisma.moderationRecord.create).not.toHaveBeenCalled();
+  });
 });

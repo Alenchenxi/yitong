@@ -14,6 +14,7 @@ import { Throttle } from '@nestjs/throttler';
 import { ok } from '../../common/dto/api-response';
 import { BizException } from '../../common/exceptions/biz.exception';
 import type { AuthenticatedRequest } from '../auth/types';
+import { AppConfigService } from '../app-config/app-config.service';
 import {
   CreatePartyCommentDto,
   CreatePartyDto,
@@ -21,7 +22,7 @@ import {
   JoinPartyDto,
   ListJoinedPartiesDto,
   ListPartiesDto,
-  ReportPartyDto,
+  ReportDto,
   SendPartyChatDto,
   UpdatePartyDto,
 } from './dto';
@@ -31,7 +32,10 @@ import { PartyService } from './party.service';
 // 静态段路由（tags/banner/stats/joined/messages）必须先于动态段 :id 注册
 @Controller('parties')
 export class PartyController {
-  constructor(private readonly party: PartyService) {}
+  constructor(
+    private readonly party: PartyService,
+    private readonly appConfig: AppConfigService,
+  ) {}
 
   // ===== 静态段路由 =====
 
@@ -142,9 +146,10 @@ export class PartyController {
   async report(
     @Req() req: AuthenticatedRequest,
     @Param('id') id: string,
-    @Body() dto: ReportPartyDto,
+    @Body() dto: ReportDto,
   ) {
-    return ok(await this.party.report(req.user!.uid, id, dto.reason));
+    const reason = await this.appConfig.resolveReportReason(dto);
+    return ok(await this.party.report(req.user!.uid, id, reason));
   }
 
   // ===== 公开讨论 =====

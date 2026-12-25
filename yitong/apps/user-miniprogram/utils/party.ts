@@ -7,9 +7,6 @@ export const PARTY_DEFAULT_FREE_TOTAL = 4;
 export const PARTY_MAX_TOTAL = 12;
 export const PARTY_MAX_IMAGES = 9;
 
-// 举报原因（P13 后续可改为后台配置化；此处先与内置常见原因一致）
-export const PARTY_REPORT_REASONS = ['广告引流', '辱骂骚扰', '色情低俗', '违法诈骗', '人身攻击', '其他'];
-
 export function isFreeCostTag(tagName: string): boolean {
   return PARTY_FREE_COST_TAGS.indexOf(tagName) >= 0;
 }

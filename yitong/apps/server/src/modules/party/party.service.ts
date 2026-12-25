@@ -845,12 +845,22 @@ export class PartyService {
     };
   }
 
+  // P13 返工 P1：举报原因（含自定义输入）落库前走内容安全，先取举报人 openid
+  private async checkReportReason(uid: string, reason?: string): Promise<string | undefined> {
+    const finalReason = reason?.trim();
+    if (!finalReason) return undefined;
+    const reporter = await this.prisma.user.findUnique({ where: { id: uid }, select: { openid: true } });
+    await this.moderation.checkText(finalReason, reporter?.openid);
+    return finalReason;
+  }
+
   async report(uid: string, id: string, reason?: string): Promise<{ reported: boolean }> {
     const party = await this.prisma.party.findUnique({
       where: { id },
       select: { id: true, hostId: true, communityId: true },
     });
     if (!party) throw new BizException(...PARTY_ERR.NOT_FOUND, HttpStatus.NOT_FOUND);
+    const finalReason = await this.checkReportReason(uid, reason);
     let publisherScope: PublicationScope;
     try {
       publisherScope = this.publication
@@ -865,7 +875,7 @@ export class PartyService {
         targetId: id,
         targetPublisherScope: publisherScope,
         targetCommunityId: party.communityId ?? null,
-        reason: (reason ?? '').trim() || '用户举报',
+        reason: finalReason || '用户举报',
         reporterId: uid,
       },
     });

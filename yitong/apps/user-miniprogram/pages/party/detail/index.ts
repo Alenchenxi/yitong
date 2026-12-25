@@ -31,7 +31,7 @@ import {
   type PartySeatVo,
 } from '../../../services/party';
 import { uploadImage } from '../../../services/upload';
-import { PARTY_REPORT_REASONS } from '../../../utils/party';
+import type { ReportSheetInstance, ReportSubmitDetail } from '../../../services/report';
 
 interface CardDisplay extends PartyProfileCardVo {
   avatarText: string;
@@ -111,6 +111,7 @@ Page({
     cardCanExpel: false,
     scrollInto: '',
     selectedSeatNo: -1,
+    reportSheetVisible: false, // P13：举报弹层打开时隐藏底部原生输入区
   },
 
   themeUnsubscribe: null as (() => void) | null,
@@ -672,32 +673,21 @@ Page({
   },
 
   onReport() {
-    wx.showActionSheet({
-      itemList: PARTY_REPORT_REASONS,
-      success: (res) => {
-        const reason = PARTY_REPORT_REASONS[res.tapIndex];
-        if (!reason) return;
-        if (reason === '其他') {
-          wx.showModal({
-            title: '举报原因',
-            editable: true,
-            placeholderText: '请输入举报原因',
-            success: (modal) => {
-              if (!modal.confirm) return;
-              this.submitReport((modal.content || '').trim() || '其他');
-            },
-          });
-          return;
-        }
-        this.submitReport(reason);
-      },
-    });
+    const sheet = this.selectComponent('#reportSheet') as unknown as ReportSheetInstance | null;
+    if (sheet) void sheet.open({ title: '举报' });
   },
 
-  submitReport(reason: string) {
-    void reportParty(this.data.id, reason).then(() => {
+  onReportSheetVisibility(e: WechatMiniprogram.CustomEvent<{ visible: boolean }>) {
+    this.setData({ reportSheetVisible: e.detail.visible === true });
+  },
+
+  async onReportSheetSubmit(e: WechatMiniprogram.CustomEvent<ReportSubmitDetail>) {
+    try {
+      await reportParty(this.data.id, e.detail);
       wx.showToast({ title: '举报成功', icon: 'success' });
-    }).catch(() => undefined);
+    } catch {
+      /* toast */
+    }
   },
 
   onOpenLocation() {

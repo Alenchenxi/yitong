@@ -233,8 +233,8 @@
     <view wx:else class="empty-tip">加载中…</view>
   </scroll-view>
 
-  <!-- 底部输入区（几何隔离：普通布局常驻底部，不 fixed） -->
-  <view wx:if="{{detail && detail.state !== 'DISBANDED'}}" class="input-area" id="input-area">
+  <!-- 底部输入区（几何隔离：普通布局常驻底部，不 fixed；P13 举报弹层打开时隐藏原生输入区） -->
+  <view wx:if="{{detail && detail.state !== 'DISBANDED' && !reportSheetVisible}}" class="input-area" id="input-area">
     <!-- @ 成员选择 -->
     <view wx:if="{{showAtList}}" class="at-sheet">
       <view class="at-sheet-head">
@@ -335,5 +335,7 @@
     </view>
   </view>
 
+  <!-- P13 统一举报原因弹层 -->
+  <report-sheet id="reportSheet" bind:submit="onReportSheetSubmit" bind:visibilitychange="onReportSheetVisibility" />
   <update-modal />
 </view>

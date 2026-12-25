@@ -1,4 +1,5 @@
 import { request } from './request';
+import { toReportPayload, type ReportReasonPayload } from './report';
 
 // P10 攒局前端 API（对齐后端 apps/server/src/modules/party/types.ts）
 
@@ -330,11 +331,12 @@ export function refreshParty(id: string) {
   });
 }
 
-export function reportParty(id: string, reason?: string) {
+export function reportParty(id: string, payload?: ReportReasonPayload) {
+  // P13 统一举报入参：reasonId/customReason（后端 party 举报已复用公共 ReportDto 并解析原因）
   return request<{ reported: boolean }>({
     url: `/parties/${encodeURIComponent(id)}/report`,
     method: 'POST',
-    data: reason ? { reason } : {},
+    data: toReportPayload(payload),
   });
 }
 
