@@ -1,7 +1,9 @@
 <view class="page theme-{{theme}}">
   <view class="top-bar">
-    <view class="top-title">私聊</view>
-    <view class="btn-config" bindtap="goSetting">设置</view>
+    <view class="btn-config" hover-class="btn-config-hover" bindtap="goSetting">
+      <text class="icon-config">⚙</text>
+      <text class="btn-config-text">设置</text>
+    </view>
   </view>
 
   <view class="list" wx:if="{{list.length > 0}}">
@@ -11,6 +13,7 @@
       wx:key="peerId"
       data-peer-id="{{item.peerId}}"
       bindtap="openSession"
+      hover-class="chat-row-hover"
     >
       <view class="avatar">{{item.avatarText}}</view>
       <view class="info">
@@ -28,7 +31,12 @@
 
   <view class="empty" wx:elif="{{!loading}}">
     <view class="empty-emoji">💬</view>
-    <view class="empty-text">无私聊消息</view>
+    <view class="empty-title">无私聊消息</view>
+    <view class="empty-tip">如遇消息列表消失的情况</view>
+    <view class="empty-sync">
+      <text>可</text>
+      <text class="sync-link" bindtap="onSyncSessions">点此同步聊天记录</text>
+    </view>
   </view>
   <view class="loading" wx:if="{{loading}}">加载中...</view>
 </view>

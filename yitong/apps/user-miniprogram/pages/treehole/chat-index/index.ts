@@ -14,6 +14,8 @@ import {
   unbindAnonymousContentVisibility,
 } from '../../../utils/anonymous-content';
 
+const SYNC_FAILED_TEXT = '同步失败，请稍后重试';
+
 interface SessionItem extends AnonChatSessionVo {
   timeText: string;
   avatarText: string;
@@ -26,12 +28,19 @@ Page({
     list: [] as SessionItem[],
     loading: true,
     opening: false,
+    syncing: false,
   },
+
+  themeUnsubscribe: null as (() => void) | null,
 
   async onLoad() {
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
-    this.setData({ theme: app.globalData.theme });
+    // P18-3 暗色主题 token：跟随全局主题（切主题广播实时刷新）
+    this.themeUnsubscribe = app.subscribeTheme((theme) => {
+      this.setData({ theme });
+      app.syncThemeChrome();
+    });
     if (!await requireAnonymousContentVisibility()) return;
     bindAnonymousContentPageGuard(this);
     if (!hasAnonToken()) {
@@ -53,9 +62,11 @@ Page({
 
   onUnload() {
     unbindAnonymousContentVisibility(this);
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
-  async loadSessions() {
+  async loadSessions(): Promise<boolean> {
     try {
       const list = await listAnonChatSessions();
       this.setData({
@@ -67,14 +78,37 @@ Page({
         })),
         loading: false,
       });
+      return true;
     } catch {
       this.setData({ loading: false });
+      return false;
     }
   },
 
   async onPullDownRefresh() {
     await this.loadSessions();
     wx.stopPullDownRefresh();
+  },
+
+  // 空态「点此同步聊天记录」：复用现有会话列表接口重新拉取
+  async onSyncSessions() {
+    if (this.data.syncing) return;
+    this.setData({ syncing: true });
+    wx.showLoading({ title: '正在同步...', mask: true });
+    try {
+      const ok = await this.loadSessions();
+      wx.hideLoading();
+      if (ok) {
+        wx.showToast({ title: '已同步聊天记录', icon: 'none' });
+      } else {
+        wx.showToast({ title: SYNC_FAILED_TEXT, icon: 'none' });
+      }
+    } catch {
+      wx.hideLoading();
+      wx.showToast({ title: SYNC_FAILED_TEXT, icon: 'none' });
+    } finally {
+      this.setData({ syncing: false });
+    }
   },
 
   goSetting() {
