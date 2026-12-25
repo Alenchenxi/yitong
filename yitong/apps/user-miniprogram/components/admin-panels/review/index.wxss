@@ -69,6 +69,18 @@
   vertical-align: middle;
 }
 
+/* 表白墙列表：内容独占一行，操作按钮另起一行 */
+.adm-item--column {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12rpx;
+}
+.adm-item--column .adm-item-main { width: 100%; }
+.adm-item--column .adm-item-actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
 /* 列表标题/理由统一单行省略，不折叠多行 */
 .adm-item-reason {
   display: block;

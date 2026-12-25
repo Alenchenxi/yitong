@@ -80,7 +80,7 @@ module.exports = {
       <input class="adm-search-input" placeholder="搜索帖子内容" value="{{postKeyword}}" bindinput="onPostKeywordInput" bindconfirm="searchPosts" />
       <button size="mini" bindtap="searchPosts">搜索</button>
     </view>
-    <view class="adm-item" wx:for="{{posts}}" wx:key="id">
+    <view class="adm-item adm-item--column" wx:for="{{posts}}" wx:key="id">
       <view class="adm-item-main">
         <view class="adm-item-title"><text wx:if="{{item.publisherScope === 'PLATFORM'}}" class="adm-platform-badge">平台发布</text>{{item.content}}</view>
         <view class="adm-item-sub">{{item.authorNickname}} · {{item.circleName}} · <text class="adm-status {{st.cls(item.status)}}">{{st.text(item.status)}}</text>{{item.pinned ? ' · 置顶' : ''}}{{item.featured ? ' · 精' : ''}}</view>
