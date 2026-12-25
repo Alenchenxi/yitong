@@ -40,10 +40,17 @@ assert(
 assert(
   wxml.includes('class="nav-search" bindtap="goSearch"') &&
     wxml.includes('class="subscribe-btn" bindtap="goSubscribe"') &&
+    ts.includes('goSearch()') &&
+    ts.includes('goSubscribe()') &&
     wxml.includes('搜索圈内内容') &&
     wxml.includes('搜索</text>') &&
     wxml.includes('订阅'),
   '固定顶栏包含搜索入口与关键词订阅入口',
+);
+const customTabBar = await readFile(new URL('../../user-miniprogram/custom-tab-bar/index.wxml', import.meta.url), 'utf8');
+assert(
+  customTabBar.includes('post') || customTabBar.includes('发布') || customTabBar.includes('发帖'),
+  '自定义 tabBar 含中间发帖槽',
 );
 assert(
   wxml.includes('class="top-ticker"') &&

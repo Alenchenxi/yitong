@@ -27,7 +27,12 @@
   "miniprogramRoot": "apps/user-miniprogram/",
   "simulatorPluginLibVersion": {},
   "packOptions": {
-    "ignore": [],
+    "ignore": [
+      {
+        "type": "folder",
+        "value": "scripts"
+      }
+    ],
     "include": []
   },
   "appid": "wxdbd5f6431283865d",

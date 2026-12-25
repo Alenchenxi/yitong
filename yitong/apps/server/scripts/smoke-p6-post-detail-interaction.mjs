@@ -157,7 +157,7 @@ check('评论软删占位展示（WXML）', detailWxml.includes('该评论已删
 check('保留 P3 关闭评论态 + 投票卡 + 几何隔离骨架', detailWxml.includes('作者已关闭评论') && detailWxml.includes('vote-card') && detailWxml.includes('class="page-body"') && /\.bar\s*\{[^}]*display: flex/.test(detailWxss) && !/\.bar\s*\{[^}]*position:\s*fixed/.test(detailWxss));
 check('保留 P4 主题根类/订阅', detailWxml.includes('theme-{{theme}} theme-color-{{themeColorName}}') && detailTs.includes('subscribeTheme'));
 check('保留 P1 回复分页/锚点/评论点赞', detailTs.includes('loadMoreReplies') && detailTs.includes('locateAnchor') && detailTs.includes('onCommentLike'));
-check('保留 P0-31 点赞弹层 / P7 赞赏弹层互斥', /\{\{!singlePage && !likersVisible && !admireSheetVisible/.test(detailWxml));
+check('保留 P0-31 点赞弹层 / P7 赞赏弹层互斥', /\{\{!singlePage && !likersVisible && !admireSheetVisible && !reportSheetVisible\}\}/.test(detailWxml));
 check('详情页 WXML 无方法调用/数组对象字面量', !/\.(indexOf|map|filter|slice|trim|join)\(/.test(detailWxml) && !detailWxml.includes('|| []') && !detailWxml.includes('|| {}'));
 
 console.log(`\n静态断言结果：${pass} 通过 / ${fail} 失败`);
