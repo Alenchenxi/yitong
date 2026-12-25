@@ -36,6 +36,7 @@ const [
   appJson,
   chatIndexTs,
   chatIndexWxml,
+  chatIndexWxss,
   chatSettingTs,
   chatSettingWxml,
   chatThemeTs,
@@ -59,6 +60,7 @@ const [
   readFile(path.join(miniRoot, 'app.json'), 'utf8'),
   readFile(path.join(miniRoot, 'pages/treehole/chat-index/index.ts'), 'utf8'),
   readFile(path.join(miniRoot, 'pages/treehole/chat-index/index.wxml'), 'utf8'),
+  readFile(path.join(miniRoot, 'pages/treehole/chat-index/index.wxss'), 'utf8'),
   readFile(path.join(miniRoot, 'pages/treehole/chat-setting/index.ts'), 'utf8'),
   readFile(path.join(miniRoot, 'pages/treehole/chat-setting/index.wxml'), 'utf8'),
   readFile(path.join(miniRoot, 'pages/treehole/chat-theme/index.ts'), 'utf8'),
@@ -162,13 +164,15 @@ const checks = [
 
   // P18-3 私聊 UI/UX 对齐逆向
   ['P18-3 聊天页自定义导航 + 常驻举报入口', /"navigationStyle"\s*:\s*"custom"/.test(chatJson) && chatWxml.includes('class="nav-report"') && chatWxml.includes('catchtap="onReportUser"')],
-  ['P18-3 消息行头像与气泡尾巴（64 头像/528 气泡）', chatWxml.includes('class="msg-avatar"') && /peerAvatar/.test(chatWxml) && /myAvatar/.test(chatWxml) && chatWxss.includes('.message-bubble') && chatWxss.includes('max-width: 528rpx') && chatWxss.includes('.message-bubble::before')],
+  ['P18-3 消息行头像与气泡尾巴（64 头像/528 气泡）', chatWxml.includes('class="msg-avatar"') && /peerAvatar/.test(chatWxml) && /myAvatar/.test(chatWxml) && chatWxss.includes('.message-bubble') && /max-width:\s*528rpx/.test(chatWxss) && /\.msg-main\s*\{[^}]*max-width:\s*550rpx/.test(chatWxss) && chatWxss.includes('.message-bubble::before')],
+  ['P18-3 发送失败可点击重发（P1 返工）', chatWxml.includes('catchtap="retryFailedMessage"') && chatTs.includes('async retryFailedMessage') && chatTs.includes('点击重发')],
+  ['P18-3 applyMatch 用本地 matchKind 计算导航标题（P1 返工）', /const matchKind = r\.matchKind \?\? \x27RANDOM\x27;/.test(chatTs) && /navTitle: matchKind === \x27DIRECT\x27/.test(chatTs)],
   ['P18-3 系统消息黑胶囊 + needWarn 粗体下划线举报', chatWxss.includes('.sys-msg') && chatWxss.includes('.sys-warn-link') && chatWxml.includes('item.needWarn')],
   ['P18-3 输入栏 textarea + 表情/更多面板 + 发送状态', chatWxml.includes('<textarea') && chatWxml.includes('class="input-textarea"') && chatWxml.includes('emoji-panel') && chatWxml.includes('more-panel') && chatTs.includes("barMode: 'input'") && chatWxml.includes('发送中')],
   ['P18-3 开场白为输入栏上方卡片（非 fixed）与 reportSheet 互斥', chatWxml.includes('prologue-sheet') && chatWxss.includes('.prologue-sheet') && !chatWxss.includes('position: fixed') && chatWxml.includes('!reportSheetVisible')],
-  ['P18-3 会话列表：sticky 顶栏/设置图标/未读红胶囊/空态同步', chatIndexWxml.includes('btn-config-text') && chatIndexWxml.includes('unread-dot') && chatIndexWxml.includes('onSyncSessions') && chatIndexWxml.includes('点此同步聊天记录') && chatIndexTs.includes('onSyncSessions')],
+  ['P18-3 会话列表：sticky 顶栏/设置图标/未读红胶囊/空态同步', chatIndexWxml.includes('btn-config-text') && chatIndexWxml.includes('unread-dot') && /99\+/.test(chatIndexWxml) && /\.top-bar\s*\{[^}]*position:\s*sticky/.test(chatIndexWxss) && /\.unread-dot\s*\{[^}]*#FA5051/.test(chatIndexWxss) && chatIndexWxml.includes('onSyncSessions') && chatIndexWxml.includes('点此同步聊天记录') && chatIndexTs.includes('onSyncSessions')],
   ['P18-3 设置页品牌文案改秘密校园', chatSettingWxml.includes('同步秘密校园私聊聊天记录') && chatSettingWxml.includes('清空秘密校园私聊聊天记录') && !chatSettingWxml.includes('朵友')],
-  ['P18-3 皮肤详情大图预览与通栏按钮', chatThemeWxml.includes('next-margin="105rpx"') && chatThemeWxml.includes('previous-margin="105rpx"') && chatThemeWxml.includes('使用皮肤') && chatThemeTs.includes('wx.previewImage')],
+  ['P18-3 皮肤详情大图预览与通栏按钮', chatThemeWxml.includes('next-margin="105rpx"') && chatThemeWxml.includes('previous-margin="105rpx"') && chatThemeWxml.includes('使用皮肤') && chatThemeWxml.includes('canvas-id="skinPreviewCanvas"') && chatThemeTs.includes('wx.previewImage') && !/position:\s*fixed/.test(chatThemeWxss)],
 ];
 
 let failed = 0;

@@ -133,6 +133,9 @@
             <view class="msg-status" wx:if="{{item.sending}}">
               <text class="message-time">发送中</text>
             </view>
+            <view class="msg-status" wx:elif="{{item.sendFailed && item.type === 'text'}}" data-key="{{item.localKey}}" catchtap="retryFailedMessage">
+              <text class="message-time send-failed">发送失败，点击重发</text>
+            </view>
             <view class="msg-status" wx:elif="{{item.sendFailed}}">
               <text class="message-time send-failed">发送失败</text>
             </view>

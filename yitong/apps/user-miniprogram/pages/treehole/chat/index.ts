@@ -453,11 +453,12 @@ Page({
   // P1-16 应用匹配结果（startMatch / skipPeer 共用）
   async applyMatch(r: MatchResp) {
     if (!r.imCredential || !r.peerAnonId) return;
+    const matchKind = r.matchKind ?? 'RANDOM';
     this.setData({
       matched: true,
       matchId: r.matchId ?? '',
       peerAnonId: r.peerAnonId,
-      matchKind: r.matchKind ?? 'RANDOM',
+      matchKind,
       matchScore: r.matchScore ?? 0,
       matchedTags: r.matchedTags ?? [],
       peerTags: r.peerTags ?? [],
@@ -477,10 +478,10 @@ Page({
       voiceMode: false,
       keyboardHeight: 0,
       inputFocus: false,
-      navTitle: this.data.matchKind === 'DIRECT' ? '匿名聊天' : '随机匹配',
+      navTitle: matchKind === 'DIRECT' ? '匿名聊天' : '随机匹配',
     });
     // 批2阶段5：DIRECT 会话导航标题显示对方昵称；RANDOM 复位默认标题
-    if (this.data.matchKind === 'DIRECT') {
+    if (matchKind === 'DIRECT') {
       wx.setNavigationBarTitle({ title: '匿名聊天' });
     } else {
       wx.setNavigationBarTitle({ title: '随机匹配' });
@@ -795,7 +796,8 @@ Page({
     return localKey;
   },
 
-  settleOutgoingMessage(localKey: string, id: string, createdAt: string, content?: string) {
+  settleOutgoingMessage(localKey: string, id: string, createdAt: string, content?: string, peerAnonId?: string) {
+    if (peerAnonId && this.data.peerAnonId !== peerAnonId) return;
     const autoConsent = this.buildAutoConsentIfNeeded();
     const settled = this.data.messages.map((msg) =>
       msg.localKey === localKey
@@ -838,7 +840,35 @@ Page({
     const localKey = this.appendOutgoingMessage(c, 'text');
     try {
       const m = await sendAnonMessage(peerAnonId, c);
-      this.settleOutgoingMessage(localKey, m.id, m.createdAt);
+      this.settleOutgoingMessage(localKey, m.id, m.createdAt, undefined, peerAnonId);
+    } catch {
+      this.failOutgoingMessage(localKey);
+      // P18-3 返工：发送失败且输入框仍为空时回填原文，避免弱网丢内容
+      if (!this.data.input && this.data.peerAnonId === peerAnonId) {
+        this.setData({ input: c, inputLines: Math.min(5, Math.max(1, c.split('\n').length)) });
+      }
+      wx.showToast({ title: '发送失败', icon: 'none' });
+    } finally {
+      this.setData({ sending: false });
+    }
+  },
+
+  // P18-3 返工：失败文本消息点击重发（不要求用户重新输入）
+  async retryFailedMessage(e: WechatMiniprogram.TouchEvent) {
+    const localKey = e.currentTarget.dataset.key as string | undefined;
+    if (!localKey || !this.data.peerAnonId || this.data.sending) return;
+    const msg = this.data.messages.find((m) => m.localKey === localKey && m.sendFailed && m.type === 'text');
+    if (!msg) return;
+    const peerAnonId = this.data.peerAnonId;
+    this.setData({
+      sending: true,
+      messages: this.data.messages.map((m) =>
+        m.localKey === localKey ? { ...m, sending: true, sendFailed: false } : m,
+      ),
+    });
+    try {
+      const m = await sendAnonMessage(peerAnonId, msg.content);
+      this.settleOutgoingMessage(localKey, m.id, m.createdAt, undefined, peerAnonId);
     } catch {
       this.failOutgoingMessage(localKey);
       wx.showToast({ title: '发送失败', icon: 'none' });
@@ -869,7 +899,7 @@ Page({
         try {
           const url = await uploadImage(f.tempFilePath, 'anon');
           const m = await sendAnonMessage(peerAnonId, url, 'image');
-          this.settleOutgoingMessage(localKey, m.id, m.createdAt, url);
+          this.settleOutgoingMessage(localKey, m.id, m.createdAt, url, peerAnonId);
         } catch {
           this.failOutgoingMessage(localKey);
           wx.showToast({ title: '发送失败', icon: 'none' });
@@ -991,7 +1021,7 @@ Page({
     try {
       const url = await uploadVoice(tempFilePath);
       const m = await sendAnonMessage(peerAnonId, url, 'voice', duration);
-      this.settleOutgoingMessage(localKey, m.id, m.createdAt, url);
+      this.settleOutgoingMessage(localKey, m.id, m.createdAt, url, peerAnonId);
     } catch {
       this.failOutgoingMessage(localKey);
       wx.showToast({ title: '发送失败', icon: 'none' });
