@@ -42,6 +42,8 @@ assert.match(profileWxml, /class="intro-line"/u, '我的 tab 必须有介绍行 
 assert.match(profileWxml, /填写介绍/u, '我的 tab 介绍行必须有无介绍占位「填写介绍」');
 assert.match(profileWxml, /class="edit-entry"/u, '我的 tab 必须有「编辑资料」入口');
 assert.match(profileTs, /goEditProfile[\s\S]*?pages\/profile\/edit\/index/u, '我的 tab goEditProfile 必须跳编辑页');
+assert.match(profileWxml, /bindtap="goSociety"/u, '我的 tab 必须有「社团」入口');
+assert.match(profileTs, /goSociety[\s\S]*?\/pages\/society\/index\/index/u, '我的 tab goSociety 必须跳社团列表页');
 
 // 5. 他人主页展示扩展
 const userProfileWxml = readFileSync(resolve(root, 'pages/user-profile/index.wxml'), 'utf8');

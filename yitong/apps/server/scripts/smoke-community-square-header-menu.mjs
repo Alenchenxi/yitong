@@ -49,8 +49,8 @@ assert(
 );
 const customTabBar = await readFile(new URL('../../user-miniprogram/custom-tab-bar/index.wxml', import.meta.url), 'utf8');
 assert(
-  customTabBar.includes('post') || customTabBar.includes('发布') || customTabBar.includes('发帖'),
-  '自定义 tabBar 含中间发帖槽',
+  /wx:if="\{\{index === 1\}\}" class="tabbar-publish" catchtap="goPublish"/.test(customTabBar),
+  '自定义 tabBar 第 3 槽中间凸起发帖按钮直进发帖页',
 );
 assert(
   wxml.includes('class="top-ticker"') &&
