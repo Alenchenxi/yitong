@@ -189,10 +189,6 @@ Page({
     app.syncThemeChrome();
     const state = app.getThemeState();
     this.syncThemeView(state);
-    if (this.data.detailVisible && this.data.detailName) {
-      const option = getThemeOption(this.data.detailName);
-      if (option) this.applyPreviewNavChrome(option, state);
-    }
   },
 
   onUnload() {

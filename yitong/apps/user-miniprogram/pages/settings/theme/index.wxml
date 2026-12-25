@@ -95,6 +95,7 @@
       <view class="detail-title color-text-base">{{detailText}}</view>
       <view class="detail-nav-space"></view>
     </view>
+    <scroll-view scroll-y class="detail-scroll">
     <swiper
       class="swiper-box"
       current="{{detailCurIndex}}"
@@ -207,6 +208,7 @@
         style="{{detailCurIndex === index ? detailDotStyle : ''}}"
       ></view>
     </view>
+    </scroll-view>
     <view class="detail-footer">
       <view
         catchtap="onDetailConfirm"

@@ -344,6 +344,13 @@
   width: 72rpx;
 }
 
+/* 预览浮层主体可纵向滚动：小屏下保证底部「使用主题」按钮始终可见 */
+.detail-scroll {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+
 .swiper-box {
   height: 1090rpx;
   flex-shrink: 0;
