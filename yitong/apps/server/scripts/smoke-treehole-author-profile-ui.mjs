@@ -30,7 +30,7 @@ assert(service.includes('/treehole/authors/${encodeURIComponent(targetAnonId)}')
 assert(service.includes('/treehole/authors/${encodeURIComponent(targetAnonId)}/posts'), '作者动态接口编码 anonId');
 assert(service.includes('/treehole/authors/${encodeURIComponent(targetAnonId)}/chat'), '作者直聊接口编码 anonId');
 assert((authorWxml.match(/class="chat-fab"/g) ?? []).length === 1, '作者主页底部只有一个聊天悬浮按钮');
-assert(authorTs.includes('startAnonAuthorChat(this.data.anonId)'), '聊天按钮先创建或复用有效直聊会话');
+assert(authorTs.includes("startAnonAuthorChat(this.data.anonId, 'apply')"), '聊天按钮先创建或复用有效直聊会话');
 assert(
   authorTs.includes('matchId=${encodeURIComponent(result.matchId)}&peerAnonId=${encodeURIComponent(result.peerAnonId)}'),
   '直聊携带 matchId 与 peerAnonId 进入聊天页',
