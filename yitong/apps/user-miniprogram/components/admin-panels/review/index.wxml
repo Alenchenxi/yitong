@@ -54,10 +54,10 @@ module.exports = {
     </view>
     <view class="adm-section-title">商家入驻 ({{filteredMerchants.length}})</view>
     <view class="adm-batch" wx:if="{{merchantStatus === 'PENDING' && filteredMerchants.length > 0}}" hover-class="adm-hover" bindtap="batchApprove">批量通过待审核</view>
-    <view class="adm-item" wx:for="{{filteredMerchants}}" wx:key="id">
+    <view class="adm-item adm-item--column" wx:for="{{filteredMerchants}}" wx:key="id">
       <view class="adm-item-main">
-        <text class="adm-item-title">{{item.shopName}}</text>
-        <text class="adm-item-sub">{{item.userNickname}} · <text class="adm-status {{st.cls(item.status)}}">{{st.text(item.status)}}</text></text>
+        <view class="adm-item-title">{{item.shopName}}</view>
+        <view class="adm-item-sub">{{item.userNickname}} · <text class="adm-status {{st.cls(item.status)}}">{{st.text(item.status)}}</text></view>
       </view>
       <view class="adm-item-actions">
         <button size="mini" data-kind="merchant" data-id="{{item.id}}" bindtap="openContentDetail">查看</button>
@@ -99,7 +99,7 @@ module.exports = {
 
   <!-- 树洞帖 -->
   <block wx:if="{{sub === 'anon'}}">
-    <view class="adm-item" wx:for="{{anonPosts}}" wx:key="id">
+    <view class="adm-item adm-item--column" wx:for="{{anonPosts}}" wx:key="id">
       <view class="adm-item-main">
         <view class="adm-item-title"><text wx:if="{{item.publisherScope === 'PLATFORM'}}" class="adm-platform-badge">平台发布</text>{{item.content}}</view>
         <view class="adm-item-sub">{{item.anonId}} · <text class="adm-status {{st.cls(item.status)}}">{{st.text(item.status)}}</text></view>
@@ -126,7 +126,7 @@ module.exports = {
       <input class="adm-search-input" placeholder="按帖子内容" value="{{commentPostTitleKw}}" bindinput="onPostTitleKwInput" bindconfirm="searchComments" />
     </view>
     <view class="adm-search"><button size="mini" bindtap="searchComments">筛选</button></view>
-    <view class="adm-item" wx:for="{{comments}}" wx:key="id">
+    <view class="adm-item adm-item--column" wx:for="{{comments}}" wx:key="id">
       <view class="adm-item-main">
         <view class="adm-item-title">{{item.content}}</view>
         <view class="adm-item-sub">{{item.postTitle ? '帖：' + item.postTitle + ' · ' : ''}}赞{{item.likeCount}}{{item.pinned ? ' · 已置顶' : ''}}</view>
@@ -147,7 +147,7 @@ module.exports = {
       <view class="adm-filter-btn {{reportStatus === 'APPROVED' ? 'on' : ''}}" data-s="APPROVED" bindtap="switchReportStatus">成立</view>
       <view class="adm-filter-btn {{reportStatus === 'REJECTED' ? 'on' : ''}}" data-s="REJECTED" bindtap="switchReportStatus">驳回</view>
     </view>
-    <view class="adm-item" wx:for="{{reports}}" wx:key="id">
+    <view class="adm-item adm-item--column" wx:for="{{reports}}" wx:key="id">
       <view class="adm-item-main" data-id="{{item.id}}" bindtap="openReportDetail">
         <view class="adm-item-title">{{item.targetSummary || item.targetType}}</view>
         <view class="adm-item-sub">举报人：{{item.reporterNickname || '匿名'}} · <text class="adm-status {{st.cls(item.status)}}">{{st.text(item.status)}}</text> · {{fmt.dateTime(item.createdAt)}}</view>
@@ -249,10 +249,10 @@ module.exports = {
       </picker>
       <view class="adm-context-note" wx:if="{{moderationScope === 'PLATFORM'}}">平台发布岗位仅平台管理员可管理，处置结果对所有圈子生效</view>
     </view>
-    <view class="adm-item" wx:for="{{jobs}}" wx:key="id">
+    <view class="adm-item adm-item--column" wx:for="{{jobs}}" wx:key="id">
       <view class="adm-item-main">
-        <text class="adm-item-title"><text class="{{js.jobBadgeClass(item.source, item.publisherScope)}}">{{js.jobBadgeText(item.source, item.publisherScope)}}</text>{{item.title}}</text>
-        <text class="adm-item-sub">{{item.merchantShopName}} · <text class="adm-status {{st.cls(item.status)}}">{{st.jobText(item.status)}}</text>{{item.urgent ? ' · 急招' : ''}}{{item.featured ? ' · 精' : ''}}</text>
+        <view class="adm-item-title"><text class="{{js.jobBadgeClass(item.source, item.publisherScope)}}">{{js.jobBadgeText(item.source, item.publisherScope)}}</text>{{item.title}}</view>
+        <view class="adm-item-sub">{{item.merchantShopName}} · <text class="adm-status {{st.cls(item.status)}}">{{st.jobText(item.status)}}</text>{{item.urgent ? ' · 急招' : ''}}{{item.featured ? ' · 精' : ''}}</view>
       </view>
       <view class="adm-item-actions">
         <button size="mini" data-kind="job" data-id="{{item.id}}" bindtap="openContentDetail">查看</button>
