@@ -50,6 +50,46 @@
           <text class="low-balance-btn">去做任务 ›</text>
         </view>
 
+        <!-- 记录 tab：描边卡 + 自动触底加载（失败才露「加载更多」重试） -->
+        <view class="ledger-card" wx:if="{{activeTab === 'record'}}">
+          <block wx:if="{{ledgerList.length > 0}}">
+            <view class="ledger-item" wx:for="{{ledgerList}}" wx:key="id">
+              <view class="ledger-info">
+                <view class="ledger-title">{{item.title}}</view>
+                <view class="ledger-time">{{item.timeText}}</view>
+              </view>
+              <view class="ledger-delta">{{item.deltaText}}</view>
+            </view>
+            <view class="ledger-more" wx:if="{{ledgerLoadMoreFailed}}" bindtap="onLedgerMore">加载更多</view>
+            <view class="ledger-more" wx:elif="{{ledgerHasMore}}">加载中...</view>
+            <view class="ledger-end" wx:elif="{{ledgerLimitReached}}">{{ledgerLimitText}}</view>
+            <view class="ledger-end" wx:else>已加载全部</view>
+          </block>
+          <view class="ledger-empty" wx:elif="{{ledgerLoaded}}">这里目前空空如也</view>
+          <view class="ledger-empty" wx:else>加载中...</view>
+        </view>
+
+        <!-- 获得 tab：动态任务规则文字（无图片） -->
+        <view class="card gain-card" wx:elif="{{activeTab === 'gain'}}">
+          <view class="card-head">
+            <view class="card-title">人品获得</view>
+            <view class="card-sub">今日已得 {{tasks.todayEarned}}/{{tasks.dailyCap}}</view>
+          </view>
+          <view class="task-group-title">每日任务</view>
+          <view class="gain-rule" wx:for="{{gainDailyRules}}" wx:key="key">
+            <text class="gain-rule-title">{{item.title}}</text>
+            <text wx:if="{{item.rewardText}}" class="gain-rule-reward">{{item.rewardText}}</text>
+          </view>
+          <view class="task-group-title">一次性任务</view>
+          <view class="gain-rule" wx:for="{{gainOneTimeRules}}" wx:key="key">
+            <text class="gain-rule-title">{{item.title}}</text>
+            <text wx:if="{{item.rewardText}}" class="gain-rule-reward">{{item.rewardText}}</text>
+          </view>
+          <view class="task-group-title">其他规则</view>
+          <view class="gain-rule" wx:for="{{gainStaticRules}}" wx:key="key">
+            <text class="gain-rule-title">{{item.title}}</text>
+          </view>
+        </view>
         <!-- 签到日历 -->
         <view class="card calendar-card" id="points-calendar">
           <view class="card-head">
@@ -105,47 +145,6 @@
             >{{summary.todayCheckedIn ? '今日已签到' : '立即签到 +5'}}</button>
           </view>
           <view class="calendar-reset" wx:if="{{!calendarIsCurrent}}" bindtap="backToCurrentMonth">回到本月</view>
-        </view>
-
-        <!-- 记录 tab：描边卡 + 自动触底加载（失败才露「加载更多」重试） -->
-        <view class="ledger-card" wx:if="{{activeTab === 'record'}}">
-          <block wx:if="{{ledgerList.length > 0}}">
-            <view class="ledger-item" wx:for="{{ledgerList}}" wx:key="id">
-              <view class="ledger-info">
-                <view class="ledger-title">{{item.title}}</view>
-                <view class="ledger-time">{{item.timeText}}</view>
-              </view>
-              <view class="ledger-delta">{{item.deltaText}}</view>
-            </view>
-            <view class="ledger-more" wx:if="{{ledgerLoadMoreFailed}}" bindtap="onLedgerMore">加载更多</view>
-            <view class="ledger-more" wx:elif="{{ledgerHasMore}}">加载中...</view>
-            <view class="ledger-end" wx:elif="{{ledgerLimitReached}}">{{ledgerLimitText}}</view>
-            <view class="ledger-end" wx:else>已加载全部</view>
-          </block>
-          <view class="ledger-empty" wx:elif="{{ledgerLoaded}}">这里目前空空如也</view>
-          <view class="ledger-empty" wx:else>加载中...</view>
-        </view>
-
-        <!-- 获得 tab：动态任务规则文字（无图片） -->
-        <view class="card gain-card" wx:elif="{{activeTab === 'gain'}}">
-          <view class="card-head">
-            <view class="card-title">人品获得</view>
-            <view class="card-sub">今日已得 {{tasks.todayEarned}}/{{tasks.dailyCap}}</view>
-          </view>
-          <view class="task-group-title">每日任务</view>
-          <view class="gain-rule" wx:for="{{gainDailyRules}}" wx:key="key">
-            <text class="gain-rule-title">{{item.title}}</text>
-            <text wx:if="{{item.rewardText}}" class="gain-rule-reward">{{item.rewardText}}</text>
-          </view>
-          <view class="task-group-title">一次性任务</view>
-          <view class="gain-rule" wx:for="{{gainOneTimeRules}}" wx:key="key">
-            <text class="gain-rule-title">{{item.title}}</text>
-            <text wx:if="{{item.rewardText}}" class="gain-rule-reward">{{item.rewardText}}</text>
-          </view>
-          <view class="task-group-title">其他规则</view>
-          <view class="gain-rule" wx:for="{{gainStaticRules}}" wx:key="key">
-            <text class="gain-rule-title">{{item.title}}</text>
-          </view>
         </view>
 
         <!-- 人品任务（保留去完成入口，始终展示） -->

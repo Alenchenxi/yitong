@@ -139,4 +139,11 @@ while ((m = tagRe.exec(noComments)) !== null) {
 assert.deepEqual(stack, [], `WXML 标签未闭合：${stack.join(',')}`);
 assert.ok(wxml.includes('theme-{{theme}} theme-color-{{themeColorName}}'), '主题根类保留');
 
+const orderIdx = ['low-balance', 'ledger-card', 'gain-card', 'calendar-card', 'tasks-card'].map((k) => wxml.indexOf(k));
+assert.ok(orderIdx.every((n) => n >= 0), '顺序区块均存在');
+assert.ok(orderIdx[0] < orderIdx[1] && orderIdx[0] < orderIdx[2], '余额提示在 tab 内容前');
+assert.ok(orderIdx[1] < orderIdx[3] && orderIdx[2] < orderIdx[3], 'tab 内容（记录/获得）在签到日历前');
+assert.ok(orderIdx[3] < orderIdx[4], '签到日历在人品任务前（日历与任务常驻）');
+assert.ok(!/goTasks[\s\S]{0,120}activeTab/.test(ts), 'goTasks 不切换 tab');
+
 console.log('smoke-p18-points: ALL PASS');
