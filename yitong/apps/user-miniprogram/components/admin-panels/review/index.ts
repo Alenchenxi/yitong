@@ -355,6 +355,12 @@ function buildMerchantDetailView(d: AdminMerchantDetailVo): ContentDetailView {
 Component({
   options: { addGlobalClass: true },
 
+  lifetimes: {
+    detached() {
+      this.triggerEvent('lockscroll', { locked: false });
+    },
+  },
+
   properties: {
     params: {
       type: Object,
@@ -439,7 +445,7 @@ Component({
     onParams(params: Record<string, unknown>) {
       const sub = params.sub as Sub | undefined;
       if (sub && SUBS.includes(sub)) {
-        this.setData({ sub });
+        this.setData({ sub, ...this.closedContentDetailPatch(), reportDetail: null });
       }
     },
 
@@ -458,7 +464,14 @@ Component({
       });
       const sub = allowedSubs.includes(this.data.sub) ? this.data.sub : allowedSubs[0];
       if (!sub) return;
-      this.setData({ allowedSubs, sub, isPlatformAdmin: access.isPlatform });
+      if (this.data.contentDetail || this.data.reportDetail) this.triggerEvent('lockscroll', { locked: false });
+      this.setData({
+        allowedSubs,
+        sub,
+        isPlatformAdmin: access.isPlatform,
+        ...this.closedContentDetailPatch(),
+        reportDetail: null,
+      });
       if (can('content.moderate') || can('report.manage')) {
         void this.ensureModerationContexts().then(() => this.load());
       } else {
@@ -886,6 +899,7 @@ Component({
             const takedown = isApprove && /下架/.test(r.content || '');
             await resolveReport(id, action, r.content || undefined, takedown);
             wx.showToast({ title: '已处理', icon: 'success' });
+            this.triggerEvent('lockscroll', { locked: false });
             this.setData({ reportDetail: null }); // 详情弹层打开时同步关闭（弹层内也可处理）
             this.load();
           }
@@ -900,17 +914,20 @@ Component({
       try {
         const d = await getReportDetail(id);
         this.setData({ reportDetail: { ...d, typeText: REPORT_TYPE_TEXT[d.targetType] ?? d.targetType } });
+        this.triggerEvent('lockscroll', { locked: true });
       } catch {
         /* toast 已在 request 内 */
       }
     },
 
     closeReportDetail() {
+      this.triggerEvent('lockscroll', { locked: false });
       this.setData({ reportDetail: null });
     },
 
     // ===== 审核内容只读详情（查看按钮 → 详情弹层）=====
     closedContentDetailPatch() {
+      if (this.data.contentDetail) this.triggerEvent('lockscroll', { locked: false });
       return {
         contentDetail: null as ContentDetailView | null,
         contentDetailLoading: false,
@@ -943,6 +960,7 @@ Component({
         }
         if (this.data.contentDetailRequestVersion !== requestVersion) return;
         this.setData({ contentDetail: view });
+        this.triggerEvent('lockscroll', { locked: true });
       } catch {
         /* 失败 toast 已在 request 内弹出 */
       } finally {

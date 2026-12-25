@@ -1,5 +1,5 @@
 <view wx:if="{{accessReady}}" class="shell">
-  <scroll-view scroll-y class="shell-content" refresher-enabled="{{true}}" refresher-triggered="{{refreshing}}" bindscrolltolower="onScrollLower" bindrefresherrefresh="onRefresh">
+  <scroll-view scroll-y="{{!scrollLocked}}" class="shell-content" refresher-enabled="{{true}}" refresher-triggered="{{refreshing}}" bindscrolltolower="onScrollLower" bindrefresherrefresh="onRefresh">
     <view hidden="{{activeTab !== 'dashboard'}}">
       <dashboard-panel
         wx:if="{{loaded.dashboard}}"
@@ -14,6 +14,7 @@
         id="panel-review"
         params="{{tabParams.review}}"
         bind:switchtab="onPanelSwitchTab"
+        bind:lockscroll="onPanelLockScroll"
       ></review-panel>
     </view>
     <view hidden="{{activeTab !== 'ops'}}">

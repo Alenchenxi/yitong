@@ -65,6 +65,7 @@ Page({
       profile: {},
     } as Record<string, PanelParams>,
     refreshing: false, // scroll-view 下拉刷新受控态
+    scrollLocked: false, // 审核详情/举报详情弹层打开时锁定外层 scroll-view，避免背景联动滚动
     accessReady: false,
   },
 
@@ -148,6 +149,12 @@ Page({
     this.activateTab(e.detail.key);
   },
 
+  /** panel 内弹层打开/关闭时锁定/解锁外层 scroll-view */
+  onPanelLockScroll(e: WechatMiniprogram.CustomEvent<{ locked?: boolean }>) {
+    const locked = !!e.detail?.locked;
+    if (this.data.scrollLocked !== locked) this.setData({ scrollLocked: locked });
+  },
+
   /** panel 内 switchtab 事件冒泡：切 tab 可带 params */
   onPanelSwitchTab(e: WechatMiniprogram.CustomEvent<{ tab: string; params?: PanelParams }>) {
     this.activateTab(e.detail.tab, e.detail.params);
@@ -160,6 +167,7 @@ Page({
     ) return;
     const updates: Record<string, unknown> = {
       activeTab: key,
+      scrollLocked: false,
       [`loaded.${key}`]: true,
     };
     if (params) updates[`tabParams.${key}`] = { ...params, _ts: Date.now() };
