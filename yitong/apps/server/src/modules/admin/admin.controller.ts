@@ -27,6 +27,7 @@ import {
   ModerateUserDto,
   RestoreModeratedContentDto,
 } from './dto/moderation-context.dto';
+import { normalizeJobSourceFilter } from '../tutor-sync/tutor-job-policy.service';
 import {
   AllowAnyAdmin,
   RequireAdminPermission,
@@ -238,6 +239,7 @@ export class AdminController {
     @Query('pageSize') pageSize: string | undefined,
     @Query('scope') scope: ModerationContextDto['scope'],
     @Query('communityId') communityId: string | undefined,
+    @Query('jobSource') jobSource: string | undefined,
   ) {
     return ok(await this.admin.listJobPostsAdmin(
       Math.max(1, Number(page) || 1),
@@ -245,6 +247,7 @@ export class AdminController {
       scope,
       communityId,
       (req as AuthenticatedRequest).adminAccess!,
+      normalizeJobSourceFilter(jobSource),
     ));
   }
 

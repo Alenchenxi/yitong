@@ -2,6 +2,8 @@ import { request } from './request';
 
 export type AdminModerationScope = 'PLATFORM' | 'COMMUNITY';
 
+export type AdminJobSource = 'TUTOR' | 'LOCAL';
+
 export interface ModerationContextsVo {
   scopes: Array<{ scope: AdminModerationScope; label: string }>;
   communities: Array<{ id: string; name: string }>;
@@ -10,6 +12,7 @@ export interface ModerationContextsVo {
 export interface ModerationQuery {
   scope?: AdminModerationScope;
   communityId?: string;
+  jobSource?: AdminJobSource;
 }
 
 export function getModerationContexts() {
@@ -314,9 +317,12 @@ export interface AdminJobPostVo {
   publisherScope: AdminModerationScope;
   moderationAuthority: AdminModerationScope | null;
   moderationVersion: number;
+  applyMode: 'IN_APP' | 'CONTACT_ONLY';
+  publisherName: string | null;
+  source: AdminJobSource;
 }
 export function listJobPostsAdmin(page = 1, pageSize = 20, query: ModerationQuery = {}) {
-  const qs = `?page=${page}&pageSize=${pageSize}${query.scope ? `&scope=${query.scope}` : ''}${query.communityId ? `&communityId=${encodeURIComponent(query.communityId)}` : ''}`;
+  const qs = `?page=${page}&pageSize=${pageSize}${query.scope ? `&scope=${query.scope}` : ''}${query.communityId ? `&communityId=${encodeURIComponent(query.communityId)}` : ''}${query.jobSource ? `&jobSource=${query.jobSource}` : ''}`;
   return request<{ list: AdminJobPostVo[]; total: number; page: number; pageSize: number }>({ url: `/admin/job-posts${qs}` });
 }
 export function restoreJobPost(id: string, expectedVersion: number) {

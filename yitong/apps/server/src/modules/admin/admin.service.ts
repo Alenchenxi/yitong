@@ -4,7 +4,13 @@ import { BizException } from '../../common/exceptions/biz.exception';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ConfessionService } from '../confession/confession.service';
 import { NotificationService, NotificationType } from '../notification/notification.service';
-import { TutorJobPolicyService } from '../tutor-sync/tutor-job-policy.service';
+import {
+  buildJobSourceWhere,
+  isExternalTutorJobIdentity,
+  normalizeJobSourceFilter,
+  TutorJobPolicyService,
+  type JobSourceFilter,
+} from '../tutor-sync/tutor-job-policy.service';
 import { XpayPropSyncService } from '../payment/xpay-prop-sync.service';
 import {
   TUTOR_SYNC_DEFAULT_ENABLED,
@@ -1092,10 +1098,17 @@ export class AdminService {
     scope: ModerationScope | undefined,
     communityId: string | undefined,
     access: AdminAccessContext,
+    jobSource?: JobSourceFilter,
   ) {
     const context = await this.resolveContentContext(access, scope, communityId);
+    const source = normalizeJobSourceFilter(jobSource);
+    // 家教同步岗恒为 PLATFORM 发布，圈子治理范围下按家教筛选必然为空
+    if (context.scope === 'COMMUNITY' && source === 'TUTOR') {
+      return { list: [], total: 0, page, pageSize };
+    }
     const where: Prisma.JobPostWhereInput = { publisherScope: context.scope as PublicationScope };
     if (context.communityId) where.communityId = context.communityId;
+    if (source) where.AND = [buildJobSourceWhere(source)];
     const [posts, total] = await Promise.all([
       this.prisma.jobPost.findMany({
         where,
@@ -1117,6 +1130,9 @@ export class AdminService {
         moderationVersion: p.moderationVersion,
         urgent: p.urgent,
         featured: p.featured,
+        applyMode: p.applyMode,
+        publisherName: p.publisherName ?? null,
+        source: isExternalTutorJobIdentity(p) ? 'TUTOR' : 'LOCAL',
         merchantShopName: p.merchant?.shopName ?? '',
         createdAt: p.createdAt.toISOString(),
       })),
