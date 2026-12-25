@@ -19,8 +19,6 @@ import {
   updatePricing,
   getBoostPlans,
   updateBoostPlanPrice,
-  getRewardPlans,
-  updateRewardPlan,
   listBannersAdmin,
   createBannerAdmin,
   updateBannerAdmin,
@@ -50,7 +48,6 @@ import {
   type AdminJobPostVo,
   type PricingVo,
   type BoostPlanVo,
-  type RewardPlanVo,
   type AdminBannerVo,
   type AdminCommunityVo,
 } from '../../../services/admin';
@@ -71,7 +68,6 @@ type Sub =
   | 'jobs'
   | 'pricing'
   | 'boost'
-  | 'reward'
   | 'banner'
   | 'board'
   | 'community'
@@ -84,7 +80,6 @@ const SUBS: Sub[] = [
   'jobs',
   'pricing',
   'boost',
-  'reward',
   'banner',
   'board',
   'community',
@@ -98,7 +93,6 @@ const SUB_LABELS: Record<Sub, string> = {
   jobs: '岗位精品',
   pricing: '岗位单价',
   boost: '推广价',
-  reward: '赞赏价',
   banner: '广告位',
   board: '版块',
   community: '圈子',
@@ -165,10 +159,6 @@ Component({
     boostPlans: [] as BoostPlanVo[],
     editingBoostCode: '',
     editingBoostPrice: '',
-    // 赞赏价（P0-32）
-    rewardPlans: [] as RewardPlanVo[],
-    editingRewardCode: '',
-    editingRewardPrice: '',
     // 广告位 Banner
     banners: [] as (AdminBannerVo & { targetDesc: string; targetTypeLabel: string })[],
     bnTitle: '',
@@ -339,8 +329,6 @@ Component({
           commit({ pricing: await getPricing() });
         } else if (sub === 'boost') {
           commit({ boostPlans: await getBoostPlans() });
-        } else if (sub === 'reward') {
-          commit({ rewardPlans: await getRewardPlans() });
         } else if (sub === 'banner') {
           const [banners, communities] = await Promise.all([
             listBannersAdmin(),
@@ -662,37 +650,6 @@ Component({
     },
     cancelEditBoost() {
       this.setData({ editingBoostCode: '', editingBoostPrice: '' });
-    },
-
-    // ===== 赞赏价（P0-32；照推广价交互；改价/启停即时生效只影响新订单）=====
-    startEditReward(e: WechatMiniprogram.TouchEvent) {
-      const { code, price } = e.currentTarget.dataset as { code: string; price: string };
-      this.setData({ editingRewardCode: code, editingRewardPrice: price });
-    },
-    onRewardPriceInput(e: WechatMiniprogram.Input) {
-      this.setData({ editingRewardPrice: e.detail.value });
-    },
-    async saveRewardPrice() {
-      if (!this.data.editingRewardCode || !this.data.editingRewardPrice) return;
-      const price = Number(this.data.editingRewardPrice);
-      // 校验：防非数字 / 负数（后端 60004 兜底）
-      if (!Number.isFinite(price) || price <= 0) {
-        wx.showToast({ title: '请输入大于 0 的赞赏价', icon: 'none' });
-        return;
-      }
-      await updateRewardPlan(this.data.editingRewardCode, { price });
-      wx.showToast({ title: '已保存', icon: 'success' });
-      this.setData({ editingRewardCode: '', editingRewardPrice: '' });
-      this.load();
-    },
-    cancelEditReward() {
-      this.setData({ editingRewardCode: '', editingRewardPrice: '' });
-    },
-    async toggleRewardPlan(e: WechatMiniprogram.TouchEvent) {
-      const { code, enabled } = e.currentTarget.dataset as { code: string; enabled: boolean };
-      await updateRewardPlan(code, { enabled: !enabled });
-      wx.showToast({ title: !enabled ? '已启用' : '已停用', icon: 'success' });
-      this.load();
     },
 
     // ===== 广告位 Banner =====

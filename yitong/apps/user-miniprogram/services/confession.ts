@@ -54,8 +54,6 @@ export interface PostVo {
   hasVote?: boolean; // P0-31 是否带投票（帖子卡小标识；列表/详情均有）
   vote?: PostVoteVo | null; // P0-31 投票详情（仅详情接口返回；列表恒 null）
   recentLikers?: RecentLikerVo[]; // P0-31 点赞墙：最近 8 个点赞者（仅详情接口返回）
-  rewardCount?: number; // P0-32 赞赏人数（详情接口返回）
-  rewardAmount?: string; // P0-32 累计赞赏金额（元，字符串避免精度问题；详情接口返回）
   recentRewarders?: RecentRewarderVo[]; // P0-32 赞赏墙：最近 8 个赞赏者头像（仅详情接口返回）
   // P7 人品赞赏（帖子维度，与 P0-32 人民币 PostReward 隔离）
   admireCount?: number; // 赞赏人数（去重）
