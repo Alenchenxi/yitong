@@ -204,3 +204,8 @@
 .modal-btn.disabled {
   opacity: 0.6;
 }
+
+/* ===== P18-10 暗色适配：选中词/删除/保存按钮避免深字压深底 ===== */
+.theme-dark .chip.active,
+.theme-dark .chip.active .chip-del,
+.theme-dark .modal-btn.primary { color: var(--color-text-base); }

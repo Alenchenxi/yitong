@@ -410,3 +410,14 @@
 .empty { text-align: center; color: var(--yt-text-sub); padding: 40rpx 0; font-size: 24rpx; }
 .loading { text-align: center; color: var(--yt-text-sub); padding: 24rpx 0; font-size: 24rpx; }
 .list-end { text-align: center; color: var(--yt-text-sub); padding: 16rpx 0 24rpx; font-size: 22rpx; }
+
+/* ===== P18-10 暗色适配（主题根接入后，避免深字压深底/暗主色对比不足） ===== */
+.theme-dark .tab-filter-icon.active::before { border-top-color: var(--color-text-base); }
+.theme-dark .tab-filter-icon.active::after { background: var(--color-text-base); }
+.theme-dark .filter-chip.active { color: var(--color-text-base); }
+.theme-dark .seg-hit,
+.theme-dark .hot-item.hot,
+.theme-dark .board-tag,
+.theme-dark .author-char,
+.theme-dark .media-placeholder,
+.theme-dark .trade-placeholder { color: var(--color-text-base); }
