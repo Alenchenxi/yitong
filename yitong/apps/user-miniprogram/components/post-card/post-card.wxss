@@ -6,13 +6,15 @@
   border: 1rpx solid var(--yt-border);
 }
 
-/* P2-05 置顶/加精角标 */
+/* P2-05 置顶/加精角标（P18-14：浅底角标走主题 token 兼容暗色；固定色角标保证亮/暗对比均 ≥4.5:1） */
 .badges { display: flex; gap: 8rpx; margin-bottom: 12rpx; }
 .badge { font-size: 20rpx; padding: 2rpx 12rpx; border-radius: 999rpx; font-weight: 600; }
-.badge-platform { background: #FFF7D1; color: #735700; border: 1rpx solid #E3BD22; }
-.badge-pin { background: var(--yt-primary); color: var(--yt-text-main); }
-.badge-feature { background: #ff4d6d; color: #fff; }
-.badge-boost { background: #C59A00; color: #fff; }
+.badge-platform { background: var(--yt-primary-light, #FFF7D1); color: var(--yt-text-main, #735700); border: 1rpx solid var(--yt-primary-dark, #E3BD22); }
+.badge-pin { background: var(--yt-primary, #F9C801); color: var(--yt-text-main, #1D2129); }
+/* 精：原 #ff4d6d 白字 3.21:1 不达标 → 深红底白字 4.78:1（暗色同对比） */
+.badge-feature { background: #D92B4B; color: #FFFFFF; }
+/* 推广：原 #C59A00 白字 2.63:1 不达标 → 品牌深黄底深色字 6.14:1（暗色同对比） */
+.badge-boost { background: #C59A00; color: #1D2129; }
 
 .header {
   display: flex;
@@ -64,7 +66,7 @@
   font-size: 20rpx;
   font-weight: 500;
   color: var(--yt-text-main);
-  background: #FFF7D1;
+  background: var(--yt-primary-light, #FFF7D1);
   border-radius: 999rpx;
 }
 

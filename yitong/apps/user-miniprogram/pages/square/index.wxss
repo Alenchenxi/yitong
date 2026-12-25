@@ -365,8 +365,9 @@
   margin-bottom: 6rpx;
   padding: 2rpx 12rpx;
   border-radius: 999rpx;
-  background: rgba(249, 200, 1, 0.92);
-  color: var(--yt-text-main);
+  /* P18-14：暗色下亮黄底 + 浅色字对比失效 → 走主题 token（浅色浅黄底/暗色透明黄底，文字随主题翻转） */
+  background: var(--yt-primary-light, rgba(249, 200, 1, 0.92));
+  color: var(--yt-text-main, #1D2129);
   font-size: 20rpx;
 }
 .hot-content {
@@ -423,8 +424,9 @@
   padding: 0 12rpx;
   font-size: 20rpx;
   font-weight: 500;
-  color: var(--yt-text-main);
-  background: #FFF7D1;
+  color: var(--yt-text-main, #1D2129);
+  /* P18-14：浅黄底固定值在暗色下与浅色字失去对比 → 走主题浅黄 token */
+  background: var(--yt-primary-light, #FFF7D1);
   border-radius: 999rpx;
 }
 .top-timeline-content {

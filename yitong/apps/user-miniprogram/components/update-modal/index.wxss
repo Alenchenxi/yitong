@@ -1,6 +1,46 @@
 /* P2-81 版本升级弹窗（校园风，品牌黄体系）——色板取 docs/UI设计规范.md §2：
    主色 #F9C801 / 深黄 #C59A00 / 浅黄底 #FFF7D1 / 极浅黄底 #FFFBEA
-   结构按本次升级弹窗设计稿：卡片 640rpx、圆角 32rpx、按钮高 88rpx 胶囊 */
+   结构按本次升级弹窗设计稿：卡片 640rpx、圆角 32rpx、按钮高 88rpx 胶囊
+   P18-14：组件样式隔离，不继承 app.wxss 的 .theme-* 变量级联，故在根节点 .um-mask 自持
+   --yt-* / --color-* 主题变量（与 app.wxss 对齐）并在 .theme-dark 覆写；品牌黄主色保留。 */
+
+/* ========== 主题变量（浅色默认 / 暗色覆写） ========== */
+.um-mask {
+  --yt-primary: #F9C801;
+  --yt-primary-light: #FFF7D1;
+  --yt-primary-lighter: #FFFBEA;
+  --yt-text-main: #1D2129;
+  --yt-text-body: #4E5969;
+  --yt-text-sub: #86909C;
+  --yt-text-weak: #C9CDD4;
+  --color-bg-1: #FFFFFF;
+  --color-text-base: #1D2129;
+  --color-mask: rgba(0, 0, 0, 0.45);
+  /* 品牌深黄作为标题强调/次按钮文字：浅色 #C59A00，暗色提亮到主色黄保证对比 */
+  --um-accent-text: #C59A00;
+  --um-accent-border: #F0DFA8;
+  --um-accent-soft: rgba(197, 154, 0, 0.18);
+  /* 黄底主按钮固定深色字（品牌黄在亮/暗均保持 #F9C801，不承载白字） */
+  --um-on-primary: #1D2129;
+  --um-shadow: rgba(0, 0, 0, 0.12);
+}
+
+.um-mask.theme-dark {
+  --yt-primary-light: rgba(249, 200, 1, 0.18);
+  --yt-primary-lighter: rgba(249, 200, 1, 0.08);
+  --yt-text-main: #E8E8F0;
+  --yt-text-body: #B8B8C6;
+  --yt-text-sub: #9A9AA8;
+  --yt-text-weak: #5A5A6A;
+  --color-bg-1: #1A1A2A;
+  --color-text-base: #E8E8F0;
+  --color-mask: rgba(0, 0, 0, 0.6);
+  --um-accent-text: #F9C801;
+  --um-accent-border: #6B5218;
+  --um-accent-soft: rgba(249, 200, 1, 0.22);
+  --um-on-primary: #1D2129;
+  --um-shadow: rgba(0, 0, 0, 0.5);
+}
 
 /* ========== 遮罩与卡片动效 ========== */
 .um-mask {
@@ -13,7 +53,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.45); /* UI设计规范 §2.3 遮罩 */
+  background: var(--color-mask); /* UI设计规范 §2.3 遮罩；暗色加深不透明 */
   opacity: 0;
   visibility: hidden;
   transition: opacity 0.24s ease, visibility 0.24s ease;
@@ -29,9 +69,9 @@
   max-height: 75vh;
   display: flex;
   flex-direction: column;
-  background: #ffffff;
+  background: var(--color-bg-1);
   border-radius: 32rpx;
-  box-shadow: 0 20rpx 60rpx rgba(0, 0, 0, 0.12);
+  box-shadow: 0 20rpx 60rpx var(--um-shadow);
   overflow: hidden;
   transform: scale(0.92);
   opacity: 0;
@@ -48,7 +88,7 @@
   position: relative;
   height: 200rpx;
   flex-shrink: 0;
-  background: linear-gradient(180deg, #FFFBEA 0%, #ffffff 100%);
+  background: linear-gradient(180deg, var(--yt-primary-lighter) 0%, var(--color-bg-1) 100%);
   overflow: hidden;
 }
 
@@ -60,7 +100,7 @@
   height: 260rpx;
   margin-left: -210rpx;
   border-radius: 50%;
-  background: #FFF7D1;
+  background: var(--yt-primary-light);
   opacity: 0.55;
 }
 
@@ -72,7 +112,7 @@
   width: 92rpx;
   height: 92rpx;
   border-radius: 50%;
-  background: #FFF7D1;
+  background: var(--yt-primary-light);
   font-size: 44rpx;
 }
 
@@ -87,8 +127,8 @@
   top: 34rpx;
   width: 104rpx;
   height: 104rpx;
-  background: #ffffff;
-  border: 2rpx solid #F9C801;
+  background: var(--color-bg-1);
+  border: 2rpx solid var(--yt-primary);
   font-size: 50rpx;
 }
 
@@ -118,7 +158,7 @@
 .um-dot {
   position: absolute;
   border-radius: 50%;
-  background: #F9C801;
+  background: var(--yt-primary);
 }
 
 .um-dot--a {
@@ -144,13 +184,13 @@
   padding: 0 48rpx;
   font-size: 40rpx;
   font-weight: 600;
-  color: #1D2129;
+  color: var(--color-text-base);
   text-align: center;
   line-height: 56rpx;
 }
 
 .um-title-accent {
-  color: #C59A00;
+  color: var(--um-accent-text);
 }
 
 .um-subtitle {
@@ -158,7 +198,7 @@
   margin-top: 12rpx;
   padding: 0 48rpx;
   font-size: 28rpx;
-  color: #4E5969;
+  color: var(--yt-text-body);
   text-align: center;
   line-height: 44rpx;
 }
@@ -178,7 +218,7 @@
 .um-card {
   width: 560rpx;
   box-sizing: border-box;
-  background: #FFF7D1;
+  background: var(--yt-primary-light);
   border-radius: 20rpx;
   padding: 24rpx 28rpx;
   overflow-wrap: break-word; /* 超长无空格内容兜底换行，不撑宽 */
@@ -186,7 +226,7 @@
 
 .um-card-label {
   font-size: 24rpx;
-  color: #86909C;
+  color: var(--yt-text-sub);
   text-align: center;
 }
 
@@ -199,34 +239,34 @@
 
 .um-version-cur {
   font-size: 28rpx;
-  color: #86909C;
+  color: var(--yt-text-sub);
   margin-right: 16rpx;
 }
 
 .um-version-arrow {
   font-size: 28rpx;
-  color: #C9CDD4;
+  color: var(--yt-text-weak);
   margin-right: 16rpx;
 }
 
 .um-version-new {
   font-size: 36rpx;
   font-weight: 700;
-  color: #C59A00;
+  color: var(--um-accent-text);
 }
 
 .um-logs-label {
   margin-top: 24rpx;
   padding-top: 20rpx;
-  border-top: 1rpx solid rgba(197, 154, 0, 0.18);
+  border-top: 1rpx solid var(--um-accent-soft);
   font-size: 24rpx;
-  color: #86909C;
+  color: var(--yt-text-sub);
 }
 
 .um-log-item {
   margin-top: 12rpx;
   font-size: 28rpx;
-  color: #4E5969;
+  color: var(--yt-text-body);
   line-height: 44rpx;
 }
 
@@ -262,15 +302,15 @@
   width: 200rpx;
   flex-shrink: 0;
   margin-right: 24rpx;
-  background: #FFFBEA;
-  color: #C59A00;
-  border: 2rpx solid #F0DFA8;
+  background: var(--yt-primary-lighter);
+  color: var(--um-accent-text);
+  border: 2rpx solid var(--um-accent-border);
 }
 
 .um-btn--reload {
   flex: 1;
-  background: #F9C801;
-  color: #1D2129; /* UI设计规范：黄底不承载白字，主按钮深色文字 */
+  background: var(--yt-primary);
+  color: var(--um-on-primary); /* UI设计规范：黄底不承载白字，主按钮深色文字 */
 }
 
 .um-press {

@@ -215,10 +215,11 @@ button::after { border: none; }
   display: inline-block;
   margin-left: 8rpx;
   padding: 2rpx 10rpx;
-  border: 1rpx solid #E3BD22;
+  /* P18-14：浅底徽章走主题 token + 原色 fallback，暗色下浅底/深字同步翻转 */
+  border: 1rpx solid var(--yt-primary-dark, #E3BD22);
   border-radius: 8rpx;
-  background: #FFF7D1;
-  color: #735700;
+  background: var(--yt-primary-light, #FFF7D1);
+  color: var(--yt-text-main, #735700);
   font-size: 20rpx;
   font-weight: 500;
   line-height: 1.5;
@@ -303,14 +304,18 @@ button::after { border: none; }
 
 /* 管理端审核弹层：root-portal 渲染到页面根节点后仍需可见，样式放全局兜底 */
 .adm-dialog {
-  /* root-portal 脱离 page 节点后继承不到 page 上的 --yt-* 变量，在弹层根节点重新声明一份 */
+  /* root-portal 脱离 page 节点后继承不到 page 上的 --yt-* 变量，在弹层根节点重新声明一份
+     （管理端为浅色壳，变量自持保持浅色；P18-1 弹层布局依赖这些变量，不得删除） */
   --yt-primary: #F9C801;
+  --yt-primary-light: #FFF7D1;
+  --yt-primary-dark: #C59A00;
   --yt-card: #FFFFFF;
   --yt-bg: #F6F7FB;
   --yt-text-main: #1D2129;
   --yt-text-body: #4E5969;
   --yt-text-sub: #86909C;
   --yt-border: #E5E6EB;
+  --yt-mask: rgba(0, 0, 0, 0.5);
   --yt-disabled-bg: #F2F3F5;
   --yt-warning: #FFB020;
   --yt-success: #00B42A;
@@ -329,7 +334,7 @@ button::after { border: none; }
   right: 0;
   bottom: 0;
   left: 0;
-  background-color: rgba(0, 0, 0, 0.5);
+  background-color: var(--yt-mask, rgba(0, 0, 0, 0.5));
 }
 .adm-dialog-panel {
   position: absolute;
@@ -416,10 +421,11 @@ button::after { border: none; }
   display: inline-block;
   margin-right: 8rpx;
   padding: 2rpx 10rpx;
-  border: 1rpx solid #E3BD22;
+  /* P18-14：浅底徽章走主题 token + 原色 fallback（管理端 .adm-dialog 内继承其自持变量） */
+  border: 1rpx solid var(--yt-primary-dark, #E3BD22);
   border-radius: 8rpx;
-  background: #FFF7D1;
-  color: #735700;
+  background: var(--yt-primary-light, #FFF7D1);
+  color: var(--yt-text-main, #735700);
   font-size: 20rpx;
   font-weight: 500;
   vertical-align: middle;

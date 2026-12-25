@@ -1,11 +1,11 @@
 <!-- P2-81 版本升级弹窗：遮罩 + 居中卡片（品牌黄体系 docs/UI设计规范.md） -->
 <view
   wx:if="{{rendered}}"
-  class="um-mask {{visible ? 'um-mask--on' : ''}}"
+  class="um-mask {{visible ? 'um-mask--on' : ''}} theme-{{theme}} theme-color-{{themeColorName}}"
   catchtouchmove="noop"
   catchtap="noop"
 >
-  <view class="um-modal {{visible ? 'um-modal--on' : ''}}" catchtap="noop">
+  <view class="um-modal {{visible ? 'um-modal--on' : ''}} theme-{{theme}} theme-color-{{themeColorName}}" catchtap="noop">
     <!-- 顶部视觉区：轻量校园元素（❤️表白墙 💭树洞 💼兼职），纯 view/text 组合无图片资源 -->
     <view class="um-visual">
       <view class="um-visual-blob"></view>

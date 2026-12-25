@@ -2,6 +2,7 @@
 // 零接线自驱动：utils/update.ts onUpdateReady 经 subscribeUpdateModal 广播唤起，
 // 页面 wxml 放一个 <update-modal /> 即可（app.json 已全局注册，无需页面 json 配置）；
 // 也支持页面直接 setData show/currentVersion/latestVersion/updateLogs 复用。
+import type { AppInstance } from '../../app';
 import {
   applyMpUpdate,
   dismissUpdateModal,
@@ -28,22 +29,38 @@ Component({
     rendered: false, // wx:if 挂载态（true 时弹窗节点存在）
     visible: false, // 动画态（true 时遮罩全显 + 卡片 scale 1）
     reloading: false, // 「重新加载」防重复点击
+    theme: 'light' as 'light' | 'dark',
+    themeColorName: 'yellow',
   },
 
   lifetimes: {
     attached() {
-      const self = this as unknown as { unsubscribeUpdateModal?: () => void };
+      const self = this as unknown as {
+        unsubscribeUpdateModal?: () => void;
+        unsubscribeThemeState?: () => void;
+      };
       self.unsubscribeUpdateModal = subscribeUpdateModal((state) => {
         if (state.show) this.enter(state);
         else this.leave();
+      });
+      // P18-14 主题跟随：组件样式隔离，不继承 app.wxss 的 .theme-dark 级联，
+      // 自行订阅全局主题态并挂到根节点；74 页复用，仅值变化时才 setData。
+      const app = getApp<AppInstance>();
+      self.unsubscribeThemeState = app.subscribeThemeState((state) => {
+        if (this.data.theme === state.theme && this.data.themeColorName === state.themeColorName) return;
+        this.setData({ theme: state.theme, themeColorName: state.themeColorName });
       });
       // 弹窗显示期间前进到本页（navigateTo 新页面）时补显
       const snapshot = getUpdateModalSnapshot();
       if (snapshot) this.enter(snapshot);
     },
     detached() {
-      const self = this as unknown as { unsubscribeUpdateModal?: () => void };
+      const self = this as unknown as {
+        unsubscribeUpdateModal?: () => void;
+        unsubscribeThemeState?: () => void;
+      };
       if (self.unsubscribeUpdateModal) self.unsubscribeUpdateModal();
+      if (self.unsubscribeThemeState) self.unsubscribeThemeState();
     },
   },
 
