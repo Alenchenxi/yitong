@@ -77,11 +77,13 @@
 }
 .adm-item--column .adm-item-main { width: 100%; }
 .adm-item--column .adm-item-actions {
-  justify-content: space-between;
+  align-items: center;
   flex-wrap: nowrap;
 }
 .adm-item--column .adm-item-actions button {
+  flex: 1;
   margin: 0;
+  min-width: 0;
 }
 .adm-item--column .adm-item-actions button + button {
   margin-left: 12rpx;
