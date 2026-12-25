@@ -2,19 +2,27 @@
   <tab-page-header title="攒局" />
 
   <view class="party-body">
-    <!-- 顶部搜索 + 消息入口 -->
-    <view class="top-bar">
-      <view class="search-entry" bindtap="goSearch">
-        <text class="search-icon">⌕</text>
-        <text class="search-placeholder">搜索攒局关键词</text>
+    <!-- 页头下方：已攒翻牌 + 消息入口（保留 goMessages / 未读角标） -->
+    <view class="home-top">
+      <view class="gather-flip" data-count="{{gatheredCount}}" aria-label="已攒 {{gatheredCount}} 人">
+        <text class="gather-label">已攒</text>
+        <view class="flip-cols">
+          <view class="flip-col" wx:for="{{gatheredDigits}}" wx:key="index">
+            <view class="flip-strip" style="transform: translateY(-{{item * 48}}rpx);">
+              <text class="flip-digit" wx:for="{{flipDigits}}" wx:for-item="digit" wx:key="*this">{{digit}}</text>
+            </view>
+          </view>
+        </view>
+        <text class="gather-label">人</text>
       </view>
       <view class="msg-entry" bindtap="goMessages">
         <text class="msg-icon">✉</text>
         <text class="msg-text">消息</text>
+        <text wx:if="{{msgUnread > 0}}" class="msg-badge">{{msgUnreadText}}</text>
       </view>
     </view>
 
-    <!-- Banner -->
+    <!-- 120rpx 横幅 -->
     <view class="banner-card" bindtap="goBanner">
       <image
         wx:if="{{banner.imageUrl}}"
@@ -23,69 +31,71 @@
         mode="aspectFill"
       />
       <view wx:else class="banner-fallback">
-        <view class="banner-fallback-title">{{banner.title || '攒局广场'}}</view>
-        <view class="banner-fallback-sub">发起或加入校园攒局，认识志同道合的人</view>
+        <text class="banner-fallback-title">{{banner.title || '攒局广场'}}</text>
+        <text class="banner-fallback-sub">发起或加入校园攒局，认识志同道合的人</text>
       </view>
     </view>
 
-    <!-- 已攒人数 + 快捷入口 -->
+    <!-- 双入口：我加入的局 / 发起攒局 -->
     <view class="entry-row">
       <view class="entry-card entry-join" bindtap="goJoinList">
-        <text class="entry-emoji">👥</text>
+        <text class="entry-mark">≡</text>
         <text class="entry-title">我加入的局</text>
       </view>
       <view class="entry-card entry-publish" bindtap="goPublish">
-        <text class="entry-emoji">🎯</text>
+        <text class="entry-mark">＋</text>
         <text class="entry-title">发起攒局</text>
-      </view>
-      <view class="entry-card entry-gather">
-        <text class="gather-label">已攒</text>
-        <text class="gather-num">{{gatheredCount}}</text>
-        <text class="gather-label">人</text>
       </view>
     </view>
 
-    <!-- 筛选条：有空位 + 标签横滑 -->
-    <scroll-view class="filter-scroll" scroll-x enable-flex>
-      <view class="filter-row">
-        <view
-          class="filter-chip {{freeOnly ? 'filter-chip-on' : ''}}"
-          bindtap="onToggleFree"
-        >
-          <text class="filter-chip-icon">◌</text>
-          <text>有空位</text>
+    <!-- sticky 筛选条（126rpx 色条 chip + 有空位） -->
+    <view class="filter-bar" style="top: {{navTop + navHeight}}px;">
+      <scroll-view class="filter-scroll" scroll-x enable-flex>
+        <view class="filter-row">
+          <view
+            class="filter-chip {{freeOnly ? 'filter-chip-on filter-chip-free-on' : ''}}"
+            bindtap="onToggleFree"
+          >
+            <view class="chip-bar chip-bar-free"></view>
+            <text class="chip-text">有空位</text>
+          </view>
+          <view
+            wx:for="{{tags}}"
+            wx:key="id"
+            class="filter-chip {{activeTagId === item.id ? 'filter-chip-on' : ''}}"
+            data-id="{{item.id}}"
+            bindtap="onTagTap"
+          >
+            <view class="chip-bar" style="background: {{item.color}};"></view>
+            <text class="chip-text {{item.color === '#F9C801' ? 'chip-text-dark' : ''}}">{{item.name}}</text>
+          </view>
         </view>
-        <view
-          wx:for="{{tags}}"
-          wx:key="id"
-          class="filter-chip {{activeTagId === item.id ? 'filter-chip-on' : ''}}"
-          data-id="{{item.id}}"
-          bindtap="onTagTap"
-        >
-          <view class="chip-dot" style="background: {{item.color}};"></view>
-          <text>{{item.name}}</text>
-        </view>
-      </view>
-    </scroll-view>
+      </scroll-view>
+    </view>
 
     <!-- 列表 -->
-    <view wx:if="{{list.length > 0}}" class="list-wrap">
+    <view wx:if="{{list.length > 0}}" class="group-list">
       <party-card
         wx:for="{{list}}"
         wx:key="id"
         party="{{item}}"
         bind:select="onCardSelect"
+        bind:hosttap="onHostTap"
       />
       <view class="list-end" wx:if="{{loadingMore}}">加载中…</view>
       <view class="list-end" wx:elif="{{!hasMore}}">没有更多了</view>
     </view>
     <view wx:elif="{{loading}}" class="empty-tip">加载中…</view>
     <view wx:elif="{{loaded}}" class="empty-state">
-      <view class="empty-emoji">🎈</view>
       <view class="empty-title">暂无攒局</view>
       <view class="empty-desc">点击「发起攒局」，组一个属于你的局吧</view>
       <view class="empty-btn" bindtap="goPublish">发起攒局</view>
     </view>
+  </view>
+
+  <!-- 右下悬浮搜索 -->
+  <view class="search-fab" bindtap="goSearch" aria-role="button" aria-label="搜索攒局">
+    <text class="search-fab-icon">⌕</text>
   </view>
 
   <update-modal />

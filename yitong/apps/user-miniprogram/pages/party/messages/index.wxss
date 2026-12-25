@@ -6,113 +6,131 @@ page {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 24rpx 28rpx;
+  padding: 20rpx 30rpx;
   background: var(--color-bg-1, #ffffff);
   border-bottom: 1rpx solid var(--color-border, #e5e6eb);
 }
 
-.header-left {
-  display: flex;
-  align-items: baseline;
-  gap: 14rpx;
-}
-
 .header-title {
-  font-size: 32rpx;
+  font-size: 30rpx;
   font-weight: 700;
   color: var(--color-text-base, #1d2129);
 }
 
-.header-sub {
-  font-size: 22rpx;
-  color: var(--color-text-desc, #86909c);
-}
-
 .read-all {
-  font-size: 25rpx;
+  display: flex;
+  align-items: center;
+  padding: 8rpx 0;
+  font-size: 28rpx;
+  font-weight: 700;
   color: var(--color-text-disabled, #c9cdd4);
-  padding: 8rpx 4rpx;
 }
 
 .read-all-active {
   color: var(--color-text-link, #2f80ed);
-  font-weight: 600;
+}
+
+.read-all-icon {
+  position: relative;
+  width: 28rpx;
+  height: 28rpx;
+  margin-left: 8rpx;
+  border: 3rpx solid currentColor;
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+
+.read-all-icon::after {
+  content: '';
+  position: absolute;
+  left: 6rpx;
+  top: 2rpx;
+  width: 10rpx;
+  height: 16rpx;
+  border-right: 3rpx solid currentColor;
+  border-bottom: 3rpx solid currentColor;
+  transform: rotate(45deg);
 }
 
 .msg-item {
-  margin: 20rpx 24rpx 0;
-  padding: 24rpx 26rpx;
-  border-radius: 20rpx;
-  background: var(--color-bg-1, #ffffff);
-  border: 1rpx solid var(--color-border, #e5e6eb);
+  padding: 30rpx 30rpx 36rpx;
+  border-bottom: 1rpx solid var(--color-border, #e5e6eb);
+  transition: background-color 0.2s linear 0.2s;
+}
+
+.msg-item-hover {
+  background: var(--color-bg-2, #f2f3f5);
 }
 
 .msg-item-unread {
-  border-color: var(--color-theme, #f9c801);
+  background: #fffacd;
+}
+
+.theme-dark .msg-item-unread {
+  background: #0b1e2e;
 }
 
 .msg-top {
   display: flex;
   align-items: center;
-  font-size: 24rpx;
-  color: var(--color-text-desc, #86909c);
+  justify-content: space-between;
+  margin-bottom: 10rpx;
 }
 
-.msg-new {
-  margin-right: 6rpx;
+.msg-top-main {
+  display: flex;
+  align-items: baseline;
+  font-size: 28rpx;
+  font-weight: 700;
+  color: var(--color-text-base, #1d2129);
 }
 
 .msg-num {
-  font-size: 30rpx;
-  font-weight: 800;
-  color: var(--color-text-desc, #86909c);
-  margin-right: 6rpx;
+  margin: 0 6rpx;
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #f5a300;
 }
 
-.msg-num-active {
-  color: var(--color-text-like, #f53f3f);
+.msg-none {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: var(--color-text-desc, #86909c);
 }
 
 .msg-time {
   margin-left: auto;
-  font-size: 21rpx;
+  font-size: 22rpx;
   color: var(--color-text-disabled, #c9cdd4);
 }
 
 .msg-body {
-  margin-top: 14rpx;
-  padding: 18rpx 20rpx;
-  border-radius: 14rpx;
+  display: flex;
+  align-items: center;
+  height: 130rpx;
+  padding: 0 41rpx 0 25rpx;
+  border-radius: 6rpx;
   background: var(--color-bg-2, #f2f3f5);
+  box-sizing: border-box;
+}
+
+.msg-body-unread {
+  background: #f7f2c7;
+}
+
+.theme-dark .msg-body-unread {
+  background: #172a3a;
 }
 
 .msg-text {
-  font-size: 26rpx;
-  line-height: 38rpx;
-  color: var(--color-text-body, #4e5969);
+  font-size: 28rpx;
+  line-height: 40rpx;
+  color: var(--color-text-desc, #86909c);
   display: -webkit-box;
   overflow: hidden;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   word-break: break-all;
-}
-
-.msg-foot {
-  margin-top: 16rpx;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.msg-total {
-  font-size: 21rpx;
-  color: var(--color-text-disabled, #c9cdd4);
-}
-
-.msg-enter {
-  font-size: 24rpx;
-  font-weight: 600;
-  color: var(--color-text-link, #2f80ed);
 }
 
 .bottom-space {
@@ -127,32 +145,11 @@ page {
 }
 
 .empty-state {
-  margin: 80rpx 24rpx 0;
-  padding: 64rpx 32rpx;
-  border-radius: 24rpx;
-  background: var(--color-bg-1, #ffffff);
-  border: 1rpx solid var(--color-border, #e5e6eb);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.empty-emoji {
-  font-size: 72rpx;
-  line-height: 1;
-  color: var(--color-text-disabled, #c9cdd4);
-}
-
-.empty-title {
-  margin-top: 20rpx;
-  font-size: 32rpx;
-  font-weight: 700;
-  color: var(--color-text-base, #1d2129);
-}
-
-.empty-desc {
-  margin-top: 10rpx;
-  font-size: 24rpx;
-  color: var(--color-text-desc, #86909c);
+  padding: 120rpx 0;
   text-align: center;
+}
+
+.empty-text {
+  font-size: 30rpx;
+  color: var(--color-text-disabled, #c9cdd4);
 }

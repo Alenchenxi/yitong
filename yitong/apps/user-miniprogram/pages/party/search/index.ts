@@ -121,4 +121,13 @@ Page({
     const id = e.detail?.id;
     if (id) wx.navigateTo({ url: `/pages/party/detail/index?id=${encodeURIComponent(id)}` });
   },
+
+  onHostTap(e: WechatMiniprogram.CustomEvent<{ id: string }>) {
+    const id = e.detail?.id;
+    if (id) {
+      wx.navigateTo({
+        url: `/pages/party/detail/index?id=${encodeURIComponent(id)}&hostCard=1`,
+      });
+    }
+  },
 });

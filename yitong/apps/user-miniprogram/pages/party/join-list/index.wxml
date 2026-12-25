@@ -1,36 +1,43 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
-  <scroll-view class="tab-scroll" scroll-x enable-flex>
-    <view class="tab-row">
-      <view
-        class="tab-chip {{activeTagId === -1 ? 'tab-chip-on' : ''}}"
-        data-id="-1"
-        bindtap="onTagTap"
-      >全部</view>
-      <view
-        wx:for="{{tags}}"
-        wx:key="id"
-        class="tab-chip {{activeTagId === item.id ? 'tab-chip-on' : ''}}"
-        data-id="{{item.id}}"
-        bindtap="onTagTap"
-      >
-        <view class="chip-dot" style="background: {{item.color}};"></view>
-        <text>{{item.name}}</text>
+  <view class="tab-wrap">
+    <scroll-view class="tab-scroll" scroll-x enable-flex>
+      <view class="tab-row">
+        <view
+          class="tab-chip {{activeTagId === -1 ? 'tab-chip-on tab-chip-all-on' : ''}}"
+          data-id="-1"
+          bindtap="onTagTap"
+        >
+          <view class="chip-bar chip-bar-all"></view>
+          <text class="chip-text">全部</text>
+        </view>
+        <view
+          wx:for="{{tags}}"
+          wx:key="id"
+          class="tab-chip {{activeTagId === item.id ? 'tab-chip-on' : ''}}"
+          data-id="{{item.id}}"
+          bindtap="onTagTap"
+        >
+          <view class="chip-bar" style="background: {{item.color}};"></view>
+          <text class="chip-text {{item.color === '#F9C801' ? 'chip-text-dark' : ''}}">{{item.name}}</text>
+        </view>
       </view>
-    </view>
-  </scroll-view>
+    </scroll-view>
+  </view>
 
   <block wx:if="{{list.length > 0}}">
-    <party-card
-      wx:for="{{list}}"
-      wx:key="id"
-      party="{{item}}"
-      bind:select="onCardSelect"
-    />
+    <view class="group-list">
+      <party-card
+        wx:for="{{list}}"
+        wx:key="id"
+        party="{{item}}"
+        bind:select="onCardSelect"
+        bind:hosttap="onHostTap"
+      />
+    </view>
     <view class="bottom-space"></view>
   </block>
   <view wx:elif="{{loading}}" class="empty-tip">加载中…</view>
   <view wx:elif="{{loaded}}" class="empty-state">
-    <view class="empty-emoji">🎈</view>
     <view class="empty-title">暂无攒局</view>
     <view class="empty-desc">你还没有加入任何攒局</view>
     <view class="empty-btn" bindtap="goHome">去攒局广场看看</view>

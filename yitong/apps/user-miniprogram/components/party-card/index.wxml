@@ -1,38 +1,38 @@
 <view class="party-card" bindtap="onSelect" hover-class="party-card-hover">
-  <view class="party-card-head">
-    <view class="tag-wrap">
-      <view class="tag-badge" style="background: {{party.tagColor}};">{{party.badge}}</view>
-      <text class="tag-name" style="color: {{party.tagColor}};">{{party.tagName}}</text>
-      <text class="tag-mode" wx:if="{{party.genderFree}}">不限性别</text>
-    </view>
-    <text class="party-time">{{party.timeText}}</text>
+  <view class="party-badge" style="background: {{party.tagColor || '#F9C801'}}; color: {{party.tagColor === '#F9C801' ? '#1d2129' : '#ffffff'}};">
+    <text class="party-badge-text">{{party.badge}}</text>
+    <text wx:if="{{party.tagName}}" class="party-badge-name">{{party.tagName}}</text>
   </view>
 
-  <view class="party-content">{{party.content}}</view>
+  <view class="party-main">
+    <view class="party-content">{{party.content}}</view>
 
-  <view class="progress-row">
-    <view
-      wx:for="{{party.progress}}"
-      wx:key="index"
-      class="progress-seg seg-{{item}}"
-    ></view>
-  </view>
-
-  <view class="party-card-foot">
-    <view class="host-wrap">
-      <image
-        wx:if="{{party.hostAvatarUrl}}"
-        class="host-avatar"
-        src="{{party.hostAvatarUrl}}"
-        mode="aspectFill"
-      />
-      <view wx:else class="host-avatar host-avatar-text">{{party.hostAvatarText}}</view>
-      <text class="host-name">局长：{{party.hostNickname}}</text>
-      <text class="host-gender gender-{{party.hostGender}}">{{party.hostGenderSymbol}}</text>
+    <view class="host-row">
+      <view class="host-line">
+        <view class="host-name" catchtap="onHostTap" hover-stop-propagation="{{true}}">
+          <text class="host-label">局长：</text>
+          <text class="host-nick">{{party.hostNickname}}</text>
+          <text class="host-gender gender-{{party.hostGender}}">{{party.hostGenderSymbol}}</text>
+        </view>
+        <text wx:if="{{party.genderFree}}" class="tag-mode">不限性别</text>
+      </view>
+      <view class="host-right">
+        <text class="gather-text">已攒 {{party.memberCount}}/{{party.total}}人</text>
+        <text class="party-time">{{party.timeText}}</text>
+      </view>
     </view>
-    <view class="gather-wrap">
-      <text class="gather-strong">已攒 {{party.memberCount}}</text>
-      <text class="gather-total">/{{party.total}} 人</text>
+
+    <view class="progress">
+      <view class="progress-arrow" style="width: {{party.total ? party.memberCount / party.total * 100 : 0}}%;">
+        <view class="progress-arrow-sharp"></view>
+      </view>
+      <view class="progress-row">
+        <view
+          wx:for="{{party.progress}}"
+          wx:key="index"
+          class="progress-seg seg-{{item}}"
+        ></view>
+      </view>
     </view>
   </view>
 </view>

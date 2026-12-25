@@ -2,44 +2,91 @@ page {
   background: var(--color-bg, #f6f7fb);
 }
 
+.tab-wrap {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  padding: 12rpx 0;
+  background: var(--color-bg, #f6f7fb);
+}
+
 .tab-scroll {
   white-space: nowrap;
-  padding: 20rpx 0 8rpx;
 }
 
 .tab-row {
   display: inline-flex;
   align-items: center;
-  gap: 14rpx;
-  padding: 0 24rpx;
+  gap: 15rpx;
+  padding: 0 20rpx;
 }
 
 .tab-chip {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  height: 58rpx;
-  padding: 0 26rpx;
-  border-radius: 999rpx;
-  background: var(--color-bg-1, #ffffff);
+  justify-content: center;
+  width: 126rpx;
+  height: 68rpx;
+  border-radius: 10rpx;
   border: 1rpx solid var(--color-border, #e5e6eb);
-  font-size: 25rpx;
-  color: var(--color-text-body, #4e5969);
+  background: var(--color-bg-1, #ffffff);
+  overflow: hidden;
   box-sizing: border-box;
   flex-shrink: 0;
 }
 
-.tab-chip-on {
-  background: var(--yt-primary-light, #fff7d1);
-  border-color: var(--color-theme, #f9c801);
-  color: var(--yt-primary-dark, #c59a00);
-  font-weight: 700;
+.chip-bar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  transform: scaleX(0.084);
+  transform-origin: left center;
+  transition: transform 0.3s ease-out;
 }
 
-.chip-dot {
-  width: 14rpx;
-  height: 14rpx;
-  border-radius: 50%;
-  margin-right: 10rpx;
+.chip-bar-all {
+  background: var(--color-theme, #f9c801);
+}
+
+.tab-chip-on {
+  border-color: transparent;
+}
+
+.tab-chip-on .chip-bar {
+  transform: scaleX(1);
+}
+
+.chip-text {
+  position: relative;
+  z-index: 1;
+  font-size: 26rpx;
+  font-weight: 700;
+  color: var(--color-text-base, #1d2129);
+}
+
+.tab-chip-on .chip-text {
+  color: #ffffff;
+  text-shadow: 0 1rpx 2rpx rgba(0, 0, 0, 0.18);
+}
+
+.tab-chip-all-on .chip-text {
+  color: var(--color-text-base, #1d2129);
+  text-shadow: none;
+}
+
+.tab-chip-on .chip-text-dark {
+  color: var(--color-text-base, #1d2129);
+  text-shadow: none;
+}
+
+.group-list {
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+  padding: 8rpx 20rpx 0;
 }
 
 .bottom-space {
@@ -64,13 +111,7 @@ page {
   align-items: center;
 }
 
-.empty-emoji {
-  font-size: 72rpx;
-  line-height: 1;
-}
-
 .empty-title {
-  margin-top: 20rpx;
   font-size: 32rpx;
   font-weight: 700;
   color: var(--color-text-base, #1d2129);
@@ -87,7 +128,7 @@ page {
   padding: 18rpx 48rpx;
   border-radius: 999rpx;
   background: var(--color-theme, #f9c801);
-  color: #1d2129;
+  color: var(--color-text-base, #1d2129);
   font-size: 27rpx;
   font-weight: 700;
 }

@@ -3,46 +3,26 @@ page {
 }
 
 .banner-wrap {
-  padding: 24rpx;
+  width: 100%;
 }
 
 .banner-image {
-  width: 100%;
-  border-radius: 20rpx;
   display: block;
+  width: 750rpx;
+}
+
+.theme-dark .banner-image {
+  filter: brightness(0.6);
 }
 
 .banner-empty {
-  padding: 140rpx 0;
-  border-radius: 20rpx;
-  background: var(--color-bg-1, #ffffff);
-  border: 1rpx solid var(--color-border, #e5e6eb);
   display: flex;
-  flex-direction: column;
   align-items: center;
-}
-
-.banner-empty-emoji {
-  font-size: 76rpx;
+  justify-content: center;
+  height: 400rpx;
 }
 
 .banner-empty-text {
-  margin-top: 18rpx;
   font-size: 28rpx;
   color: var(--color-text-desc, #86909c);
-}
-
-.banner-title {
-  margin-top: 24rpx;
-  font-size: 34rpx;
-  font-weight: 700;
-  color: var(--color-text-base, #1d2129);
-  text-align: center;
-}
-
-.banner-tip {
-  margin-top: 14rpx;
-  font-size: 22rpx;
-  color: var(--color-text-disabled, #c9cdd4);
-  text-align: center;
 }
