@@ -1,55 +1,57 @@
 <view class="page theme-{{theme}}" style="--color-theme: {{themeColor}}; --yt-primary: {{themeColor}};">
-  <!-- 关键词列表模式 -->
-  <block wx:if="{{mode === 'list'}}">
+  <!-- 标题 + 订阅通知 + 关键词 chips（全部 + 各词 + 添加） -->
+  <view class="subscribe-box">
     <view class="header">
       <view class="header-title">关键词</view>
       <view class="notify-btn" bindtap="onSubscribeNotify">订阅通知</view>
     </view>
-    <view class="tip">订阅关键词后，有新帖发布时会通过站内消息和实时提醒通知你（最多 10 个，每个不超过 30 字）</view>
-
     <view class="chips">
-      <view class="chip chip-all" data-id="all" data-keyword="全部" bindtap="openTimeline">
+      <view class="chip {{selectedId === 'all' ? 'active' : ''}}" data-id="all" data-keyword="全部" catchtap="selectKeyword">
         <text class="chip-text">全部</text>
       </view>
-      <view class="chip" wx:for="{{subscriptions}}" wx:key="id" data-id="{{item.id}}" data-keyword="{{item.keyword}}" bindtap="openTimeline">
+      <view class="chip {{selectedId === item.id ? 'active' : ''}}" wx:for="{{subscriptions}}" wx:key="id" data-id="{{item.id}}" data-keyword="{{item.keyword}}" catchtap="selectKeyword">
         <text class="chip-text">{{item.keyword}}</text>
         <text class="chip-del" data-id="{{item.id}}" data-keyword="{{item.keyword}}" catchtap="onDeleteTap">×</text>
       </view>
-      <view class="chip chip-add" bindtap="openAdd">＋ 添加关键词</view>
+      <view class="chip chip-add" catchtap="openAdd">＋ 添加关键词</view>
     </view>
+    <view class="limit-tip">最多 10 个，每个不超过 30 字</view>
+  </view>
 
-    <view class="empty" wx:if="{{!loading && subscriptions.length === 0}}">还没有订阅关键词，点击「添加关键词」试试</view>
-    <view class="loading" wx:if="{{loading}}">加载中…</view>
-  </block>
+  <!-- 分隔线提示（含消息通知权限 → wx.openSetting） -->
+  <view class="tips-box">
+    <text>添加你想订阅的关键词，包含关键词的内容将会即刻以推送的形式通知你，让你不错过重要的信息。为了保证推送通畅，请打开小程序的</text>
+    <text catchtap="onOpenSetting" class="tips-link">消息通知权限</text>
+    <text>，并时常点击</text>
+    <text class="tips-strong">订阅通知</text>
+    <text>按钮，补充推送能力（微信自身限制）</text>
+  </view>
 
-  <!-- 订阅词命中帖流模式 -->
-  <block wx:else>
-    <view class="timeline-head">
-      <view class="timeline-title">{{timelineKeyword}}</view>
-      <view class="timeline-sub">该关键词命中的新帖</view>
-    </view>
-    <view class="list" wx:if="{{timelinePosts.length > 0}}">
-      <post-card wx:for="{{timelinePosts}}" wx:key="id" post="{{item}}" bind:like="onLike"></post-card>
-      <view class="list-end" wx:if="{{timelineLoadingMore}}">加载中…</view>
-      <view class="list-end" wx:elif="{{!timelineHasMore}}">没有更多了</view>
-    </view>
-    <view class="empty" wx:if="{{!timelineLoading && timelinePosts.length === 0}}">暂无命中内容</view>
-    <view class="loading" wx:if="{{timelineLoading}}">加载中…</view>
-  </block>
-</view>
+  <!-- 选中词命中帖流 -->
+  <view class="list" wx:if="{{timelinePosts.length > 0}}">
+    <post-card wx:for="{{timelinePosts}}" wx:key="id" post="{{item}}" bind:like="onLike"></post-card>
+  </view>
 
-<!-- 添加关键词弹层：顶层 fixed 遮罩 + 自绘 placeholder（原生 input 在顶层，无底部固定栏遮挡） -->
-<view wx:if="{{addVisible}}" class="modal-mask" bindtap="closeAdd">
-  <view class="modal-card" catchtap="noop">
-    <view class="modal-title">添加关键词</view>
-    <view class="field-input-wrap">
-      <input class="field-input" value="{{keywordInput}}" maxlength="30" focus="{{addVisible}}" confirm-type="done" bindinput="onKeywordInput" bindconfirm="onAddConfirm" />
-      <view wx:if="{{!keywordInput}}" class="input-ph">输入关键词，最多 30 字</view>
-    </view>
-    <view class="field-count">{{keywordCount}}/30</view>
-    <view class="modal-actions">
-      <view class="modal-btn" bindtap="closeAdd">取消</view>
-      <view class="modal-btn primary {{adding ? 'disabled' : ''}}" bindtap="onAddConfirm">确定</view>
+  <!-- 分隔线空态 / 加载 / 没有更多 -->
+  <view class="placeholder-box" wx:if="{{placeholderText}}">
+    <view class="placeholder-line" />
+    <text class="placeholder-text">{{placeholderText}}</text>
+    <view class="placeholder-line" />
+  </view>
+
+  <!-- 添加关键词底部半屏弹层：顶层 fixed 遮罩 + 自绘 placeholder（focus 独立变量） -->
+  <view wx:if="{{addVisible}}" class="sheet-mask" bindtap="closeAdd">
+    <view class="add-sheet" catchtap="noop">
+      <view class="sheet-title">添加关键词</view>
+      <view class="field-input-wrap">
+        <input class="field-input" value="{{keywordInput}}" maxlength="30" focus="{{inputFocus}}" confirm-type="done" bindinput="onKeywordInput" bindconfirm="onAddConfirm" />
+        <view wx:if="{{!keywordInput}}" class="input-ph">输入关键词，最多 30 字</view>
+      </view>
+      <view class="field-count">{{keywordCount}}/30</view>
+      <view class="modal-actions">
+        <view class="modal-btn" catchtap="closeAdd">取消</view>
+        <view class="modal-btn primary {{adding ? 'disabled' : ''}}" catchtap="onAddConfirm">保存</view>
+      </view>
     </view>
   </view>
 </view>

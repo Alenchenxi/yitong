@@ -1,17 +1,50 @@
 .page { padding: 20rpx 24rpx calc(120rpx + env(safe-area-inset-bottom)); }
 
-.search-bar { display: flex; align-items: center; gap: 16rpx; margin-bottom: 16rpx; }
+/* ===== P18-10 搜索框：圆角 + 清除图标（去文字搜索按钮） ===== */
+.search-bar { display: flex; align-items: center; margin-bottom: 16rpx; }
+.search-box {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  height: 76rpx;
+  padding: 0 24rpx;
+  border-radius: 999rpx;
+  background: var(--yt-disabled-bg);
+  border: 1rpx solid var(--yt-border);
+  box-sizing: border-box;
+}
+.search-icon {
+  flex-shrink: 0;
+  font-size: 32rpx;
+  line-height: 1;
+  color: var(--yt-text-sub);
+  margin-right: 12rpx;
+}
 .input {
   flex: 1;
-  background: var(--yt-disabled-bg);
+  height: 76rpx;
+  padding: 0;
+  background: transparent;
   border-radius: 999rpx;
-  padding: 12rpx 24rpx;
   font-size: 28rpx;
+  color: var(--yt-text-main);
 }
-.search-btn { font-size: 28rpx; color: var(--yt-primary-dark); font-weight: 600; }
+.clear-icon {
+  flex-shrink: 0;
+  width: 44rpx;
+  height: 44rpx;
+  margin-left: 8rpx;
+  border-radius: 50%;
+  background: var(--yt-border);
+  color: var(--yt-text-sub);
+  font-size: 22rpx;
+  line-height: 44rpx;
+  text-align: center;
+}
 
-.type-scroll { width: 100%; white-space: nowrap; }
-.tabs { display: inline-flex; gap: 32rpx; padding: 12rpx 8rpx; border-bottom: 1rpx solid var(--yt-border); }
+.filter-anchor { position: relative; z-index: 40; margin: 0 -24rpx; }
+.type-scroll { position: relative; z-index: 35; width: 100%; white-space: nowrap; background: var(--yt-bg); }
+.tabs { display: inline-flex; gap: 32rpx; padding: 12rpx 32rpx; border-bottom: 1rpx solid var(--yt-border); }
 .tab { display: inline-flex; align-items: center; font-size: 28rpx; color: var(--yt-text-sub); padding: 8rpx 0; position: relative; flex-shrink: 0; }
 .tab.active { color: var(--yt-text-main); font-weight: 600; }
 .tab.active::after {
@@ -25,21 +58,67 @@
   background: var(--yt-primary);
   border-radius: 2rpx;
 }
-.tab-filter-flag { margin-left: 6rpx; font-size: 20rpx; color: var(--yt-primary-dark); }
+/* 筛选图标两态：默认灰 / 已改筛选主色 */
+.tab-filter-icon {
+  position: relative;
+  width: 18rpx;
+  height: 20rpx;
+  margin-left: 8rpx;
+  flex-shrink: 0;
+}
+.tab-filter-icon::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  border-left: 9rpx solid transparent;
+  border-right: 9rpx solid transparent;
+  border-top: 12rpx solid var(--yt-text-weak);
+}
+.tab-filter-icon::after {
+  content: '';
+  position: absolute;
+  top: 11rpx;
+  left: 6rpx;
+  width: 6rpx;
+  height: 9rpx;
+  background: var(--yt-text-weak);
+}
+.tab-filter-icon.active::before { border-top-color: var(--yt-primary-dark); }
+.tab-filter-icon.active::after { background: var(--yt-primary-dark); }
 
-.filter-entry { display: flex; justify-content: flex-end; padding: 12rpx 8rpx 0; }
-.filter-toggle { font-size: 24rpx; color: var(--yt-text-sub); padding: 6rpx 18rpx; border-radius: 999rpx; background: var(--yt-disabled-bg); }
-.filter-toggle.active { color: var(--yt-primary-dark); font-weight: 600; }
-
+/* ===== P18-10 筛选顶层下拉浮层 ===== */
+.filter-mask {
+  position: fixed;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  background: var(--yt-mask);
+}
 .filter-panel {
-  margin-top: 12rpx;
-  padding: 20rpx;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 30;
   background: var(--yt-card);
-  border-radius: 16rpx;
-  border: 1rpx solid var(--color-border);
+  border-radius: 0 0 20rpx 20rpx;
+  border: 1rpx solid var(--yt-border);
+  border-top: none;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.filter-scroll {
+  max-height: 60vh;
+  padding: 20rpx 24rpx 0;
+  box-sizing: border-box;
 }
 .filter-group { margin-bottom: 20rpx; }
-.filter-group-title { font-size: 24rpx; color: var(--yt-text-sub); }
+.filter-group-title { font-size: 26rpx; color: var(--yt-text-main); font-weight: 600; }
 .filter-options { display: flex; flex-wrap: wrap; gap: 12rpx; margin-top: 12rpx; }
 .filter-chip {
   padding: 8rpx 24rpx;
@@ -55,8 +134,21 @@
   color: #1D2129;
   font-weight: 600;
 }
-.filter-actions { display: flex; justify-content: flex-end; }
-.filter-action { font-size: 24rpx; color: var(--yt-text-sub); padding: 6rpx 12rpx; }
+.filter-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 20rpx;
+  padding: 16rpx 24rpx calc(20rpx + env(safe-area-inset-bottom));
+  border-top: 1rpx solid var(--yt-border);
+}
+.filter-action {
+  font-size: 26rpx;
+  color: var(--yt-text-sub);
+  padding: 10rpx 28rpx;
+  border-radius: 999rpx;
+  background: var(--yt-disabled-bg);
+}
+.filter-action-primary { color: var(--yt-text-main); font-weight: 600; }
 
 .seg-hit {
   color: var(--yt-primary-dark);
@@ -65,18 +157,27 @@
   font-weight: 600;
 }
 
+/* ===== 热搜胶囊（前 3 高亮）+ 历史 ===== */
 .hot-grid { display: flex; flex-wrap: wrap; gap: 16rpx; }
 .hot-item {
-  width: calc((100% - 16rpx) / 2);
-  box-sizing: border-box;
-  padding: 14rpx 20rpx;
+  display: inline-flex;
+  align-items: center;
+  height: 64rpx;
+  padding: 0 26rpx;
   background: var(--yt-disabled-bg);
-  border-radius: 12rpx;
-  font-size: 24rpx;
+  border-radius: 999rpx;
+  font-size: 26rpx;
   color: var(--yt-text-main);
+  max-width: 100%;
+  box-sizing: border-box;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.hot-item.hot {
+  background: var(--yt-primary-light);
+  color: var(--yt-primary-dark);
+  font-weight: 600;
 }
 
 .section { margin-top: 24rpx; }
@@ -98,6 +199,166 @@
 .chip-text { padding: 0 4rpx; }
 .chip-del { font-size: 26rpx; color: var(--yt-text-sub); padding: 0 6rpx; line-height: 1; }
 
+/* ===== P18-10 帖子富卡片 ===== */
+.post-card { background: var(--yt-card); border-radius: 16rpx; padding: 24rpx; margin-bottom: 16rpx; }
+.post-author { display: flex; align-items: center; gap: 16rpx; }
+.author-avatar, .author-char { width: 64rpx; height: 64rpx; border-radius: 50%; flex-shrink: 0; }
+.author-char {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--yt-primary-light);
+  color: var(--yt-primary-dark);
+  font-size: 28rpx;
+  font-weight: 600;
+}
+.author-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.author-name-row { display: flex; align-items: center; gap: 8rpx; min-width: 0; }
+.author-name {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--yt-text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.author-time { font-size: 22rpx; color: var(--yt-text-sub); margin-top: 2rpx; }
+.anon-badge {
+  flex-shrink: 0;
+  font-size: 20rpx;
+  color: var(--yt-text-sub);
+  background: var(--yt-disabled-bg);
+  padding: 2rpx 12rpx;
+  border-radius: 999rpx;
+}
+.board-tag {
+  flex-shrink: 0;
+  max-width: 180rpx;
+  font-size: 22rpx;
+  color: var(--yt-primary-dark);
+  background: var(--yt-primary-light);
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.post-card .post-content { margin-top: 16rpx; }
+.post-thumbs { display: grid; gap: 8rpx; margin-top: 16rpx; }
+.post-thumbs.thumbs-1 { grid-template-columns: 420rpx; }
+.post-thumbs.thumbs-2 { grid-template-columns: repeat(2, 1fr); }
+.post-thumbs.thumbs-3 { grid-template-columns: repeat(3, 1fr); }
+.post-thumb {
+  display: block;
+  width: 100%;
+  height: 220rpx;
+  border-radius: 12rpx;
+  background: var(--yt-disabled-bg);
+}
+.post-thumbs.thumbs-1 .post-thumb { height: 420rpx; }
+.post-actions {
+  display: flex;
+  align-items: center;
+  gap: 48rpx;
+  margin-top: 20rpx;
+  padding-top: 16rpx;
+  border-top: 1rpx solid var(--yt-border);
+}
+.post-action {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  font-size: 24rpx;
+  color: var(--yt-text-sub);
+  padding: 6rpx 8rpx;
+}
+.post-action.liked { color: var(--yt-danger); }
+.action-count { font-size: 24rpx; }
+
+/* ===== P18-10 媒体三列贴片 ===== */
+.media-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8rpx; }
+.media-tile {
+  background: var(--yt-card);
+  border-radius: 12rpx;
+  overflow: hidden;
+  border: 1rpx solid var(--yt-border);
+}
+.media-cover-wrap { height: 220rpx; background: var(--yt-disabled-bg); }
+.media-cover { display: block; width: 100%; height: 100%; }
+.media-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  background: var(--yt-primary-lighter);
+  color: var(--yt-primary-dark);
+  font-size: 48rpx;
+  font-weight: 700;
+}
+.media-info { padding: 8rpx 10rpx; display: flex; flex-direction: column; gap: 4rpx; }
+.media-meta { font-size: 20rpx; color: var(--yt-text-sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ===== P18-10 闲置两列图卡（无价格字段） ===== */
+.trade-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16rpx; }
+.trade-card { background: var(--yt-card); border-radius: 16rpx; overflow: hidden; }
+.trade-cover-wrap { position: relative; height: 300rpx; background: var(--yt-disabled-bg); }
+.trade-cover { display: block; width: 100%; height: 100%; }
+.trade-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  background: var(--yt-primary-lighter);
+  color: var(--yt-primary-dark);
+  font-size: 64rpx;
+  font-weight: 700;
+}
+.trade-badge {
+  position: absolute;
+  top: 12rpx;
+  left: 12rpx;
+  font-size: 20rpx;
+  color: var(--yt-text-main);
+  background: var(--yt-card);
+  padding: 2rpx 12rpx;
+  border-radius: 999rpx;
+}
+.trade-body { padding: 16rpx; }
+.trade-content {
+  font-size: 26rpx;
+  line-height: 1.5;
+  color: var(--yt-text-main);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  word-break: break-word;
+}
+.trade-author { display: flex; align-items: center; gap: 8rpx; margin-top: 12rpx; }
+.author-avatar-sm, .author-char-sm { width: 36rpx; height: 36rpx; border-radius: 50%; flex-shrink: 0; }
+.author-char-sm {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20rpx;
+  background: var(--yt-primary-light);
+  color: var(--yt-primary-dark);
+}
+.trade-nick {
+  flex: 1;
+  min-width: 0;
+  font-size: 22rpx;
+  color: var(--yt-text-sub);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trade-time { font-size: 20rpx; color: var(--yt-text-weak); flex-shrink: 0; }
+.trade-meta { font-size: 21rpx; color: var(--yt-text-sub); margin-top: 8rpx; }
+
+/* ===== 树洞结果（既有样式保留） ===== */
 .post { background: var(--yt-card); border-radius: 16rpx; padding: 24rpx; margin-bottom: 16rpx; }
 .post-badge {
   display: inline-block;

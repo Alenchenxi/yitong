@@ -2,6 +2,7 @@ import type { AppInstance } from '../../app';
 import {
   hotKeywords,
   searchAggregate,
+  toggleLike,
   type PostVo,
   type SearchAggregateRange,
   type SearchAggregateSort,
@@ -17,6 +18,7 @@ import {
 } from '../../services/treehole';
 import { addHistory, getHistory, clearHistory, removeHistory } from '../../utils/search-history';
 import { formatTime } from '../../utils/auth';
+import { bindThemePage, themePageInitData } from '../../stores/theme';
 import {
   bindAnonymousContentVisibility,
   unbindAnonymousContentVisibility,
@@ -27,11 +29,11 @@ import {
 } from '../../utils/job-module';
 
 // P5 内容搜索页：对齐逆向校友圈（pages/search/searchResult + searchType）
-// - 8 类型：帖子 timeline / 闲置 trade / 攒局 party / 媒体 media / 招聘 job / 社团 society / 文件 file / 羊毛团 ymt
-// - 4 排序：最新 time / 最热 hot / 最多点赞 favor / 最多评论 comment_count（file 额外 download_count/rate，对齐逆向）
-// - 范围切换：只看本校 local / 全网搜索 all
-// - 历史搜索支持单条删除；保留既有匿名内容开关过滤、兼职模块开关、关键词高亮、热搜
-// - 保留 yitong 既有树洞搜索（匿名内容开关开启时作为附加类型出现，非逆向 8 类型之一）
+// P18-10：对照逆向 SearchIndex / searchResult / searchHistory 做 UI/UX 对齐：
+// - 搜索框圆角化 + 清除图标（去文字搜索按钮，保留键盘 confirm）；热搜胶囊前 3 高亮；清空历史 showModal 确认
+// - 筛选面板改为 tab 栏下方顶层下拉（遮罩 + 重置/收起），选中 tab 文字后带筛选图标两态
+// - 结果富卡片：作者行 + 内容高亮分段 + 缩略图(lazy-load) + 版块标签 + 点赞/评论操作行；媒体三列贴片 / 闲置两列图卡
+// - 保留 8 类型 / 4 排序 / 范围 / 历史10条 / 树洞 / 兼职 / 社团 / 游标翻页 / 请求序号防竞态
 type TabKey = SearchAggregateType | 'treehole';
 type ResultKind = 'post' | 'job' | 'society' | 'treehole' | 'pending';
 
@@ -64,6 +66,10 @@ interface TypeView {
   key: TabKey;
   label: string;
   hasFilter: boolean;
+}
+interface HotWordView {
+  text: string;
+  hot: boolean;
 }
 
 const SORT_OPTIONS: FilterOption[] = [
@@ -140,6 +146,25 @@ interface HighlightSeg {
   hit: boolean;
 }
 
+// P18-10 搜索结果富卡片精简视图（WXML 零方法调用 / 零字面量，字段全部 TS 预计算）
+interface PostResultView {
+  id: string;
+  isAnonymous: boolean;
+  nickname: string;
+  avatar: string;
+  avatarChar: string;
+  contentSegments: HighlightSeg[];
+  thumbs: string[];
+  imgClass: string;
+  cover: string;
+  boardName: string;
+  platformPublished: boolean;
+  likeCount: number;
+  liked: boolean;
+  commentCount: number;
+  timeText: string;
+}
+
 function cloneDefaultFilters(): Record<string, Record<string, string>> {
   const copy: Record<string, Record<string, string>> = {};
   for (const key of Object.keys(DEFAULT_FILTERS)) {
@@ -170,9 +195,43 @@ function splitHighlight(text: string, keyword: string): HighlightSeg[] {
   return segs;
 }
 
+function toPostResultView(post: PostVo, keyword: string): PostResultView {
+  const isAnonymous = !!post.isAnonymous;
+  const nickname = isAnonymous ? '匿名' : post.authorNickname || '匿名用户';
+  const avatar = isAnonymous ? '' : post.authorAvatarUrl || '';
+  const avatarChar = nickname.slice(0, 1) || '匿';
+  const images = Array.isArray(post.images) ? post.images.filter((url) => !!url) : [];
+  const thumbs = images.slice(0, 3);
+  if (thumbs.length === 0 && post.videoCover) thumbs.push(post.videoCover);
+  const cover = thumbs[0] || '';
+  let imgClass = '';
+  if (thumbs.length === 1) imgClass = 'thumbs-1';
+  else if (thumbs.length === 2) imgClass = 'thumbs-2';
+  else if (thumbs.length >= 3) imgClass = 'thumbs-3';
+  return {
+    id: post.id,
+    isAnonymous,
+    nickname,
+    avatar,
+    avatarChar,
+    contentSegments: splitHighlight(post.content, keyword),
+    thumbs,
+    imgClass,
+    cover,
+    boardName: post.boardName || '',
+    platformPublished: !!post.platformPublished,
+    likeCount: post.likeCount ?? 0,
+    liked: !!post.liked,
+    commentCount: post.commentCount ?? 0,
+    timeText: formatTime(post.createdAt),
+  };
+}
+
 Page({
   data: {
+    ...themePageInitData(),
     q: '',
+    inputFocus: true,
     types: TYPE_LIST.map((t) => ({ key: t.key, label: t.label, hasFilter: t.filterGroups.length > 0 })) as TypeView[],
     type: 'timeline' as TabKey,
     resultKind: 'post' as ResultKind,
@@ -186,18 +245,19 @@ Page({
     loading: false,
     history: [] as string[],
     hasSearched: false,
-    hotWords: [] as string[],
+    hotWords: [] as HotWordView[],
     nextCursor: null as string | null,
     hasMore: false,
     loadingMore: false,
     pendingHint: '',
-    postResults: [] as Array<PostVo & { timeText: string; contentSegments: HighlightSeg[] }>,
+    postResults: [] as PostResultView[],
     jobResults: [] as Array<SearchJobItem & { titleSegments: HighlightSeg[]; descSegments: HighlightSeg[] }>,
     societyResults: [] as Array<SearchSocietyItem & { nameSegments: HighlightSeg[]; sloganSegments: HighlightSeg[] }>,
     treeholeResults: [] as Array<AnonPostVo & { timeText: string; contentSegments: HighlightSeg[] }>,
   },
 
   onLoad(options?: { keyword?: string }) {
+    this.themeUnsubscribe = bindThemePage(this);
     bindAnonymousContentVisibility(this, (enabled) => {
       const changed = enabled !== this.data.anonymousContentEnabled;
       this.updateAnonymousContentVisibility(enabled);
@@ -226,6 +286,8 @@ Page({
   },
 
   onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
     unbindAnonymousContentVisibility(this);
     unbindJobModuleVisibility(this);
   },
@@ -255,7 +317,7 @@ Page({
       anonymousContentEnabled: enabled,
       type,
       types: this.buildTypeViews(enabled, this.data.jobModuleEnabled),
-      ...(resetTreehole ? { resultKind: 'post' as ResultKind } : {}),
+      ...(resetTreehole ? { resultKind: 'post' as ResultKind, filterVisible: false } : {}),
       ...(!enabled ? { treeholeResults: [] } : {}),
     });
     this.syncFilterView(type);
@@ -268,7 +330,7 @@ Page({
       jobModuleEnabled: enabled,
       type,
       types: this.buildTypeViews(this.data.anonymousContentEnabled, enabled),
-      ...(resetJob ? { resultKind: 'post' as ResultKind, jobResults: [] } : {}),
+      ...(resetJob ? { resultKind: 'post' as ResultKind, jobResults: [], filterVisible: false } : {}),
     });
     if (resetJob) this.syncFilterView(type);
   },
@@ -287,8 +349,9 @@ Page({
   async loadHot() {
     try {
       const r = await hotKeywords();
+      const words = r.list.map((item) => item.keyword).filter((kw) => !!kw);
       this.setData({
-        hotWords: r.list.map((item) => item.keyword).filter((kw) => !!kw),
+        hotWords: words.map((text, index) => ({ text, hot: index < 3 })),
       });
     } catch {
       // 热搜加载失败静默，不阻塞搜索
@@ -299,15 +362,44 @@ Page({
     this.setData({ q: e.detail.value });
   },
 
+  // P18-10 清除图标：清空输入并聚焦（同时回到热搜/历史首页，丢弃在途请求）
+  onClearInput() {
+    this._searchSeq += 1;
+    this.setData(
+      {
+        q: '',
+        inputFocus: false,
+        hasSearched: false,
+        loading: false,
+        loadingMore: false,
+        filterVisible: false,
+        pendingHint: '',
+        postResults: [],
+        jobResults: [],
+        societyResults: [],
+        treeholeResults: [],
+        nextCursor: null,
+        hasMore: false,
+      },
+      () => {
+        this.setData({ inputFocus: true });
+      },
+    );
+  },
+
   onConfirm() {
     void this.runSearch();
   },
 
-  // 类型切换：折叠筛选面板，重置结果；已搜索过则立即按新类型重拉
+  // 类型切换：选中 tab 且带筛选图标时切换顶层筛选浮层；换 tab 关闭浮层并重查
   switchType(e: WechatMiniprogram.TouchEvent) {
     const key = e.currentTarget.dataset.key as TabKey | undefined;
-    if (!key || key === this.data.type) return;
-    this.setData({ type: key, filterVisible: false });
+    if (!key) return;
+    if (key === this.data.type) {
+      if (this.data.currentHasFilter) this.toggleFilterPanel();
+      return;
+    }
+    this.setData({ type: key, filterVisible: false, inputFocus: false });
     this.syncFilterView(key);
     if (this.data.hasSearched) void this.runSearch();
   },
@@ -334,10 +426,21 @@ Page({
     });
   },
 
+  // 顶层下拉筛选浮层：打开前让原生 input 失焦，避免层级穿透
   toggleFilterPanel() {
     if (!this.data.currentHasFilter) return;
-    this.setData({ filterVisible: !this.data.filterVisible });
+    const next = !this.data.filterVisible;
+    this.setData({
+      filterVisible: next,
+      ...(next ? { inputFocus: false } : {}),
+    });
   },
+
+  closeFilter() {
+    this.setData({ filterVisible: false });
+  },
+
+  noop() {},
 
   tapFilterOption(e: WechatMiniprogram.TouchEvent) {
     const group = e.currentTarget.dataset.group as string | undefined;
@@ -346,7 +449,7 @@ Page({
     const key = this.data.type;
     this.setData({ [`filterMap.${key}.${group}`]: value });
     this.syncFilterView(key);
-    if (this.data.hasSearched) void this.runSearch();
+    if (this.data.hasSearched) void this.runSearch({ keepFilter: true });
   },
 
   resetFilter() {
@@ -355,7 +458,7 @@ Page({
     if (!defaults) return;
     this.setData({ [`filterMap.${key}`]: { ...defaults } });
     this.syncFilterView(key);
-    if (this.data.hasSearched) void this.runSearch();
+    if (this.data.hasSearched) void this.runSearch({ keepFilter: true });
   },
 
   tapHistory(e: WechatMiniprogram.TouchEvent) {
@@ -378,7 +481,16 @@ Page({
     void this.runSearch();
   },
 
-  clearHistoryTap() {
+  // P18-10 清空历史先确认（对齐逆向 searchHistory / SearchIndex historyClear）
+  async clearHistoryTap() {
+    if (!this.data.history.length) return;
+    const res = await wx.showModal({
+      title: '清空搜索历史',
+      content: '确定清空所有搜索历史？',
+      confirmText: '清空',
+      confirmColor: '#F9C801',
+    });
+    if (!res.confirm) return;
     clearHistory();
     this.setData({ history: [] });
   },
@@ -396,7 +508,7 @@ Page({
     return 'time';
   },
 
-  async runSearch() {
+  async runSearch(opts?: { keepFilter?: boolean }) {
     const q = this.data.q.trim();
     if (!q) {
       wx.showToast({ title: '请输入关键字', icon: 'none' });
@@ -410,7 +522,7 @@ Page({
       loading: true,
       hasSearched: true,
       resultKind: config.kind,
-      filterVisible: false,
+      ...(opts?.keepFilter ? {} : { filterVisible: false }),
       postResults: [],
       jobResults: [],
       societyResults: [],
@@ -506,11 +618,7 @@ Page({
         ? r.list
         : r.list.filter((post) => !post.isAnonymous);
       this.setData({
-        postResults: visiblePosts.map((p) => ({
-          ...p,
-          timeText: formatTime(p.createdAt),
-          contentSegments: splitHighlight(p.content, q),
-        })),
+        postResults: visiblePosts.map((p) => toPostResultView(p, q)),
         nextCursor: r.nextCursor ?? null,
         hasMore: !!r.hasMore || !!r.nextCursor,
       });
@@ -577,14 +685,7 @@ Page({
         ? r.list
         : r.list.filter((post) => !post.isAnonymous);
       this.setData({
-        postResults: [
-          ...this.data.postResults,
-          ...visiblePosts.map((p) => ({
-            ...p,
-            timeText: formatTime(p.createdAt),
-            contentSegments: splitHighlight(p.content, q),
-          })),
-        ],
+        postResults: [...this.data.postResults, ...visiblePosts.map((p) => toPostResultView(p, q))],
         nextCursor: r.nextCursor ?? null,
         hasMore: !!r.hasMore || !!r.nextCursor,
       });
@@ -596,10 +697,38 @@ Page({
     }
   },
 
+  // 帖子/闲置/媒体卡片点击进详情；评论操作带 focus=1 聚焦评论区
   openPost(e: WechatMiniprogram.TouchEvent) {
     const id = e.currentTarget.dataset.id as string;
     if (!id) return;
-    wx.navigateTo({ url: `/pages/post-detail/index?id=${id}` });
+    const focus = e.currentTarget.dataset.focus === '1' ? '&focus=1' : '';
+    wx.navigateTo({ url: `/pages/post-detail/index?id=${id}${focus}` });
+  },
+
+  // P18-10 结果卡片点赞：乐观更新，失败回滚（按 id 重新定位，避免并发列表变化错位）
+  async tapPostLike(e: WechatMiniprogram.TouchEvent) {
+    const id = e.currentTarget.dataset.id as string;
+    if (!id) return;
+    const idx = this.data.postResults.findIndex((item) => item.id === id);
+    if (idx < 0) return;
+    const post = this.data.postResults[idx];
+    if (!post) return;
+    const nextLiked = !post.liked;
+    const nextCount = Math.max(0, post.likeCount + (nextLiked ? 1 : -1));
+    this.setData({
+      [`postResults[${idx}].liked`]: nextLiked,
+      [`postResults[${idx}].likeCount`]: nextCount,
+    });
+    try {
+      await toggleLike(id);
+    } catch {
+      const curIdx = this.data.postResults.findIndex((item) => item.id === id);
+      if (curIdx < 0) return;
+      this.setData({
+        [`postResults[${curIdx}].liked`]: post.liked,
+        [`postResults[${curIdx}].likeCount`]: post.likeCount,
+      });
+    }
   },
 
   openTreehole(e: WechatMiniprogram.TouchEvent) {
@@ -616,5 +745,6 @@ Page({
   },
 
   // 搜索请求序号：新搜索/切换类型/切换筛选递增，丢弃过期响应
+  themeUnsubscribe: null as (() => void) | null,
   _searchSeq: 0,
 });

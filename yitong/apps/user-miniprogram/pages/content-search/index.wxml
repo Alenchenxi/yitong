@@ -1,43 +1,50 @@
-<view class="page">
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <!-- P18-10 搜索框：圆角 + 清除图标（去文字搜索按钮，保留键盘 confirm 提交） -->
   <view class="search-bar">
-    <input class="input" placeholder="输入搜索文字" value="{{q}}" bindinput="onInput" bindconfirm="onConfirm" confirm-type="search" focus="{{true}}" />
-    <text class="search-btn" catchtap="onConfirm">搜索</text>
+    <view class="search-box">
+      <text class="search-icon">⌕</text>
+      <input class="input" placeholder="输入搜索文字" value="{{q}}" bindinput="onInput" bindconfirm="onConfirm" confirm-type="search" focus="{{inputFocus}}" />
+      <view wx:if="{{q}}" class="clear-icon" catchtap="onClearInput">✕</view>
+    </view>
   </view>
 
-  <!-- P5 8 类型横滑条（帖子/闲置/攒局/媒体/招聘/社团/文件/羊毛团；匿名内容开启时附加树洞） -->
-  <scroll-view scroll-x class="type-scroll" enhanced show-scrollbar="{{false}}">
-    <view class="tabs">
-      <view class="tab {{type === item.key ? 'active' : ''}}" wx:for="{{types}}" wx:key="key" data-key="{{item.key}}" catchtap="switchType">
-        <text>{{item.label}}</text>
-        <text wx:if="{{type === item.key && filterChanged}}" class="tab-filter-flag">▾</text>
+  <view class="filter-anchor">
+    <!-- P5 8 类型横滑条（帖子/闲置/攒局/媒体/招聘/社团/文件/羊毛团；匿名内容开启时附加树洞） -->
+    <scroll-view scroll-x class="type-scroll" enhanced show-scrollbar="{{false}}">
+      <view class="tabs">
+        <view class="tab {{type === item.key ? 'active' : ''}}" wx:for="{{types}}" wx:key="key" data-key="{{item.key}}" catchtap="switchType">
+          <text>{{item.label}}</text>
+          <view wx:if="{{type === item.key && item.hasFilter}}" class="tab-filter-icon {{filterChanged ? 'active' : ''}}"></view>
+        </view>
+      </view>
+    </scroll-view>
+
+    <!-- P18-10 筛选顶层下拉浮层：全屏遮罩 + tab 栏下方筛选面板（不覆盖搜索框） -->
+    <view class="filter-mask" wx:if="{{filterVisible && currentHasFilter}}" catchtap="closeFilter" catchtouchmove="noop"></view>
+    <view class="filter-panel" wx:if="{{filterVisible && currentHasFilter}}">
+      <scroll-view scroll-y class="filter-scroll">
+        <view class="filter-group" wx:for="{{currentFilterGroups}}" wx:key="name" wx:for-item="group">
+          <text class="filter-group-title">{{group.text}}</text>
+          <view class="filter-options">
+            <text class="filter-chip {{opt.active ? 'active' : ''}}" wx:for="{{group.options}}" wx:for-item="opt" wx:key="value" data-group="{{group.name}}" data-value="{{opt.value}}" catchtap="tapFilterOption">{{opt.text}}</text>
+          </view>
+        </view>
+      </scroll-view>
+      <view class="filter-actions">
+        <text class="filter-action" catchtap="resetFilter">重置</text>
+        <text class="filter-action filter-action-primary" catchtap="closeFilter">收起</text>
       </view>
     </view>
-  </scroll-view>
-
-  <!-- 筛选入口（排序依据 / 搜索范围，按当前类型动态展示） -->
-  <view class="filter-entry" wx:if="{{currentHasFilter}}">
-    <text class="filter-toggle {{filterChanged ? 'active' : ''}}" catchtap="toggleFilterPanel">筛选{{filterChanged ? ' · 已选' : ''}}{{filterVisible ? ' ▴' : ' ▾'}}</text>
-  </view>
-  <view class="filter-panel" wx:if="{{filterVisible && currentHasFilter}}">
-    <view class="filter-group" wx:for="{{currentFilterGroups}}" wx:key="name" wx:for-item="group">
-      <text class="filter-group-title">{{group.text}}</text>
-      <view class="filter-options">
-        <text class="filter-chip {{opt.active ? 'active' : ''}}" wx:for="{{group.options}}" wx:for-item="opt" wx:key="value" data-group="{{group.name}}" data-value="{{opt.value}}" catchtap="tapFilterOption">{{opt.text}}</text>
-      </view>
-    </view>
-    <view class="filter-actions">
-      <text class="filter-action" catchtap="resetFilter">重置</text>
-    </view>
   </view>
 
-  <!-- 无搜索：热搜 + 历史（历史支持单条删除） -->
+  <!-- 无搜索：热搜（胶囊流式，前 3 高亮）+ 历史（支持单条删除，清空需确认） -->
   <block wx:if="{{!hasSearched}}">
     <view class="section" wx:if="{{hotWords.length}}">
       <view class="section-head">
         <text class="section-title">热搜</text>
       </view>
       <view class="hot-grid">
-        <text class="hot-item" wx:for="{{hotWords}}" wx:key="*this" data-kw="{{item}}" catchtap="tapHot">{{item}}</text>
+        <text class="hot-item {{item.hot ? 'hot' : ''}}" wx:for="{{hotWords}}" wx:key="text" data-kw="{{item.text}}" catchtap="tapHot">{{item.text}}</text>
       </view>
     </view>
     <view class="section" wx:if="{{history.length}}">
@@ -61,10 +68,78 @@
 
     <!-- 帖子类结果（帖子/闲置/媒体） -->
     <block wx:elif="{{resultKind === 'post'}}">
-      <view class="post" wx:for="{{postResults}}" wx:key="id" data-id="{{item.id}}" catchtap="openPost">
-        <view class="post-content"><text wx:if="{{item.platformPublished}}" class="yt-platform-badge">平台发布</text><text wx:for="{{item.contentSegments}}" wx:for-item="seg" wx:key="k" class="{{seg.hit ? 'seg-hit' : ''}}">{{seg.text}}</text></view>
-        <view class="post-meta">{{item.authorNickname}} · {{item.timeText}} · ♥ {{item.likeCount}} · 💬 {{item.commentCount}}</view>
-      </view>
+      <!-- 媒体：三列贴片（无封面字符占位） -->
+      <block wx:if="{{type === 'media'}}">
+        <view class="media-grid" wx:if="{{postResults.length > 0}}">
+          <view class="media-tile" wx:for="{{postResults}}" wx:key="id" data-id="{{item.id}}" catchtap="openPost">
+            <view class="media-cover-wrap">
+              <image wx:if="{{item.cover}}" class="media-cover" src="{{item.cover}}" mode="aspectFill" lazy-load />
+              <view wx:else class="media-placeholder">{{item.avatarChar}}</view>
+            </view>
+            <view class="media-info">
+              <text wx:if="{{item.platformPublished}}" class="yt-platform-badge">平台发布</text>
+              <text class="media-meta">♥ {{item.likeCount}} · 💬 {{item.commentCount}}</text>
+            </view>
+          </view>
+        </view>
+      </block>
+
+      <!-- 闲置：两列图卡（无价格字段） -->
+      <block wx:elif="{{type === 'trade'}}">
+        <view class="trade-grid" wx:if="{{postResults.length > 0}}">
+          <view class="trade-card" wx:for="{{postResults}}" wx:key="id" data-id="{{item.id}}" catchtap="openPost">
+            <view class="trade-cover-wrap">
+              <image wx:if="{{item.cover}}" class="trade-cover" src="{{item.cover}}" mode="aspectFill" lazy-load />
+              <view wx:else class="trade-placeholder">{{item.avatarChar}}</view>
+              <view wx:if="{{item.platformPublished}}" class="trade-badge">平台发布</view>
+            </view>
+            <view class="trade-body">
+              <view class="trade-content"><text wx:for="{{item.contentSegments}}" wx:for-item="seg" wx:key="k" class="{{seg.hit ? 'seg-hit' : ''}}">{{seg.text}}</text></view>
+              <view class="trade-author">
+                <image wx:if="{{item.avatar}}" class="author-avatar-sm" src="{{item.avatar}}" mode="aspectFill" />
+                <view wx:else class="author-char-sm">{{item.avatarChar}}</view>
+                <text class="trade-nick">{{item.nickname}}</text>
+                <text class="trade-time">{{item.timeText}}</text>
+              </view>
+              <view class="trade-meta">♥ {{item.likeCount}} · 💬 {{item.commentCount}}</view>
+            </view>
+          </view>
+        </view>
+      </block>
+
+      <!-- 帖子：作者行 + 高亮正文 + 缩略图 + 版块标签 + 操作行 -->
+      <block wx:else>
+        <view class="post-card" wx:for="{{postResults}}" wx:key="id" data-id="{{item.id}}" catchtap="openPost">
+          <view class="post-author">
+            <image wx:if="{{item.avatar}}" class="author-avatar" src="{{item.avatar}}" mode="aspectFill" />
+            <view wx:else class="author-char">{{item.avatarChar}}</view>
+            <view class="author-main">
+              <view class="author-name-row">
+                <text class="author-name">{{item.nickname}}</text>
+                <text wx:if="{{item.isAnonymous}}" class="anon-badge">匿名</text>
+                <text wx:if="{{item.platformPublished}}" class="yt-platform-badge">平台发布</text>
+              </view>
+              <text class="author-time">{{item.timeText}}</text>
+            </view>
+            <text wx:if="{{item.boardName}}" class="board-tag">{{item.boardName}}</text>
+          </view>
+          <view class="post-content"><text wx:for="{{item.contentSegments}}" wx:for-item="seg" wx:key="k" class="{{seg.hit ? 'seg-hit' : ''}}">{{seg.text}}</text></view>
+          <view wx:if="{{item.thumbs.length > 0}}" class="post-thumbs {{item.imgClass}}">
+            <image wx:for="{{item.thumbs}}" wx:for-item="thumb" wx:key="*this" class="post-thumb" src="{{thumb}}" mode="aspectFill" lazy-load />
+          </view>
+          <view class="post-actions">
+            <view class="post-action {{item.liked ? 'liked' : ''}}" data-id="{{item.id}}" catchtap="tapPostLike">
+              <text>{{item.liked ? '♥' : '♡'}}</text>
+              <text class="action-count">{{item.likeCount}}</text>
+            </view>
+            <view class="post-action" data-id="{{item.id}}" data-focus="1" catchtap="openPost">
+              <text>💬</text>
+              <text class="action-count">{{item.commentCount}}</text>
+            </view>
+          </view>
+        </view>
+      </block>
+
       <view class="empty" wx:if="{{!loading && postResults.length === 0}}">{{pendingHint ? pendingHint : '没有找到对应的搜索内容'}}</view>
       <view class="list-end" wx:if="{{loadingMore}}">加载中…</view>
       <view class="list-end" wx:elif="{{hasSearched && postResults.length > 0 && !hasMore}}">已经到底了</view>
