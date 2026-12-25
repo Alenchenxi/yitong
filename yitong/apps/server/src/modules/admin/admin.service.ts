@@ -13,6 +13,8 @@ import {
   type JobSourceFilter,
 } from '../tutor-sync/tutor-job-policy.service';
 import { XpayPropSyncService } from '../payment/xpay-prop-sync.service';
+import { JobService } from '../job/job.service';
+import { TUTOR_SYNC_CONTACT } from '../tutor-sync/tutor-sync.types';
 import {
   TUTOR_SYNC_DEFAULT_ENABLED,
   TUTOR_SYNC_DEFAULT_BATCH_SIZE,
@@ -73,6 +75,8 @@ export class AdminService {
     @Optional() private readonly xpayPropSync?: XpayPropSyncService,
     // 人品积分：帖子下架扣回发帖奖励（@Optional 兼容既有单测构造）
     @Optional() private readonly points?: PointsService,
+    // 岗位详情复用用户端圈子负责人联系方式解析（@Optional 兼容既有单测构造）
+    @Optional() private readonly jobService?: JobService,
   ) {}
 
   // 商家审核队列。举报数据使用独立 report.manage 接口，避免跨权限泄露。
@@ -218,6 +222,294 @@ export class AdminService {
     };
   }
 
+  // ===== 审核面板只读详情（按记录自身发布范围校验权限；不写浏览计数 / job_views / 审计日志）=====
+  async getPostDetail(id: string, access: AdminAccessContext) {
+    const post = await this.prisma.post.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        content: true,
+        images: true,
+        tags: true,
+        isAnonymous: true,
+        anonName: true,
+        videoUrl: true,
+        videoCover: true,
+        status: true,
+        visibility: true,
+        publisherScope: true,
+        communityId: true,
+        moderationAuthority: true,
+        moderationVersion: true,
+        pinned: true,
+        featured: true,
+        allowComment: true,
+        likeCount: true,
+        peizhenInfo: true,
+        createdAt: true,
+        editedAt: true,
+        deletedAt: true,
+        circle: { select: { name: true } },
+        board: { select: { name: true } },
+        author: { select: { nickname: true } },
+      },
+    });
+    if (!post || post.deletedAt) throw new BizException(40001, '帖子不存在', HttpStatus.NOT_FOUND);
+    await this.accessService.assertModerationTarget(access, post.publisherScope, post.communityId);
+    return {
+      id: post.id,
+      content: post.content,
+      images: post.images,
+      tags: post.tags,
+      isAnonymous: post.isAnonymous,
+      anonName: post.isAnonymous ? (post.anonName ?? '匿名用户') : null,
+      authorNickname: post.author?.nickname ?? '',
+      videoUrl: post.videoUrl,
+      videoCover: post.videoCover,
+      circleName: post.circle?.name ?? '',
+      boardName: post.board?.name ?? '',
+      status: post.status,
+      visibility: post.visibility,
+      publisherScope: post.publisherScope,
+      communityId: post.communityId,
+      moderationAuthority: post.moderationAuthority,
+      moderationVersion: post.moderationVersion,
+      pinned: post.pinned,
+      featured: post.featured,
+      allowComment: post.allowComment,
+      likeCount: post.likeCount,
+      peizhenInfo: post.peizhenInfo ?? null,
+      createdAt: post.createdAt.toISOString(),
+      editedAt: post.editedAt?.toISOString() ?? null,
+    };
+  }
+
+  // 树洞详情：显式 select，0 处真实 uid / openid / AnonymousProfile 追溯信息（匿名红线）
+  async getAnonPostDetail(id: string, access: AdminAccessContext) {
+    const post = await this.prisma.anonymousPost.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        anonId: true,
+        content: true,
+        images: true,
+        videoUrl: true,
+        videoCover: true,
+        mood: true,
+        locationCity: true,
+        locationDistrict: true,
+        status: true,
+        visibility: true,
+        publisherScope: true,
+        communityId: true,
+        moderationAuthority: true,
+        moderationVersion: true,
+        likeCount: true,
+        createdAt: true,
+        editedAt: true,
+        deletedAt: true,
+      },
+    });
+    if (!post || post.deletedAt) throw new BizException(40001, '帖子不存在', HttpStatus.NOT_FOUND);
+    await this.accessService.assertModerationTarget(access, post.publisherScope, post.communityId);
+    return {
+      id: post.id,
+      anonId: post.anonId,
+      content: post.content,
+      images: post.images,
+      videoUrl: post.videoUrl,
+      videoCover: post.videoCover,
+      mood: post.mood,
+      locationCity: post.locationCity,
+      locationDistrict: post.locationDistrict,
+      status: post.status,
+      visibility: post.visibility,
+      publisherScope: post.publisherScope,
+      communityId: post.communityId,
+      moderationAuthority: post.moderationAuthority,
+      moderationVersion: post.moderationVersion,
+      likeCount: post.likeCount,
+      createdAt: post.createdAt.toISOString(),
+      editedAt: post.editedAt?.toISOString() ?? null,
+    };
+  }
+
+  // 岗位详情：联系方式按用户端同口径解析（外部家教固定 TUTOR_SYNC_CONTACT，其余快照回退商家资料）；不返回商家 id / 经纬度
+  async getJobPostDetail(id: string, access: AdminAccessContext) {
+    const job = await this.prisma.jobPost.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        requirements: true,
+        contactPhoneSnapshot: true,
+        contactWechatSnapshot: true,
+        salary: true,
+        location: true,
+        locationCity: true,
+        category: true,
+        customCategory: true,
+        settlement: true,
+        workDates: true,
+        workPeriods: true,
+        headcount: true,
+        urgent: true,
+        featured: true,
+        online: true,
+        questions: true,
+        duration: true,
+        applyMode: true,
+        publisherName: true,
+        status: true,
+        publisherScope: true,
+        communityId: true,
+        moderationAuthority: true,
+        moderationVersion: true,
+        publishedAt: true,
+        expireAt: true,
+        takenDownAt: true,
+        createdAt: true,
+        deletedAt: true,
+        merchant: { select: { shopName: true, contactPhone: true, contactWechat: true } },
+      },
+    });
+    if (!job || job.deletedAt) throw new BizException(40001, '岗位不存在', HttpStatus.NOT_FOUND);
+    await this.accessService.assertModerationTarget(access, job.publisherScope, job.communityId);
+    const isExternalTutor = isExternalTutorJobIdentity(job);
+    const contactPhone = isExternalTutor
+      ? TUTOR_SYNC_CONTACT
+      : (job.contactPhoneSnapshot ?? job.merchant?.contactPhone ?? null);
+    const contactWechat = isExternalTutor
+      ? TUTOR_SYNC_CONTACT
+      : (job.contactWechatSnapshot ?? job.merchant?.contactWechat ?? null);
+    // 外部家教岗：用户端实际展示圈子负责人/管理员联系方式（复用 JobService 同口径解析）
+    const ownerContact = isExternalTutor && this.jobService
+      ? await this.jobService.resolveCommunityOwnerContact([job], job.communityId)
+      : null;
+    return {
+      id: job.id,
+      title: job.title,
+      description: job.description,
+      requirements: job.requirements,
+      contactPhone,
+      contactWechat,
+      ...(isExternalTutor
+        ? {
+            userContactPhone: ownerContact?.phone ?? null,
+            userContactWechat: ownerContact?.wechat ?? null,
+          }
+        : {}),
+      salary: job.salary,
+      location: job.location,
+      locationCity: job.locationCity,
+      category: job.category,
+      customCategory: job.customCategory,
+      settlement: job.settlement,
+      workDates: job.workDates,
+      workPeriods: job.workPeriods,
+      headcount: job.headcount,
+      urgent: job.urgent,
+      featured: job.featured,
+      online: job.online,
+      questions: job.questions,
+      duration: job.duration,
+      applyMode: job.applyMode,
+      publisherName: job.publisherName ?? null,
+      source: isExternalTutor ? 'TUTOR' : 'LOCAL',
+      merchantShopName: job.merchant?.shopName ?? '',
+      status: job.status,
+      publisherScope: job.publisherScope,
+      communityId: job.communityId,
+      moderationAuthority: job.moderationAuthority,
+      moderationVersion: job.moderationVersion,
+      publishedAt: job.publishedAt?.toISOString() ?? null,
+      expireAt: job.expireAt?.toISOString() ?? null,
+      takenDownAt: job.takenDownAt?.toISOString() ?? null,
+      createdAt: job.createdAt.toISOString(),
+    };
+  }
+
+  // 评论详情：查所属帖子发布范围做权限校验；不返回 authorId / replyToUserId / 用户 id
+  async getCommentDetail(id: string, access: AdminAccessContext) {
+    const comment = await this.prisma.comment.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        content: true,
+        image: true,
+        postId: true,
+        likeCount: true,
+        pinned: true,
+        pinSource: true,
+        deletedAt: true,
+        createdAt: true,
+        post: {
+          select: {
+            content: true,
+            status: true,
+            publisherScope: true,
+            communityId: true,
+            deletedAt: true,
+          },
+        },
+        author: { select: { nickname: true } },
+        replyToUser: { select: { nickname: true } },
+      },
+    });
+    if (!comment || comment.deletedAt || !comment.post || comment.post.deletedAt) {
+      throw new BizException(40001, '评论不存在', HttpStatus.NOT_FOUND);
+    }
+    await this.accessService.assertModerationTarget(access, comment.post.publisherScope, comment.post.communityId);
+    return {
+      id: comment.id,
+      content: comment.content,
+      image: comment.image ?? null,
+      postId: comment.postId,
+      postTitle: comment.post.content,
+      postStatus: comment.post.status,
+      authorNickname: comment.author?.nickname ?? '',
+      replyToNickname: comment.replyToUser?.nickname ?? null,
+      likeCount: comment.likeCount,
+      pinned: comment.pinned,
+      pinSource: comment.pinSource ?? null,
+      deletedAt: null as string | null, // 已删评论在上方统一抛 40001，此处恒为 null（保留字段供前端状态派生）
+      createdAt: comment.createdAt.toISOString(),
+    };
+  }
+
+  // 商家详情：按商家审核权限访问（控制器层 MERCHANT_REVIEW），不做圈子 scope 校验；不返回 userId/openid
+  async getMerchantDetail(id: string) {
+    const m = await this.prisma.merchant.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        userId: true,
+        shopName: true,
+        licenseNo: true,
+        contactPhone: true,
+        contactWechat: true,
+        status: true,
+        createdAt: true,
+      },
+    });
+    if (!m) throw new BizException(40001, '商家不存在', HttpStatus.NOT_FOUND);
+    const user = await this.prisma.user.findUnique({
+      where: { id: m.userId },
+      select: { nickname: true },
+    });
+    return {
+      id: m.id,
+      shopName: m.shopName,
+      licenseNo: m.licenseNo,
+      contactPhone: m.contactPhone,
+      contactWechat: m.contactWechat ?? null,
+      status: m.status,
+      createdAt: m.createdAt.toISOString(),
+      userNickname: user?.nickname ?? '',
+    };
+  }
+
   // ===== F 评论管理（人工置顶，Comment.pinned 字段已有）=====
 
   // 评论分页（可按 postId/authorId 精确 + keyword 内容/authorNickname 用户昵称/postTitleKw 帖子内容模糊）
@@ -232,13 +524,12 @@ export class AdminService {
     postTitleKw?: string,
     access?: AdminAccessContext,
   ) {
-    const where: Prisma.CommentWhereInput = {};
+    const postWhere: Prisma.PostWhereInput = { deletedAt: null };
     if (access && !access.isPlatform) {
-      where.post = {
-        publisherScope: PublicationScope.COMMUNITY,
-        communityId: this.accessService.communityIdWhere(access),
-      };
+      postWhere.publisherScope = PublicationScope.COMMUNITY;
+      postWhere.communityId = this.accessService.communityIdWhere(access);
     }
+    const where: Prisma.CommentWhereInput = { deletedAt: null, post: postWhere };
     if (postId) {
       where.postId = postId;
     } else if (postTitleKw?.trim()) {
@@ -1296,7 +1587,7 @@ export class AdminService {
     if (context.scope === 'COMMUNITY' && source === 'TUTOR') {
       return { list: [], total: 0, page, pageSize };
     }
-    const where: Prisma.JobPostWhereInput = { publisherScope: context.scope as PublicationScope };
+    const where: Prisma.JobPostWhereInput = { publisherScope: context.scope as PublicationScope, deletedAt: null };
     if (context.communityId) where.communityId = context.communityId;
     if (source) where.AND = [buildJobSourceWhere(source)];
     const [posts, total] = await Promise.all([

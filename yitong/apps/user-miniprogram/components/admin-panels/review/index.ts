@@ -25,6 +25,11 @@ import {
   restorePost,
   restoreAnonPost,
   restoreJobPost,
+  getAdminPostDetail,
+  getAdminAnonPostDetail,
+  getAdminJobPostDetail,
+  getAdminCommentDetail,
+  getAdminMerchantDetail,
   type AdminQueueVo,
   type AdminPostVo,
   type AdminAnonPostVo,
@@ -35,7 +40,18 @@ import {
   type AdminModerationScope,
   type AdminJobSource,
   type ModerationContextsVo,
+  type AdminPostDetailVo,
+  type AdminAnonPostDetailVo,
+  type AdminJobPostDetailVo,
+  type AdminCommentDetailVo,
+  type AdminMerchantDetailVo,
 } from '../../../services/admin';
+import {
+  JOB_CATEGORY_LABELS,
+  SETTLEMENT_LABELS,
+  type JobCategory,
+  type Settlement,
+} from '../../../services/job';
 
 type Sub = 'merchant' | 'posts' | 'anon' | 'comments' | 'reports' | 'jobs';
 const SUBS: Sub[] = ['merchant', 'posts', 'anon', 'comments', 'reports', 'jobs'];
@@ -60,6 +76,285 @@ const SUB_LABELS: Record<Sub, string> = {
   reports: '举报处理',
   jobs: '岗位',
 };
+
+// 审核内容只读详情弹层（表白墙 / 树洞 / 岗位 / 评论 / 商家）
+type ContentDetailKind = 'post' | 'anon' | 'job' | 'comment' | 'merchant';
+const CONTENT_DETAIL_KINDS: ContentDetailKind[] = ['post', 'anon', 'job', 'comment', 'merchant'];
+interface ContentDetailRow {
+  label: string;
+  value: string;
+}
+interface ContentDetailView {
+  kind: ContentDetailKind;
+  typeText: string;
+  statusClass: string;
+  statusText: string;
+  badgeClass: string;
+  badgeText: string;
+  title: string;
+  showContent: boolean;
+  content: string;
+  images: string[];
+  videoUrl: string;
+  videoPoster: string;
+  tags: string[];
+  rows: ContentDetailRow[];
+}
+const VISIBILITY_TEXT: Record<string, string> = {
+  PUBLIC: '公开',
+  PRIVATE: '仅自己可见',
+  DRAFT: '草稿',
+};
+const SCOPE_TEXT: Record<string, string> = {
+  PLATFORM: '平台发布',
+  COMMUNITY: '普通发布',
+};
+const DURATION_TEXT: Record<string, string> = { D30: '30 天', D90: '90 天' };
+const APPLY_MODE_TEXT: Record<string, string> = { IN_APP: '站内报名', CONTACT_ONLY: '电话联系' };
+const PIN_SOURCE_TEXT: Record<string, string> = { manual: '手动置顶', hot: '热评置顶' };
+const POST_STATUS_INFO: Record<string, { text: string; cls: string }> = {
+  PENDING: { text: '待处理', cls: 'adm-status--pending' },
+  APPROVED: { text: '已通过', cls: 'adm-status--approved' },
+  REJECTED: { text: '已拒绝', cls: 'adm-status--rejected' },
+};
+const JOB_STATUS_INFO: Record<string, { text: string; cls: string }> = {
+  PENDING: { text: '待支付', cls: 'adm-status--pending' },
+  PUBLISHED: { text: '已发布', cls: 'adm-status--published' },
+  TAKEN_DOWN: { text: '已下架', cls: 'adm-status--rejected' },
+  EXPIRED: { text: '已过期', cls: 'adm-status--rejected' },
+};
+const MERCHANT_STATUS_INFO: Record<string, { text: string; cls: string }> = {
+  PENDING: { text: '待审核', cls: 'adm-status--pending' },
+  APPROVED: { text: '已通过', cls: 'adm-status--approved' },
+  REJECTED: { text: '已拒绝', cls: 'adm-status--rejected' },
+};
+
+function detailStatusInfo(map: Record<string, { text: string; cls: string }>, status: string) {
+  return map[status] ?? { text: status || '', cls: 'adm-status--neutral' };
+}
+
+function pad2(n: number) {
+  return n < 10 ? `0${n}` : String(n);
+}
+
+// 与 utils/format.wxs 的 dateTime 同格式；仅用于日期字段，避免把普通文本误当日期格式化
+function formatDetailTime(value: string | null | undefined) {
+  if (!value) return '';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return value;
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+}
+
+function appendDetailRow(rows: ContentDetailRow[], label: string, value: string | null | undefined) {
+  if (value === null || value === undefined) return;
+  const text = String(value).trim();
+  if (!text) return;
+  rows.push({ label, value: text });
+}
+
+function formatContactPair(phone: string | null | undefined, wechat: string | null | undefined) {
+  const parts: string[] = [];
+  if (phone) parts.push(`手机：${phone}`);
+  if (wechat) parts.push(`微信：${wechat}`);
+  return parts.join('；');
+}
+
+function buildPostDetailView(d: AdminPostDetailVo): ContentDetailView {
+  const rows: ContentDetailRow[] = [];
+  appendDetailRow(rows, '用户名', d.authorNickname || '未填写');
+  if (d.isAnonymous) appendDetailRow(rows, '匿名名称', d.anonName || '匿名用户');
+  appendDetailRow(rows, '圈子', d.circleName);
+  appendDetailRow(rows, '版块', d.boardName);
+  appendDetailRow(rows, '发布范围', SCOPE_TEXT[d.publisherScope] ?? d.publisherScope);
+  appendDetailRow(rows, '可见性', VISIBILITY_TEXT[d.visibility] ?? d.visibility);
+  appendDetailRow(rows, '置顶', d.pinned ? '是' : '否');
+  appendDetailRow(rows, '加精', d.featured ? '是' : '否');
+  appendDetailRow(rows, '开放评论', d.allowComment ? '是' : '否');
+  appendDetailRow(rows, '点赞数', String(d.likeCount));
+  if (d.peizhenInfo !== null && d.peizhenInfo !== undefined) {
+    appendDetailRow(rows, '陪诊信息', JSON.stringify(d.peizhenInfo));
+  }
+  appendDetailRow(rows, '发布时间', formatDetailTime(d.createdAt));
+  appendDetailRow(rows, '编辑时间', formatDetailTime(d.editedAt));
+  appendDetailRow(rows, '帖子 ID', d.id);
+  const isPlatform = d.publisherScope === 'PLATFORM';
+  const status = detailStatusInfo(POST_STATUS_INFO, d.status);
+  return {
+    kind: 'post',
+    typeText: '表白墙帖',
+    statusClass: status.cls,
+    statusText: status.text,
+    badgeClass: isPlatform ? 'adm-platform-badge' : 'adm-merchant-badge',
+    badgeText: SCOPE_TEXT[d.publisherScope] ?? d.publisherScope,
+    title: '',
+    showContent: true,
+    content: d.content,
+    images: d.images ?? [],
+    videoUrl: d.videoUrl ?? '',
+    videoPoster: d.videoCover ?? '',
+    tags: d.tags ?? [],
+    rows,
+  };
+}
+
+function buildAnonDetailView(d: AdminAnonPostDetailVo): ContentDetailView {
+  const rows: ContentDetailRow[] = [];
+  appendDetailRow(rows, '匿名 ID', d.anonId);
+  appendDetailRow(rows, '心情', d.mood);
+  appendDetailRow(rows, '发布地', [d.locationCity, d.locationDistrict].filter(Boolean).join(' · '));
+  appendDetailRow(rows, '发布范围', SCOPE_TEXT[d.publisherScope] ?? d.publisherScope);
+  appendDetailRow(rows, '可见性', VISIBILITY_TEXT[d.visibility] ?? d.visibility);
+  appendDetailRow(rows, '点赞数', String(d.likeCount));
+  appendDetailRow(rows, '发布时间', formatDetailTime(d.createdAt));
+  appendDetailRow(rows, '编辑时间', formatDetailTime(d.editedAt));
+  appendDetailRow(rows, '帖子 ID', d.id);
+  const isPlatform = d.publisherScope === 'PLATFORM';
+  const status = detailStatusInfo(POST_STATUS_INFO, d.status);
+  return {
+    kind: 'anon',
+    typeText: '秘密校园帖',
+    statusClass: status.cls,
+    statusText: status.text,
+    badgeClass: isPlatform ? 'adm-platform-badge' : 'adm-merchant-badge',
+    badgeText: SCOPE_TEXT[d.publisherScope] ?? d.publisherScope,
+    title: '',
+    showContent: true,
+    content: d.content,
+    images: d.images ?? [],
+    videoUrl: d.videoUrl ?? '',
+    videoPoster: d.videoCover ?? '',
+    tags: [],
+    rows,
+  };
+}
+
+function buildJobDetailView(d: AdminJobPostDetailVo): ContentDetailView {
+  const rows: ContentDetailRow[] = [];
+  const categoryText = d.customCategory?.trim()
+    || (d.category ? (JOB_CATEGORY_LABELS[d.category as JobCategory] ?? d.category) : '');
+  const settlementText = d.settlement
+    ? (SETTLEMENT_LABELS[d.settlement as Settlement] ?? d.settlement)
+    : '';
+  appendDetailRow(rows, '发布者', d.publisherName);
+  appendDetailRow(rows, '商家', d.merchantShopName);
+  appendDetailRow(rows, '来源', d.source === 'TUTOR' ? '家教' : '兼职');
+  appendDetailRow(rows, '发布范围', SCOPE_TEXT[d.publisherScope] ?? d.publisherScope);
+  if (d.source === 'TUTOR') {
+    appendDetailRow(rows, '发布来源', formatContactPair(d.contactPhone, d.contactWechat) || '未填写');
+    appendDetailRow(
+      rows,
+      '用户端展示（圈主）',
+      formatContactPair(d.userContactPhone, d.userContactWechat) || '圈主未填写',
+    );
+  } else {
+    appendDetailRow(rows, '联系电话', d.contactPhone || '未填写');
+    appendDetailRow(rows, '联系微信', d.contactWechat || '未填写');
+  }
+  appendDetailRow(rows, '薪资', d.salary);
+  appendDetailRow(rows, '工作地点', d.location);
+  appendDetailRow(rows, '城市', d.locationCity);
+  appendDetailRow(rows, '分类', categoryText);
+  appendDetailRow(rows, '结算方式', settlementText);
+  appendDetailRow(rows, '工作日期', (d.workDates ?? []).join('、'));
+  appendDetailRow(rows, '工作时段', (d.workPeriods ?? []).join('、'));
+  appendDetailRow(rows, '招聘人数', String(d.headcount));
+  appendDetailRow(rows, '急招', d.urgent ? '是' : '否');
+  appendDetailRow(rows, '精品', d.featured ? '是' : '否');
+  appendDetailRow(rows, '可线上', d.online ? '是' : '否');
+  appendDetailRow(rows, '报名方式', APPLY_MODE_TEXT[d.applyMode] ?? d.applyMode);
+  appendDetailRow(rows, '报名问题', (d.questions ?? []).join('；'));
+  appendDetailRow(rows, '发布时长', DURATION_TEXT[d.duration] ?? d.duration);
+  appendDetailRow(rows, '任职要求', d.requirements);
+  appendDetailRow(rows, '发布时间', formatDetailTime(d.publishedAt));
+  appendDetailRow(rows, '到期时间', formatDetailTime(d.expireAt));
+  appendDetailRow(rows, '下架时间', formatDetailTime(d.takenDownAt));
+  appendDetailRow(rows, '创建时间', formatDetailTime(d.createdAt));
+  appendDetailRow(rows, '岗位 ID', d.id);
+  let badgeClass = 'adm-merchant-badge';
+  let badgeText = '兼职';
+  if (d.source === 'TUTOR') {
+    badgeClass = 'adm-tutor-badge';
+    badgeText = '家教同步';
+  } else if (d.publisherScope === 'PLATFORM') {
+    badgeClass = 'adm-platform-badge';
+    badgeText = '平台发布';
+  }
+  const status = detailStatusInfo(JOB_STATUS_INFO, d.status);
+  return {
+    kind: 'job',
+    typeText: '岗位',
+    statusClass: status.cls,
+    statusText: status.text,
+    badgeClass,
+    badgeText,
+    title: d.title,
+    showContent: true,
+    content: d.description,
+    images: [],
+    videoUrl: '',
+    videoPoster: '',
+    tags: [],
+    rows,
+  };
+}
+
+function buildCommentDetailView(d: AdminCommentDetailVo): ContentDetailView {
+  const rows: ContentDetailRow[] = [];
+  appendDetailRow(rows, '所属帖子', d.postTitle || '（帖子内容为空）');
+  appendDetailRow(rows, '帖子状态', POST_STATUS_INFO[d.postStatus]?.text ?? d.postStatus);
+  appendDetailRow(rows, '作者', d.authorNickname || '未填写');
+  appendDetailRow(rows, '回复对象', d.replyToNickname || '无');
+  appendDetailRow(rows, '点赞数', String(d.likeCount));
+  appendDetailRow(rows, '置顶', d.pinned ? '是' : '否');
+  appendDetailRow(rows, '置顶来源', d.pinSource ? (PIN_SOURCE_TEXT[d.pinSource] ?? d.pinSource) : '');
+  appendDetailRow(rows, '评论时间', formatDetailTime(d.createdAt));
+  appendDetailRow(rows, '评论 ID', d.id);
+  const deleted = !!d.deletedAt;
+  return {
+    kind: 'comment',
+    typeText: '评论',
+    statusClass: deleted ? 'adm-status--rejected' : d.pinned ? 'adm-status--approved' : 'adm-status--neutral',
+    statusText: deleted ? '已删除' : d.pinned ? '已置顶' : '正常',
+    badgeClass: '',
+    badgeText: '',
+    title: '',
+    showContent: true,
+    content: d.content,
+    images: d.image ? [d.image] : [],
+    videoUrl: '',
+    videoPoster: '',
+    tags: [],
+    rows,
+  };
+}
+
+function buildMerchantDetailView(d: AdminMerchantDetailVo): ContentDetailView {
+  const rows: ContentDetailRow[] = [];
+  appendDetailRow(rows, '店名', d.shopName || '未填写');
+  appendDetailRow(rows, '营业执照号', d.licenseNo || '未填写');
+  appendDetailRow(rows, '联系电话', d.contactPhone || '未填写');
+  appendDetailRow(rows, '联系微信', d.contactWechat || '未填写');
+  appendDetailRow(rows, '申请人', d.userNickname || '未填写');
+  appendDetailRow(rows, '申请时间', formatDetailTime(d.createdAt));
+  appendDetailRow(rows, '商家 ID', d.id);
+  const status = detailStatusInfo(MERCHANT_STATUS_INFO, d.status);
+  return {
+    kind: 'merchant',
+    typeText: '商家',
+    statusClass: status.cls,
+    statusText: status.text,
+    badgeClass: '',
+    badgeText: '',
+    title: '',
+    showContent: false,
+    content: '',
+    images: [],
+    videoUrl: '',
+    videoPoster: '',
+    tags: [],
+    rows,
+  };
+}
 
 Component({
   options: { addGlobalClass: true },
@@ -114,6 +409,10 @@ Component({
     reportPage: 0,
     reportHasMore: false,
     reportDetail: null as (AdminReportDetailVo & { typeText: string }) | null,
+    // 审核内容只读详情弹层（表白墙 / 树洞 / 岗位）
+    contentDetail: null as ContentDetailView | null,
+    contentDetailLoading: false,
+    contentDetailRequestVersion: 0,
     // P13 举报原因配置
     reportReasons: [] as string[],
     newReportReason: '',
@@ -210,6 +509,7 @@ Component({
         moderationScope: scope,
         moderationCommunityId: '',
         moderationCommunityIndex: 0,
+        ...this.closedContentDetailPatch(),
       });
       void this.load();
     },
@@ -217,7 +517,11 @@ Component({
     onModerationCommunityChange(e: WechatMiniprogram.PickerChange) {
       const index = Number(e.detail.value) || 0;
       const selected = this.data.moderationCommunityOptions[index];
-      this.setData({ moderationCommunityIndex: index, moderationCommunityId: selected?.id ?? '' });
+      this.setData({
+        moderationCommunityIndex: index,
+        moderationCommunityId: selected?.id ?? '',
+        ...this.closedContentDetailPatch(),
+      });
       void this.load();
     },
 
@@ -238,7 +542,7 @@ Component({
     switchSub(e: WechatMiniprogram.TouchEvent) {
       const s = e.currentTarget.dataset.sub as Sub;
       if (SUBS.includes(s)) {
-        this.setData({ sub: s });
+        this.setData({ sub: s, ...this.closedContentDetailPatch() });
         void this.load();
       }
     },
@@ -277,7 +581,7 @@ Component({
     // ===== 商家入驻 =====
     switchMerchantStatus(e: WechatMiniprogram.TouchEvent) {
       const s = e.currentTarget.dataset.s as 'all' | 'PENDING' | 'APPROVED' | 'REJECTED';
-      this.setData({ merchantStatus: s });
+      this.setData({ merchantStatus: s, ...this.closedContentDetailPatch() });
       this.filterMerchants();
     },
 
@@ -359,7 +663,7 @@ Component({
       });
     },
     switchPostStatus(e: WechatMiniprogram.TouchEvent) {
-      this.setData({ postStatus: e.currentTarget.dataset.s as string });
+      this.setData({ postStatus: e.currentTarget.dataset.s as string, ...this.closedContentDetailPatch() });
       void this.loadPosts(false);
     },
     onPostKeywordInput(e: WechatMiniprogram.Input) {
@@ -448,7 +752,13 @@ Component({
       const source = e.currentTarget.dataset.source as '' | AdminJobSource;
       if (source === this.data.jobSource) return;
       if (!this.data.jobSourceOptions.some((item) => item.value === source)) return;
-      this.setData({ jobSource: source, jobs: [], jobPage: 0, jobHasMore: false });
+      this.setData({
+        jobSource: source,
+        jobs: [],
+        jobPage: 0,
+        jobHasMore: false,
+        ...this.closedContentDetailPatch(),
+      });
       void this.load();
     },
 
@@ -635,7 +945,7 @@ Component({
     },
 
     switchReportStatus(e: WechatMiniprogram.TouchEvent) {
-      this.setData({ reportStatus: e.currentTarget.dataset.s as string });
+      this.setData({ reportStatus: e.currentTarget.dataset.s as string, ...this.closedContentDetailPatch() });
       this.load();
     },
     resolveReportTap(e: WechatMiniprogram.TouchEvent) {
@@ -677,6 +987,60 @@ Component({
 
     closeReportDetail() {
       this.setData({ reportDetail: null });
+    },
+
+    // ===== 审核内容只读详情（查看按钮 → 详情弹层）=====
+    closedContentDetailPatch() {
+      return {
+        contentDetail: null as ContentDetailView | null,
+        contentDetailLoading: false,
+        contentDetailRequestVersion: this.data.contentDetailRequestVersion + 1,
+      };
+    },
+
+    async openContentDetail(e: WechatMiniprogram.TouchEvent) {
+      const { kind, id } = e.currentTarget.dataset as { kind?: ContentDetailKind; id?: string };
+      if (!id || !kind || !CONTENT_DETAIL_KINDS.includes(kind) || this.data.contentDetailLoading) return;
+      const requestVersion = this.data.contentDetailRequestVersion + 1;
+      this.setData({ contentDetailRequestVersion: requestVersion, contentDetailLoading: true });
+      try {
+        let view: ContentDetailView;
+        if (kind === 'post') {
+          view = buildPostDetailView(await getAdminPostDetail(id));
+        } else if (kind === 'anon') {
+          view = buildAnonDetailView(await getAdminAnonPostDetail(id));
+        } else if (kind === 'job') {
+          view = buildJobDetailView(await getAdminJobPostDetail(id));
+        } else if (kind === 'comment') {
+          view = buildCommentDetailView(await getAdminCommentDetail(id));
+        } else if (kind === 'merchant') {
+          view = buildMerchantDetailView(await getAdminMerchantDetail(id));
+        } else {
+          if (this.data.contentDetailRequestVersion === requestVersion) {
+            this.setData({ contentDetailLoading: false });
+          }
+          return;
+        }
+        if (this.data.contentDetailRequestVersion !== requestVersion) return;
+        this.setData({ contentDetail: view });
+      } catch {
+        /* 失败 toast 已在 request 内弹出 */
+      } finally {
+        if (this.data.contentDetailRequestVersion === requestVersion) {
+          this.setData({ contentDetailLoading: false });
+        }
+      }
+    },
+
+    closeContentDetail() {
+      this.setData(this.closedContentDetailPatch());
+    },
+
+    previewDetailImage(e: WechatMiniprogram.TouchEvent) {
+      const current = e.currentTarget.dataset.url as string;
+      const urls = this.data.contentDetail?.images ?? [];
+      if (!current || urls.length === 0) return;
+      wx.previewImage({ urls, current });
     },
 
     noop() {},

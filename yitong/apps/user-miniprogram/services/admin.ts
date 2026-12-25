@@ -50,6 +50,20 @@ export function rejectMerchant(id: string, reason?: string) {
 export function batchMerchants(ids: string[], action: 'approve' | 'reject', reason?: string) {
   return request({ url: '/admin/merchants/batch', method: 'POST', data: { ids, action, reason } });
 }
+// 商家审核只读详情（不含 userId/openid）
+export interface AdminMerchantDetailVo {
+  id: string;
+  shopName: string;
+  licenseNo: string;
+  contactPhone: string;
+  contactWechat: string | null;
+  status: string;
+  createdAt: string;
+  userNickname: string;
+}
+export function getAdminMerchantDetail(id: string) {
+  return request<AdminMerchantDetailVo>({ url: `/admin/merchants/${id}` });
+}
 export function takedownPost(id: string, reason?: string) {
   return request({ url: `/admin/posts/${id}/takedown`, method: 'POST', data: { reason } });
 }
@@ -211,6 +225,61 @@ export function listAnonPostsAdmin(page = 1, pageSize = 20, query: ModerationQue
   const qs = `?page=${page}&pageSize=${pageSize}${query.scope ? `&scope=${query.scope}` : ''}${query.communityId ? `&communityId=${encodeURIComponent(query.communityId)}` : ''}`;
   return request<{ list: AdminAnonPostVo[]; total: number; page: number; pageSize: number }>({ url: `/admin/anon-posts${qs}` });
 }
+
+// 审核面板只读详情（表白墙 / 树洞：按记录自身发布范围校验权限）
+export interface AdminPostDetailVo {
+  id: string;
+  content: string;
+  images: string[];
+  tags: string[];
+  isAnonymous: boolean;
+  anonName: string | null;
+  authorNickname: string;
+  videoUrl: string | null;
+  videoCover: string | null;
+  circleName: string;
+  boardName: string;
+  status: string;
+  visibility: string;
+  publisherScope: AdminModerationScope;
+  communityId: string;
+  moderationAuthority: AdminModerationScope | null;
+  moderationVersion: number;
+  pinned: boolean;
+  featured: boolean;
+  allowComment: boolean;
+  likeCount: number;
+  peizhenInfo: unknown;
+  createdAt: string;
+  editedAt: string | null;
+}
+export function getAdminPostDetail(id: string) {
+  return request<AdminPostDetailVo>({ url: `/admin/posts/${id}` });
+}
+
+export interface AdminAnonPostDetailVo {
+  id: string;
+  anonId: string;
+  content: string;
+  images: string[];
+  videoUrl: string | null;
+  videoCover: string | null;
+  mood: string | null;
+  locationCity: string | null;
+  locationDistrict: string | null;
+  status: string;
+  visibility: string;
+  publisherScope: AdminModerationScope;
+  communityId: string;
+  moderationAuthority: AdminModerationScope | null;
+  moderationVersion: number;
+  likeCount: number;
+  createdAt: string;
+  editedAt: string | null;
+}
+export function getAdminAnonPostDetail(id: string) {
+  return request<AdminAnonPostDetailVo>({ url: `/admin/anon-posts/${id}` });
+}
 export function restorePost(id: string, expectedVersion: number) {
   return request({ url: `/admin/posts/${id}/restore`, method: 'POST', data: { expectedVersion } });
 }
@@ -242,6 +311,25 @@ export function listCommentsAdmin(
 }
 export function pinComment(id: string, pinned: boolean) {
   return request({ url: `/admin/comments/${id}/pin`, method: 'POST', data: { pinned } });
+}
+// 评论只读详情（不含 authorId/replyToUserId/openid/userId）
+export interface AdminCommentDetailVo {
+  id: string;
+  content: string;
+  image: string | null;
+  postId: string;
+  postTitle: string;
+  postStatus: string;
+  authorNickname: string;
+  replyToNickname: string | null;
+  likeCount: number;
+  pinned: boolean;
+  pinSource: string | null;
+  deletedAt: string | null;
+  createdAt: string;
+}
+export function getAdminCommentDetail(id: string) {
+  return request<AdminCommentDetailVo>({ url: `/admin/comments/${id}` });
 }
 
 // ===== P2-03 活动专题 =====
@@ -353,6 +441,49 @@ export function listJobPostsAdmin(page = 1, pageSize = 20, query: ModerationQuer
 }
 export function restoreJobPost(id: string, expectedVersion: number) {
   return request({ url: `/admin/job-posts/${id}/restore`, method: 'POST', data: { expectedVersion } });
+}
+
+// 审核面板只读岗位详情（联系方式按用户端口径解析；不含商家 id / 经纬度）
+export interface AdminJobPostDetailVo {
+  id: string;
+  title: string;
+  description: string;
+  requirements: string | null;
+  contactPhone: string | null;
+  contactWechat: string | null;
+  // 仅外部家教岗返回：用户端实际展示的圈子负责人/管理员联系方式
+  userContactPhone?: string | null;
+  userContactWechat?: string | null;
+  salary: string;
+  location: string;
+  locationCity: string | null;
+  category: string | null;
+  customCategory: string | null;
+  settlement: string | null;
+  workDates: string[];
+  workPeriods: string[];
+  headcount: number;
+  urgent: boolean;
+  featured: boolean;
+  online: boolean;
+  questions: string[];
+  duration: 'D30' | 'D90';
+  applyMode: 'IN_APP' | 'CONTACT_ONLY';
+  publisherName: string | null;
+  source: AdminJobSource;
+  merchantShopName: string;
+  status: string;
+  publisherScope: AdminModerationScope;
+  communityId: string;
+  moderationAuthority: AdminModerationScope | null;
+  moderationVersion: number;
+  publishedAt: string | null;
+  expireAt: string | null;
+  takenDownAt: string | null;
+  createdAt: string;
+}
+export function getAdminJobPostDetail(id: string) {
+  return request<AdminJobPostDetailVo>({ url: `/admin/job-posts/${id}` });
 }
 
 // ===== 用户管理 =====
