@@ -28,6 +28,7 @@ const [
   chatTs,
   chatWxml,
   chatWxss,
+  chatJson,
   serviceFrontTs,
   imTs,
   treeholeServiceTs,
@@ -50,6 +51,7 @@ const [
   readFile(path.join(miniRoot, 'pages/treehole/chat/index.ts'), 'utf8'),
   readFile(path.join(miniRoot, 'pages/treehole/chat/index.wxml'), 'utf8'),
   readFile(path.join(miniRoot, 'pages/treehole/chat/index.wxss'), 'utf8'),
+  readFile(path.join(miniRoot, 'pages/treehole/chat/index.json'), 'utf8'),
   readFile(path.join(miniRoot, 'services/treehole.ts'), 'utf8'),
   readFile(path.join(miniRoot, 'services/im.ts'), 'utf8'),
   readFile(path.join(serverRoot, 'src/modules/treehole/treehole.service.ts'), 'utf8'),
@@ -157,6 +159,16 @@ const checks = [
   ['app.json 注册新页面', appJson.includes('pages/treehole/chat-index/index') && appJson.includes('pages/treehole/chat-setting/index') && appJson.includes('pages/treehole/chat-theme/index')],
   ['前端作者页私聊按钮保持 apply', authorTs.includes("startAnonAuthorChat(this.data.anonId, 'apply')")],
   ['前端作者页 pending 提示对齐回复即同意', authorTs.includes("result.status === 'pending'") && authorTs.includes('已发送私聊申请，对方回复即可开始聊天')],
+
+  // P18-3 私聊 UI/UX 对齐逆向
+  ['P18-3 聊天页自定义导航 + 常驻举报入口', /"navigationStyle"\s*:\s*"custom"/.test(chatJson) && chatWxml.includes('class="nav-report"') && chatWxml.includes('catchtap="onReportUser"')],
+  ['P18-3 消息行头像与气泡尾巴（64 头像/528 气泡）', chatWxml.includes('class="msg-avatar"') && /peerAvatar/.test(chatWxml) && /myAvatar/.test(chatWxml) && chatWxss.includes('.message-bubble') && chatWxss.includes('max-width: 528rpx') && chatWxss.includes('.message-bubble::before')],
+  ['P18-3 系统消息黑胶囊 + needWarn 粗体下划线举报', chatWxss.includes('.sys-msg') && chatWxss.includes('.sys-warn-link') && chatWxml.includes('item.needWarn')],
+  ['P18-3 输入栏 textarea + 表情/更多面板 + 发送状态', chatWxml.includes('<textarea') && chatWxml.includes('class="input-textarea"') && chatWxml.includes('emoji-panel') && chatWxml.includes('more-panel') && chatTs.includes("barMode: 'input'") && chatWxml.includes('发送中')],
+  ['P18-3 开场白为输入栏上方卡片（非 fixed）与 reportSheet 互斥', chatWxml.includes('prologue-sheet') && chatWxss.includes('.prologue-sheet') && !chatWxss.includes('position: fixed') && chatWxml.includes('!reportSheetVisible')],
+  ['P18-3 会话列表：sticky 顶栏/设置图标/未读红胶囊/空态同步', chatIndexWxml.includes('btn-config-text') && chatIndexWxml.includes('unread-dot') && chatIndexWxml.includes('onSyncSessions') && chatIndexWxml.includes('点此同步聊天记录') && chatIndexTs.includes('onSyncSessions')],
+  ['P18-3 设置页品牌文案改秘密校园', chatSettingWxml.includes('同步秘密校园私聊聊天记录') && chatSettingWxml.includes('清空秘密校园私聊聊天记录') && !chatSettingWxml.includes('朵友')],
+  ['P18-3 皮肤详情大图预览与通栏按钮', chatThemeWxml.includes('next-margin="105rpx"') && chatThemeWxml.includes('previous-margin="105rpx"') && chatThemeWxml.includes('使用皮肤') && chatThemeTs.includes('wx.previewImage')],
 ];
 
 let failed = 0;
