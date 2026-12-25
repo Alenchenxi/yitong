@@ -1,32 +1,32 @@
-/* 支付页样式(2026-08-11 重写,仿截图风格) */
-.page { background: #F6F7FB; min-height: 100vh; padding-bottom: 180rpx; }
+/* 支付页样式(2026-08-11 重写,仿截图风格)；P18-11 主题化：颜色统一走主题变量（暗色生效） */
+.page { background: var(--color-bg); color: var(--color-text-base); min-height: 100vh; padding-bottom: 180rpx; }
 
-/* 橙色头部 */
+/* 主题色头部 */
 .orange-header {
-  background: linear-gradient(135deg, #FFB07A, #FF7A4D);
+  background: linear-gradient(135deg, var(--yt-primary-light), var(--yt-primary));
   padding: 48rpx 32rpx 56rpx;
   display: flex; align-items: center; justify-content: center;
   position: relative;
 }
-.head-title { font-size: 36rpx; font-weight: 600; color: #FFFFFF; }
+.head-title { font-size: 36rpx; font-weight: 600; color: var(--yt-text-main); }
 .head-tip {
   position: absolute; right: 32rpx;
   width: 36rpx; height: 36rpx; line-height: 36rpx;
-  border-radius: 50%; background: rgba(255, 255, 255, 0.3);
-  color: #FFFFFF; text-align: center; font-size: 24rpx;
+  border-radius: 50%; background: var(--yt-primary-light);
+  color: var(--yt-text-main); text-align: center; font-size: 24rpx;
 }
 
 /* 套餐卡片 */
 .package-card {
   margin: -32rpx 24rpx 24rpx;
-  background: linear-gradient(135deg, #FFD4A8, #FFB78A);
+  background: linear-gradient(135deg, var(--yt-primary-lighter), var(--yt-primary-light));
   border-radius: 16rpx;
   padding: 28rpx 32rpx;
   display: flex; align-items: center; justify-content: space-between;
-  box-shadow: 0 4rpx 16rpx rgba(255, 122, 77, 0.15);
+  box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.1);
 }
-.package-card .big { font-size: 32rpx; font-weight: 700; color: #1D2129; }
-.package-card .sub { font-size: 24rpx; color: #8B4513; padding-top: 8rpx; }
+.package-card .big { font-size: 32rpx; font-weight: 700; color: var(--yt-text-main); }
+.package-card .sub { font-size: 24rpx; color: var(--yt-text-body); padding-top: 8rpx; }
 .package-card .right-icon { font-size: 64rpx; }
 
 /* 退款文案 */
@@ -35,49 +35,49 @@
   margin: 24rpx 32rpx;
   font-size: 28rpx;
 }
-.refund-label { color: #1D2129; font-weight: 500; }
-.refund-link { color: #86909C; font-size: 24rpx; }
+.refund-label { color: var(--yt-text-main); font-weight: 500; }
+.refund-link { color: var(--yt-text-desc); font-size: 24rpx; }
 
 /* 套餐两档 */
 .tier-list { margin: 0 24rpx; display: flex; flex-direction: column; gap: 20rpx; }
 .tier {
-  background: #FFFFFF;
+  background: var(--yt-card);
   border-radius: 16rpx;
   padding: 28rpx;
   display: flex; align-items: center; gap: 24rpx;
   border: 4rpx solid transparent;
   transition: border-color 0.2s;
 }
-.tier.selected { border-color: #FF7A4D; background: #FFF8F3; }
+.tier.selected { border-color: var(--yt-primary); background: var(--yt-primary-lighter); }
 .tier-radio {
   flex: 0 0 auto;
   width: 36rpx; height: 36rpx;
-  border: 2rpx solid #C9CDD4; border-radius: 50%;
+  border: 2rpx solid var(--yt-border); border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
 }
-.tier.selected .tier-radio { border-color: #FF7A4D; }
+.tier.selected .tier-radio { border-color: var(--yt-primary); }
 .dot {
   width: 20rpx; height: 20rpx; border-radius: 50%;
   background: transparent;
 }
-.dot-active { background: #FF7A4D; }
+.dot-active { background: var(--yt-primary); }
 .tier-body { flex: 1 1 auto; min-width: 0; }
-.tier-name { font-size: 30rpx; font-weight: 600; color: #1D2129; }
-.tier-note { font-size: 22rpx; color: #86909C; padding-top: 8rpx; }
+.tier-name { font-size: 30rpx; font-weight: 600; color: var(--yt-text-main); }
+.tier-note { font-size: 22rpx; color: var(--yt-text-desc); padding-top: 8rpx; }
 .tier-price { flex: 0 0 auto; text-align: right; }
-.price-main { font-size: 32rpx; font-weight: 700; color: #1D2129; }
-.price-sub { font-size: 22rpx; color: #86909C; padding-top: 4rpx; }
+.price-main { font-size: 32rpx; font-weight: 700; color: var(--yt-text-main); }
+.price-sub { font-size: 22rpx; color: var(--yt-text-desc); padding-top: 4rpx; }
 
 /* 购买须知 */
 .notice {
   margin: 32rpx 24rpx 0;
-  background: #FFFFFF;
+  background: var(--yt-card);
   border-radius: 16rpx;
   padding: 24rpx 28rpx;
 }
-.notice-title { font-size: 28rpx; font-weight: 600; color: #1D2129; }
+.notice-title { font-size: 28rpx; font-weight: 600; color: var(--yt-text-main); }
 .notice-list { padding-top: 16rpx; }
-.notice-item { font-size: 24rpx; color: #86909C; line-height: 1.6; padding: 4rpx 0; }
+.notice-item { font-size: 24rpx; color: var(--yt-text-desc); line-height: 1.6; padding: 4rpx 0; }
 
 .spacer { height: 60rpx; }
 
@@ -85,18 +85,18 @@
 .pay-bar {
   position: fixed;
   left: 0; right: 0; bottom: 0;
-  background: #FFFFFF;
+  background: var(--yt-card);
   padding: 20rpx 32rpx calc(20rpx + env(safe-area-inset-bottom));
   display: flex; align-items: center; justify-content: space-between;
   box-shadow: 0 -4rpx 16rpx rgba(0, 0, 0, 0.05);
   z-index: 10;
 }
 .pay-bar-left { display: flex; align-items: baseline; gap: 16rpx; }
-.pay-bar-price { font-size: 40rpx; font-weight: 700; color: #1D2129; }
-.pay-bar-tag { font-size: 24rpx; color: #86909C; }
+.pay-bar-price { font-size: 40rpx; font-weight: 700; color: var(--yt-text-main); }
+.pay-bar-tag { font-size: 24rpx; color: var(--yt-text-desc); }
 .pay-bar-btn {
-  background: linear-gradient(135deg, #FFB07A, #FF7A4D);
-  color: #FFFFFF;
+  background: var(--yt-primary);
+  color: var(--yt-text-main);
   font-size: 30rpx; font-weight: 600;
   padding: 20rpx 60rpx;
   border-radius: 48rpx;

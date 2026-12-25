@@ -1,4 +1,5 @@
 import type { AppInstance } from '../../app';
+import { bindThemePage, themePageInitData } from '../../stores/theme';
 import {
   getJobPublishPricing,
   publishJob,
@@ -10,6 +11,7 @@ import {
 
 Page({
   data: {
+    ...themePageInitData(),
     jobPostId: '',
     selectedDuration: 'D30' as 'D30' | 'D90',
     price: { D30: 0, D90: 0 } as Record<'D30' | 'D90', number>,
@@ -22,7 +24,10 @@ Page({
     message: '',
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
   onLoad(options: { jobPostId?: string; duration?: string }) {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
     const duration = (options.duration as 'D30' | 'D90') ?? 'D30';
@@ -31,6 +36,15 @@ Page({
       selectedDuration: duration,
     });
     this.loadPrice();
+  },
+
+  onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   // 抓两档价格(按当前 PricingConfig 真值填充,失败用 0 占位)

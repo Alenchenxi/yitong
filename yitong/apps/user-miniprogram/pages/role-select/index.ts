@@ -1,4 +1,5 @@
 import type { AppInstance } from '../../app';
+import { bindThemePage, themePageInitData } from '../../stores/theme';
 import { clearManualLogout, isManualLogout } from '../../utils/auth';
 import {
   bindAnonymousContentVisibility,
@@ -19,6 +20,7 @@ function userRoleDesc(anonymousContentEnabled: boolean, jobModuleEnabled: boolea
 
 Page({
   data: {
+    ...themePageInitData(),
     loading: false,
     pendingRole: '',
     referralCode: '',
@@ -28,7 +30,10 @@ Page({
     userRoleDesc: '表白墙',
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
   async onLoad(options: { referralCode?: string }) {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     // 兜底守卫：仅主动退出登录后才允许停留角色选择页，旧链接/缓存/分享误入统一回广场
     if (!isManualLogout()) {
       this.redirectToSquareOnce();
@@ -63,6 +68,7 @@ Page({
   },
 
   onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     // 兜底守卫：非主动退出（含已登录后返回/切后台再回来）不滞留角色选择页
     if (!isManualLogout()) {
       this.redirectToSquareOnce();
@@ -79,6 +85,8 @@ Page({
   _redirectingToSquare: false,
 
   onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
     unbindAnonymousContentVisibility(this);
     unbindJobModuleVisibility(this);
   },

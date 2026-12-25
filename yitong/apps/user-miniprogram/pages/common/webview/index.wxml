@@ -1,4 +1,4 @@
-<view class="page">
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
   <!-- H5 承载页（P0-29）：url/title 由跳转方 encodeURIComponent 后传入；
        无 url 时给空态提示（不渲染 web-view，避免 src 空触发报错） -->
   <web-view wx:if="{{url}}" src="{{url}}" />

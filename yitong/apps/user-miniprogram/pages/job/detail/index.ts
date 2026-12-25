@@ -1,4 +1,5 @@
 import type { AppInstance } from '../../../app';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 import { bindJobModulePageGuard, requireJobModuleVisibility } from '../../../utils/job-module';
 import { isSinglePageMode } from '../../../utils/single-page';
 import {
@@ -33,6 +34,7 @@ const STATUS_TEXT: Record<string, string> = {
 
 Page({
   data: {
+    ...themePageInitData(),
     post: null as (JobPostVo & {
       favorited?: boolean;
       categoryLabel?: string;
@@ -90,7 +92,10 @@ Page({
     }
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
   onLoad(options: { id?: string }) {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
     if (isSinglePageMode()) {
       this.setData({ singlePage: true });
@@ -106,8 +111,14 @@ Page({
   },
 
   async onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     if (!(await requireJobModuleVisibility())) return;
     if (this.postId) await this.load();
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   async load() {

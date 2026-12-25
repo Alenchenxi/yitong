@@ -1,7 +1,7 @@
 .page {
   min-height: 100vh;
   padding: 72rpx 32rpx 48rpx;
-  background: var(--yt-bg, #F6F7FB);
+  background: var(--yt-bg);
   box-sizing: border-box;
 }
 
@@ -16,8 +16,8 @@
   width: 88rpx;
   height: 88rpx;
   border-radius: 16rpx;
-  background: var(--yt-primary, #F9C801);
-  color: var(--yt-text-main, #1D2129);
+  background: var(--yt-primary);
+  color: var(--yt-text-main);
   font-size: 44rpx;
   font-weight: 700;
   display: flex;
@@ -33,13 +33,13 @@
 .logo {
   font-size: 44rpx;
   font-weight: 700;
-  color: var(--yt-text-main, #1D2129);
+  color: var(--yt-text-main);
   letter-spacing: 0;
   line-height: 1.2;
 }
 
 .subtitle {
-  color: var(--yt-text-sub, #86909C);
+  color: var(--yt-text-sub);
   font-size: 24rpx;
   margin-top: 8rpx;
 }
@@ -47,7 +47,7 @@
 .section-title {
   font-size: 34rpx;
   font-weight: 600;
-  color: var(--yt-text-main, #1D2129);
+  color: var(--yt-text-main);
   margin-bottom: 20rpx;
 }
 
@@ -55,12 +55,12 @@
   display: inline-flex;
   align-items: center;
   font-size: 24rpx;
-  color: var(--yt-primary-dark, #C59A00);
-  background: var(--yt-primary-lighter, #FFFBEA);
+  color: var(--yt-primary-dark);
+  background: var(--yt-primary-lighter);
   padding: 10rpx 20rpx;
   border-radius: 999rpx;
   margin-bottom: 24rpx;
-  border: 1rpx solid var(--yt-primary-light, #FFF7D1);
+  border: 1rpx solid var(--yt-primary-light);
 }
 
 .roles {
@@ -70,12 +70,12 @@
 }
 
 .role-card {
-  background: var(--yt-card, #FFFFFF);
+  background: var(--yt-card);
   border-radius: 16rpx;
   padding: 28rpx 24rpx;
   display: flex;
   align-items: center;
-  border: 1rpx solid var(--yt-border, #E5E6EB);
+  border: 1rpx solid var(--yt-border);
   transition: transform 0.1s;
 }
 
@@ -84,16 +84,16 @@
 }
 
 .role-card.pending {
-  border-color: var(--yt-primary, #F9C801);
-  background: var(--yt-primary-lighter, #FFFBEA);
+  border-color: var(--yt-primary);
+  background: var(--yt-primary-lighter);
 }
 
 .role-mark {
   width: 72rpx;
   height: 72rpx;
   border-radius: 14rpx;
-  background: var(--yt-disabled-bg, #F2F3F5);
-  color: var(--yt-text-main, #1D2129);
+  background: var(--yt-disabled-bg);
+  color: var(--yt-text-main);
   font-size: 30rpx;
   font-weight: 700;
   display: flex;
@@ -103,7 +103,7 @@
 }
 
 .role-card.pending .role-mark {
-  background: var(--yt-primary, #F9C801);
+  background: var(--yt-primary);
 }
 
 .role-main {
@@ -114,24 +114,24 @@
 .role-name {
   font-size: 32rpx;
   font-weight: 600;
-  color: var(--yt-text-main, #1D2129);
+  color: var(--yt-text-main);
 }
 
 .role-desc {
   font-size: 24rpx;
-  color: var(--yt-text-sub, #86909C);
+  color: var(--yt-text-sub);
   margin-top: 6rpx;
 }
 
 .role-arrow {
   font-size: 44rpx;
-  color: var(--yt-text-weak, #C9CDD4);
+  color: var(--yt-text-weak);
   margin-left: 16rpx;
 }
 
 .loading {
   text-align: center;
-  color: var(--yt-text-sub, #86909C);
+  color: var(--yt-text-sub);
   font-size: 26rpx;
   margin-top: 40rpx;
 }

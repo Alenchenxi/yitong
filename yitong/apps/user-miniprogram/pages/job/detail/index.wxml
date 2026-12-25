@@ -1,5 +1,6 @@
 <single-page-guide wx:if="{{singlePage}}" />
-<view class="page {{!isMerchantOwner && post.applyMode === 'CONTACT_ONLY' ? 'has-apply-bar' : ''}}" wx:if="{{post}}">
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}} {{!isMerchantOwner && post && post.applyMode === 'CONTACT_ONLY' ? 'has-apply-bar' : ''}}">
+<block wx:if="{{post}}">
   <view class="title">{{post.title}}</view>
 
   <!-- P0-17 结构化标签 -->
@@ -151,6 +152,7 @@
       <button class="send-btn" bindtap="submitMerchantReview" disabled="{{reviewSubmitting}}">{{reviewSubmitting ? '提交中…' : '提交评价'}}</button>
     </view>
   </view>
+</block>
 </view>
 
 <!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->

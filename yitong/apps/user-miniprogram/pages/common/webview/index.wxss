@@ -11,7 +11,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: #f5f6f8;
+  background: var(--color-bg-2);
 }
 .webview-empty-emoji { font-size: 72rpx; }
-.webview-empty-text { margin-top: 24rpx; font-size: 26rpx; color: #86909c; }
+.webview-empty-text { margin-top: 24rpx; font-size: 26rpx; color: var(--color-text-desc); }
