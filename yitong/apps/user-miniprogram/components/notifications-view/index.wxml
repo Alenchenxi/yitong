@@ -1,4 +1,4 @@
-<view class="page">
+<view class="page {{isDark ? 'page-dark' : ''}}">
   <!-- M4-04 微信订阅授权入口（商家角色展示） -->
   <view class="subscribe-bar yt-card" wx:if="{{isMerchant}}">
     <view class="subscribe-tip">开启微信提醒，第一时间收到报名/录用通知</view>
@@ -8,18 +8,27 @@
     </view>
   </view>
 
-  <!-- 顶部四张分类大卡（报名 / 系统 / 订单 / 互动）+ 未读徽标 -->
+  <!-- 顶部入口区（P18-4）：报名 / 系统 / 订单 / 互动四分类 + 非商家静态私聊入口，均为 108rpx 图标块 -->
   <view class="category-cards">
     <view
       wx:for="{{categoryCards}}"
       wx:key="value"
-      class="category-card {{activeCategory === item.value ? 'category-card-active' : ''}}"
+      class="entry-item {{activeCategory === item.value ? 'entry-item-active' : ''}}"
       data-value="{{item.value}}"
       catchtap="onCategoryTap"
     >
-      <view class="category-icon">{{item.iconText}}</view>
-      <view class="category-name">{{item.label}}</view>
-      <view class="category-badge" wx:if="{{item.badgeText}}">{{item.badgeText}}</view>
+      <view class="entry-icon {{item.iconClass}}">
+        <text class="entry-icon-text">{{item.iconText}}</text>
+        <view class="entry-badge" wx:if="{{item.badgeKind === 'number' && item.badgeText}}">{{item.badgeText}}</view>
+        <view class="entry-badge-dot" wx:elif="{{item.badgeKind === 'dot' && item.badgeText}}"></view>
+      </view>
+      <text class="entry-name {{activeCategory === item.value ? 'entry-name-active' : ''}}">{{item.label}}</text>
+    </view>
+    <view class="entry-item" wx:if="{{!isMerchant}}" catchtap="openChatIndex">
+      <view class="entry-icon entry-icon-chat">
+        <text class="entry-icon-text">聊</text>
+      </view>
+      <text class="entry-name">私聊</text>
     </view>
   </view>
 
@@ -29,12 +38,16 @@
       <view
         wx:for="{{interactTabs}}"
         wx:key="value"
-        class="interact-tab {{interactTab === item.value ? 'interact-tab-active' : ''}}"
+        class="entry-item interact-tab {{interactTab === item.value ? 'entry-item-active' : ''}}"
         data-value="{{item.value}}"
         catchtap="onInteractTabTap"
       >
-        <text class="interact-tab-label">{{item.label}}</text>
-        <view class="interact-tab-badge" wx:if="{{item.badgeText}}">{{item.badgeText}}</view>
+        <view class="entry-icon {{item.iconClass}}">
+          <text class="entry-icon-text">{{item.iconText}}</text>
+          <view class="entry-badge" wx:if="{{item.badgeKind === 'number' && item.badgeText}}">{{item.badgeText}}</view>
+          <view class="entry-badge-dot" wx:elif="{{item.badgeKind === 'dot' && item.badgeText}}"></view>
+        </view>
+        <text class="interact-tab-label {{interactTab === item.value ? 'entry-name-active' : ''}}">{{item.label}}</text>
       </view>
     </view>
 
@@ -43,7 +56,7 @@
         <text class="interact-title">{{interactTabLabel}}</text>
         <text class="unread-text" wx:if="{{interactTab !== 'track' && interactUnread > 0}}">{{interactUnread}} 条未读</text>
       </view>
-      <view class="read-all" wx:if="{{interactTab !== 'track' && interactUnread > 0}}" catchtap="readAll">全部已读</view>
+      <view class="read-all {{readAllEnabled ? '' : 'read-all-disabled'}}" catchtap="readAll">全部已读</view>
     </view>
 
     <block wx:if="{{interactTab === 'track'}}">
@@ -57,7 +70,7 @@
           bindlongpress="onTrackedPostLongPress"
         >
           <view class="track-top {{item.hasNew ? 'track-top-new' : ''}}">{{item.countText}}</view>
-          <view class="track-body">
+          <view class="track-body {{item.hasNew ? 'track-body-new' : ''}}">
             <image wx:if="{{item.image}}" class="track-image" src="{{item.image}}" mode="aspectFill" />
             <view class="track-content {{item.image ? '' : 'track-content-wide'}}">{{item.content}}</view>
           </view>
@@ -68,7 +81,6 @@
         </view>
       </view>
       <view class="empty" wx:if="{{trackedPosts.length === 0 && !trackedLoading}}">
-        <view class="empty-emoji">📭</view>
         <view class="empty-text">{{interactEmptyText}}</view>
       </view>
     </block>
@@ -76,7 +88,6 @@
     <block wx:else>
       <view class="list">
         <view class="item {{item.read ? '' : 'unread'}}" wx:for="{{notifications}}" wx:key="id" data-id="{{item.id}}" bindtap="tapNotification">
-          <view class="dot" wx:if="{{!item.read}}"></view>
           <view class="avatar-wrap">
             <image wx:if="{{item.avatarUrl}}" class="avatar-img" src="{{item.avatarUrl}}" mode="aspectFill" />
             <view wx:else class="avatar-placeholder">{{item.avatarText}}</view>
@@ -86,13 +97,11 @@
               <view class="nickname">{{item.nickname}}</view>
               <view class="time">{{item.timeText}}</view>
             </view>
-            <view class="title">{{item.title}}</view>
-            <view class="content">{{item.content}}</view>
+            <view class="summary">{{item.summaryText}}</view>
           </view>
         </view>
       </view>
       <view class="empty" wx:if="{{notifications.length === 0 && !loading}}">
-        <view class="empty-emoji">📭</view>
         <view class="empty-text">{{interactEmptyText}}</view>
       </view>
     </block>
@@ -100,18 +109,17 @@
 
   <block wx:else>
     <!-- 报名 / 系统 / 订单 既有视图 -->
-    <!-- 列表头：全部筛选 + 未读汇总 + 全部已读 -->
+    <!-- 列表头：全部筛选 + 未读汇总 + 全部已读（常驻，无未读置灰） -->
     <view class="list-header">
       <view class="list-header-left">
         <view class="filter-chip {{activeCategory === '' ? 'filter-chip-active' : ''}}" catchtap="showAllCategories">全部</view>
         <text class="unread-text" wx:if="{{unreadCount > 0}}">{{unreadCount}} 条未读</text>
       </view>
-      <view class="read-all" wx:if="{{unreadCount > 0}}" catchtap="readAll">全部已读</view>
+      <view class="read-all {{readAllEnabled ? '' : 'read-all-disabled'}}" catchtap="readAll">全部已读</view>
     </view>
 
     <view class="list">
       <view class="item {{item.read ? '' : 'unread'}}" wx:for="{{notifications}}" wx:key="id" data-id="{{item.id}}" bindtap="tapNotification">
-        <view class="dot" wx:if="{{!item.read}}"></view>
         <view class="avatar-wrap">
           <image wx:if="{{item.avatarUrl}}" class="avatar-img" src="{{item.avatarUrl}}" mode="aspectFill" />
           <view wx:else class="avatar-placeholder">{{item.avatarText}}</view>
@@ -121,15 +129,13 @@
             <view class="nickname">{{item.nickname}}</view>
             <view class="time">{{item.timeText}}</view>
           </view>
-          <view class="title">{{item.title}}</view>
-          <view class="content">{{item.content}}</view>
+          <view class="summary">{{item.summaryText}}</view>
         </view>
       </view>
     </view>
 
     <view class="empty" wx:if="{{notifications.length === 0 && !loading}}">
-      <view class="empty-emoji">📭</view>
-      <view class="empty-text">暂无消息</view>
+      <view class="empty-text">{{emptyText}}</view>
     </view>
   </block>
 </view>

@@ -37,6 +37,8 @@ const [
   notifFront,
   notifViewTs,
   notifViewWxml,
+  notifViewWxss,
+  trackReadStoreTs,
   unreadStoreTs,
 ] = await Promise.all([
   read('apps/server/src/modules/notification/notification.service.ts'),
@@ -47,6 +49,8 @@ const [
   read('apps/user-miniprogram/services/notification.ts'),
   read('apps/user-miniprogram/components/notifications-view/index.ts'),
   read('apps/user-miniprogram/components/notifications-view/index.wxml'),
+  read('apps/user-miniprogram/components/notifications-view/index.wxss'),
+  read('apps/user-miniprogram/components/notifications-view/track-read-store.ts'),
   read('apps/user-miniprogram/components/notifications-view/unread-store.ts'),
 ]);
 const trackedFn = notifService.match(/async listTrackedPosts\([\s\S]*?\n  \}/)?.[0] ?? '';
@@ -94,6 +98,22 @@ check('P1-1：仅互动视图点互动通知才重算互动分组（全部视图
 check('未读角标：unread-store 总数含 interact；组件未读汇总含 interact', /counts\.interact/.test(unreadStoreTs) && /emptyUnreadCounts/.test(notifViewTs) && /sumUnreadCounts/.test(notifViewTs));
 check('匿名内容关闭时兼容过滤互动/帖子动态', /isVisibleNotification/.test(notifViewTs) && /return !notification\.targetAnonymous/.test(notifViewTs) && /!post\.targetAnonymous/.test(notifViewTs));
 check('WXML：interact-tabs / 全部已读 / 帖子动态 / 取消追踪块存在且无方法调用/数组对象字面量', /interact-tabs/.test(notifViewWxml) && /全部已读/.test(notifViewWxml) && /trackedPosts/.test(notifViewWxml) && /取消追踪/.test(notifViewWxml) && !/\.indexOf\(|\.map\(|\.filter\(|\.join\(|\|\| \[\]|\|\| \{\}/.test(notifViewWxml));
+
+console.log('== 4. P18-4 消息中心 UI/UX 对齐逆向（静态） ==');
+check('入口 108rpx 图标块（CSS/文字，无新增图片/data URI）', /width: 108rpx/.test(notifViewWxss) && /height: 108rpx/.test(notifViewWxss) && /entry-icon-text/.test(notifViewWxml) && (notifViewWxml.match(/<image\b/g) ?? []).length <= 3 && !/data:image\//i.test(notifViewWxml) && !/data:image\//i.test(notifViewWxss));
+check('双形态角标：数字 >99 显示 99+ / 帖子动态圆点', /badgeKind: 'dot' as BadgeKind/.test(notifViewTs) && /badgeKind: 'number' as BadgeKind/.test(notifViewTs) && /return count > 99 \? '99\+' : String\(count\)/.test(notifViewTs) && /badgeKind === 'number'/.test(notifViewWxml) && /badgeKind === 'dot'/.test(notifViewWxml) && /entry-badge-dot/.test(notifViewWxss));
+check('未读行底色固定浅 #FFFACD / 暗 #0B1E2E；帖子未读内容块 #F7F2C7 / #172A3A', /\.item\.unread\s*\{[^}]*#fffacd/i.test(notifViewWxss) && /\.page-dark \.item\.unread\s*\{[^}]*#0b1e2e/i.test(notifViewWxss) && /\.track-body-new\s*\{[^}]*#f7f2c7/i.test(notifViewWxss) && /\.page-dark \.track-body-new\s*\{[^}]*#172a3a/i.test(notifViewWxss));
+check('列表行收缩：头像占位 + 昵称时间 + 一行 summaryText，无独立 title 行', /summaryText/.test(notifViewTs) && /buildSummaryText/.test(notifViewTs) && /summaryText/.test(notifViewWxml) && /class="item-top"/.test(notifViewWxml) && !/class="title"/.test(notifViewWxml) && !/class="content"/.test(notifViewWxml) && /text-overflow: ellipsis/.test(notifViewWxss));
+check('空态文案统一「- 暂无… -」格式且去 emoji', /comment: '- 暂无评论 -'/.test(notifViewTs) && /like: '- 暂无赞·赞赏 -'/.test(notifViewTs) && /party: '- 暂无攒局消息 -'/.test(notifViewTs) && /track: '- 暂无追踪的帖子 -'/.test(notifViewTs) && /const LIST_EMPTY_TEXT = '- 暂无消息 -'/.test(notifViewTs) && !/empty-emoji|📭|📬|📪/.test(notifViewWxml) && !/empty-emoji/.test(notifViewWxss));
+check('全部已读常驻 + readAllEnabled 置灰不可点（保留原图标/文字）', /readAllEnabled/.test(notifViewTs) && /read-all-disabled/.test(notifViewWxml) && (notifViewWxml.match(/catchtap="readAll">全部已读/g) ?? []).length >= 2 && !/wx:if="\{\{[^}]*unreadCount > 0\}\}"[^>]*catchtap="readAll"/.test(notifViewWxml) && /read-all-disabled \{ color: var\(--yt-disabled-text\); \}/.test(notifViewWxss));
+check('帖子动态本地已读 store：key yitong_notify_track_read_v1 / 最多 100 条 / postId→lastCommentAt', /TRACK_READ_STORAGE_KEY = 'yitong_notify_track_read_v1'/.test(trackReadStoreTs) && /TRACK_READ_MAX_ENTRIES = 100/.test(trackReadStoreTs) && /keys\.slice\(0, overflow\)/.test(trackReadStoreTs) && /lastCommentAt \|\| trackedAt/.test(trackReadStoreTs) && /isTrackMarkedRead/.test(trackReadStoreTs) && /markTracksRead/.test(trackReadStoreTs));
+check('帖子动态 hasNew = 服务端 hasNew && 本地未标记已读（新增 N 条红/灰 + 内容块高亮 + 取消追踪保留）', /const marker = trackReadMarker\(post\.lastCommentAt, post\.trackedAt\)/.test(notifViewTs) && /const hasNew = post\.hasNew && !isTrackMarkedRead\(post\.postId, marker\)/.test(notifViewTs) && /track-top \{\{item\.hasNew \? 'track-top-new' : ''\}\}/.test(notifViewWxml) && /track-body \{\{item\.hasNew \? 'track-body-new' : ''\}\}/.test(notifViewWxml) && /取消追踪/.test(notifViewWxml) && /confirmUntrack/.test(notifViewTs));
+const trackReadAllFn = notifViewTs.match(/readAllTracked\(\) \{[\s\S]*?\n    \},/)?.[0] ?? '';
+const trackTapFn = notifViewTs.match(/onTrackedPostTap\(e:[\s\S]*?\n    \},/)?.[0] ?? '';
+const trackMarkReadFn = notifViewTs.match(/markTrackedPostRead\(postId: string\) \{[\s\S]*?\n    \},/)?.[0] ?? '';
+check('帖子动态全部已读/点帖子仅写本地存储，不调服务端 markAllNotificationsRead', /if \(this\.data\.activeCategory === 'interact' && this\.data\.interactTab === 'track'\) \{\s*this\.readAllTracked\(\);\s*return;\s*\}/.test(notifViewTs) && /markTracksRead\(/.test(trackReadAllFn) && !/markAllNotificationsRead/.test(trackReadAllFn) && /this\.markTrackedPostRead\(postId\)/.test(trackTapFn) && /markTrackRead\(target\.postId, target\.marker\)/.test(trackMarkReadFn) && !/markNotificationRead|markAllNotificationsRead/.test(trackMarkReadFn));
+const chatEntryBlock = notifViewWxml.match(/class="entry-item" wx:if="\{\{!isMerchant\}\}" catchtap="openChatIndex">[\s\S]*?<text class="entry-name">私聊<\/text>\s*<\/view>/)?.[0] ?? '';
+check('静态私聊入口：非商家展示、无角标、跳转 /pages/treehole/chat-index/index', /openChatIndex\(\) \{\s*wx\.navigateTo\(\{ url: '\/pages\/treehole\/chat-index\/index' \}\);/.test(notifViewTs) && chatEntryBlock.length > 0 && !/entry-badge/.test(chatEntryBlock) && /entry-icon-chat/.test(chatEntryBlock));
 
 console.log(`\n静态断言结果：${pass} 通过 / ${fail} 失败`);
 if (fail > 0) {

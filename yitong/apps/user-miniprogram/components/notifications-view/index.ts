@@ -19,13 +19,24 @@ import {
   unbindAnonymousContentVisibility,
 } from '../../utils/anonymous-content';
 import { setNotificationUnreadTotal } from './unread-store';
+import {
+  isTrackMarkedRead,
+  markTrackRead,
+  markTracksRead,
+  trackReadMarker,
+} from './track-read-store';
 
-// 顶部四张分类大卡（P9：保留 apply/system/order，新增 interact 互动消息）
-const CATEGORY_CARDS: Array<{ value: NotificationCategory; label: string; iconText: string }> = [
-  { value: 'apply', label: '报名', iconText: '报' },
-  { value: 'system', label: '系统', iconText: '系' },
-  { value: 'order', label: '订单', iconText: '单' },
-  { value: 'interact', label: '互动', iconText: '动' },
+// 顶部四张分类大卡（P9：保留 apply/system/order，新增 interact 互动消息；P18-4：108rpx 图标块）
+const CATEGORY_CARDS: Array<{
+  value: NotificationCategory;
+  label: string;
+  iconText: string;
+  iconClass: string;
+}> = [
+  { value: 'apply', label: '报名', iconText: '报', iconClass: 'entry-icon-apply' },
+  { value: 'system', label: '系统', iconText: '系', iconClass: 'entry-icon-system' },
+  { value: 'order', label: '订单', iconText: '单', iconClass: 'entry-icon-order' },
+  { value: 'interact', label: '互动', iconText: '动', iconClass: 'entry-icon-interact' },
 ];
 
 const CATEGORY_LABELS: Record<NotificationCategory, string> = {
@@ -38,11 +49,16 @@ const CATEGORY_LABELS: Record<NotificationCategory, string> = {
 // P9 互动消息分组（对齐逆向：评论 / 赞·赞赏 / 攒局消息 + 帖子动态）
 type InteractTabValue = 'comment' | 'like' | 'party' | 'track';
 
-const INTERACT_TABS: Array<{ value: InteractTabValue; label: string }> = [
-  { value: 'comment', label: '评论' },
-  { value: 'like', label: '赞·赞赏' },
-  { value: 'party', label: '攒局消息' },
-  { value: 'track', label: '帖子动态' },
+const INTERACT_TABS: Array<{
+  value: InteractTabValue;
+  label: string;
+  iconText: string;
+  iconClass: string;
+}> = [
+  { value: 'comment', label: '评论', iconText: '评', iconClass: 'entry-icon-comment' },
+  { value: 'like', label: '赞·赞赏', iconText: '赞', iconClass: 'entry-icon-like' },
+  { value: 'party', label: '攒局消息', iconText: '局', iconClass: 'entry-icon-party' },
+  { value: 'track', label: '帖子动态', iconText: '帖', iconClass: 'entry-icon-track' },
 ];
 
 const INTERACT_TAB_LABELS: Record<InteractTabValue, string> = {
@@ -53,11 +69,13 @@ const INTERACT_TAB_LABELS: Record<InteractTabValue, string> = {
 };
 
 const INTERACT_EMPTY_TEXTS: Record<InteractTabValue, string> = {
-  comment: '暂无评论',
-  like: '暂无赞·赞赏',
-  party: '暂无攒局消息',
-  track: '暂无追踪的帖子',
+  comment: '- 暂无评论 -',
+  like: '- 暂无赞·赞赏 -',
+  party: '- 暂无攒局消息 -',
+  track: '- 暂无追踪的帖子 -',
 };
+
+const LIST_EMPTY_TEXT = '- 暂无消息 -';
 
 const INTERACT_AVATAR_TEXTS: Record<InteractGroup, string> = {
   comment: '评',
@@ -71,16 +89,23 @@ const INTERACT_GROUP_LABELS: Record<InteractGroup, string> = {
   party: '攒局消息',
 };
 
+type BadgeKind = 'none' | 'dot' | 'number';
+
 interface CategoryCard {
   value: NotificationCategory;
   label: string;
   iconText: string;
+  iconClass: string;
+  badgeKind: BadgeKind;
   badgeText: string;
 }
 
 interface InteractTab {
   value: InteractTabValue;
   label: string;
+  iconText: string;
+  iconClass: string;
+  badgeKind: BadgeKind;
   badgeText: string;
 }
 
@@ -95,6 +120,7 @@ interface NotificationDisplayItem extends NotificationVo {
   avatarText: string;
   avatarUrl: string;
   nickname: string;
+  summaryText: string;
 }
 
 interface TrackedPostDisplayItem {
@@ -104,6 +130,7 @@ interface TrackedPostDisplayItem {
   image: string | null;
   targetAnonymous: boolean;
   hasNew: boolean;
+  marker: string;
   timeText: string;
   countText: string;
 }
@@ -113,9 +140,17 @@ function formatBadge(count: number): string {
   return count > 99 ? '99+' : String(count);
 }
 
+function buildSummaryText(title: string, content: string): string {
+  const titleText = (title ?? '').trim();
+  const contentText = (content ?? '').trim();
+  if (titleText && contentText) return `${titleText}：${contentText}`;
+  return titleText || contentText;
+}
+
 function buildCategoryCards(unreadCounts: UnreadCounts): CategoryCard[] {
   return CATEGORY_CARDS.map((card) => ({
     ...card,
+    badgeKind: 'number' as BadgeKind,
     badgeText: formatBadge(unreadCounts[card.value] ?? 0),
   }));
 }
@@ -146,14 +181,16 @@ function buildInteractTabs(
   trackedNewCount: number,
 ): InteractTab[] {
   return INTERACT_TABS.map((tab) => {
-    let badgeText = '';
     if (tab.value === 'track') {
-      badgeText = formatBadge(trackedNewCount);
-    } else {
-      const count = items.filter((n) => !n.read && groupOfNotification(n) === tab.value).length;
-      badgeText = formatBadge(count);
+      // 帖子动态：圆点角标（badgeText 仅作是否显示的真值，具体个数不展示）
+      return {
+        ...tab,
+        badgeKind: 'dot' as BadgeKind,
+        badgeText: formatBadge(trackedNewCount),
+      };
     }
-    return { ...tab, badgeText };
+    const count = items.filter((n) => !n.read && groupOfNotification(n) === tab.value).length;
+    return { ...tab, badgeKind: 'number' as BadgeKind, badgeText: formatBadge(count) };
   });
 }
 
@@ -212,7 +249,10 @@ Component({
     unreadCounts: emptyUnreadCounts(),
     loading: false,
     isMerchant: false,
+    isDark: false,
     anonymousContentEnabled: false,
+    readAllEnabled: false,
+    emptyText: LIST_EMPTY_TEXT,
   },
 
   lifetimes: {
@@ -227,6 +267,7 @@ Component({
         const trackedPosts = enabled
           ? this.data.trackedPosts
           : this.data.trackedPosts.filter((post) => !post.targetAnonymous);
+        const filteredUnread = notifications.filter((notification) => !notification.read).length;
         this.setData({
           anonymousContentEnabled: enabled,
           ...(!enabled
@@ -234,7 +275,12 @@ Component({
                 notifications,
                 interactNotifications,
                 trackedPosts,
-                unreadCount: notifications.filter((notification) => !notification.read).length,
+                unreadCount: filteredUnread,
+                readAllEnabled: this.data.activeCategory === 'interact'
+                  ? (this.data.interactTab === 'track'
+                    ? trackedPosts.some((post) => post.hasNew)
+                    : interactNotifications.some((notification) => !notification.read))
+                  : filteredUnread > 0,
               }
             : {}),
         });
@@ -255,7 +301,12 @@ Component({
       if (!app.requireAuth()) return;
       const anonymousContentEnabled = await app.getAnonymousContentVisibility();
       const role = app.globalData.currentRole;
-      this.setData({ isMerchant: role === 'MERCHANT', anonymousContentEnabled });
+      const themeState = app.getThemeState();
+      this.setData({
+        isMerchant: role === 'MERCHANT',
+        anonymousContentEnabled,
+        isDark: themeState.theme === 'dark',
+      });
       // M4-02 报名处理提醒（懒检查）：商家进消息页先检查，超时未联系 PENDING 报名产生站内提醒
       if (role === 'MERCHANT') {
         try { await checkApplyReminder(); } catch { /* 不影响列表加载 */ }
@@ -279,6 +330,7 @@ Component({
           this.setData({
             notifications: response.list.map((notification) => this.toDisplayItem(notification)),
             unreadCount: response.unreadCount,
+            readAllEnabled: response.unreadCount > 0,
           });
           return;
         }
@@ -287,9 +339,11 @@ Component({
           this.data.activeCategory || undefined,
           false,
         );
+        const visibleUnread = visibleNotifications.filter((notification) => !notification.read).length;
         this.setData({
           notifications: visibleNotifications.map((notification) => this.toDisplayItem(notification)),
-          unreadCount: visibleNotifications.filter((notification) => !notification.read).length,
+          unreadCount: visibleUnread,
+          readAllEnabled: visibleUnread > 0,
         });
       } catch {
         /* toast */
@@ -328,10 +382,12 @@ Component({
         ? []
         : all.filter((notification) => groupOfNotification(notification) === tab);
       const trackedNewCount = tracked.filter((post) => post.hasNew).length;
+      const readAllEnabled = tab === 'track' ? trackedNewCount > 0 : unread > 0;
       this.setData({
         notifications: visible,
         interactUnread: unread,
         unreadCount: unread,
+        readAllEnabled,
         interactTabs: buildInteractTabs(all, tab, trackedNewCount),
         interactTabLabel: INTERACT_TAB_LABELS[tab],
         interactEmptyText: INTERACT_EMPTY_TEXTS[tab],
@@ -344,18 +400,23 @@ Component({
         const response = await listTrackedPosts(1, 50);
         const trackedPosts: TrackedPostDisplayItem[] = response.list
           .filter((post) => this.data.anonymousContentEnabled || !post.targetAnonymous)
-          .map((post) => ({
-            favoriteId: post.favoriteId,
-            postId: post.postId,
-            content: post.content,
-            image: post.image,
-            targetAnonymous: post.targetAnonymous,
-            hasNew: post.hasNew,
-            timeText: formatTime(post.lastCommentAt || post.trackedAt),
-            countText: post.commentCount > 0
-              ? `新增 ${post.commentCount} 条评论`
-              : '暂无新评论',
-          }));
+          .map((post) => {
+            const marker = trackReadMarker(post.lastCommentAt, post.trackedAt);
+            const hasNew = post.hasNew && !isTrackMarkedRead(post.postId, marker);
+            return {
+              favoriteId: post.favoriteId,
+              postId: post.postId,
+              content: post.content,
+              image: post.image,
+              targetAnonymous: post.targetAnonymous,
+              hasNew,
+              marker,
+              timeText: formatTime(post.lastCommentAt || post.trackedAt),
+              countText: post.commentCount > 0
+                ? `新增 ${post.commentCount} 条评论`
+                : '暂无新评论',
+            };
+          });
         this.setData({ trackedPosts });
         this.applyInteractView(undefined, trackedPosts);
       } catch {
@@ -377,6 +438,7 @@ Component({
         avatarText: group ? INTERACT_AVATAR_TEXTS[group] : label.slice(0, 1),
         avatarUrl: sender.avatarUrl ?? '',
         nickname: nickname || (group ? `${INTERACT_GROUP_LABELS[group]}通知` : `${label}通知`),
+        summaryText: buildSummaryText(notification.title, notification.content),
       };
     },
 
@@ -455,6 +517,9 @@ Component({
           unreadCounts,
           categoryCards: buildCategoryCards(unreadCounts),
         });
+        if (this.data.activeCategory !== 'interact') {
+          this.setData({ readAllEnabled: newUnread > 0 });
+        }
         // 返工（P1-1）：仅互动视图下重算互动分组；「全部」视图必须保持原列表与 unreadCount-1
         if (this.data.activeCategory === 'interact') this.applyInteractView(interactNotifications);
         setNotificationUnreadTotal(sumUnreadCounts(unreadCounts));
@@ -505,11 +570,41 @@ Component({
       }
     },
 
-    // P9 帖子动态：点击进入帖子详情
+    // P18-4 非商家静态私聊入口（无角标）
+    openChatIndex() {
+      wx.navigateTo({ url: '/pages/treehole/chat-index/index' });
+    },
+
+    // P9 帖子动态：点击进入帖子详情；P18-4 先写本地已读（不调服务端，避免清其他分类未读）
     onTrackedPostTap(e: WechatMiniprogram.TouchEvent) {
       const postId = e.currentTarget.dataset.postId as string;
       if (!postId) return;
+      this.markTrackedPostRead(postId);
       wx.navigateTo({ url: `/pages/post-detail/index?id=${postId}` });
+    },
+
+    markTrackedPostRead(postId: string) {
+      const target = this.data.trackedPosts.find((post) => post.postId === postId);
+      if (!target || !target.hasNew) return;
+      markTrackRead(target.postId, target.marker);
+      const trackedPosts = this.data.trackedPosts.map((post) =>
+        post.postId === postId ? { ...post, hasNew: false } : post,
+      );
+      this.setData({ trackedPosts });
+      this.applyInteractView(undefined, trackedPosts);
+    },
+
+    // P18-4 帖子动态「全部已读」：仅写本地 track-read-store，不调服务端全部已读
+    readAllTracked() {
+      const unreadPosts = this.data.trackedPosts.filter((post) => post.hasNew);
+      if (unreadPosts.length === 0) return;
+      markTracksRead(unreadPosts.map((post) => ({ postId: post.postId, marker: post.marker })));
+      const trackedPosts = this.data.trackedPosts.map((post) =>
+        post.hasNew ? { ...post, hasNew: false } : post,
+      );
+      this.setData({ trackedPosts });
+      this.applyInteractView(undefined, trackedPosts);
+      wx.showToast({ title: '全部已读', icon: 'success' });
     },
 
     // P9 帖子动态：长按 / 点击取消追踪（复用 P6 马住 post_track）
@@ -546,6 +641,10 @@ Component({
     },
 
     async readAll() {
+      if (this.data.activeCategory === 'interact' && this.data.interactTab === 'track') {
+        this.readAllTracked();
+        return;
+      }
       const category = this.data.activeCategory || undefined;
       const hasUnread = category
         ? (this.data.unreadCounts[category] ?? 0) > 0
@@ -562,6 +661,7 @@ Component({
           unreadCount: 0,
           unreadCounts,
           categoryCards: buildCategoryCards(unreadCounts),
+          readAllEnabled: false,
         });
         setNotificationUnreadTotal(0);
       } else {
@@ -575,6 +675,7 @@ Component({
           unreadCount: 0,
           unreadCounts,
           categoryCards: buildCategoryCards(unreadCounts),
+          readAllEnabled: false,
         });
         if (category === 'interact') {
           const interactNotifications = this.data.interactNotifications.map((n) => ({ ...n, read: true }));
