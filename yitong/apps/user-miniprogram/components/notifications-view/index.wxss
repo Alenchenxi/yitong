@@ -151,6 +151,11 @@
 /* 未读行底色固定黄/暗蓝，不随主题色；暗色由组件内 isDark 判定（兼容商家壳无 theme-dark 祖先） */
 .item.unread { background: #FFFACD; }
 .page-dark .item.unread { background: #0B1E2E; }
+/* 商家壳无 theme-dark 根不会翻转 --yt-text-*，暗蓝高亮块内显式给浅色文字，避免深字压深底 */
+.page-dark .item.unread .nickname,
+.page-dark .item.unread .avatar-placeholder { color: #E8E8F0; }
+.page-dark .item.unread .summary,
+.page-dark .item.unread .time { color: #B8B8C6; }
 .avatar-wrap { flex-shrink: 0; margin-right: 20rpx; }
 .avatar-img { width: 80rpx; height: 80rpx; border-radius: 50%; display: block; }
 .avatar-placeholder {
@@ -240,6 +245,7 @@
 /* 未读内容块高亮固定浅黄/暗蓝 */
 .track-body-new { background: #F7F2C7; }
 .page-dark .track-body-new { background: #172A3A; }
+.page-dark .track-body-new .track-content { color: #E8E8F0; }
 .track-image {
   width: 130rpx;
   height: 130rpx;
