@@ -5,7 +5,7 @@
 ## 结构
 - `public/index.html` H5 单页：酒店列表 + 报名表单，零构建零依赖
 - `src/app.js` Node 20 服务（无 npm 依赖）：`/api/config` `/api/apply` `/api/visit` `/api/stats` `/api/admin/hotels` `/api/admin/media`
-- `config/hotels.json` 招聘配置与酒店初始种子（当前 22 家）。酒店展示字段：region/name/hours/pay/newYearPay/rest/accommodation/overtime/transport/bonus/highlight/note/address；可选 `paused: true` 暂停报名、`warning: true` 报名提醒（亮点文案红色强调）；顶层配置上岗日期、最低年龄和公开联系电话。**酒店列表已改为页面后台维护**：`data/hotels-admin.json` 存在时覆盖本文件的 hotels 列表，本文件只在首次/「恢复默认种子」时作为种子；顶层字段仍以本文件为准（改完需 `bash deploy.sh` rebuild）
+- `config/hotels.json` 招聘配置与酒店初始种子（当前 22 家）。酒店展示字段：region/name/hours/pay/newYearPay/rest/deposit/accommodation/overtime/transport/bonus/highlight/note/address（`deposit` 押金收取，默认 10 元，可后台配置）；可选 `paused: true` 暂停报名、`warning: true` 报名提醒（亮点文案红色强调）；顶层配置上岗日期、最低年龄和公开联系电话。**酒店列表已改为页面后台维护**：`data/hotels-admin.json` 存在时覆盖本文件的 hotels 列表，本文件只在首次/「恢复默认种子」时作为种子；顶层字段仍以本文件为准（改完需 `bash deploy.sh` rebuild）
 - `public/hotels.html?token=<ADMIN_TOKEN>` 酒店信息管理页（与报表页共用令牌）：新增/编辑/删除/上下排序/暂停酒店，上传酒店照片（1~3 张）与群码，保存后招聘页与报名校验即时生效，无需 rebuild。整表保存前留 `.bak`，写盘失败不动内存
 - `data/uploads/img|qr/` 页面后台维护时上传的照片与群码（挂载卷，重建不丢），静态路由 `/img/` `/qr/` 优先查这里、miss 再回退 `public/`；上传图带 ETag 协商缓存，同名替换刷新即生效
 - `public/img/` 酒店照片目录：文件名 = 酒店名-1.jpg ~ -3.jpg（与 name 完全一致），缺图自动显示区域色占位块；页面上传的同名图优先

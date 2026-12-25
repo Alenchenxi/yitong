@@ -31,7 +31,7 @@ const NATURAL = '自然流量';
 // data/hotels-admin.json 存在时覆盖 config/hotels.json 的 hotels 列表；顶层字段（标题/上岗日期等）仍以 config 为准。
 const HOTELS_FILE = path.join(DATA, 'hotels-admin.json');
 const UPLOADS = path.join(DATA, 'uploads'); // 页面上传的图片/群码：uploads/img|qr/，静态路由优先于 public/
-const HOTEL_TEXT_FIELDS = ['region', 'name', 'hours', 'pay', 'newYearPay', 'rest', 'accommodation', 'overtime', 'transport', 'bonus', 'highlight', 'note', 'address'];
+const HOTEL_TEXT_FIELDS = ['region', 'name', 'hours', 'pay', 'deposit', 'newYearPay', 'rest', 'accommodation', 'overtime', 'transport', 'bonus', 'highlight', 'note', 'address'];
 const MEDIA_MAGIC = { jpg: [0xFF, 0xD8, 0xFF], png: [0x89, 0x50, 0x4E, 0x47] };
 
 function readAdminHotels() {

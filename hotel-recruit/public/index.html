@@ -166,7 +166,7 @@
   .hname { font-size: 18px; margin: 0; line-height: 1.35; }
   .rtag { border-radius: 4px; font-size: 11px; padding: 2px 6px; vertical-align: 2px; }
   .joined { flex: 0 0 auto; font-size: 11px; color: #b85c20; margin: 3px 0 0; }
-  .condition-strip { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, .8fr); border: 1px solid var(--line); border-width: 1px 0; margin: 13px 0 10px; }
+  .condition-strip { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, .85fr) minmax(0, .85fr); border: 1px solid var(--line); border-width: 1px 0; margin: 13px 0 10px; }
   .condition-cell { padding: 9px 8px 8px 0; min-width: 0; }
   .condition-cell + .condition-cell { border-left: 1px solid var(--line); padding-left: 10px; }
   .condition-cell small { display: block; color: var(--muted); font-size: 10px; }
@@ -211,6 +211,13 @@
   .consent { display: flex; align-items: flex-start; gap: 8px; color: #526762; font-size: 12px; line-height: 1.5; margin: 4px 0 12px; }
   .consent input { margin-top: 3px; width: 16px; height: 16px; accent-color: var(--green); flex: 0 0 auto; }
   .promo-fab { right: 12px; bottom: calc(16px + env(safe-area-inset-bottom)); background: #0b5c53; color: #fff; border: 1px solid rgba(255,255,255,.72); }
+  @media (max-width: 400px) {
+    .condition-cell { padding: 8px 4px 7px 0; }
+    .condition-cell + .condition-cell { padding-left: 6px; }
+    .condition-cell small { font-size: 9px; }
+    .condition-cell strong { font-size: 12px; }
+    .condition-cell.pay strong { font-size: 15px; }
+  }
   @media (min-width: 680px) {
     .hero-pay .pay-item { flex-basis: auto; }
     .jobs-head { flex-direction: row; align-items: end; gap: 18px; }
@@ -258,7 +265,7 @@
     <h2 id="trustTitle">报名之前，你需要知道</h2>
     <div class="trust-grid">
       <div class="trust-item"><h3>报名流程</h3><ol><li>选择酒店并提交信息</li><li>招聘专员电话确认岗位</li><li>确认排班后按通知到岗</li></ol></div>
-      <div class="trust-item"><h3>费用与年龄</h3><p><strong>报名不收取任何费用。</strong><br><span id="ageNote">报名者需在上岗时年满16周岁。</span></p></div>
+      <div class="trust-item"><h3>费用与年龄</h3><p><strong>报名会收取押金，离职时退还。</strong><br><span id="ageNote">报名者需在上岗时年满16周岁。</span></p></div>
       <div class="trust-item"><h3>招聘咨询</h3><p id="contactText">提交报名后，招聘专员会通过你填写的手机号联系。</p></div>
     </div>
   </section>
@@ -281,7 +288,7 @@
   <button class="close" id="closeBtn">✕</button>
   <h3>报名信息</h3>
   <div id="formView">
-    <div class="form-notice" id="formNotice"><strong>报名免费，不收取任何费用。</strong><br>报名信息仅用于本次招聘联系与岗位匹配。</div>
+    <div class="form-notice" id="formNotice"><strong>报名会收取押金，离职时退还。</strong><br>报名信息仅用于本次招聘联系与岗位匹配。</div>
     <div class="field"><label>报名酒店</label><div class="fixed-hotel" id="fHotel">—</div></div>
     <div class="field"><label>备选酒店（选填）</label><select id="fBackup"></select></div>
     <div class="field"><label>姓名</label><input id="fName" maxlength="20" placeholder="请输入真实姓名"></div>
@@ -307,7 +314,7 @@
         <option value="15天以下">15天以下</option>
       </select>
     </div>
-    <label class="consent"><input id="fConsent" type="checkbox"><span>我已阅读并知悉报名费用、年龄要求及信息用途说明。</span></label>
+    <label class="consent"><input id="fConsent" type="checkbox"><span>我已阅读并知悉押金、年龄要求及信息用途说明。</span></label>
     <div class="err" id="err"></div>
     <button class="btn" id="submitBtn">确认并提交报名</button>
   </div>
@@ -588,6 +595,7 @@
         '<div class="condition-cell pay"><small>日薪</small><strong>' + esc(h.pay) + '</strong></div>' +
         '<div class="condition-cell"><small>工时</small><strong>' + esc(h.hours) + '</strong></div>' +
         '<div class="condition-cell"><small>休息</small><strong>' + esc(h.rest) + '</strong></div>' +
+        '<div class="condition-cell deposit"><small>押金收取</small><strong>' + esc(h.deposit || '10元') + '</strong></div>' +
       '</div>' +
       '<div class="highlight' + (h.warning ? ' warn' : '') + '">' + esc(h.highlight) + '</div>' +
       '<div class="new-year"><strong>春节工资：</strong>' + esc(h.newYearPay) + '</div>' +
@@ -640,7 +648,7 @@
     var target = document.getElementById('contactText');
     if (phone) target.innerHTML = esc(contact.note || '') + '<br><a class="contact-link" href="tel:' + esc(phone) + '">' + esc(contact.label || '联系电话') + '：' + esc(contact.phone) + '</a>';
     else target.textContent = contact.note || '提交报名后，招聘专员会通过你填写的手机号联系。';
-    document.getElementById('formNotice').innerHTML = '<strong>报名免费，不收取任何费用。</strong><br>' + esc(req.ageNote || ('报名者需在上岗时年满' + MIN_AGE + '周岁。')) + '<br>报名信息仅用于本次招聘联系与岗位匹配。';
+    document.getElementById('formNotice').innerHTML = '<strong>报名会收取押金，离职时退还。</strong><br>' + esc(req.ageNote || ('报名者需在上岗时年满' + MIN_AGE + '周岁。')) + '<br>报名信息仅用于本次招聘联系与岗位匹配。';
   }
 
   function render(cfg) {
@@ -685,7 +693,7 @@
     });
     var rows = [
       ['住宿餐食', h.accommodation], ['加班规则', h.overtime], ['春节工资', h.newYearPay],
-      ['月休', h.rest], ['车费', h.transport], ['额外提成', h.bonus], ['其他说明', h.note], ['工作地址', h.address]
+      ['月休', h.rest], ['押金收取', h.deposit || '10元'], ['车费', h.transport], ['额外提成', h.bonus], ['其他说明', h.note], ['工作地址', h.address]
     ];
     document.getElementById('detailGrid').innerHTML = rows.filter(function (r) { return r[1]; }).map(function (r) {
       return '<div class="detail-row"><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>';

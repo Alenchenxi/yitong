@@ -79,6 +79,31 @@ test('初始列表来自 git 配置，媒体识别 public 静态图', async (t) 
   assert.deepEqual(j.media[HOTEL].qr, { ext: 'png', source: 'public' });
 });
 
+test('种子酒店全部带押金，默认 10元', () => {
+  const seed = require(path.join(REPO, 'config', 'hotels.json')).hotels;
+  assert.equal(seed.length, SEED_COUNT);
+  assert.equal(seed.every(h => h.deposit === '10元'), true);
+});
+
+test('押金字段保存不丢失，支持自定义值，空值保存为空串', async (t) => {
+  const s = await startServer(t);
+  const j = await s.admin();
+  assert.equal(j.hotels.every(h => h.deposit === '10元'), true);
+  const hotels = j.hotels.map(h => ({ ...h }));
+  hotels.find(h => h.name === HOTEL).deposit = '20元';
+  hotels.find(h => h.name === '繁城大酒店').deposit = '';
+  hotels.push({ region: '瓯海区', name: '押金测试酒店', pay: '100元/天', hours: '8小时' });
+  assert.equal((await s.save({ hotels })).ok, true);
+  const cfg = await s.config();
+  assert.equal(cfg.hotels.find(h => h.name === HOTEL).deposit, '20元');
+  assert.equal(cfg.hotels.find(h => h.name === '繁城大酒店').deposit, '');
+  assert.equal(cfg.hotels.find(h => h.name === '押金测试酒店').deposit, '');
+  const disk = JSON.parse(fs.readFileSync(s.dataFile, 'utf8'));
+  assert.equal(disk.hotels.find(h => h.name === HOTEL).deposit, '20元');
+  assert.equal(disk.hotels.find(h => h.name === '繁城大酒店').deposit, '');
+  assert.equal(disk.hotels.find(h => h.name === '押金测试酒店').deposit, '');
+});
+
 test('保存后立即影响 /api/config 并落盘，列表来源变为 admin', async (t) => {
   const s = await startServer(t);
   const j = await s.admin();

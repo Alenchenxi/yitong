@@ -147,7 +147,7 @@
   'use strict';
   var TEXT_FIELDS = [
     ['name', '酒店名'], ['region', '区域'], ['pay', '日薪'], ['newYearPay', '春节/新年工资'],
-    ['hours', '工作时长'], ['rest', '月休'], ['accommodation', '住宿餐食'], ['overtime', '加班规则'],
+    ['hours', '工作时长'], ['rest', '月休'], ['deposit', '押金收取'], ['accommodation', '住宿餐食'], ['overtime', '加班规则'],
     ['transport', '交通报销'], ['bonus', '提成/红包'], ['highlight', '一句话亮点'], ['address', '工作地址'], ['note', '其他说明'],
   ];
   var state = { hotels: [], media: {}, source: 'default' };
@@ -338,7 +338,7 @@
       html += '<div class="' + (full ? 'full' : '') + '"><label>' + label + '</label>' +
         (long
           ? '<textarea data-k="' + k + '">' + esc(h[k]) + '</textarea>'
-          : '<input data-k="' + k + '" value="' + esc(h[k]) + '">') +
+          : '<input data-k="' + k + '" value="' + esc(k === 'deposit' ? (h[k] || '10元') : h[k]) + '">') +
         '</div>';
     });
     html += '</div>';
@@ -540,7 +540,7 @@
   // ---------- 顶部操作 ----------
   $('addBtn').onclick = function () {
     if (busy) return;
-    var blank = { name: '', region: '', hours: '', pay: '', newYearPay: '', rest: '', accommodation: '', overtime: '', transport: '', bonus: '', highlight: '', note: '', address: '' };
+    var blank = { name: '', region: '', hours: '', pay: '', newYearPay: '', rest: '', deposit: '10元', accommodation: '', overtime: '', transport: '', bonus: '', highlight: '', note: '', address: '' };
     editing = { index: null, origName: '', draft: blank };
     $('sheetTitle').textContent = '新增酒店';
     $('fErr').textContent = '先保存基本信息，保存后可上传照片和群码';
@@ -550,7 +550,7 @@
       var k = f[0], label = f[1];
       var full = ['address', 'note', 'highlight', 'accommodation'].indexOf(k) >= 0 ? ' full' : '';
       html += '<div class="' + (full ? 'full' : '') + '"><label>' + label + '</label>' +
-        (k === 'note' ? '<textarea data-k="' + k + '"></textarea>' : '<input data-k="' + k + '" value="">') + '</div>';
+        (k === 'note' ? '<textarea data-k="' + k + '">' + esc(h[k]) + '</textarea>' : '<input data-k="' + k + '" value="' + esc(h[k]) + '">') + '</div>';
     });
     html += '</div><div class="switches">' +
       '<label class="sw"><input type="checkbox" id="fPaused"><span>暂停报名</span></label>' +
