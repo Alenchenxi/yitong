@@ -37,7 +37,7 @@
   <view class="picker" catchtap="">
     <view class="picker-title">评价此次兼职</view>
     <view class="stars">
-      <text wx:for="{{[1,2,3,4,5]}}" wx:key="*this" wx:for-item="n" class="star {{n <= rating ? 'on' : ''}}" data-r="{{n}}" bindtap="pickRating">{{n <= rating ? '★' : '☆'}}</text>
+      <text wx:for="{{starValues}}" wx:key="*this" wx:for-item="n" class="star {{n <= rating ? 'on' : ''}}" data-r="{{n}}" bindtap="pickRating">{{n <= rating ? '★' : '☆'}}</text>
     </view>
     <textarea class="review-input" placeholder="说说你的体验…" value="{{reviewContent}}" bindinput="onReviewInput" maxlength="500" show-confirm-bar="{{false}}" />
     <button class="send-btn" bindtap="submitReview" disabled="{{submitting}}">{{submitting ? '提交中…' : '提交评价'}}</button>

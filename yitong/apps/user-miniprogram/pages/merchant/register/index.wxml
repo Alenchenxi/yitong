@@ -1,7 +1,7 @@
 <view class="page">
   <view class="title">{{title}}</view>
   <view wx:if="{{mode === 'resubmit' && lastRejectReason}}" class="last-reject">上次未通过原因：{{lastRejectReason}}</view>
-  <view class="hint">填写资质信息，提交后等待审核（开发环境自动通过）</view>
+  <view class="hint">填写资质信息，提交后等待审核</view>
 
   <view class="form">
     <view class="row">

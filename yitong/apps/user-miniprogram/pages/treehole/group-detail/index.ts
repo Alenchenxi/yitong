@@ -24,6 +24,12 @@ import {
 
 const ROLE_TEXT: Record<string, string> = { OWNER: '群主', ADMIN: '管理员', MEMBER: '成员' };
 
+// WXML 不支持方法调用：首字符在 TS 预计算，空值兜底
+function firstChar(value: string | null | undefined, fallback: string): string {
+  const text = (value ?? '').trim();
+  return text ? Array.from(text)[0] ?? fallback : fallback;
+}
+
 // 群系统消息文案拼接（按 action 模板，用落库时的 nick 快照）
 function buildSystemText(content: string): string {
   try {
@@ -93,7 +99,8 @@ function fmtMutedCountdown(iso: string): string {
 Page({
   data: {
     group: null as AnonGroupDetailVo | null,
-    members: [] as (AnonGroupDetailVo['members'][number] & { roleText: string; muted: boolean })[],
+    groupInitial: '',
+    members: [] as (AnonGroupDetailVo['members'][number] & { roleText: string; muted: boolean; initial: string })[],
     messages: [] as Array<GroupMessageVo & {
       nickname: string;
       isMine: boolean;
@@ -101,6 +108,7 @@ Page({
       timeText: string;
     }>,
     draft: '',
+    canSend: false,
     sending: false,
     myAnonId: '',
     myRole: '',
@@ -224,6 +232,7 @@ Page({
         ...m,
         roleText: ROLE_TEXT[m.role] ?? m.role,
         muted: !!m.mutedUntil && new Date(m.mutedUntil).getTime() > Date.now(),
+        initial: firstChar(m.nickname, '匿'),
       }));
       const myRole = members.find((m) => m.anonId === this.data.myAnonId)?.role ?? '';
       const isOwner = detail.isMember && detail.ownerAnonId === this.data.myAnonId;
@@ -234,6 +243,8 @@ Page({
           : '';
       this.setData({
         group: detail,
+        groupInitial: firstChar(detail.name, '群'),
+        canSend: this.data.draft.trim().length > 0,
         myRole,
         isOwner,
         canManage: isOwner || myRole === 'ADMIN',
@@ -317,7 +328,8 @@ Page({
   },
 
   onDraft(e: WechatMiniprogram.Input) {
-    this.setData({ draft: e.detail.value });
+    const draft = e.detail.value;
+    this.setData({ draft, canSend: draft.trim().length > 0 });
   },
 
   async send() {
@@ -339,6 +351,7 @@ Page({
           },
         ],
         draft: '',
+        canSend: false,
       });
       this.scrollMessagesToBottom();
     } catch (e) {

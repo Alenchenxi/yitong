@@ -7,10 +7,17 @@ import {
 } from '../../../utils/anonymous-content';
 
 type SortTab = 'recommend' | 'latest' | 'hot';
+type GroupListItem = AnonGroupVo & { initial: string };
+
+// WXML 不支持方法调用：首字符在 TS 预计算，空值兜底
+function firstChar(value: string | null | undefined, fallback: string): string {
+  const text = (value ?? '').trim();
+  return text ? Array.from(text)[0] ?? fallback : fallback;
+}
 
 Page({
   data: {
-    groups: [] as AnonGroupVo[],
+    groups: [] as GroupListItem[],
     myGroups: [] as AnonGroupVo[],
     activeSort: 'recommend' as SortTab,
     loading: false,
@@ -33,7 +40,7 @@ Page({
     this.setData({ loading: true });
     try {
       const groups = await listAnonGroups(this.data.activeSort);
-      this.setData({ groups });
+      this.setData({ groups: groups.map((g) => ({ ...g, initial: firstChar(g.name, '群') })) });
     } catch {
       /* toast */
     } finally {

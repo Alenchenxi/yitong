@@ -22,6 +22,7 @@ const STATUS_TEXT: Record<string, string> = {
 Page({
   data: {
     apps: [] as Array<JobAppVo & { statusText: string }>,
+    starValues: [1, 2, 3, 4, 5],
     reviewAppId: '',
     rating: 5,
     reviewContent: '',

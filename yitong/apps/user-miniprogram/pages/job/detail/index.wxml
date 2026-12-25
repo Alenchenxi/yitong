@@ -113,13 +113,13 @@
         >投诉</button>
         <!-- P1-26 商家评价学生：DONE 状态 + 未评过 -->
         <button
-          wx:if="{{item.status === 'DONE' && !reviewedIds.includes(item.id)}}"
+          wx:if="{{item.status === 'DONE' && !item.reviewed}}"
           class="review-btn"
           size="mini"
           data-id="{{item.id}}"
           bindtap="openMerchantReview"
         >评价学生</button>
-        <text wx:if="{{item.status === 'DONE' && reviewedIds.includes(item.id)}}" class="reviewed-tag">已评价</text>
+        <text wx:if="{{item.status === 'DONE' && item.reviewed}}" class="reviewed-tag">已评价</text>
       </view>
     </view>
     <view class="empty" wx:if="{{apps.length === 0}}">暂无报名</view>
@@ -146,7 +146,7 @@
     <view class="picker" catchtap="">
       <view class="picker-title">评价该学生</view>
       <view class="stars">
-        <text wx:for="{{[1,2,3,4,5]}}" wx:key="*this" wx:for-item="n" class="star {{n <= reviewRating ? 'on' : ''}}" data-r="{{n}}" bindtap="pickReviewRating">{{n <= reviewRating ? '★' : '☆'}}</text>
+        <text wx:for="{{starValues}}" wx:key="*this" wx:for-item="n" class="star {{n <= reviewRating ? 'on' : ''}}" data-r="{{n}}" bindtap="pickReviewRating">{{n <= reviewRating ? '★' : '☆'}}</text>
       </view>
       <textarea class="review-input" placeholder="说说该学生的表现…" value="{{reviewContent}}" bindinput="onMerchantReviewInput" maxlength="500" show-confirm-bar="{{false}}" />
       <button class="send-btn" bindtap="submitMerchantReview" disabled="{{reviewSubmitting}}">{{reviewSubmitting ? '提交中…' : '提交评价'}}</button>

@@ -37,7 +37,7 @@
 }
 .filter-trigger.active {
   border-color: var(--yt-primary);
-  background: #fff7d1;
+  background: var(--yt-primary-light);
   color: var(--yt-text-main);
 }
 .filter-count {
@@ -46,7 +46,7 @@
   margin-left: 6rpx;
   border-radius: 50%;
   background: var(--yt-primary);
-  color: #1f1f1f;
+  color: var(--yt-text-main);
   font-size: 20rpx;
   line-height: 28rpx;
   text-align: center;
@@ -72,8 +72,9 @@
 .card-head { display: flex; justify-content: space-between; align-items: center; gap: 20rpx; }
 .card-badges { display: flex; gap: 8rpx; margin-top: 8rpx; }
 .bd { font-size: 20rpx; padding: 2rpx 14rpx; border-radius: 999rpx; }
-.bd-urgent { background: #ff4d6d; color: #fff; }
-.bd-online { background: #fff7d1; color: #8a6500; }
+/* 急招徽标固定深红底白字（4.78:1，与 post-card 加精角标一致，暗色同对比） */
+.bd-urgent { background: #D92B4B; color: #FFFFFF; }
+.bd-online { background: var(--yt-primary-light); color: var(--yt-text-main); }
 .title { min-width: 0; font-size: 30rpx; font-weight: 600; color: var(--yt-text-main); flex: 1; line-height: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .salary { flex: 0 0 auto; max-width: 40%; line-height: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--yt-primary-dark); font-size: 30rpx; font-weight: 700; }
 .shop { font-size: 24rpx; color: var(--yt-text-sub); margin-top: 8rpx; }
@@ -96,7 +97,7 @@
   flex-direction: column;
   overflow: hidden;
   border-radius: 20rpx 20rpx 0 0;
-  background: #fff;
+  background: var(--yt-card);
 }
 .filter-header {
   flex: 0 0 auto;
@@ -128,7 +129,7 @@
 .filter-nav {
   width: 196rpx;
   flex: 0 0 196rpx;
-  background: #f6f7f8;
+  background: var(--yt-disabled-bg);
 }
 .filter-nav-item {
   position: relative;
@@ -140,7 +141,7 @@
   color: var(--yt-text-body);
   font-size: 27rpx;
 }
-.filter-nav-item.active { background: #fff; color: var(--yt-text-main); font-weight: 600; }
+.filter-nav-item.active { background: var(--yt-card); color: var(--yt-text-main); font-weight: 600; }
 .filter-nav-item.active::before {
   content: '';
   position: absolute;
@@ -173,7 +174,7 @@
   box-sizing: border-box;
   border: 1rpx solid transparent;
   border-radius: 8rpx;
-  background: #f5f6f7;
+  background: var(--yt-disabled-bg);
   color: var(--yt-text-body);
   font-size: 24rpx;
   text-align: center;
@@ -181,12 +182,12 @@
 }
 .filter-option.active {
   border-color: var(--yt-primary);
-  background: #fff7d1;
-  color: #6f5300;
+  background: var(--yt-primary-light);
+  color: var(--yt-text-main);
   font-weight: 600;
 }
 .filter-state { padding: 32rpx 0; color: var(--yt-text-sub); font-size: 24rpx; text-align: center; }
-.filter-state.error { color: #c74949; }
+.filter-state.error { color: var(--yt-danger); }
 .filter-footer {
   flex: 0 0 auto;
   display: grid;
@@ -194,7 +195,7 @@
   gap: 20rpx;
   padding: 20rpx 28rpx calc(20rpx + env(safe-area-inset-bottom));
   border-top: 1rpx solid var(--yt-border);
-  background: #fff;
+  background: var(--yt-card);
 }
 .filter-footer button {
   width: 100%;
@@ -205,5 +206,5 @@
   line-height: 88rpx;
 }
 .filter-footer button::after { border: 0; }
-.filter-reset { border: 1rpx solid var(--yt-border); background: #fff; color: var(--yt-text-main); }
-.filter-confirm { background: var(--yt-primary); color: #1f1f1f; font-weight: 600; }
+.filter-reset { border: 1rpx solid var(--yt-border); background: var(--yt-card); color: var(--yt-text-main); }
+.filter-confirm { background: var(--yt-primary); color: var(--yt-text-main); font-weight: 600; }

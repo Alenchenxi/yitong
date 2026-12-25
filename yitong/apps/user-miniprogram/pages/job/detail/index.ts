@@ -43,7 +43,8 @@ Page({
       workPeriodsText?: string;
     }) | null,
     reviews: [] as Array<JobReviewVo & { stars: string }>,
-    apps: [] as Array<JobAppVo & { statusText: string; selected: boolean }>,
+    apps: [] as Array<JobAppVo & { statusText: string; selected: boolean; reviewed: boolean }>,
+    starValues: [1, 2, 3, 4, 5],
     isMerchantOwner: false,
     applying: false,
     transitioning: '',
@@ -150,7 +151,12 @@ Page({
           this.setData({
             isMerchantOwner: true,
             reviewedIds,
-            apps: apps.map((a) => ({ ...a, statusText: STATUS_TEXT[a.status] ?? a.status, selected: false })),
+            apps: apps.map((a) => ({
+              ...a,
+              statusText: STATUS_TEXT[a.status] ?? a.status,
+              selected: false,
+              reviewed: reviewedIds.includes(a.id),
+            })),
           });
         } catch {
           this.setData({ isMerchantOwner: false });
@@ -307,9 +313,11 @@ Page({
     try {
       await merchantReviewApp(reviewAppId, { rating: reviewRating, content: reviewContent.trim() });
       wx.showToast({ title: '评价成功', icon: 'success' });
+      const reviewedIds = [...this.data.reviewedIds, reviewAppId];
       this.setData({
         reviewAppId: '',
-        reviewedIds: [...this.data.reviewedIds, reviewAppId],
+        reviewedIds,
+        apps: this.data.apps.map((a) => (a.id === reviewAppId ? { ...a, reviewed: true } : a)),
       });
       await this.load();
     } catch {

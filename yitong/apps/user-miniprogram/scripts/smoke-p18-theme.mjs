@@ -145,7 +145,7 @@ for (const rel of [
   assert.match(ts, /themePageInitData\(\)/, `${rel} themePageInitData`);
   assert.match(ts, /bindThemePage\(this\)/, `${rel} bindThemePage`);
   assert.match(ts, /themeUnsubscribe\?\.\(\)|themeUnsubscribe\s*=\s*null/, `${rel} 退订主题`);
-  assertWxmlClean(rel, w.replace(/reviewedIds\.includes\(item\.id\)/g, ''));
+  assertWxmlClean(rel, w);
   assertBalancedWxml(rel, w);
 }
 const jobDetailWxss = read('pages/job/detail/index.wxss');

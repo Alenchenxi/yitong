@@ -19,7 +19,7 @@
   <!-- 群列表 -->
   <view class="list" wx:if="{{groups.length > 0}}">
     <view class="group-item" wx:for="{{groups}}" wx:key="id" data-id="{{item.id}}" bindtap="goGroup">
-      <view class="group-avatar">{{item.name.slice(0, 1)}}</view>
+      <view class="group-avatar">{{item.initial}}</view>
       <view class="group-info">
         <view class="group-name">
           <text class="group-name-text">{{item.name}}</text>

@@ -9,9 +9,9 @@
 .input { flex: 1; font-size: 28rpx; }
 .submit {
   margin-top: 48rpx;
-  background: linear-gradient(135deg, #ff6b8a, #ff4d6d) !important;
-  color: #fff !important;
+  background: var(--yt-primary) !important;
+  color: var(--yt-text-main) !important;
   border-radius: 48rpx !important;
   font-size: 30rpx !important;
 }
-.submit[disabled] { background: #ffb3c1 !important; }
+.submit[disabled] { background: var(--yt-disabled-bg) !important; color: var(--yt-text-disabled) !important; }
