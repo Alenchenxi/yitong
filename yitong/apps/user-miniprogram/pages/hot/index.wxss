@@ -64,7 +64,7 @@
   background: var(--color-text-link);
   font-size: 28rpx;
   line-height: 42rpx;
-  color: #FFFFFF;
+  color: var(--color-bg-1);
   box-sizing: border-box;
 }
 .hot-history-tip::before {
@@ -120,10 +120,10 @@
 }
 .tag-index-top {
   background: var(--color-theme);
-  color: var(--color-bg-1);
+  color: var(--yt-text-main);
 }
 .theme-dark .tag-index-top {
-  color: var(--color-bg);
+  color: var(--yt-text-main);
 }
 .tag-index-normal {
   background: var(--color-bg-2);
@@ -249,10 +249,10 @@
 }
 .top-badge-top {
   background: var(--color-theme);
-  color: var(--color-bg-1);
+  color: var(--yt-text-main);
 }
 .theme-dark .top-badge-top {
-  color: var(--color-bg);
+  color: var(--yt-text-main);
 }
 .top-badge-normal {
   background: var(--color-bg-3);
@@ -441,7 +441,7 @@
 .sk-cover {
   width: 190rpx;
   height: 126rpx;
-  border-radius: 8rpx;
+  border-radius: 4rpx;
   background: var(--color-bg-2);
   flex-shrink: 0;
 }
