@@ -1,4 +1,16 @@
-/* 报名表单：分区卡片 + 动态字段 + 底部固定提交（UI设计规范 §6.4） */
+/* 报名表单：分区卡片 + 动态字段 + 底部提交（UI设计规范 §6.4） */
+/* 布局根治穿透：页面纵向 flex，内容区 scroll-view 内滚，底栏普通布局常驻底部 */
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.page-body {
+  flex: 1;
+  min-height: 0;
+}
+
 .tip {
   margin: 20rpx 24rpx 0;
 }
@@ -25,7 +37,7 @@
 }
 
 .form {
-  margin: 20rpx 24rpx 200rpx;
+  margin: 20rpx 24rpx 40rpx;
 }
 
 .field {
@@ -128,10 +140,7 @@
 }
 
 .footer {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  flex-shrink: 0;
   padding: 16rpx 24rpx calc(16rpx + env(safe-area-inset-bottom));
   background: #ffffff;
   border-top: 1rpx solid #e5e6eb;

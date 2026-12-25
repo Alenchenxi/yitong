@@ -7,6 +7,8 @@
 </wxs>
 
 <view wx:if="{{detail}}" class="page">
+  <!-- 布局根治穿透：内容区收进 scroll-view 内滚，底栏退出 fixed 悬浮——几何上永不重叠 -->
+  <scroll-view class="page-body" scroll-y>
   <view class="yt-card tip">
     <text class="tip-title">{{detail.title}}</text>
     <text class="tip-sub">{{detail.joinMode === 'REVIEW' ? '提交后需管理员审核' : '提交后立即完成报名'}}{{isModify ? ' · 本次为资料修改' : ''}}</text>
@@ -92,7 +94,9 @@
       </view>
     </block>
   </view>
+  </scroll-view>
 
+  <!-- 底栏退出悬浮：与内容区几何隔离，无需再依赖层级压制 -->
   <view class="footer">
     <view class="footer-main {{submitting ? 'footer-disabled' : ''}}" bindtap="onSubmit">{{isModify ? '提交修改' : '提交报名'}}</view>
   </view>

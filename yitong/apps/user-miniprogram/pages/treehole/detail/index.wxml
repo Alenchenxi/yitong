@@ -9,6 +9,8 @@
   </view>
 
   <block wx:else>
+    <!-- 布局根治穿透：内容区收进 scroll-view 内滚，底栏退出 fixed 悬浮——几何上永不重叠 -->
+    <scroll-view class="page-body" scroll-y bindscrolltolower="onReachBottom">
     <view wx:if="{{post}}" class="card">
       <view class="anon" catchtap="goAuthor">秘密校园 {{post.anonShort}}<text wx:if="{{post.visibility === 'PRIVATE'}}" class="private-badge">仅自己可见</text><text wx:if="{{post.platformPublished}}" class="yt-platform-badge">平台发布</text><text wx:if="{{post.locationCity}}" class="loc-badge">📍{{post.locationCity}}{{post.locationDistrict ? ' · ' + post.locationDistrict : ''}}</text><text class="boost-badge" wx:if="{{post.boosted}}">推广</text></view>
       <view class="content">{{post.content}}</view>
@@ -63,8 +65,9 @@
       <view class="tip" wx:if="{{loadingComments}}">加载中...</view>
       <view class="tip" wx:elif="{{!hasMoreComments && comments.length > 0}}">没有更多评论了</view>
     </view>
+    </scroll-view>
 
-    <!-- 底部评论输入条 -->
+    <!-- 底部评论输入条（普通布局常驻底部，不再 fixed） -->
     <view class="bar" wx:if="{{post && !reportSheetVisible}}">
       <input
         class="bar-input"

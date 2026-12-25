@@ -1,4 +1,15 @@
-.page { padding: 24rpx 24rpx 120rpx; }
+/* 布局根治穿透：页面纵向 flex，内容区 scroll-view 内滚，底栏普通布局常驻底部 */
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+.page-body {
+  flex: 1;
+  min-height: 0;
+  padding: 24rpx 24rpx 40rpx;
+  box-sizing: border-box;
+}
 .card { background: #fff; border-radius: 16rpx; padding: 28rpx; }
 .anon { font-size: 24rpx; color: #B45309; font-weight: 600; }
 /* CR-006 发布地：市·区（灰阶小徽标，弱于平台/推广徽标） */
@@ -73,20 +84,16 @@
 .c-like.liked { color: #C59A00; }
 .tip { text-align: center; font-size: 24rpx; color: #999; padding: 24rpx 0 8rpx; }
 
-/* 底部评论输入条 */
+/* 底部评论输入条（普通布局常驻底部，安全区留白） */
 .bar {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 16rpx;
-  padding: 16rpx 24rpx;
+  padding: 16rpx 24rpx calc(16rpx + env(safe-area-inset-bottom));
   background: #fff;
   border-top: 1rpx solid #eee;
   box-shadow: 0 -4rpx 16rpx rgba(0, 0, 0, 0.04);
-  z-index: 10;
 }
 .bar-input {
   flex: 1;
@@ -100,7 +107,7 @@
 .bar-send[disabled] { background: #f0f0f0; color: #bbb; }
 
 /* 匿名引导 */
-.anon-guide { padding-top: 200rpx; text-align: center; }
+.anon-guide { padding: 200rpx 24rpx 0; text-align: center; }
 .anon-guide-emoji { font-size: 96rpx; }
 .anon-guide-title { margin-top: 24rpx; font-size: 32rpx; font-weight: 600; color: #222; }
 .anon-guide-desc { margin-top: 12rpx; font-size: 26rpx; color: #999; }
