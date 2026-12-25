@@ -78,9 +78,13 @@
 .adm-item--column .adm-item-main { width: 100%; }
 .adm-item--column .adm-item-actions {
   justify-content: space-between;
-  align-items: center;
   flex-wrap: nowrap;
-  gap: 12rpx;
+}
+.adm-item--column .adm-item-actions button {
+  margin: 0;
+}
+.adm-item--column .adm-item-actions button + button {
+  margin-left: 12rpx;
 }
 
 /* 列表标题/理由统一单行省略，不折叠多行 */
