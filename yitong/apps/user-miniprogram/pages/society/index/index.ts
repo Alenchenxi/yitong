@@ -16,6 +16,11 @@ interface LeaderRow extends SocietyLeaderboardItemVo {
   rank: number;
 }
 
+interface LeaderPage {
+  key: string;
+  rows: LeaderRow[];
+}
+
 interface TrackedItem {
   id: string;
   name: string;
@@ -23,6 +28,8 @@ interface TrackedItem {
   slogan: string | null;
   level: number;
 }
+
+const LEADER_ROW_HEIGHT = 120;
 
 Page({
   data: {
@@ -32,19 +39,27 @@ Page({
     tracked: [] as TrackedItem[],
     randomList: [] as SocietyVo[],
     leaderType: 'hot' as 'hot' | 'track',
-    leaderList: [] as LeaderRow[],
+    leaderPages: [] as LeaderPage[],
+    leaderSwiperCurrent: 0,
+    leaderSwiperHeight: 0,
     allSocietyList: [] as TrackedItem[],
     loading: false,
     randomLoading: false,
+    randomLoadingAni: false,
   },
 
   themeUnsubscribe: null as (() => void) | null,
+  randomTimer: null as ReturnType<typeof setTimeout> | null,
 
   onLoad() {
     this.themeUnsubscribe = bindThemePage(this);
   },
 
   onUnload() {
+    if (this.randomTimer) {
+      clearTimeout(this.randomTimer);
+      this.randomTimer = null;
+    }
     this.themeUnsubscribe?.();
     this.themeUnsubscribe = null;
   },
@@ -73,11 +88,14 @@ Page({
       const tags = tagsRes.list;
       const hasCur = tags.some((t) => t.id === this.data.curTagId);
       const curTagId = hasCur ? this.data.curTagId : (tags[0]?.id ?? 'all');
+      const leader = toLeaderData(leaderRes.list);
       this.setData({
         tracked: trackedRes.list.slice(0, 15).map(toItem),
         tags,
         curTagId,
-        leaderList: leaderRes.list.map((item, idx) => ({ ...item, rank: idx + 1 })),
+        leaderPages: leader.pages,
+        leaderSwiperHeight: leader.height,
+        leaderSwiperCurrent: 0,
         randomList: randomRes.list,
       });
       await this.loadSocietyList(curTagId);
@@ -107,25 +125,42 @@ Page({
   async onLeaderType(e: WechatMiniprogram.TouchEvent) {
     const type = e.currentTarget.dataset.type as 'hot' | 'track';
     if (type === this.data.leaderType) return;
-    this.setData({ leaderType: type });
+    this.setData({ leaderType: type, leaderSwiperCurrent: 0 });
     try {
       const res = await getSocietyLeaderboard(type, 9);
-      this.setData({ leaderList: res.list.map((item, idx) => ({ ...item, rank: idx + 1 })) });
+      const leader = toLeaderData(res.list);
+      this.setData({
+        leaderPages: leader.pages,
+        leaderSwiperHeight: leader.height,
+        leaderSwiperCurrent: 0,
+      });
     } catch {
       /* toast */
     }
   },
 
+  onLeaderSwiperChange(e: WechatMiniprogram.SwiperChange) {
+    this.setData({ leaderSwiperCurrent: e.detail.current });
+  },
+
   async refreshRandom() {
     if (this.data.randomLoading) return;
-    this.setData({ randomLoading: true });
+    if (this.randomTimer) {
+      clearTimeout(this.randomTimer);
+      this.randomTimer = null;
+    }
+    this.setData({ randomLoading: true, randomLoadingAni: true });
     try {
       const res = await getRandomSocieties(3);
       this.setData({ randomList: res.list });
     } catch {
       /* toast */
     } finally {
-      this.setData({ randomLoading: false });
+      // 保证旋转动画至少可见一次，避免本地 mock 返回过快导致无反馈
+      this.randomTimer = setTimeout(() => {
+        this.randomTimer = null;
+        this.setData({ randomLoading: false, randomLoadingAni: false });
+      }, 350);
     }
   },
 
@@ -180,4 +215,18 @@ Page({
 
 function toItem(s: SocietyVo): TrackedItem {
   return { id: s.id, name: s.name, logo: s.logo, slogan: s.slogan, level: s.level };
+}
+
+function toLeaderData(list: SocietyLeaderboardItemVo[]): { pages: LeaderPage[]; height: number } {
+  const rows: LeaderRow[] = list.map((item, idx) => ({ ...item, rank: idx + 1 }));
+  const pages: LeaderPage[] = [];
+  for (let i = 0; i < rows.length; i += 3) {
+    const slice = rows.slice(i, i + 3);
+    pages.push({ key: slice[0]?.id ?? `page-${i}`, rows: slice });
+  }
+  const visibleRows = Math.min(3, rows.length);
+  return {
+    pages,
+    height: visibleRows > 0 ? visibleRows * LEADER_ROW_HEIGHT + 8 : 0,
+  };
 }

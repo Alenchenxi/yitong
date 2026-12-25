@@ -38,6 +38,12 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.name-hit {
+  color: var(--color-text-base);
+  background: var(--yt-primary-light);
+  border-radius: 4rpx;
+  font-weight: 700;
+}
 .society-slogan {
   margin-top: 6rpx;
   font-size: 22rpx;

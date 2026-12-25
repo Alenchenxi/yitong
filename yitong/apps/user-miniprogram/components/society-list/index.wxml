@@ -1,6 +1,6 @@
 <view class="society-list">
   <view
-    wx:for="{{list}}"
+    wx:for="{{renderList}}"
     wx:key="id"
     class="society-item"
     data-id="{{item.id}}"
@@ -10,8 +10,16 @@
     <view class="rank-no" wx:if="{{withRank}}">{{index + 1}}</view>
     <image class="society-logo" src="{{item.logo}}" mode="aspectFill" />
     <view class="society-info">
-      <view class="society-name">{{item.name}}</view>
-      <view class="society-slogan" wx:if="{{item.slogan}}">{{item.slogan}}</view>
+      <view class="society-name" wx:if="{{item.nameParts && item.nameParts.length > 0}}">
+        <text
+          wx:for="{{item.nameParts}}"
+          wx:for-item="part"
+          wx:key="k"
+          class="{{part.hit ? 'name-hit' : ''}}"
+        >{{part.text}}</text>
+      </view>
+      <view class="society-name" wx:else>{{item.name}}</view>
+      <view class="society-slogan" wx:if="{{showSlogan && item.slogan}}">{{item.slogan}}</view>
     </view>
     <view
       wx:if="{{showFollow}}"

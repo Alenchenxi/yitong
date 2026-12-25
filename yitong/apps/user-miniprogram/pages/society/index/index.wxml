@@ -17,13 +17,13 @@
     </view>
   </view>
 
-  <!-- 我关注的社团 -->
-  <view class="section" wx:if="{{tracked.length > 0}}">
+  <!-- 我关注的社团（横滑，最多 15 个 + 查看全部入口） -->
+  <view class="section">
     <view class="section-head">
       <view class="section-title">我关注的社团</view>
-      <view class="section-link" bindtap="goTrackedAll">查看全部 ›</view>
+      <view class="section-link" wx:if="{{tracked.length > 0}}" bindtap="goTrackedAll">查看全部 ›</view>
     </view>
-    <scroll-view class="tracked-scroll" scroll-x enable-flex>
+    <scroll-view class="tracked-scroll" scroll-x enable-flex wx:if="{{tracked.length > 0}}">
       <view class="tracked-row">
         <view
           wx:for="{{tracked}}"
@@ -35,15 +35,26 @@
           <image class="tracked-logo" src="{{item.logo}}" mode="aspectFill" />
           <view class="tracked-name">{{item.name}}</view>
         </view>
+        <view class="tracked-item" bindtap="goTrackedAll">
+          <view class="tracked-more-icon">›</view>
+          <view class="tracked-name">查看全部</view>
+        </view>
       </view>
     </scroll-view>
+    <view class="tracked-empty" wx:else bindtap="goSearch">
+      <view class="tracked-empty-text">还没有关注的社团，去社团列表看看吧</view>
+      <view class="tracked-empty-link">查看全部社团 ›</view>
+    </view>
   </view>
 
   <!-- 推荐社团 -->
   <view class="section">
     <view class="section-head">
       <view class="section-title">推荐社团</view>
-      <view class="section-link {{randomLoading ? 'is-loading' : ''}}" bindtap="refreshRandom">换一换</view>
+      <view class="refresh-link {{randomLoadingAni ? 'is-loading' : ''}}" bindtap="refreshRandom">
+        <text class="refresh-icon">↻</text>
+        <text class="refresh-text">换一换</text>
+      </view>
     </view>
     <view class="random-grid" wx:if="{{randomList.length > 0}}">
       <view
@@ -61,7 +72,7 @@
     <view class="empty-tip" wx:else>暂无推荐社团</view>
   </view>
 
-  <!-- 榜单 -->
+  <!-- 榜单（人气榜 / 关注榜，每页 3 条横滑） -->
   <view class="section">
     <view class="section-head">
       <view class="leader-tabs">
@@ -78,39 +89,51 @@
       </view>
       <view class="section-link" bindtap="goLeaderboard">完整榜单 ›</view>
     </view>
-    <view class="leader-grid" wx:if="{{leaderList.length > 0}}">
-      <view
-        wx:for="{{leaderList}}"
-        wx:key="id"
-        class="leader-item"
-        data-id="{{item.id}}"
-        bindtap="openSociety"
-      >
-        <view class="leader-rank {{item.rank <= 3 ? 'top' : ''}}">{{item.rank}}</view>
-        <image class="leader-logo" src="{{item.logo}}" mode="aspectFill" />
-        <view class="leader-name">{{item.name}}</view>
-        <view class="leader-score">{{item.score}} {{leaderType === 'hot' ? '人气' : '关注'}}</view>
-      </view>
-    </view>
+    <swiper
+      wx:if="{{leaderPages.length > 0}}"
+      class="leader-swiper"
+      style="height: {{leaderSwiperHeight}}rpx;"
+      next-margin="100rpx"
+      circular="{{leaderPages.length > 1}}"
+      current="{{leaderSwiperCurrent}}"
+      bindchange="onLeaderSwiperChange"
+    >
+      <swiper-item wx:for="{{leaderPages}}" wx:for-item="page" wx:key="key" class="leader-page">
+        <view
+          wx:for="{{page.rows}}"
+          wx:key="id"
+          class="leader-row"
+          data-id="{{item.id}}"
+          bindtap="openSociety"
+        >
+          <view class="leader-row-rank {{item.rank <= 3 ? 'top' : ''}}">{{item.rank}}</view>
+          <image class="leader-row-logo" src="{{item.logo}}" mode="aspectFill" />
+          <view class="leader-row-name">{{item.name}}</view>
+          <view class="leader-row-arrow">›</view>
+        </view>
+      </swiper-item>
+    </swiper>
     <view class="empty-tip" wx:else>暂无榜单</view>
   </view>
 
   <!-- 社团列表 -->
   <view class="section">
-    <view class="section-head">
-      <view class="section-title">社团列表</view>
-    </view>
-    <scroll-view class="tag-scroll" scroll-x enable-flex>
-      <view class="tag-row">
-        <view
-          wx:for="{{tags}}"
-          wx:key="id"
-          class="tag-item {{curTagId === item.id ? 'active' : ''}}"
-          data-id="{{item.id}}"
-          bindtap="onTagTap"
-        >{{item.name}}</view>
+    <view class="list-head">
+      <view class="section-head">
+        <view class="section-title">社团列表</view>
       </view>
-    </scroll-view>
+      <scroll-view class="tag-scroll" scroll-x enable-flex>
+        <view class="tag-row">
+          <view
+            wx:for="{{tags}}"
+            wx:key="id"
+            class="tag-item {{curTagId === item.id ? 'active' : ''}}"
+            data-id="{{item.id}}"
+            bindtap="onTagTap"
+          >{{item.name}}</view>
+        </view>
+      </scroll-view>
+    </view>
     <society-list list="{{allSocietyList}}" showFollow bind:follow="onFollow" />
     <view class="empty-tip" wx:if="{{!loading && allSocietyList.length === 0}}">该分类暂无社团</view>
     <view class="bottom-end" wx:if="{{allSocietyList.length > 0}}">到底啦</view>

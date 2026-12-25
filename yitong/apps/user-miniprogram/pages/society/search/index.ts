@@ -16,6 +16,7 @@ Page({
     onlyTracked: false,
     isFocus: false,
     searchVal: '',
+    keyword: '',
     list: [] as SocietyItem[],
     loading: false,
     title: '社团列表',
@@ -23,7 +24,7 @@ Page({
   },
 
   themeUnsubscribe: null as (() => void) | null,
-  searchTimer: null as ReturnType<typeof setTimeout> | null,
+  reqSeq: 0,
 
   onLoad(query: Record<string, string>) {
     this.themeUnsubscribe = bindThemePage(this);
@@ -38,7 +39,6 @@ Page({
   },
 
   onUnload() {
-    if (this.searchTimer) clearTimeout(this.searchTimer);
     this.themeUnsubscribe?.();
     this.themeUnsubscribe = null;
   },
@@ -51,30 +51,42 @@ Page({
   },
 
   async onInput(e: WechatMiniprogram.Input) {
-    this.setData({ searchVal: e.detail.value });
-    if (this.searchTimer) clearTimeout(this.searchTimer);
-    this.searchTimer = setTimeout(() => {
-      void this.loadList();
-    }, 300);
+    const value = e.detail.value;
+    const prev = this.data.searchVal;
+    this.setData({ searchVal: value });
+    // 清空输入即恢复完整列表（不再做输入防抖，结果只在 confirm 或清空时更新）
+    if (value.trim() === '' && prev.trim() !== '') {
+      this.setData({ keyword: '' });
+      await this.loadList();
+    }
   },
 
   async onConfirm() {
-    if (this.searchTimer) clearTimeout(this.searchTimer);
+    const keyword = this.data.searchVal.trim();
+    this.setData({ keyword });
+    await this.loadList();
+  },
+
+  async onClear() {
+    this.setData({ searchVal: '', keyword: '', isFocus: true });
     await this.loadList();
   },
 
   async loadList() {
+    const seq = ++this.reqSeq;
     this.setData({ loading: true });
     try {
+      const keyword = this.data.keyword;
       const res = await getSocietyList({
-        keyword: this.data.searchVal.trim(),
+        keyword,
         onlyTracked: this.data.onlyTracked,
       });
+      if (seq !== this.reqSeq) return;
       this.setData({ list: res.list.map(toItem) });
     } catch {
       /* toast */
     } finally {
-      this.setData({ loading: false });
+      if (seq === this.reqSeq) this.setData({ loading: false });
     }
   },
 

@@ -1,5 +1,6 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
   <view class="top-input-container">
+    <view class="page-title">{{title}}</view>
     <view class="top-input-wrap">
       <text class="search-icon">⌕</text>
       <input
@@ -12,11 +13,19 @@
         bindinput="onInput"
         bindconfirm="onConfirm"
       />
+      <view class="clear-btn" wx:if="{{searchVal.length > 0}}" catchtap="onClear">✕</view>
     </view>
   </view>
-  <society-list list="{{list}}" showFollow bind:follow="onFollow" />
+  <society-list
+    list="{{list}}"
+    keyword="{{keyword}}"
+    showSlogan="{{!onlyTracked}}"
+    showFollow
+    bind:follow="onFollow"
+  />
+  <view class="loading-tip" wx:if="{{loading && list.length === 0}}">加载中…</view>
   <view class="empty-tip" wx:if="{{!loading && list.length === 0}}">
-    {{onlyTracked ? '还没有关注社团，去社团列表看看吧' : '没有找到相关社团'}}
+    {{onlyTracked && !keyword ? '还没有关注社团，去社团列表看看吧' : '没有找到相关社团'}}
   </view>
   <view class="safe-bottom" />
 </view>

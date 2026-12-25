@@ -8,6 +8,12 @@
   padding: 24rpx 30rpx;
   background: var(--color-bg-1);
 }
+.page-title {
+  margin-bottom: 20rpx;
+  font-size: 34rpx;
+  font-weight: 700;
+  color: var(--color-text-base);
+}
 .top-input-wrap {
   display: flex;
   align-items: center;
@@ -16,9 +22,11 @@
   border-radius: 60rpx;
   border: 1rpx solid var(--color-border);
   background: var(--color-bg-2);
+  box-sizing: border-box;
 }
 .search-icon {
   font-size: 32rpx;
+  line-height: 1;
   color: var(--color-text-desc);
   margin-right: 12rpx;
 }
@@ -31,6 +39,20 @@
 .search-placeholder {
   color: var(--color-text-disabled);
 }
+.clear-btn {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44rpx;
+  height: 44rpx;
+  margin-left: 8rpx;
+  border-radius: 50%;
+  background: var(--color-bg-3);
+  color: var(--color-text-desc);
+  font-size: 22rpx;
+}
+.loading-tip,
 .empty-tip {
   padding: 60rpx 0;
   text-align: center;
