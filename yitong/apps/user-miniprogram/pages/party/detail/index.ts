@@ -712,7 +712,7 @@ Page({
   async onReportSheetSubmit(e: WechatMiniprogram.CustomEvent<ReportSubmitDetail>) {
     try {
       await reportParty(this.data.id, e.detail);
-      wx.showToast({ title: '举报成功', icon: 'success' });
+      wx.showToast({ title: '举报成功', icon: 'none' });
     } catch {
       /* toast */
     }

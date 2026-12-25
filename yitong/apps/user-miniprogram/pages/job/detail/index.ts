@@ -76,13 +76,13 @@ Page({
     try {
       if (pending.type === 'job') {
         await reportJob(pending.id, e.detail);
-        wx.showToast({ title: '已举报，平台将核实', icon: 'success' });
+        wx.showToast({ title: '举报成功', icon: 'none' });
       } else if (pending.type === 'merchant') {
         await reportMerchant(pending.id, e.detail);
-        wx.showToast({ title: '已举报，平台将核实', icon: 'success' });
+        wx.showToast({ title: '举报成功', icon: 'none' });
       } else {
         await reportApplication(pending.id, e.detail);
-        wx.showToast({ title: '已投诉，平台将核实', icon: 'success' });
+        wx.showToast({ title: '投诉成功', icon: 'none' });
       }
     } catch {
       /* toast */

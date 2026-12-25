@@ -2,9 +2,16 @@
   <view class="report-sheet" catchtap="noop">
     <view class="report-head">
       <text class="report-title">{{title}}</text>
-      <text class="report-close" catchtap="close">×</text>
+      <view class="report-close" catchtap="close" aria-role="button" aria-label="关闭">
+        <view class="report-close-icon"></view>
+      </view>
     </view>
-    <view class="report-tip">请选择被举报内容违反的社区规范条目</view>
+    <view class="report-tip-row">
+      <text class="report-tip">请选择被举报内容违反的《社区规范》条目</text>
+      <view class="report-tip-btn" catchtap="onTip" aria-role="button" aria-label="举报说明">
+        <text class="report-tip-icon">i</text>
+      </view>
+    </view>
     <scroll-view class="report-list" scroll-y enhanced show-scrollbar="{{false}}">
       <view
         class="report-option {{selectedIndex === index ? 'on' : ''}}"
@@ -30,8 +37,7 @@
         show-confirm-bar="{{false}}"
       />
     </view>
-    <view class="report-actions">
-      <view class="report-cancel" catchtap="close">取消</view>
+    <view class="report-footer">
       <view class="report-submit {{selectedIndex >= 0 ? '' : 'disabled'}}" catchtap="onConfirm">提交举报</view>
     </view>
   </view>

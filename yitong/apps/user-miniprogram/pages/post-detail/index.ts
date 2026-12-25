@@ -410,7 +410,7 @@ Page({
       } else {
         await reportComment(pending.commentId, e.detail);
       }
-      wx.showToast({ title: '已举报，平台将核实', icon: 'success' });
+      wx.showToast({ title: '举报成功', icon: 'none' });
     } catch {
       // 服务层已 toast
     }

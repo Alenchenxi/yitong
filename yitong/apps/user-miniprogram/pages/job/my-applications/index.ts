@@ -133,7 +133,7 @@ Page({
     if (!appId) return;
     try {
       await reportApplication(appId, e.detail);
-      wx.showToast({ title: '已投诉，平台将核实', icon: 'success' });
+      wx.showToast({ title: '投诉成功', icon: 'none' });
     } catch {
       /* toast */
     }

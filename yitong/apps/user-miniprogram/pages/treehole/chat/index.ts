@@ -1135,7 +1135,7 @@ Page({
     if (!peerAnonId) return;
     try {
       await reportAnonChat(peerAnonId, e.detail);
-      wx.showToast({ title: '已举报，平台将核实', icon: 'success' });
+      wx.showToast({ title: '举报成功', icon: 'none' });
     } catch {
       /* toast */
     }

@@ -59,12 +59,18 @@ Component({
       this.setData({ customReason: e.detail.value });
     },
 
+    onTip() {
+      wx.showModal({
+        title: '举报说明',
+        content: '你可以根据《社区规范》选择被举报内容违反的条目，平台会核实并处理你提交的举报内容，共同维护良好的社区氛围。',
+        confirmText: '了解',
+        showCancel: false,
+      });
+    },
+
     onConfirm() {
       const { selectedIndex, reasons, isOther, customReason } = this.data;
-      if (selectedIndex < 0) {
-        wx.showToast({ title: '请选择举报原因', icon: 'none' });
-        return;
-      }
+      if (selectedIndex < 0) return;
       const reasonId = reasons[selectedIndex] ?? '';
       const trimmed = customReason.trim();
       if (isOther && !trimmed) {
