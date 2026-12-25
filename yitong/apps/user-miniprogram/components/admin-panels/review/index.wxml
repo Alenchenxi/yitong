@@ -82,8 +82,8 @@ module.exports = {
     </view>
     <view class="adm-item" wx:for="{{posts}}" wx:key="id">
       <view class="adm-item-main">
-        <text class="adm-item-title"><text wx:if="{{item.publisherScope === 'PLATFORM'}}" class="adm-platform-badge">平台发布</text>{{item.content}}</text>
-        <text class="adm-item-sub">{{item.authorNickname}} · {{item.circleName}} · <text class="adm-status {{st.cls(item.status)}}">{{st.text(item.status)}}</text>{{item.pinned ? ' · 置顶' : ''}}{{item.featured ? ' · 精' : ''}}</text>
+        <view class="adm-item-title"><text wx:if="{{item.publisherScope === 'PLATFORM'}}" class="adm-platform-badge">平台发布</text>{{item.content}}</view>
+        <view class="adm-item-sub">{{item.authorNickname}} · {{item.circleName}} · <text class="adm-status {{st.cls(item.status)}}">{{st.text(item.status)}}</text>{{item.pinned ? ' · 置顶' : ''}}{{item.featured ? ' · 精' : ''}}</view>
       </view>
       <view class="adm-item-actions">
         <button size="mini" data-kind="post" data-id="{{item.id}}" bindtap="openContentDetail">查看</button>
@@ -101,8 +101,8 @@ module.exports = {
   <block wx:if="{{sub === 'anon'}}">
     <view class="adm-item" wx:for="{{anonPosts}}" wx:key="id">
       <view class="adm-item-main">
-        <text class="adm-item-title"><text wx:if="{{item.publisherScope === 'PLATFORM'}}" class="adm-platform-badge">平台发布</text>{{item.content}}</text>
-        <text class="adm-item-sub">{{item.anonId}} · <text class="adm-status {{st.cls(item.status)}}">{{st.text(item.status)}}</text></text>
+        <view class="adm-item-title"><text wx:if="{{item.publisherScope === 'PLATFORM'}}" class="adm-platform-badge">平台发布</text>{{item.content}}</view>
+        <view class="adm-item-sub">{{item.anonId}} · <text class="adm-status {{st.cls(item.status)}}">{{st.text(item.status)}}</text></view>
       </view>
       <view class="adm-item-actions">
         <button size="mini" data-kind="anon" data-id="{{item.id}}" bindtap="openContentDetail">查看</button>
@@ -128,8 +128,8 @@ module.exports = {
     <view class="adm-search"><button size="mini" bindtap="searchComments">筛选</button></view>
     <view class="adm-item" wx:for="{{comments}}" wx:key="id">
       <view class="adm-item-main">
-        <text class="adm-item-title">{{item.content}}</text>
-        <text class="adm-item-sub">{{item.postTitle ? '帖：' + item.postTitle + ' · ' : ''}}赞{{item.likeCount}}{{item.pinned ? ' · 已置顶' : ''}}</text>
+        <view class="adm-item-title">{{item.content}}</view>
+        <view class="adm-item-sub">{{item.postTitle ? '帖：' + item.postTitle + ' · ' : ''}}赞{{item.likeCount}}{{item.pinned ? ' · 已置顶' : ''}}</view>
       </view>
       <view class="adm-item-actions">
         <button size="mini" data-kind="comment" data-id="{{item.id}}" bindtap="openContentDetail">查看</button>
@@ -149,13 +149,14 @@ module.exports = {
     </view>
     <view class="adm-item" wx:for="{{reports}}" wx:key="id">
       <view class="adm-item-main" data-id="{{item.id}}" bindtap="openReportDetail">
-        <text class="adm-item-title">{{item.targetSummary || item.targetType}}</text>
-        <text class="adm-item-sub">举报人：{{item.reporterNickname || '匿名'}} · <text class="adm-status {{st.cls(item.status)}}">{{st.text(item.status)}}</text> · {{fmt.dateTime(item.createdAt)}}</text>
-        <text class="adm-item-sub adm-item-reason" wx:if="{{item.reason}}">理由：{{item.reason}}</text>
+        <view class="adm-item-title">{{item.targetSummary || item.targetType}}</view>
+        <view class="adm-item-sub">举报人：{{item.reporterNickname || '匿名'}} · <text class="adm-status {{st.cls(item.status)}}">{{st.text(item.status)}}</text> · {{fmt.dateTime(item.createdAt)}}</view>
+        <view class="adm-item-sub adm-item-reason" wx:if="{{item.reason}}">理由：{{item.reason}}</view>
       </view>
-      <view class="adm-item-actions" wx:if="{{item.status === 'PENDING'}}">
-        <button size="mini" data-id="{{item.id}}" data-action="approve" bindtap="resolveReportTap">成立</button>
-        <button size="mini" data-id="{{item.id}}" data-action="reject" bindtap="resolveReportTap">驳回</button>
+      <view class="adm-item-actions">
+        <button size="mini" data-id="{{item.id}}" bindtap="openReportDetail">查看</button>
+        <button wx:if="{{item.status === 'PENDING'}}" size="mini" data-id="{{item.id}}" data-action="approve" bindtap="resolveReportTap">成立</button>
+        <button wx:if="{{item.status === 'PENDING'}}" size="mini" data-id="{{item.id}}" data-action="reject" bindtap="resolveReportTap">驳回</button>
       </view>
     </view>
     <view class="adm-loadmore" wx:if="{{reportHasMore}}" bindtap="loadMoreReports">{{loadingMore ? '加载中…' : '加载更多'}}</view>

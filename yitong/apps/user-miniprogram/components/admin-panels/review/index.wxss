@@ -69,12 +69,12 @@
   vertical-align: middle;
 }
 
-/* P2-95 列表理由超两行折叠，点击条目进详情看全文 */
+/* 列表标题/理由统一单行省略，不折叠多行 */
 .adm-item-reason {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  display: block;
+  white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* P2-95 举报详情弹层（复用 users 面板 adm-dialog 体系） */
