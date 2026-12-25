@@ -121,11 +121,13 @@ Page({
   realtimeReady: false,
   pollTimer: 0 as unknown as number,
   wsHandler: null as ((m: WsMessage) => void) | null,
+  pendingHostCard: false,
 
   onLoad(query: Record<string, string>) {
     this.themeUnsubscribe = bindThemePage(this);
     const id = query.id || query.partyId || '';
     const tab = query.tab === 'private' ? 'private' : 'public';
+    this.pendingHostCard = query.hostCard === '1';
     this.setData({ id, tab });
   },
 
@@ -161,6 +163,11 @@ Page({
       ]);
       this.applyDetail(detail, meta.config);
       await this.loadComments();
+      // P18-6：列表页点局长名 → 详情加载完成后自动打开局长资料卡
+      if (this.pendingHostCard) {
+        this.pendingHostCard = false;
+        if (detail.hostCard) this.openCard(detail.hostCard, 0);
+      }
       if (detail.isIn && detail.state !== 'DISBANDED') {
         this.setupRealtime();
         if (this.data.tab === 'private') await this.loadChat(true);
