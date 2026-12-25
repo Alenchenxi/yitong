@@ -12,14 +12,44 @@ type TutorJobIdentity = {
   publisherName?: string | null;
 };
 
+export const JOB_SOURCE_FILTERS = ['TUTOR', 'LOCAL'] as const;
+export type JobSourceFilter = (typeof JOB_SOURCE_FILTERS)[number];
+
+const TUTOR_SYNC_PUBLISHER_NAMES: readonly string[] = [
+  TUTOR_SYNC_PUBLISHER,
+  ...TUTOR_SYNC_LEGACY_PUBLISHERS,
+];
+
+export function normalizeJobSourceFilter(value: string | undefined): JobSourceFilter | undefined {
+  return JOB_SOURCE_FILTERS.find((item) => item === value);
+}
+
+export function isExternalTutorJobIdentity(post: TutorJobIdentity): boolean {
+  return post.applyMode === JobApplyMode.CONTACT_ONLY
+    && TUTOR_SYNC_PUBLISHER_NAMES.some((name) => name === post.publisherName);
+}
+
+// 与管理端筛选同源：家教 = CONTACT_ONLY + 当前/历史同步发布者名；非家教需显式覆盖 publisherName 为空的情况
+export function buildJobSourceWhere(source: JobSourceFilter): Prisma.JobPostWhereInput {
+  if (source === 'TUTOR') {
+    return {
+      applyMode: JobApplyMode.CONTACT_ONLY,
+      publisherName: { in: [...TUTOR_SYNC_PUBLISHER_NAMES] },
+    };
+  }
+  return {
+    OR: [
+      { applyMode: { not: JobApplyMode.CONTACT_ONLY } },
+      { publisherName: null },
+      { publisherName: { notIn: [...TUTOR_SYNC_PUBLISHER_NAMES] } },
+    ],
+  };
+}
+
 @Injectable()
 export class TutorJobPolicyService {
   isExternalTutorPost(post: TutorJobIdentity): boolean {
-    return post.applyMode === JobApplyMode.CONTACT_ONLY
-      && (
-        post.publisherName === TUTOR_SYNC_PUBLISHER
-        || TUTOR_SYNC_LEGACY_PUBLISHERS.some((name) => name === post.publisherName)
-      );
+    return isExternalTutorJobIdentity(post);
   }
 
   contactInstruction(

@@ -82,9 +82,29 @@ assert.equal(
   3,
   'community admins must not see platform-authority restore actions',
 );
+const jobsBlock = reviewWxml.match(/<block wx:if="\{\{sub === 'jobs'\}\}">[\s\S]*?<\/block>/)?.[0] ?? '';
+assert.match(jobsBlock, /switchJobSource/, 'jobs tab must render job source chips');
+assert.match(jobsBlock, /switchModerationScope/, 'jobs tab must render job scope chips');
+assert.match(jobsBlock, /jobSourceOptions/);
+assert.match(jobsBlock, /jobScopeOptions/);
+assert.match(jobsBlock, /当前筛选下暂无岗位/);
+assert.doesNotMatch(jobsBlock, /平台内容|圈子内容/, 'jobs tab must use job-specific scope copy');
+assert.doesNotMatch(
+  reviewWxml,
+  /adm-context" wx:if="[^"]*sub === 'jobs'/,
+  'jobs tab must not reuse generic moderation scope block',
+);
+assert.match(reviewWxml, /家教同步/);
+assert.match(reviewWxml, /jobBadgeClass/);
+assert.match(reviewTs, /jobSourceOptions:/);
+assert.match(reviewTs, /label: '家教'/);
+assert.match(reviewTs, /label: '兼职'/);
+assert.match(reviewTs, /label: item\.scope === 'PLATFORM' \? '平台发布' : '普通发布'/);
+assert.match(reviewTs, /jobScopeOptions/);
+assert.doesNotMatch(reviewTs, /jobSourceOptionsFor/, 'source chips must not hide tutor under community scope');
 assert.match(admin, /orderBy: \[\{ createdAt: 'desc' \}, \{ id: 'desc' \}\]/);
 const searchWxml = read('pages/content-search/index.wxml');
-const treeholeSearchBlock = searchWxml.match(/anonymousContentEnabled && tab === 'treehole'[\s\S]*?<!-- 兼职结果 -->/)?.[0] ?? '';
+const treeholeSearchBlock = searchWxml.match(/<!-- 树洞结果[\s\S]*?<\/block>/)?.[0] ?? '';
 assert.equal(
   (treeholeSearchBlock.match(/平台发布/g) ?? []).length,
   1,
@@ -104,7 +124,7 @@ assert.match(usersTs, /if \(this\.data\.requestVersion === requestVersion\) \{/)
 const payment = readServer('src/modules/payment/payment.service.ts');
 assert.equal(
   (payment.match(/publicationPolicy\.assertCommunityInteractionAllowed\(/g) ?? []).length,
-  3,
+  4,
   'all paid order entry points must reject community-banned publishers before checkout',
 );
 assert.match(payment, /code: 'FAIL', message: '微信退款回调未接入'/);
@@ -117,6 +137,6 @@ assert.match(jwtGuard, /user\.deletedAt/);
 assert.match(anonGuard, /user\.deletedAt/);
 const treehole = readServer('src/modules/treehole/treehole.service.ts');
 assert.match(treehole, /encodeAnonPostCursor/);
-assert.match(treehole, /orderBy: \[\{ createdAt: 'desc' \}, \{ id: 'desc' \}\]/);
+assert.match(treehole, /orderBy: \[\{ updatedAt: 'desc' \}, \{ id: 'desc' \}\]/);
 
 console.log('platform content governance smoke: ok');

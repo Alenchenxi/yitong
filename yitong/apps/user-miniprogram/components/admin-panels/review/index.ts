@@ -33,6 +33,7 @@ import {
   type AdminReportDetailVo,
   type AdminJobPostVo,
   type AdminModerationScope,
+  type AdminJobSource,
   type ModerationContextsVo,
 } from '../../../services/admin';
 
@@ -121,6 +122,13 @@ Component({
     jobs: [] as AdminJobPostVo[],
     jobPage: 0,
     jobHasMore: false,
+    jobSource: '' as '' | AdminJobSource,
+    jobSourceOptions: [
+      { value: '', label: '全部' },
+      { value: 'TUTOR', label: '家教' },
+      { value: 'LOCAL', label: '兼职' },
+    ] as Array<{ value: '' | AdminJobSource; label: string }>,
+    jobScopeOptions: [] as Array<{ scope: AdminModerationScope; label: string }>,
     loading: false,
     loadingMore: false,
     requestVersion: 0,
@@ -178,6 +186,11 @@ Component({
         moderationScope: scope,
         moderationCommunityId: '',
         moderationCommunityIndex: 0,
+        jobSource: '',
+        jobScopeOptions: contexts.scopes.map((item) => ({
+          scope: item.scope,
+          label: item.scope === 'PLATFORM' ? '平台发布' : '普通发布',
+        })),
       });
     },
 
@@ -193,7 +206,11 @@ Component({
     switchModerationScope(e: WechatMiniprogram.TouchEvent) {
       const scope = e.currentTarget.dataset.scope as AdminModerationScope;
       if (!this.data.moderationScopes.some((item) => item.scope === scope)) return;
-      this.setData({ moderationScope: scope, moderationCommunityId: '', moderationCommunityIndex: 0 });
+      this.setData({
+        moderationScope: scope,
+        moderationCommunityId: '',
+        moderationCommunityIndex: 0,
+      });
       void this.load();
     },
 
@@ -420,10 +437,19 @@ Component({
       const activeRequestVersion = requestVersion ?? this.beginRequest();
       const page = append ? this.data.jobPage + 1 : 1;
       const query = this.moderationQuery();
-      const r = await listJobPostsAdmin(page, 20, query);
+      const jobSource = this.data.jobSource || undefined;
+      const r = await listJobPostsAdmin(page, 20, { ...query, jobSource });
       if (!this.isCurrentRequest(activeRequestVersion)) return;
       const jobs = append ? [...this.data.jobs, ...r.list] : r.list;
       this.setData({ jobs, jobPage: page, jobHasMore: jobs.length < r.total });
+    },
+
+    switchJobSource(e: WechatMiniprogram.TouchEvent) {
+      const source = e.currentTarget.dataset.source as '' | AdminJobSource;
+      if (source === this.data.jobSource) return;
+      if (!this.data.jobSourceOptions.some((item) => item.value === source)) return;
+      this.setData({ jobSource: source, jobs: [], jobPage: 0, jobHasMore: false });
+      void this.load();
     },
 
     loadMoreJobs() {
