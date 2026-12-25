@@ -49,9 +49,11 @@ Page({
     otherList: [] as RankItem[],
     bottom: null as RankItem | null,
     loading: true,
+    reqSeq: 0,
   },
 
   themeUnsubscribe: null as (() => void) | null,
+  destroyed: false,
 
   onLoad(query: Record<string, string>) {
     this.themeUnsubscribe = bindThemePage(this);
@@ -59,6 +61,7 @@ Page({
   },
 
   onUnload() {
+    this.destroyed = true;
     this.themeUnsubscribe?.();
     this.themeUnsubscribe = null;
   },
@@ -76,14 +79,24 @@ Page({
   async switchType(e: WechatMiniprogram.TouchEvent) {
     const type = e.currentTarget.dataset.type as 'hot' | 'track';
     if (type === this.data.type) return;
-    this.setData({ type, typeName: type === 'hot' ? '人气' : '关注' });
+    this.setData({
+      type,
+      typeName: type === 'hot' ? '人气' : '关注',
+      hasBoard: false,
+      podiumSlots: [],
+      otherList: [],
+      bottom: null,
+    });
     await this.loadBoard();
   },
 
   async loadBoard() {
-    this.setData({ loading: true });
+    const seq = this.data.reqSeq + 1;
+    const type = this.data.type;
+    this.setData({ reqSeq: seq, loading: true });
     try {
-      const res = await getSocietyLeaderboard(this.data.type, 100);
+      const res = await getSocietyLeaderboard(type, 100);
+      if (this.destroyed || this.data.reqSeq !== seq || this.data.type !== type) return;
       const list = res.list;
       const podiumSlots = buildPodiumSlots(list);
       const otherList: RankItem[] = list.slice(3).map((item, idx) => ({ ...item, rank: idx + 4 }));
@@ -97,7 +110,7 @@ Page({
     } catch {
       /* toast */
     } finally {
-      this.setData({ loading: false });
+      if (!this.destroyed && this.data.reqSeq === seq) this.setData({ loading: false });
     }
   },
 

@@ -46,16 +46,20 @@ Page({
     loading: false,
     randomLoading: false,
     randomLoadingAni: false,
+    societyReqSeq: 0,
+    leaderReqSeq: 0,
   },
 
   themeUnsubscribe: null as (() => void) | null,
   randomTimer: null as ReturnType<typeof setTimeout> | null,
+  destroyed: false,
 
   onLoad() {
     this.themeUnsubscribe = bindThemePage(this);
   },
 
   onUnload() {
+    this.destroyed = true;
     if (this.randomTimer) {
       clearTimeout(this.randomTimer);
       this.randomTimer = null;
@@ -107,8 +111,11 @@ Page({
   },
 
   async loadSocietyList(category: string) {
+    const seq = this.data.societyReqSeq + 1;
+    this.setData({ societyReqSeq: seq });
     try {
       const res = await getSocietyList({ category });
+      if (this.destroyed || this.data.societyReqSeq !== seq || this.data.curTagId !== category) return;
       this.setData({ allSocietyList: res.list.map(toItem) });
     } catch {
       /* toast */
@@ -125,9 +132,17 @@ Page({
   async onLeaderType(e: WechatMiniprogram.TouchEvent) {
     const type = e.currentTarget.dataset.type as 'hot' | 'track';
     if (type === this.data.leaderType) return;
-    this.setData({ leaderType: type, leaderSwiperCurrent: 0 });
+    const seq = this.data.leaderReqSeq + 1;
+    this.setData({
+      leaderType: type,
+      leaderReqSeq: seq,
+      leaderSwiperCurrent: 0,
+      leaderPages: [],
+      leaderSwiperHeight: 0,
+    });
     try {
       const res = await getSocietyLeaderboard(type, 9);
+      if (this.destroyed || this.data.leaderReqSeq !== seq || this.data.leaderType !== type) return;
       const leader = toLeaderData(res.list);
       this.setData({
         leaderPages: leader.pages,
@@ -156,9 +171,11 @@ Page({
     } catch {
       /* toast */
     } finally {
+      if (this.destroyed) return;
       // 保证旋转动画至少可见一次，避免本地 mock 返回过快导致无反馈
       this.randomTimer = setTimeout(() => {
         this.randomTimer = null;
+        if (this.destroyed) return;
         this.setData({ randomLoading: false, randomLoadingAni: false });
       }, 350);
     }

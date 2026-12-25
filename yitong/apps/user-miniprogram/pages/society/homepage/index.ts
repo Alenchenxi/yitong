@@ -71,10 +71,12 @@ Page({
     page: 1,
     hasMore: false,
     listLoading: false,
+    listReqSeq: 0,
     emptyText: '暂无内容',
   },
 
   themeUnsubscribe: null as (() => void) | null,
+  destroyed: false,
   _avatarStep: 0,
 
   onLoad(query: Record<string, string>) {
@@ -87,6 +89,7 @@ Page({
   },
 
   onUnload() {
+    this.destroyed = true;
     this.themeUnsubscribe?.();
     this.themeUnsubscribe = null;
   },
@@ -146,14 +149,17 @@ Page({
   },
 
   async loadPosts(reset: boolean) {
-    if (this.data.listLoading) return;
+    // 重置加载（切 tab/排序）可抢占旧请求；分页加载需等当前请求结束
+    if (!reset && this.data.listLoading) return;
     if (!reset && !this.data.hasMore) return;
+    const seq = this.data.listReqSeq + 1;
     const page = reset ? 1 : this.data.page + 1;
     const type = TYPE_LIST[this.data.typeIndex]?.key ?? 'timeline';
     const sort = SORT_LIST[this.data.sortIndex]?.key ?? 'hot';
-    this.setData({ listLoading: true });
+    this.setData({ listReqSeq: seq, listLoading: true });
     try {
       const res = await getSocietyPosts(this.data.societyId, { type, sort, page, pageSize: 20 });
+      if (this.destroyed || this.data.listReqSeq !== seq) return;
       const mapped = res.list.map(toPostView);
       if (type === 'photo') {
         const photos = flattenPhotos(res.list);
@@ -174,7 +180,7 @@ Page({
     } catch {
       /* toast */
     } finally {
-      this.setData({ listLoading: false });
+      if (!this.destroyed && this.data.listReqSeq === seq) this.setData({ listLoading: false });
     }
   },
 

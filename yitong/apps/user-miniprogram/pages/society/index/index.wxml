@@ -93,7 +93,7 @@
       wx:if="{{leaderPages.length > 0}}"
       class="leader-swiper"
       style="height: {{leaderSwiperHeight}}rpx;"
-      next-margin="100rpx"
+      next-margin="{{leaderPages.length > 1 ? '100rpx' : '0rpx'}}"
       circular="{{leaderPages.length > 1}}"
       current="{{leaderSwiperCurrent}}"
       bindchange="onLeaderSwiperChange"
