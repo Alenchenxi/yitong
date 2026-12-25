@@ -1,125 +1,154 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <!-- 自定义导航：返回 + 分享（避让胶囊） -->
+  <view class="nav-bar" style="padding-top: {{navTop}}px;">
+    <view class="nav-inner" style="height: {{navHeight}}px; padding-right: {{navRight}}px;">
+      <view class="nav-back" catchtap="onBack">
+        <text class="nav-back-glyph">‹</text>
+      </view>
+      <view class="nav-title">{{society ? society.name : '社团主页'}}</view>
+      <button class="nav-share" open-type="share">分享</button>
+    </view>
+  </view>
+
   <view class="loading-tip" wx:if="{{loading && !society}}">加载中...</view>
+  <view class="loading-tip" wx:if="{{!loading && !society}}">暂无社团信息</view>
 
   <block wx:if="{{society}}">
-    <!-- 封面 -->
-    <view class="cover">
+    <!-- 封面 fixed 于导航下；无封面时展示 abbr 大字 -->
+    <view class="cover-fixed" style="top: {{navTop + navHeight}}px;">
       <image wx:if="{{society.coverImage}}" class="cover-img" src="{{society.coverImage}}" mode="aspectFill" />
       <view wx:else class="cover-abbr">{{society.abbr ? society.abbr : society.name}}</view>
     </view>
+    <view class="cover-spacer" style="padding-top: {{navTop + navHeight}}px;">
+      <view class="cover-placeholder"></view>
+    </view>
 
-    <!-- 社团资料卡 -->
-    <view class="info-card">
-      <view class="info-top">
-        <image class="avatar" src="{{society.logo}}" mode="aspectFill" />
-        <view class="operate-row">
+    <view class="content">
+      <!-- 社团资料卡：上滑覆盖封面 -->
+      <view class="info-card">
+        <view class="avatar-wrap" style="opacity: {{avatarOpacity}};">
+          <image class="avatar" src="{{society.logo}}" mode="aspectFill" />
+        </view>
+        <view class="info-top">
           <view
             class="follow-btn {{society.level !== -1 ? 'followed' : ''}}"
             bindtap="onClickFollow"
           >{{society.level !== -1 ? '已关注' : '+ 关注'}}</view>
         </view>
-      </view>
-      <view class="society-name">{{society.name}}</view>
-      <view class="stats">
-        <view class="stat-item">
-          <text class="stat-num">{{society.postCount}}</text>
-          <text class="stat-label">帖子</text>
-        </view>
-        <view class="stat-item">
-          <text class="stat-num">{{society.followerCount}}</text>
-          <text class="stat-label">关注</text>
-        </view>
-        <view class="stat-item">
-          <text class="stat-num">{{society.popularity}}</text>
-          <text class="stat-label">人气</text>
-        </view>
-      </view>
-      <view class="intro-wrap" bindtap="toggleIntro">
-        <text class="intro-text {{showAllIntro ? '' : 'intro-collapsed'}}">{{introText}}</text>
-        <view class="intro-toggle" wx:if="{{!showAllIntro && hasMoreIntro}}">展开</view>
-      </view>
-      <view class="activity-entry" bindtap="goActivities">
-        <text>社团活动</text>
-        <text class="activity-arrow">查看该社团活动 ›</text>
-      </view>
-    </view>
-
-    <!-- 内容分类 tab -->
-    <view class="type-tabs">
-      <view
-        wx:for="{{typeList}}"
-        wx:key="key"
-        class="type-tab {{typeIndex === index ? 'active' : ''}}"
-        data-index="{{index}}"
-        bindtap="onChangeType"
-      >{{item.title}}</view>
-    </view>
-
-    <!-- 排序 -->
-    <view class="sort-row">
-      <view
-        wx:for="{{sortList}}"
-        wx:key="key"
-        class="sort-item {{sortIndex === index ? 'active' : ''}}"
-        data-index="{{index}}"
-        bindtap="onChangeSort"
-      >{{item.title}}</view>
-    </view>
-
-    <!-- 帖子流 -->
-    <view class="post-list" wx:if="{{typeIndex === 0}}">
-      <view class="post-card" wx:for="{{posts}}" wx:key="id" data-id="{{item.id}}" bindtap="openPost">
-        <view class="post-head">
-          <image wx:if="{{item.hasAvatar}}" class="post-avatar" src="{{item.authorAvatarUrl}}" mode="aspectFill" />
-          <view wx:else class="post-avatar post-avatar-ph">{{item.avatarChar}}</view>
-          <view class="post-author">
-            <view class="post-nickname">{{item.authorNickname}}</view>
-            <view class="post-time">{{item.timeLine}}</view>
+        <view class="society-name">{{society.name}}</view>
+        <view class="stats">
+          <view class="stat-item">
+            <text class="stat-num">{{society.postCount}}</text>
+            <text class="stat-label">帖子</text>
+          </view>
+          <view class="stat-item">
+            <text class="stat-num">{{society.followerCount}}</text>
+            <text class="stat-label">关注</text>
+          </view>
+          <view class="stat-item">
+            <text class="stat-num">{{society.popularity}}</text>
+            <text class="stat-label">人气</text>
           </view>
         </view>
-        <view class="post-content">{{item.displayContent}}</view>
-        <view class="post-expand" wx:if="{{item.needsExpand}}" data-index="{{index}}" catchtap="togglePostExpand">
-          {{item.expanded ? '收起' : '展开全文'}}
+        <view class="intro-wrap" bindtap="toggleIntro">
+          <text class="intro-text {{showAllIntro ? '' : 'intro-collapsed'}}">{{introText}}</text>
+          <view class="intro-toggle" wx:if="{{hasMoreIntro}}">{{showAllIntro ? '收起' : '展开'}}</view>
         </view>
-        <view class="post-images {{item.imgLayout}}" wx:if="{{item.images.length > 0}}">
+        <view class="activity-entry" bindtap="goActivities">
+          <text>社团活动</text>
+          <text class="activity-arrow">查看该社团活动 ›</text>
+        </view>
+      </view>
+
+      <!-- 帖子 / 相册 tab（滑块） -->
+      <view class="type-tabs">
+        <view class="type-slider {{typeIndex === 1 ? 'right' : ''}}"></view>
+        <view
+          wx:for="{{typeList}}"
+          wx:key="key"
+          class="type-tab {{typeIndex === index ? 'active' : ''}}"
+          data-index="{{index}}"
+          bindtap="onChangeType"
+        >{{item.title}}</view>
+      </view>
+
+      <!-- 热门 / 最新 chips（吸顶） -->
+      <view class="sort-row" style="top: {{navTop + navHeight}}px;">
+        <view
+          wx:for="{{sortList}}"
+          wx:key="key"
+          class="sort-item {{sortIndex === index ? 'active' : ''}}"
+          data-index="{{index}}"
+          bindtap="onChangeSort"
+        >{{item.title}}</view>
+      </view>
+
+      <!-- 帖子流 -->
+      <view class="post-list" wx:if="{{typeIndex === 0}}">
+        <view class="post-card" wx:for="{{posts}}" wx:key="id" data-id="{{item.id}}" bindtap="openPost">
+          <view class="post-head">
+            <image wx:if="{{item.hasAvatar}}" class="post-avatar" src="{{item.authorAvatarUrl}}" mode="aspectFill" />
+            <view wx:else class="post-avatar post-avatar-ph">{{item.avatarChar}}</view>
+            <view class="post-author">
+              <view class="post-nickname">{{item.authorNickname}}</view>
+              <view class="post-time">{{item.timeLine}}</view>
+            </view>
+          </view>
+          <view class="post-content">{{item.displayContent}}</view>
+          <view class="post-expand" wx:if="{{item.needsExpand}}" data-index="{{index}}" catchtap="togglePostExpand">
+            {{item.expanded ? '收起' : '展开全文'}}
+          </view>
+          <view class="post-images {{item.imgLayout}}" wx:if="{{item.images.length > 0}}">
+            <image
+              wx:for="{{item.images}}"
+              wx:for-item="img"
+              wx:key="*this"
+              class="post-image"
+              src="{{img}}"
+              mode="aspectFill"
+              catchtap="previewPhoto"
+              data-url="{{img}}"
+            />
+          </view>
+          <view class="post-foot">
+            <view class="post-action post-action-like" data-id="{{item.id}}" catchtap="openPost">
+              <text class="post-action-icon">♡</text>
+              <text>赞 {{item.likeCount}}</text>
+            </view>
+            <view class="post-action" data-id="{{item.id}}" catchtap="openComment">
+              <text class="post-action-icon">💬</text>
+              <text>评论 {{item.commentCount}}</text>
+            </view>
+          </view>
+        </view>
+        <view class="empty-box" wx:if="{{!listLoading && posts.length === 0}}">
+          <view class="empty-emoji">🌱</view>
+          <view class="empty-text">{{emptyText}}</view>
+        </view>
+        <view class="list-tip" wx:if="{{listLoading}}">加载中...</view>
+        <view class="list-tip" wx:if="{{!listLoading && posts.length > 0 && !hasMore}}">没有更多内容</view>
+      </view>
+
+      <!-- 相册流（3 列） -->
+      <view class="photo-wrap" wx:if="{{typeIndex === 1}}">
+        <view class="photo-grid" wx:if="{{photos.length > 0}}">
           <image
-            wx:for="{{item.images}}"
-            wx:for-item="img"
-            wx:key="*this"
-            class="post-image"
-            src="{{img}}"
+            wx:for="{{photos}}"
+            wx:key="key"
+            class="photo-item"
+            src="{{item.url}}"
             mode="aspectFill"
-            catchtap="previewPhoto"
-            data-url="{{img}}"
+            data-url="{{item.url}}"
+            bindtap="previewPhoto"
           />
         </view>
-        <view class="post-foot">
-          <text>赞 {{item.likeCount}}</text>
-          <text class="dot">·</text>
-          <text>评论 {{item.commentCount}}</text>
+        <view class="empty-box" wx:if="{{!listLoading && photos.length === 0}}">
+          <view class="empty-emoji">🖼️</view>
+          <view class="empty-text">{{emptyText}}</view>
         </view>
+        <view class="list-tip" wx:if="{{listLoading}}">加载中...</view>
+        <view class="list-tip" wx:if="{{!listLoading && photos.length > 0 && !hasMore}}">没有更多内容</view>
       </view>
-      <view class="list-tip" wx:if="{{!listLoading && posts.length === 0}}">{{emptyText}}</view>
-      <view class="list-tip" wx:if="{{listLoading}}">加载中...</view>
-      <view class="list-tip" wx:if="{{!listLoading && posts.length > 0 && !hasMore}}">没有更多内容</view>
-    </view>
-
-    <!-- 相册流 -->
-    <view class="photo-wrap" wx:if="{{typeIndex === 1}}">
-      <view class="photo-grid" wx:if="{{photos.length > 0}}">
-        <image
-          wx:for="{{photos}}"
-          wx:key="key"
-          class="photo-item"
-          src="{{item.url}}"
-          mode="aspectFill"
-          data-url="{{item.url}}"
-          bindtap="previewPhoto"
-        />
-      </view>
-      <view class="list-tip" wx:if="{{!listLoading && photos.length === 0}}">{{emptyText}}</view>
-      <view class="list-tip" wx:if="{{listLoading}}">加载中...</view>
-      <view class="list-tip" wx:if="{{!listLoading && photos.length > 0 && !hasMore}}">没有更多内容</view>
     </view>
   </block>
   <view class="safe-bottom" />

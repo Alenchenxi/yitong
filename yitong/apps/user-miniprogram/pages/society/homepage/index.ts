@@ -8,6 +8,7 @@ import {
 } from '../../../services/society';
 import { bindThemePage, themePageInitData } from '../../../stores/theme';
 import { formatTime } from '../../../utils/auth';
+import { getNavigationLayout } from '../../../utils/navigation';
 
 interface PostView {
   id: string;
@@ -44,9 +45,17 @@ const SORT_LIST = [
   { title: '最新', key: 'time' as const },
 ];
 
+// P18-7 社团主页（对齐逆向 packagesA/society/homepage）：
+// 自定义导航（返回 + 分享）/ 封面 fixed 于导航下、资料卡上滑覆盖 / 无封面 abbr 大字 /
+// 大头像滚动分档淡出 / 帖子相册 tab 滑块 / 热门最新 chips 吸顶 / 帖子卡片内联点赞评论（点击跳详情）/
+// 相册 3 列 / 空态；保留页面级滚动、onReachBottom、下拉刷新、活动入口与关注 actionSheet。
 Page({
   data: {
     ...themePageInitData(),
+    navTop: 0,
+    navHeight: 44,
+    navRight: 12,
+    avatarOpacity: 1,
     societyId: '',
     society: null as SocietyVo | null,
     loading: true,
@@ -66,11 +75,15 @@ Page({
   },
 
   themeUnsubscribe: null as (() => void) | null,
+  _avatarStep: 0,
 
   onLoad(query: Record<string, string>) {
     this.themeUnsubscribe = bindThemePage(this);
+    const layout = getNavigationLayout();
     const societyId = query.societyId ?? '';
-    this.setData({ societyId });
+    this.setData({ ...layout, societyId });
+    // 分享走右上角胶囊菜单转发（自绘导航不另加分享按钮）
+    wx.showShareMenu({ menus: ['shareAppMessage'] });
   },
 
   onUnload() {
@@ -86,6 +99,17 @@ Page({
     await this.reload();
   },
 
+  // 头像随滚动分档淡出（仅档位变化时 setData）
+  onPageScroll(e: { scrollTop: number }) {
+    const step = 4;
+    const range = 160;
+    const progress = Math.max(0, Math.min(1, e.scrollTop / range));
+    const tier = Math.round(progress * step);
+    if (tier === this._avatarStep) return;
+    this._avatarStep = tier;
+    this.setData({ avatarOpacity: Number((1 - tier / step).toFixed(2)) });
+  },
+
   async onPullDownRefresh() {
     await this.reload();
     wx.stopPullDownRefresh();
@@ -93,6 +117,14 @@ Page({
 
   onReachBottom() {
     if (this.data.hasMore && !this.data.listLoading) void this.loadPosts(false);
+  },
+
+  onBack() {
+    if (getCurrentPages().length > 1) {
+      wx.navigateBack();
+      return;
+    }
+    wx.switchTab({ url: '/pages/square/index' });
   },
 
   async reload() {
@@ -105,7 +137,6 @@ Page({
         introText: intro || '暂无简介',
         hasMoreIntro: intro.includes('\n') || intro.length > 60,
       });
-      wx.setNavigationBarTitle({ title: society.name || '社团主页' });
       await this.loadPosts(true);
     } catch {
       /* toast */
@@ -130,7 +161,7 @@ Page({
           photos: reset ? photos : [...this.data.photos, ...photos],
           hasMore: res.hasMore,
           page,
-          emptyText: sort === 'hot' ? '暂无相册内容' : '暂无相册内容',
+          emptyText: '暂无相册内容',
         });
       } else {
         this.setData({
@@ -229,6 +260,13 @@ Page({
     const id = String(e.currentTarget.dataset.id ?? '');
     if (!id) return;
     wx.navigateTo({ url: `/pages/post-detail/index?id=${encodeURIComponent(id)}` });
+  },
+
+  // 帖子卡片评论数入口：跳详情并自动聚焦评论框
+  openComment(e: WechatMiniprogram.TouchEvent) {
+    const id = String(e.currentTarget.dataset.id ?? '');
+    if (!id) return;
+    wx.navigateTo({ url: `/pages/post-detail/index?id=${encodeURIComponent(id)}&focus=1` });
   },
 
   previewPhoto(e: WechatMiniprogram.TouchEvent) {

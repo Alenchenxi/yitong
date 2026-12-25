@@ -1,5 +1,7 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <!-- 顶部胶囊切换 + 滑块（transform 过渡） -->
   <view class="board-tab">
+    <view class="board-tab-slider {{type === 'track' ? 'track' : ''}}"></view>
     <view
       class="board-tab-item {{type === 'hot' ? 'active' : ''}}"
       data-type="hot"
@@ -12,26 +14,38 @@
     >关注榜</view>
   </view>
 
-  <view class="top-wrap" wx:if="{{podium.length > 0}}">
-    <view
-      wx:for="{{podium}}"
-      wx:key="id"
-      class="top-item place-{{item.place}}"
-      data-id="{{item.id}}"
-      bindtap="openSociety"
-    >
-      <view class="top-place">{{item.placeText}}</view>
-      <image class="top-avatar" src="{{item.logo}}" mode="aspectFill" />
-      <view class="top-name">{{item.name}}</view>
-      <view class="top-score">{{item.score}} {{typeName}}</view>
+  <!-- 前三名领奖台 2-1-3（CSS 色带，无图片） -->
+  <view class="podium-wrap" wx:if="{{hasBoard}}">
+    <view class="podium">
+      <view
+        wx:for="{{podiumSlots}}"
+        wx:key="place"
+        class="podium-slot slot-{{item.place}} {{item.hasItem ? '' : 'slot-ghost'}}"
+        id="{{item.anchorId}}"
+        data-id="{{item.id}}"
+        bindtap="openSociety"
+      >
+        <block wx:if="{{item.hasItem}}">
+          <view class="podium-body">
+            <view class="podium-medal">{{item.medal}}</view>
+            <image class="podium-avatar" src="{{item.logo}}" mode="aspectFill" />
+            <view class="podium-name">{{item.name}}</view>
+            <view class="podium-score">{{item.score}}<text class="podium-unit">{{typeName}}</text></view>
+          </view>
+          <view class="podium-ribbon">{{item.place}}</view>
+        </block>
+        <view wx:else class="podium-empty-slot"></view>
+      </view>
     </view>
   </view>
 
+  <!-- 第 4 名起列表行 -->
   <view class="rank-list" wx:if="{{otherList.length > 0}}">
     <view
       wx:for="{{otherList}}"
       wx:key="id"
       class="rank-item"
+      id="leaderboard-idx-{{item.id}}"
       data-id="{{item.id}}"
       bindtap="openSociety"
     >
@@ -43,15 +57,22 @@
     </view>
   </view>
 
-  <view class="empty-tip" wx:if="{{!loading && podium.length === 0}}">暂无榜单数据</view>
-
-  <view class="bottom-holder" wx:if="{{bottom}}">
-    <view class="bottom-rank" data-id="{{bottom.id}}" bindtap="openSociety">
-      <view class="rank-no">{{bottom.rank}}</view>
-      <image class="rank-logo" src="{{bottom.logo}}" mode="aspectFill" />
-      <view class="rank-name">{{bottom.name}}</view>
-      <view class="rank-score bottom-score">{{bottom.score}}</view>
-      <view class="rank-unit">{{typeName}}</view>
-    </view>
+  <view class="empty-tip" wx:if="{{!loading && !hasBoard}}">
+    <view class="empty-emoji">🏆</view>
+    <view class="empty-text">暂无榜单数据</view>
   </view>
+
+  <!-- 定位底部条：点击滚动到 societyId 对应行 -->
+  <block wx:if="{{bottom}}">
+    <view class="bottom-holder">
+      <view class="bottom-rank" bindtap="scrollToBottom">
+        <view class="rank-no">{{bottom.rank}}</view>
+        <image class="rank-logo" src="{{bottom.logo}}" mode="aspectFill" />
+        <view class="rank-name">{{bottom.name}}</view>
+        <view class="rank-score bottom-score">{{bottom.score}}</view>
+        <view class="rank-unit">{{typeName}}</view>
+        <view class="bottom-locate">定位</view>
+      </view>
+    </view>
+  </block>
 </view>

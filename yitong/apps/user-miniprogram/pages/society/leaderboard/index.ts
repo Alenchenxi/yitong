@@ -2,13 +2,40 @@ import type { AppInstance } from '../../../app';
 import { getSocietyLeaderboard, type SocietyLeaderboardItemVo } from '../../../services/society';
 import { bindThemePage, themePageInitData } from '../../../stores/theme';
 
-interface PodiumItem extends SocietyLeaderboardItemVo {
-  place: number;
-  placeText: string;
-}
-
 interface RankItem extends SocietyLeaderboardItemVo {
   rank: number;
+}
+
+interface PodiumSlot {
+  place: 1 | 2 | 3;
+  hasItem: boolean;
+  anchorId: string;
+  medal: string;
+  id: string;
+  name: string;
+  logo: string;
+  score: number;
+}
+
+const PLACE_MEDALS: Record<number, string> = { 1: '🥇', 2: '🥈', 3: '🥉' };
+
+function buildPodiumSlots(list: SocietyLeaderboardItemVo[]): PodiumSlot[] {
+  // 领奖台固定 2-1-3 位置：缺失名次以空槽占位，<3 条时不塌陷
+  const defs: Array<{ place: 1 | 2 | 3; item: SocietyLeaderboardItemVo | undefined }> = [
+    { place: 2, item: list[1] },
+    { place: 1, item: list[0] },
+    { place: 3, item: list[2] },
+  ];
+  return defs.map(({ place, item }) => ({
+    place,
+    hasItem: !!item,
+    anchorId: item ? `leaderboard-idx-${item.id}` : '',
+    medal: PLACE_MEDALS[place] ?? '',
+    id: item?.id ?? '',
+    name: item?.name ?? '',
+    logo: item?.logo ?? '',
+    score: item?.score ?? 0,
+  }));
 }
 
 Page({
@@ -17,10 +44,11 @@ Page({
     type: 'hot' as 'hot' | 'track',
     typeName: '人气',
     societyId: '',
-    podium: [] as PodiumItem[],
+    hasBoard: false,
+    podiumSlots: [] as PodiumSlot[],
     otherList: [] as RankItem[],
     bottom: null as RankItem | null,
-    loading: false,
+    loading: true,
   },
 
   themeUnsubscribe: null as (() => void) | null,
@@ -38,7 +66,10 @@ Page({
   async onShow() {
     const app = getApp<AppInstance>();
     app.syncThemeChrome();
-    if (!app.requireAuth()) return;
+    if (!app.requireAuth()) {
+      this.setData({ loading: false });
+      return;
+    }
     await this.loadBoard();
   },
 
@@ -54,25 +85,30 @@ Page({
     try {
       const res = await getSocietyLeaderboard(this.data.type, 100);
       const list = res.list;
-      const first = list[0];
-      const second = list[1];
-      const third = list[2];
-      const podium: PodiumItem[] = [];
-      if (second) podium.push({ ...second, place: 2, placeText: '亚军' });
-      if (first) podium.push({ ...first, place: 1, placeText: '冠军' });
-      if (third) podium.push({ ...third, place: 3, placeText: '季军' });
+      const podiumSlots = buildPodiumSlots(list);
       const otherList: RankItem[] = list.slice(3).map((item, idx) => ({ ...item, rank: idx + 4 }));
       const targetId = this.data.societyId;
-      const bottomItem = targetId ? list.find((item) => item.id === targetId) : undefined;
-      const bottom = bottomItem
-        ? { ...bottomItem, rank: list.findIndex((item) => item.id === targetId) + 1 }
+      const targetIdx = targetId ? list.findIndex((item) => item.id === targetId) : -1;
+      const bottom = targetIdx >= 0
+        ? { ...list[targetIdx]!, rank: targetIdx + 1 }
         : null;
-      this.setData({ podium, otherList: bottom ? otherList.filter((item) => item.id !== bottom.id) : otherList, bottom });
+      // societyId 对应行保留在列表/领奖台中，仅由底部固定条触发滚动定位
+      this.setData({ hasBoard: list.length > 0, podiumSlots, otherList, bottom });
     } catch {
       /* toast */
     } finally {
       this.setData({ loading: false });
     }
+  },
+
+  scrollToBottom() {
+    const bottom = this.data.bottom;
+    if (!bottom) return;
+    wx.pageScrollTo({
+      selector: `#leaderboard-idx-${bottom.id}`,
+      offsetTop: -16,
+      duration: 300,
+    });
   },
 
   openSociety(e: WechatMiniprogram.TouchEvent) {

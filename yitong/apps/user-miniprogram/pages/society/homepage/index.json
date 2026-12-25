@@ -1,5 +1,7 @@
 {
+  "navigationStyle": "custom",
   "navigationBarTitleText": "社团主页",
   "enablePullDownRefresh": true,
+  "backgroundTextStyle": "dark",
   "usingComponents": {}
 }
