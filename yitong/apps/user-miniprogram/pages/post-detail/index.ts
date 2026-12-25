@@ -82,7 +82,11 @@ type PostVoView = Omit<PostVo, 'vote'> & {
   recentAdmirers: RecentAdmirerVo[]; // P7 人品赞赏墙最近头像（后端已带 isMe）
   admireSummaryText: string; // P7 「N 人已赞赏 · 共获得 X 人品赞赏」（WXML 零表达式，TS 预计算）
   admireActionText: string; // P7 操作栏「已赞赏 X / 赞赏 X / 赞赏」
-  shareActionText: string; // P14 操作栏分享数（>0 显示数量，否则「↗ 分享」）
+  admireBarText: string; // P18-1 操作栏对齐逆向：有数显数字，无数显「赞赏」
+  shareActionText: string; // P14 操作栏分享数（>0 显示格式化数量，否则「分享」）
+  likeCountText: string; // P18-1 点赞数展示（超千 1.2k，TS 预计算）
+  likeWallVisible: boolean; // P18-1 点赞墙可见（likeCount > 0）
+  arrowClass: string; // P18-1 操作栏箭头类名：点赞墙可见指向点赞墙，否则 comment-arrow 指向评论区
 };
 
 // P1-01 回复分页：replyPage=下一个待加载页（1=尚未展开，先拉第 1 页替换预览）；replyLoading=展开加载中
@@ -110,6 +114,8 @@ interface CommentView {
   replyLoading: boolean;
   createdAt: string;
   timeText: string;
+  isPostAuthor: boolean; // P18-1 评论/回复作者是否为帖子作者（「楼主」标签）
+  likeCountText: string; // P18-1 点赞数展示（超千 1.2k，TS 预计算）
 }
 
 // P0-10 回复态：parentId=顶级评论；replyToId=被回复的具体评论（回复顶级评论作者时 undefined）；nickname=展示用
@@ -170,6 +176,7 @@ interface PageData {
   uploadingCommentImage: boolean;
   myUserId: string;
   reportSheetVisible: boolean; // P13 返工：举报弹层打开时隐藏底部原生输入栏
+  likeWallExpanded: boolean; // P18-1 点赞墙展开全部头像（默认收起单行 7 个）
 }
 
 function calcImgLayout(n: number): '' | 'one' | 'two' | 'three' {
@@ -223,6 +230,23 @@ function toVoteView(v: PostVoteVo | null | undefined): VoteCardView | null {
   };
 }
 
+// P18-1 计数格式化：满千显示 1.2k（TS 预计算，WXML 零方法调用）
+function formatCount(n: number): string {
+  const safe = Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  if (safe >= 1000) return `${(safe / 1000).toFixed(1).replace(/\.0$/, '')}k`;
+  return String(safe);
+}
+
+// P18-1 点赞墙可见性 / 操作栏箭头类名（点赞墙可见时指向点赞墙，否则指向评论区）
+function buildLikeFields(likeCount: number): { likeCountText: string; likeWallVisible: boolean; arrowClass: string } {
+  const visible = likeCount > 0;
+  return {
+    likeCountText: formatCount(likeCount),
+    likeWallVisible: visible,
+    arrowClass: visible ? '' : 'comment-arrow',
+  };
+}
+
 function toPostView(p: PostVo, favorited?: boolean, tracked?: boolean): PostVoView {
   const isUpdated = !!p.updatedAt && p.updatedAt !== p.createdAt;
   // P0-30 陪诊信息小卡行（标签+值拼好；字段可空，只显示已填项）
@@ -249,14 +273,16 @@ function toPostView(p: PostVo, favorited?: boolean, tracked?: boolean): PostVoVi
     recentLikers: p.recentLikers ?? [], // P0-31 点赞墙最近头像
     recentAdmirers: p.recentAdmirers ?? [], // P7 人品赞赏墙最近头像
     admireActionText: buildAdmireActionText(p.admireTotal ?? 0, p.admired === true),
+    admireBarText: buildAdmireBarText(p.admireTotal ?? 0),
     admireSummaryText: buildAdmireSummaryText(p.admireCount ?? 0, p.admireTotal ?? 0),
     shareActionText: buildShareActionText(p.shareCount ?? 0),
+    ...buildLikeFields(p.likeCount ?? 0),
   };
 }
 
 // P14 分享计数展示（对齐逆向 timelineOperate：shareTimes > 0 显示数字，否则「分享」）
 function buildShareActionText(count: number): string {
-  return count > 0 ? `↗ ${count}` : '↗ 分享';
+  return count > 0 ? formatCount(count) : '分享';
 }
 
 // P7 人品赞赏操作/汇总文案（WXML 零表达式，TS 预计算）
@@ -265,12 +291,17 @@ function buildAdmireActionText(total: number, admired: boolean): string {
   return admired ? `已赞赏 ${total}` : `赞赏 ${total}`;
 }
 
+// P18-1 操作栏赞赏文案对齐逆向：有数字显数字，无数显「赞赏」（已赞赏态由 active 色表达）
+function buildAdmireBarText(total: number): string {
+  return total > 0 ? formatCount(total) : '赞赏';
+}
+
 function buildAdmireSummaryText(count: number, total: number): string {
   if (count <= 0) return '';
   return `${count} 人已赞赏 · 共获得 ${total} 人品赞赏`;
 }
 
-function toCommentView(c: CommentVo): CommentView {
+function toCommentView(c: CommentVo, postAuthorId = ''): CommentView {
   const admireCount = c.admireCount ?? 0;
   const admireTotal = c.admireTotal ?? 0;
   const admired = c.admired === true;
@@ -283,9 +314,11 @@ function toCommentView(c: CommentVo): CommentView {
     admired,
     admireActionText: buildAdmireActionText(admireTotal, admired),
     timeText: formatTime(c.createdAt),
+    isPostAuthor: !!postAuthorId && c.authorId === postAuthorId,
+    likeCountText: formatCount(c.likeCount ?? 0),
     replyPage: 1,
     replyLoading: false,
-    replies: (c.replies ?? []).map((r) => toCommentView(r)),
+    replies: (c.replies ?? []).map((r) => toCommentView(r, postAuthorId)),
   };
 }
 
@@ -341,6 +374,7 @@ Page({
     uploadingCommentImage: false,
     myUserId: '',
     reportSheetVisible: false,
+    likeWallExpanded: false,
   } as PageData,
 
   postId: '',
@@ -349,6 +383,7 @@ Page({
   themeUnsubscribe: null as (() => void) | null,
   currentScrollTop: 0,
   myUserId: '',
+  postAuthorId: '', // P18-1 帖子作者 id（评论「楼主」标签预计算用；匿名/单页为空）
   sortLongPressedAt: 0,
   requestedSort: 'hot' as CommentSort, // 排序切换请求序号/目标态（防竞态）
   commentSortSeq: 0,
@@ -478,7 +513,9 @@ Page({
     this.setData({ loading: true, loadError: false });
     try {
       const resp = await getSharePost(this.postId, this.shareFrom);
-      const comments = (resp.comments ?? []).map(toCommentView);
+      const authorId = resp.post.authorId || '';
+      this.postAuthorId = authorId;
+      const comments = (resp.comments ?? []).map((c) => toCommentView(c, authorId));
       this.setData({
         post: toPostView(resp.post, false, false),
         commentList: comments,
@@ -539,9 +576,10 @@ Page({
       ]);
       const meId = (getApp<AppInstance>().globalData.user?.id ?? '') as string;
       this.myUserId = meId;
+      this.postAuthorId = post.authorId || '';
       this.setData({
         post: toPostView(post, favorite?.favorited ?? false, track?.favorited ?? false),
-        commentList: commentsResp.list.map(toCommentView),
+        commentList: commentsResp.list.map((c) => toCommentView(c, this.postAuthorId)),
         total: commentsResp.total,
         page: 1,
         hasMore: commentsResp.list.length < commentsResp.total,
@@ -575,7 +613,7 @@ Page({
         const nextPage = this.data.page + 1;
         const resp = await listComments(this.postId, nextPage, this.data.pageSize, this.data.commentSort);
         if (resp.list.length === 0) break;
-        const nextList = [...this.data.commentList, ...resp.list.map(toCommentView)];
+        const nextList = [...this.data.commentList, ...resp.list.map((c) => toCommentView(c, this.postAuthorId))];
         this.setData({
           commentList: nextList,
           page: nextPage,
@@ -608,7 +646,7 @@ Page({
     let page = 1;
     for (;;) {
       const resp = await listReplies(this.postId, threadRootId, page, 10);
-      views.push(...resp.list.map((r) => toCommentView(r)));
+      views.push(...resp.list.map((r) => toCommentView(r, this.postAuthorId)));
       if (views.length >= resp.total || resp.list.length === 0) break;
       page += 1;
     }
@@ -633,7 +671,7 @@ Page({
     try {
       // replyPage=1 时拉第 1 页替换预览（预览仅前 3 条），否则追加
       const resp = await listReplies(this.postId, id, thread.replyPage, 10);
-      const fetched = resp.list.map((r) => toCommentView(r));
+      const fetched = resp.list.map((r) => toCommentView(r, this.postAuthorId));
       const replies = thread.replyPage === 1 ? fetched : [...thread.replies, ...fetched];
       this.setData({
         commentList: this.data.commentList.map((c) =>
@@ -661,6 +699,7 @@ Page({
       const track = await checkFavorite('post_track', this.postId).catch(() => null);
       const meId = (getApp<AppInstance>().globalData.user?.id ?? '') as string;
       this.myUserId = meId;
+      this.postAuthorId = p.authorId || '';
       this.setData({
         post: toPostView(
           p,
@@ -691,7 +730,7 @@ Page({
       const nextPage = this.data.page + 1;
       const resp = await listComments(this.postId, nextPage, this.data.pageSize, sort);
       if (seq !== this.commentSortSeq) return; // 排序切换期间丢弃旧排序翻页结果
-      const newViews = resp.list.map(toCommentView);
+      const newViews = resp.list.map((c) => toCommentView(c, this.postAuthorId));
       this.setData({
         commentList: [...this.data.commentList, ...newViews],
         page: nextPage,
@@ -727,7 +766,10 @@ Page({
       const rect = res[2] as { top?: number } | null;
       if (!box || !offset || !rect) return;
       if (typeof box.top !== 'number' || typeof offset.scrollTop !== 'number' || typeof rect.top !== 'number') return;
-      const delta = rect.top - box.top - 12;
+      // P18-1 操作栏吸顶 83rpx，锚点定位需额外避开吸顶高度
+      const windowWidth = wx.getSystemInfoSync().windowWidth || 375;
+      const stickyOffset = Math.ceil((83 * windowWidth) / 750) + 10;
+      const delta = rect.top - box.top - stickyOffset;
       let next = Math.max(0, offset.scrollTop + delta);
       // 相同 scroll-top 值不会触发 scroll-view 更新，错开 1px 保证重复定位同一评论也能滚动
       if (Math.abs(next - this.data.bodyScrollTop) < 1) next += 1;
@@ -772,7 +814,7 @@ Page({
         replyToId: reply?.replyToId,
         image: image || undefined,
       });
-      const view = toCommentView(c);
+      const view = toCommentView(c, this.postAuthorId);
       const post = this.data.post;
       if (reply) {
         // 回复：追加到对应顶级评论的 replies 并更新回复总数
@@ -897,7 +939,7 @@ Page({
     try {
       const resp = await listComments(this.postId, 1, this.data.pageSize, sort);
       if (seq !== this.commentSortSeq) return; // 已被更新的排序请求覆盖
-      const list = resp.list.map(toCommentView);
+      const list = resp.list.map((c) => toCommentView(c, this.postAuthorId));
       if (this.data.commentSort !== sort) {
         // 切换排序并刷新列表，清掉旧排序下的锚点/回复态高亮
         this.setData({
@@ -1080,6 +1122,11 @@ Page({
 
   closeLikers() {
     this.setData({ likersVisible: false });
+  },
+
+  // P18-1 点赞墙展开/收起（默认单行最多 7 个头像；箭头 catchtap 防冒泡到查看全部弹层）
+  toggleLikeWall() {
+    this.setData({ likeWallExpanded: !this.data.likeWallExpanded });
   },
 
   stopBubble() {},
@@ -1271,6 +1318,7 @@ Page({
           admireTotal: result.total,
           admired: true,
           admireActionText: actionText,
+          admireBarText: buildAdmireBarText(result.total),
           admireSummaryText: buildAdmireSummaryText(result.count, result.total),
         },
       });
@@ -1396,17 +1444,28 @@ Page({
     if (!this.data.post) return;
     const p = this.data.post;
     const nextLiked = !p.liked;
-    const nextCount = p.likeCount + (nextLiked ? 1 : -1);
+    const nextCount = Math.max(0, p.likeCount + (nextLiked ? 1 : -1));
+    const nextLike = buildLikeFields(nextCount);
     this.setData({
       'post.liked': nextLiked,
-      'post.likeCount': Math.max(0, nextCount),
-    });
+      'post.likeCount': nextCount,
+      'post.likeCountText': nextLike.likeCountText,
+      'post.likeWallVisible': nextLike.likeWallVisible,
+      'post.arrowClass': nextLike.arrowClass,
+    } as Record<string, unknown>);
     try {
       await toggleLike(p.id);
       // P0-31 点赞/取消后刷新点赞墙最近头像（轻量接口失败不阻塞）
       void this.refreshRecentLikers();
     } catch {
-      this.setData({ 'post.liked': p.liked, 'post.likeCount': p.likeCount });
+      const prevLike = buildLikeFields(p.likeCount);
+      this.setData({
+        'post.liked': p.liked,
+        'post.likeCount': p.likeCount,
+        'post.likeCountText': prevLike.likeCountText,
+        'post.likeWallVisible': prevLike.likeWallVisible,
+        'post.arrowClass': prevLike.arrowClass,
+      } as Record<string, unknown>);
     }
   },
 
@@ -1415,8 +1474,14 @@ Page({
     try {
       const p = await getPost(this.postId);
       if (p.recentLikers) {
-        this.setData({ 'post.recentLikers': p.recentLikers } as Record<string, unknown>);
-        this.setData({ 'post.likeCount': p.likeCount } as Record<string, unknown>);
+        const likeFields = buildLikeFields(p.likeCount ?? 0);
+        this.setData({
+          'post.recentLikers': p.recentLikers,
+          'post.likeCount': p.likeCount,
+          'post.likeCountText': likeFields.likeCountText,
+          'post.likeWallVisible': likeFields.likeWallVisible,
+          'post.arrowClass': likeFields.arrowClass,
+        } as Record<string, unknown>);
       }
     } catch {
       // ignore
@@ -1437,7 +1502,7 @@ Page({
           const liked = !c.liked;
           const likeCount = Math.max(0, c.likeCount + (liked ? 1 : -1));
           found = { liked, likeCount };
-          return { ...c, liked, likeCount };
+          return { ...c, liked, likeCount, likeCountText: formatCount(likeCount) };
         }
         if (c.replies.length > 0) {
           let touched = false;
@@ -1447,7 +1512,7 @@ Page({
               const likeCount = Math.max(0, r.likeCount + (liked ? 1 : -1));
               found = { liked, likeCount };
               touched = true;
-              return { ...r, liked, likeCount };
+              return { ...r, liked, likeCount, likeCountText: formatCount(likeCount) };
             }
             return r;
           });
@@ -1465,9 +1530,11 @@ Page({
       // 用服务端返回值对齐（防并发偏差）
       const align = (arr: CommentView[]): CommentView[] =>
         arr.map((c) => {
-          if (c.id === id && c.parentId === null) return { ...c, liked: r.liked, likeCount: r.likeCount };
+          if (c.id === id && c.parentId === null) return { ...c, liked: r.liked, likeCount: r.likeCount, likeCountText: formatCount(r.likeCount) };
           if (c.replies.length > 0) {
-            const replies = c.replies.map((rr) => (rr.id === id ? { ...rr, liked: r.liked, likeCount: r.likeCount } : rr));
+            const replies = c.replies.map((rr) =>
+              rr.id === id ? { ...rr, liked: r.liked, likeCount: r.likeCount, likeCountText: formatCount(r.likeCount) } : rr,
+            );
             return { ...c, replies };
           }
           return c;

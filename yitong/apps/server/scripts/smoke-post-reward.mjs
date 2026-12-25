@@ -219,7 +219,7 @@ check('services/confession.ts：PostVo 加 P7 人品赞赏字段', /admireCount\
 check('services/confession.ts：CommentVo 加已赞态与 number', /admireCount\?: number;[\s\S]*?admireTotal\?: number;[\s\S]*?admired\?: boolean;/.test(confessionServiceFront));
 
 console.log('== 10. 详情页交互（P7 人品赞赏） ==');
-check('赞赏入口（💛，自己帖隐藏，已赞态 + number）', /admire-link[\s\S]*?openPostAdmire[\s\S]*?admireActionText/.test(detailWxml) && /wx:if="\{\{!isAuthor\}\}"/.test(detailWxml));
+check('赞赏入口（💛，自己帖隐藏，已赞态 + number）', /admire-link[\s\S]*?openPostAdmire[\s\S]*?post\.admireBarText/.test(detailWxml) && /buildAdmireBarText/.test(detailTs) && /wx:if="\{\{!isAuthor\}\}"/.test(detailWxml));
 check('赞赏墙块（admireCount > 0 才显示）', /class="admire-wall" wx:if="\{\{post\.admireCount > 0\}\}"/.test(detailWxml));
 check('赞赏墙头像（recentAdmirers + isMe 徽标）', /wx:for="\{\{post\.recentAdmirers\}\}"[\s\S]*?rw-me-badge/.test(detailWxml));
 check('汇总文案 TS 预计算（N 人已赞赏 · 共获得 X 人品赞赏）', /buildAdmireSummaryText/.test(detailTs) && /人已赞赏 · 共获得/.test(detailTs) && /人品赞赏/.test(detailTs) && /\{\{post\.admireSummaryText\}\}/.test(detailWxml));

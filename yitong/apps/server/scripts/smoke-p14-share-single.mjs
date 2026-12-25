@@ -122,10 +122,11 @@ check('单页加载失败 loadError 状态 + 重试按钮重调 loadShare', /loa
 check('WXML 授权墙文案「查看全部评论须授权登录」', detailWxml.includes('查看全部评论须授权登录'));
 check('WXML 授权墙 wx:if=hideComment + catchtap=toLogin', /wx:if="\{\{hideComment\}\}"[\s\S]*?catchtap="toLogin"/.test(detailWxml));
 check('WXML 评论列表 hideComment 时隐藏', /<block wx:if="\{\{!hideComment\}\}">/.test(detailWxml));
-check('WXML 单页隐藏评论输入底栏', /class="bar" wx:if="\{\{!singlePage && !likersVisible && !admireSheetVisible\}\}"/.test(detailWxml));
+check('WXML 单页隐藏评论输入底栏', /class="bar" wx:if="\{\{!singlePage && !likersVisible && !admireSheetVisible && !reportSheetVisible\}\}"/.test(detailWxml));
 check('WXML 分享按钮显示分享数（shareActionText）', detailWxml.includes('{{post.shareActionText}}'));
 check('WXSS 授权墙按钮样式（主题变量）', /\.comment-login-btn[\s\S]*?var\(--yt-primary/.test(detailWxss));
 check('保留 P6/P7 既有能力（排序/长按/点赞墙/人品赞赏/几何隔离）', ['onClickSort', 'onLongPressSort', 'onCommentLongPress', 'openPostAdmire', 'like-wall', 'admire-wall', 'page-body'].every((s) => detailWxml.includes(s) || detailTs.includes(s)));
+check('P18-1 授权墙外层 400rpx 裁切 + 底部 250rpx 渐变层胶囊按钮', detailWxml.includes('class="comment-wrapper-hidden"') && detailWxml.includes('class="comment-wrapper-bottom"') && /\.comment-wrapper-hidden \{[\s\S]*?height: 400rpx;[\s\S]*?overflow: hidden/.test(detailWxss) && /\.comment-wrapper-bottom \{[\s\S]*?height: 250rpx;[\s\S]*?linear-gradient/.test(detailWxss) && /\.comment-login-btn \{[\s\S]*?border-radius: 999rpx/.test(detailWxss));
 
 console.log('== 5. 帖子卡分享入口同步 ==');
 for (const [name, src] of [

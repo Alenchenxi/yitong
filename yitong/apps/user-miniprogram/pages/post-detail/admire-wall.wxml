@@ -21,7 +21,7 @@
     <view class="holder-back">
       <block wx:if="{{hasLoad}}">
         <view class="empty-wrap" bindtap="retry">
-          <view class="empty-emoji">🤍</view>
+          <view class="empty-icon"></view>
           <view class="empty-text">{{emptyText}}</view>
         </view>
       </block>

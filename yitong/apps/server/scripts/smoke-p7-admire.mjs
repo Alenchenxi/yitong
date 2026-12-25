@@ -129,7 +129,7 @@ check('services/confession.ts：PostVo/CommentVo 人品赞赏字段', /admireCou
 check('services/reward.ts 不再含人民币下单/支付参数类型', !/planCode|createPostReward|listRewardPlans|wxPayParams/.test(rewardServiceFront));
 
 console.log('== 5. 前端：详情页与赞赏墙 ==');
-check('帖子操作栏：已赞赏态 + number（已赞赏 X / 赞赏 X / 赞赏）', /admire-link[\s\S]*?openPostAdmire[\s\S]*?admireActionText/.test(detailWxml) && /buildAdmireActionText/.test(detailTs) && /已赞赏 \$\{total\}/.test(detailTs));
+check('帖子操作栏：已赞赏态 + number（逆向：有数显数字 / 无数显赞赏；评论仍保留已赞赏 X）', /admire-link[\s\S]*?openPostAdmire[\s\S]*?admireBarText/.test(detailWxml) && /buildAdmireBarText/.test(detailTs) && /buildAdmireActionText/.test(detailTs) && /已赞赏 \$\{total\}/.test(detailTs));
 check('帖子赞赏墙块：N 人已赞赏 · 共获得 X 人品赞赏 + 头像', /admire-wall[\s\S]*?recentAdmirers[\s\S]*?admireSummaryText/.test(detailWxml) && /buildAdmireSummaryText/.test(detailTs) && /人已赞赏 · 共获得/.test(detailTs));
 check('评论/回复：已赞赏态 + number + 点击赞赏', /c-admire[\s\S]*?openCommentAdmire/.test(detailWxml) && /r-admire[\s\S]*?openCommentAdmire/.test(detailWxml) && /applyAdmireResult/.test(detailTs));
 check('评论长按菜单：回复/复制/赞赏/举报/删除/置顶（本人无赞赏）', /key: 'reply'/.test(detailTs) && /key: 'copy'/.test(detailTs) && /key: 'admire'/.test(detailTs) && /key: 'report'/.test(detailTs) && /key: 'delete'/.test(detailTs) && /key: 'setTop'/.test(detailTs) && /comment\.authorId !== myId/.test(detailTs) && /openAdmireSheet\('COMMENT', comment\.id\)/.test(detailTs));
@@ -144,11 +144,11 @@ check('独立赞赏墙页：注册路由 + 标题 + 头像网格样式', /"pages
 check('赞赏墙页兼容逆向 targetId=postId|commentId + 主题订阅', /targetId\.includes\('\|'\)/.test(wallTs) && /subscribeTheme/.test(wallTs) && /theme-\{\{theme\}\}/.test(wallWxml));
 
 console.log('== 6. 既有能力保留（P6/P4/P3/P1） ==');
-check('P6：LikeWall 点赞墙 + 评论排序三态 + 大字号', /like-wall-grid/.test(detailWxml) && /等 \{\{post\.likeCount\}\} 位朵友为你点赞/.test(detailWxml) && /commentSort/.test(detailTs) && /bigFont/.test(detailWxml));
+check('P6：LikeWall 点赞墙 + 评论排序三态 + 大字号', /like-wall-grid/.test(detailWxml) && /等 \{\{post\.likeCountText\}\} 位朵友为你点赞/.test(detailWxml) && /commentSort/.test(detailTs) && /bigFont/.test(detailWxml));
 check('P6：评论图片 + 软删占位 + 长按菜单', /commentImageUrl/.test(detailTs) && /该评论已删除/.test(detailWxml) && /onCommentLongPress/.test(detailWxml));
 check('P4：主题根类 + 订阅；P3：投票卡 + 关闭评论；几何隔离骨架', /theme-\{\{theme\}\} theme-color-\{\{themeColorName\}\}/.test(detailWxml) && /subscribeTheme/.test(detailTs) && /vote-card/.test(detailWxml) && /作者已关闭评论/.test(detailWxml) && /scroll-view[\s\S]*?page-body/.test(detailWxml) && !/position:\s*fixed/.test(detailWxss.match(/\.bar\s*\{[^}]*\}/)?.[0] ?? ''));
 check('P1：回复分页/锚点/评论点赞/人品钩子', /loadMoreReplies/.test(detailTs) && /locateAnchor/.test(detailTs) && /onCommentLike/.test(detailTs) && /awardComment|awardPost|recordBrowse/.test(confessionService));
-check('弹层互斥（点赞弹层 / 赞赏弹层）隐藏底部输入栏', /\{\{(!singlePage && )?!likersVisible && !admireSheetVisible\}\}/.test(detailWxml));
+check('弹层互斥（点赞弹层 / 赞赏弹层 / 举报弹层）隐藏底部输入栏', /\{\{(!singlePage && )?!likersVisible && !admireSheetVisible && !reportSheetVisible\}\}/.test(detailWxml));
 
 console.log('== 7. WXML 合规（新增块零方法调用/数组对象字面量） ==');
 const blocks = [

@@ -150,7 +150,7 @@ check('删除仅本人评论（authorId 比对）+ 置顶仅帖子作者顶级�
 check('评论置顶/删除/举报调服务端', detailTs.includes('setCommentTop(') && detailTs.includes('deleteComment(') && detailTs.includes('reportComment('));
 check('评论图片：选图上传 + 预览 + 提交携带 image', detailTs.includes('chooseCommentImage') && detailTs.includes('uploadImage(file.tempFilePath') && detailTs.includes('previewCommentImage') && /image: image \|\| undefined/.test(detailTs));
 check('评论图片 WXML 渲染（顶级 + 回复）', detailWxml.includes('class="c-image"') && detailWxml.includes('class="c-image reply-image"'));
-check('LikeWall 头像网格 + 「等 N 位朵友为你点赞」', detailWxml.includes('like-wall-grid') && detailWxml.includes('等 {{post.likeCount}} 位朵友为你点赞'));
+check('LikeWall 头像网格 + 「等 N 位朵友为你点赞」', detailWxml.includes('like-wall-grid') && detailWxml.includes('等 {{post.likeCountText}} 位朵友为你点赞'));
 check('LikeWall 网格样式存在', detailWxss.includes('.like-wall-grid') && detailWxss.includes('.like-wall-divider'));
 check('评论头「共 N 条评论」+ 排序按钮', detailWxml.includes('共 {{post.commentCount}} 条评论') && detailWxml.includes('class="sort-btn"'));
 check('评论软删占位展示（WXML）', detailWxml.includes('该评论已删除'));
@@ -159,6 +159,14 @@ check('保留 P4 主题根类/订阅', detailWxml.includes('theme-{{theme}} them
 check('保留 P1 回复分页/锚点/评论点赞', detailTs.includes('loadMoreReplies') && detailTs.includes('locateAnchor') && detailTs.includes('onCommentLike'));
 check('保留 P0-31 点赞弹层 / P7 赞赏弹层互斥', /\{\{!singlePage && !likersVisible && !admireSheetVisible && !reportSheetVisible\}\}/.test(detailWxml));
 check('详情页 WXML 无方法调用/数组对象字面量', !/\.(indexOf|map|filter|slice|trim|join)\(/.test(detailWxml) && !detailWxml.includes('|| []') && !detailWxml.includes('|| {}'));
+check('P18-1 操作栏吸顶非 fixed（sticky/top:0/83rpx/translateZ + 右组 128rpx + 左间距 80rpx）', /\.operate-bar \{[\s\S]*?position: sticky;[\s\S]*?top: 0;[\s\S]*?height: 83rpx/.test(detailWxss) && /\.operate-bar \{[\s\S]*?transform: translateZ\(0\)/.test(detailWxss) && !/\.operate-bar \{[^}]*position:\s*fixed/.test(detailWxss) && /\.op-right \.op-item \{ width: 128rpx/.test(detailWxss) && /\.op-admire \{ margin-left: 80rpx; \}/.test(detailWxss));
+check('P18-1 评论右侧竖排点赞盒（54rpx 图标/数字 0 不显示/赞赏同列）', detailWxml.includes('class="c-side"') && /class="like-box[\s\S]*?class="like-icon"[\s\S]*?item\.likeCount > 0[\s\S]*?c-admire/.test(detailWxml) && /\.like-icon \{[\s\S]*?width: 54rpx/.test(detailWxss));
+check('P18-1 授权墙裁切容器（400rpx 裁切 + 250rpx 渐变层）', detailWxml.includes('class="comment-wrapper-hidden"') && detailWxml.includes('class="comment-wrapper-bottom"') && /\.comment-wrapper-hidden \{[\s\S]*?height: 400rpx;[\s\S]*?overflow: hidden/.test(detailWxss) && /\.comment-wrapper-bottom \{[\s\S]*?height: 250rpx/.test(detailWxss));
+check('P18-1 点赞墙 7 列（68rpx/gap20/padding 60-77-50 + 默认最多 7 头像）', /\.like-wall \{[\s\S]*?padding: 60rpx 77rpx 50rpx/.test(detailWxss) && /\.like-wall-grid \{[\s\S]*?gap: 20rpx/.test(detailWxss) && /\.lw-avatar \{[\s\S]*?width: 68rpx;[\s\S]*?height: 68rpx/.test(detailWxss) && /index < 7/.test(detailWxml));
+check('P18-1 操作栏箭头类名 / 楼主 / 千分位 TS 预计算（WXML 零方法调用）', detailTs.includes('buildLikeFields') && detailTs.includes('arrowClass') && detailTs.includes('isPostAuthor') && detailTs.includes('formatCount') && detailWxml.includes('post.arrowClass'));
+check('P18-1 浏览并入帖头时间行 + 举报移入帖头右侧', /\{\{post\.timeText\}\} · 浏览 \{\{post\.viewCount\}\}/.test(detailWxml) && /class="header-right"[\s\S]*?report-link[\s\S]*?onReport/.test(detailWxml) && !detailWxml.includes('class="stats"'));
+check('P18-1 赞赏弹层版式（预设 4 档一行 + 自定义 120rpx + 确认通栏）', /\.admire-preset \{[\s\S]*?width: 120rpx;/.test(detailWxss) && /\.admire-confirm-btn \{[\s\S]*?border-radius: 0/.test(detailWxss));
+
 
 console.log(`\n静态断言结果：${pass} 通过 / ${fail} 失败`);
 if (fail > 0) {
