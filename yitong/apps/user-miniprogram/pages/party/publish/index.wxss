@@ -109,6 +109,7 @@ page {
   color: #ffffff;
   font-weight: 700;
 }
+.tag-chip-on .tag-text-dark { color: #1d2129; }
 
 .textarea-wrap {
   background: var(--color-bg-2, #f2f3f5);

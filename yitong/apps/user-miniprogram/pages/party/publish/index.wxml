@@ -12,7 +12,7 @@
           bindtap="onTagTap"
         >
           <view class="tag-bar" style="background: {{item.color}};"></view>
-          <text class="tag-text">{{item.name}}</text>
+          <text class="tag-text {{item.color === '#F9C801' || item.color === '#F3764C' || item.color === '#EC7A77' || item.color === '#41B8B3' ? 'tag-text-dark' : ''}}">{{item.name}}</text>
         </view>
       </view>
     </view>
