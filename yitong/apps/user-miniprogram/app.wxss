@@ -138,6 +138,19 @@ button::after { border: none; }
 
 /* 管理端审核弹层：root-portal 渲染到页面根节点后仍需可见，样式放全局兜底 */
 .adm-dialog {
+  /* root-portal 脱离 page 节点后继承不到 page 上的 --yt-* 变量，在弹层根节点重新声明一份 */
+  --yt-primary: #F9C801;
+  --yt-card: #FFFFFF;
+  --yt-bg: #F6F7FB;
+  --yt-text-main: #1D2129;
+  --yt-text-body: #4E5969;
+  --yt-text-sub: #86909C;
+  --yt-border: #E5E6EB;
+  --yt-disabled-bg: #F2F3F5;
+  --yt-warning: #FFB020;
+  --yt-success: #00B42A;
+  --yt-danger: #F53F3F;
+  --yt-info: #2F80ED;
   position: fixed;
   top: 0;
   right: 0;
@@ -159,7 +172,7 @@ button::after { border: none; }
   bottom: 8%;
   left: 5%;
   right: 5%;
-  background-color: var(--yt-card);
+  background-color: var(--yt-card, #FFFFFF);
   border-radius: 16rpx;
   padding: 24rpx;
   box-sizing: border-box;
@@ -171,7 +184,7 @@ button::after { border: none; }
 .adm-dialog-title {
   font-size: 32rpx;
   font-weight: 600;
-  color: var(--yt-text-main);
+  color: var(--yt-text-main, #1D2129);
   margin-bottom: 16rpx;
   flex-shrink: 0;
 }
@@ -188,52 +201,52 @@ button::after { border: none; }
   flex-direction: column;
   gap: 6rpx;
   padding: 14rpx 0;
-  border-bottom: 1rpx solid var(--yt-border);
+  border-bottom: 1rpx solid var(--yt-border, #E5E6EB);
 }
 .adm-detail-row .adm-status { align-self: flex-start; }
-.adm-detail-label { font-size: 22rpx; color: var(--yt-text-sub); }
-.adm-detail-content { font-size: 28rpx; color: var(--yt-text-main); line-height: 1.6; word-break: break-all; white-space: pre-wrap; }
+.adm-detail-label { font-size: 22rpx; color: var(--yt-text-sub, #86909C); }
+.adm-detail-content { font-size: 28rpx; color: var(--yt-text-main, #1D2129); line-height: 1.6; word-break: break-all; white-space: pre-wrap; }
 .adm-detail-status-line { display: flex; align-items: center; gap: 12rpx; }
 .adm-detail-images {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8rpx;
   padding: 14rpx 0;
-  border-bottom: 1rpx solid var(--yt-border);
+  border-bottom: 1rpx solid var(--yt-border, #E5E6EB);
 }
 .adm-detail-image {
   width: 100%;
   height: 200rpx;
   border-radius: 8rpx;
-  background: var(--yt-disabled-bg);
+  background: var(--yt-disabled-bg, #F2F3F5);
 }
 .adm-detail-video {
   width: 100%;
   height: 360rpx;
   margin: 14rpx 0;
   border-radius: 8rpx;
-  background: var(--yt-disabled-bg);
+  background: var(--yt-disabled-bg, #F2F3F5);
 }
 .adm-detail-tags {
   display: flex;
   flex-wrap: wrap;
   gap: 12rpx;
   padding: 14rpx 0;
-  border-bottom: 1rpx solid var(--yt-border);
+  border-bottom: 1rpx solid var(--yt-border, #E5E6EB);
 }
 .adm-detail-tag {
   padding: 4rpx 16rpx;
   border-radius: 999rpx;
-  background: var(--yt-disabled-bg);
-  color: var(--yt-text-sub);
+  background: var(--yt-disabled-bg, #F2F3F5);
+  color: var(--yt-text-sub, #86909C);
   font-size: 24rpx;
 }
 .adm-status { font-size: 22rpx; padding: 2rpx 14rpx; border-radius: 999rpx; display: inline-block; }
-.adm-status--pending { background: rgba(255, 176, 32, 0.15); color: var(--yt-warning); }
-.adm-status--approved { background: rgba(0, 180, 42, 0.15); color: var(--yt-success); }
-.adm-status--rejected { background: rgba(245, 63, 63, 0.15); color: var(--yt-danger); }
-.adm-status--published { background: rgba(47, 128, 237, 0.15); color: var(--yt-info); }
-.adm-status--neutral { background: var(--yt-disabled-bg); color: var(--yt-text-sub); }
+.adm-status--pending { background: rgba(255, 176, 32, 0.15); color: var(--yt-warning, #FFB020); }
+.adm-status--approved { background: rgba(0, 180, 42, 0.15); color: var(--yt-success, #00B42A); }
+.adm-status--rejected { background: rgba(245, 63, 63, 0.15); color: var(--yt-danger, #F53F3F); }
+.adm-status--published { background: rgba(47, 128, 237, 0.15); color: var(--yt-info, #2F80ED); }
+.adm-status--neutral { background: var(--yt-disabled-bg, #F2F3F5); color: var(--yt-text-sub, #86909C); }
 .adm-platform-badge {
   display: inline-block;
   margin-right: 8rpx;
@@ -250,10 +263,10 @@ button::after { border: none; }
   display: inline-block;
   margin-right: 8rpx;
   padding: 2rpx 10rpx;
-  border: 1rpx solid var(--yt-border);
+  border: 1rpx solid var(--yt-border, #E5E6EB);
   border-radius: 8rpx;
-  background: var(--yt-disabled-bg);
-  color: var(--yt-text-sub);
+  background: var(--yt-disabled-bg, #F2F3F5);
+  color: var(--yt-text-sub, #86909C);
   font-size: 20rpx;
   font-weight: 500;
   vertical-align: middle;
