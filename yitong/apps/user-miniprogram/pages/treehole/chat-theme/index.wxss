@@ -6,6 +6,14 @@
   color: var(--color-text-base, #1D2129);
   padding-bottom: 200rpx;
 }
+/* 详情态几何隔离骨架：内容区 scroll-view 内滚 + 底部通栏普通流，不用 fixed */
+.page.detail-page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  padding-bottom: 0;
+  overflow: hidden;
+}
 .tip {
   padding: 24rpx 30rpx 0;
   font-size: 24rpx;
@@ -56,6 +64,7 @@
   color: #FFFFFF;
   border-radius: 39rpx;
   font-size: 24rpx;
+  line-height: 24rpx;
   padding: 10rpx 16rpx;
 }
 .theme-name {
@@ -64,6 +73,7 @@
   margin-top: 12rpx;
 }
 .detail-top {
+  flex: none;
   display: flex;
   align-items: center;
   padding: 20rpx 30rpx;
@@ -79,6 +89,11 @@
   font-size: 32rpx;
   font-weight: 600;
   margin-right: 80rpx;
+}
+.detail-body {
+  flex: 1;
+  height: 0;
+  min-height: 0;
 }
 .swiper-box {
   height: 1090rpx;
@@ -110,6 +125,7 @@
   align-items: center;
   justify-content: center;
   margin-top: 40rpx;
+  padding-bottom: 32rpx;
   width: 100%;
 }
 .dot-item {
@@ -125,10 +141,15 @@
   height: 18rpx;
   margin: 0 5rpx;
 }
+.theme-dark .dot-item { background: #4A4A5A; }
+.theme-dark .dot-item.dot-active { background: #7A9CFF; }
+.detail-footer {
+  flex: none;
+  box-sizing: border-box;
+  padding: 16rpx 30rpx calc(env(safe-area-inset-bottom) + 16rpx);
+  background: var(--color-bg, #F6F7FB);
+}
 .btn-box {
-  position: fixed;
-  left: 30rpx;
-  bottom: calc(env(safe-area-inset-bottom) + 30rpx);
   width: 690rpx;
   height: 90rpx;
   line-height: 90rpx;
@@ -143,4 +164,13 @@
   background: var(--color-bg-2, #F2F3F5);
   color: var(--color-text-disabled, #C9CDD4);
   font-weight: 400;
+}
+.skin-preview-canvas {
+  position: absolute;
+  left: -2000rpx;
+  top: 0;
+  width: 250px;
+  height: 541px;
+  opacity: 0;
+  pointer-events: none;
 }

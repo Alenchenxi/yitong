@@ -1,4 +1,4 @@
-<view class="page theme-{{theme}}">
+<view class="page theme-{{theme}} {{detailMode ? 'detail-page' : ''}}">
   <!-- 列表模式：duoduo chatTheme/index -->
   <block wx:if="{{!detailMode}}">
     <view class="tip">选择聊天气泡皮肤，选择后聊天页立即生效</view>
@@ -22,30 +22,38 @@
     </view>
   </block>
 
-  <!-- 预览模式：duoduo chatTheme/detail -->
+  <!-- 预览模式：duoduo chatTheme/detail（同页切换，不新增路由） -->
   <block wx:else>
     <view class="detail-top">
       <view class="back-btn" bindtap="backToList">‹ 返回</view>
       <view class="detail-title">{{skins[curIndex].name}}</view>
     </view>
-    <swiper bindchange="onChange" class="swiper-box" current="{{curIndex}}" next-margin="105rpx" previous-margin="105rpx">
-      <swiper-item class="swiper-item-wrap" wx:for="{{skins}}" wx:key="id">
-        <view
-          class="preview-big {{item.id === selectId ? 'on' : ''}}"
-          style="background: {{item.preview}};"
-        >
-          <view class="mock-other big"></view>
-          <view class="mock-own big"></view>
-        </view>
-      </swiper-item>
-    </swiper>
-    <view class="dot-box">
-      <view class="dot-item {{curIndex === index ? 'dot-active' : ''}}" wx:for="{{skins}}" wx:key="id"></view>
+    <scroll-view class="detail-body" scroll-y>
+      <swiper bindchange="onChange" class="swiper-box" current="{{curIndex}}" next-margin="105rpx" previous-margin="105rpx">
+        <swiper-item class="swiper-item-wrap" wx:for="{{skins}}" wx:key="id">
+          <view
+            class="preview-big {{item.id === selectId ? 'on' : ''}}"
+            style="background: {{item.preview}};"
+            data-id="{{item.id}}"
+            catchtap="previewBig"
+          >
+            <view class="mock-other big"></view>
+            <view class="mock-own big"></view>
+          </view>
+        </swiper-item>
+      </swiper>
+      <view class="dot-box">
+        <view class="dot-item {{curIndex === index ? 'dot-active' : ''}}" wx:for="{{skins}}" wx:key="id"></view>
+      </view>
+    </scroll-view>
+    <view class="detail-footer">
+      <view
+        class="btn-box {{selectId === curId ? 'using' : ''}}"
+        bindtap="onClickConfirm"
+      >{{selectId === curId ? '正在使用' : '使用皮肤'}}</view>
     </view>
-    <view
-      class="btn-box {{selectId === curId ? 'using' : ''}}"
-      bindtap="onClickConfirm"
-    >{{selectId === curId ? '正在使用' : '使用皮肤'}}</view>
+    <!-- 离屏画布：点大图时用皮肤渐变现画一张临时图供 wx.previewImage，不新增图片资源 -->
+    <canvas canvas-id="skinPreviewCanvas" class="skin-preview-canvas" width="250" height="541"></canvas>
   </block>
 </view>
 

@@ -22,8 +22,8 @@
     <view class="block-empty" wx:if="{{blocks.length === 0}}">暂无拉黑用户</view>
   </view>
 
-  <view class="setting-area center link" bindtap="recoverChatList">同步朵友私聊聊天记录</view>
-  <view class="setting-area center danger" bindtap="onClickClearAll">清空朵友私聊聊天记录</view>
+  <view class="setting-area center link" bindtap="recoverChatList">同步秘密校园私聊聊天记录</view>
+  <view class="setting-area center danger" bindtap="onClickClearAll">清空秘密校园私聊聊天记录</view>
 </view>
 
 <!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->
