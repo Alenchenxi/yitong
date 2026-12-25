@@ -24,6 +24,7 @@ assert.match(homeTs, /getNavigationLayout/, '个人主页导航复用共享胶�
 assert.match(homeWxss, /filter:\s*blur\(/, '个人主页头部使用模糊头像背景');
 assert.match(homeWxml, /查看完整资料/, '他人视角提供查看完整资料入口');
 assert.match(homeWxml, /历史发帖/, '动态区标题对齐历史发帖');
+assert.match(homeWxml, /item\.type === 7 \? item\.name : '喜欢的' \+ item\.tagName/, '完整资料第 7 类爱好显示日常爱好');
 assert.match(homeWxml, /openMore/, '本人更多操作使用页内浮层入口');
 assert.match(homeTs, /doBlock/, '拉黑能力保留');
 assert.match(homeWxml, /visitor-bar/, '最近访客头部保留');

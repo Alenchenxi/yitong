@@ -178,7 +178,7 @@
 
         <view class="sheet-section-title">兴趣爱好</view>
         <view class="sheet-hobby" wx:for="{{view.fullHobbyGroups}}" wx:key="type">
-          <text class="sheet-hobby-name">喜欢的{{item.tagName}}</text>
+          <text class="sheet-hobby-name">{{item.type === 7 ? item.name : '喜欢的' + item.tagName}}</text>
           <view class="sheet-hobby-tags" wx:if="{{item.values.length > 0}}">
             <text class="hobby-tag" wx:for="{{item.values}}" wx:for-item="tag" wx:key="*this">{{tag}}</text>
           </view>
