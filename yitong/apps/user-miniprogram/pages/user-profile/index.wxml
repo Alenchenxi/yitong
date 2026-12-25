@@ -1,4 +1,18 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <!-- P18-5 自定义导航：初始透明叠头部，头部滚出后实底显示头像+昵称（避让胶囊） -->
+  <view class="nav-bar {{showNavInfo ? 'nav-solid' : ''}}" style="padding-top: {{navTop}}px;">
+    <view class="nav-inner" style="height: {{navHeight}}px; padding-right: {{navRight}}px;">
+      <view class="nav-back" catchtap="onBack">
+        <text class="nav-back-glyph">‹</text>
+      </view>
+      <view class="nav-title" wx:if="{{showNavInfo && profile}}">
+        <image wx:if="{{profile.avatarUrl}}" class="nav-avatar" src="{{profile.avatarUrl}}" mode="aspectFill" />
+        <view wx:else class="nav-avatar nav-avatar-ph">{{profile.nickname[0]}}</view>
+        <text class="nav-nickname">{{profile.nickname}}</text>
+      </view>
+    </view>
+  </view>
+
   <view class="loading-state" wx:if="{{loading && !profile}}">正在加载...</view>
 
   <view class="error-state" wx:elif="{{loadFailed && !profile}}">
@@ -8,85 +22,180 @@
   </view>
 
   <block wx:elif="{{profile}}">
-    <!-- P12 主页头部：头像 / 数字 ID / 成就徽章 / 昵称 / VIP / 学校 / 人气值 / 资料摘要 / 最近访客 -->
-    <view class="hero">
-      <view class="hero-top">
-        <image wx:if="{{profile.avatarUrl}}" class="avatar" src="{{profile.avatarUrl}}" mode="aspectFill"></image>
-        <view wx:else class="avatar avatar-ph">{{profile.nickname[0]}}</view>
-        <view class="hero-id-wrap">
-          <view class="hero-id-line" bindtap="copyNumberId">
-            <text class="hero-id">ID：{{profile.numberId}}</text>
-            <text class="copy-hint" wx:if="{{view.canCopyNumberId}}">复制</text>
+    <!-- P18-5 主页头部：模糊头像背景 + 160rpx 头像 / 数字 ID / 成就徽章 / 昵称 / VIP / 学校 / 人气值 / 资料摘要 / 最近访客叠放 -->
+    <view class="hero-wrap">
+      <image wx:if="{{profile.avatarUrl}}" class="hero-bg" src="{{profile.avatarUrl}}" mode="aspectFill" />
+      <view class="hero-mask"></view>
+      <view class="hero" style="padding-top: {{navTop + navHeight}}px;">
+        <view class="head-info">
+          <view class="avatar-wrapper">
+            <image wx:if="{{profile.avatarUrl}}" class="avatar" src="{{profile.avatarUrl}}" mode="aspectFill"></image>
+            <view wx:else class="avatar avatar-ph">{{profile.nickname[0]}}</view>
           </view>
-          <view class="achieve-row" wx:if="{{profile.achievements.length > 0}}">
-            <view class="achieve-chip" wx:for="{{profile.achievements}}" wx:key="key">{{item.emoji}} {{item.name}}</view>
+          <view class="info-wrapper">
+            <view class="number-id-wrapper">
+              <view class="number-id-line" bindtap="copyNumberId">
+                <text class="number-id">ID：{{profile.numberId}}</text>
+                <text class="copy-hint" wx:if="{{view.canCopyNumberId}}">复制</text>
+              </view>
+              <view class="achieve-row" wx:if="{{profile.achievements.length > 0}}">
+                <view class="achieve-chip" wx:for="{{profile.achievements}}" wx:key="key">{{item.emoji}} {{item.name}}</view>
+              </view>
+            </view>
+            <view class="nickname-wrapper">
+              <text class="nickname">{{profile.nickname}}</text>
+              <view class="vip-badge" wx:if="{{profile.vipBadgeVisible}}">VIP{{profile.vipLevel}}</view>
+            </view>
+            <view class="hero-school" wx:if="{{profile.school}}">{{profile.school}}</view>
+          </view>
+          <view class="more-btn" wx:if="{{!profile.isSelf}}" bindtap="openMore">···</view>
+        </view>
+
+        <view class="popularity-row">
+          <view class="popularity">
+            <text class="popularity-label">人气值：</text>
+            <text class="popularity-num">{{profile.popularity}}</text>
+          </view>
+          <view class="hero-meta" wx:if="{{!profile.blocked && view.hasMeta}}">
+            <text class="meta-item" wx:if="{{view.genderText}}">{{view.genderText}}</text>
+            <text class="meta-item" wx:if="{{view.ageText}}">{{view.ageText}}</text>
+            <text class="meta-item" wx:if="{{profile.mbti}}">{{profile.mbti}}</text>
           </view>
         </view>
-        <view class="more-btn" wx:if="{{!profile.isSelf}}" bindtap="openMore">···</view>
-      </view>
-
-      <view class="hero-name-row">
-        <text class="nickname">{{profile.nickname}}</text>
-        <view class="vip-badge" wx:if="{{profile.vipBadgeVisible}}">VIP{{profile.vipLevel}}</view>
-        <button
-          wx:if="{{!profile.isSelf && !profile.blocked}}"
-          class="follow-btn {{profile.following ? 'followed' : ''}}"
-          bindtap="toggleFollow"
-          loading="{{followLoading}}"
-          disabled="{{followLoading}}"
-        >{{profile.following ? '已关注' : '关注'}}</button>
-        <view wx:if="{{profile.isSelf}}" class="edit-btn" bindtap="goEdit">个人设置</view>
-      </view>
-
-      <view class="hero-school" wx:if="{{profile.school}}">{{profile.school}}</view>
-
-      <view class="hero-stats">
-        <view class="stat"><text class="stat-value">{{profile.popularity}}</text><text class="stat-label">人气值</text></view>
-        <view class="stat"><text class="stat-value">{{profile.postCount}}</text><text class="stat-label">动态</text></view>
-        <view class="stat"><text class="stat-value">{{profile.followerCount}}</text><text class="stat-label">粉丝</text></view>
-        <view class="stat"><text class="stat-value">{{profile.followingCount}}</text><text class="stat-label">关注</text></view>
-      </view>
-
-      <view class="hero-meta" wx:if="{{!profile.blocked && view.hasMeta}}">
-        <text class="meta-item" wx:if="{{view.genderText}}">{{view.genderText}}</text>
-        <text class="meta-item" wx:if="{{view.ageText}}">{{view.ageText}}</text>
-        <text class="meta-item" wx:if="{{profile.mbti}}">{{profile.mbti}}</text>
-        <text class="meta-item" wx:if="{{view.hometownText}}">{{view.hometownText}}</text>
-      </view>
-
-      <view class="visitor-bar" wx:if="{{!profile.blocked}}" bindtap="toVisitorList">
-        <view class="visitor-avatars">
-          <block wx:if="{{profile.isSelf}}">
-            <view
-              class="visitor-avatar"
-              wx:for="{{profile.recentVisitors}}"
-              wx:key="userId"
-              data-id="{{item.userId}}"
-              catchtap="openVisitorsHome"
-            >
-              <image wx:if="{{item.avatarUrl}}" class="visitor-img" src="{{item.avatarUrl}}" mode="aspectFill" />
-              <view wx:else class="visitor-ph">{{item.nickname[0]}}</view>
-            </view>
-          </block>
-          <block wx:else>
-            <view
-              class="visitor-avatar"
-              wx:for="{{profile.recentVisitors}}"
-              wx:key="avatarUrl"
-            >
-              <image wx:if="{{item.avatarUrl}}" class="visitor-img" src="{{item.avatarUrl}}" mode="aspectFill" />
-              <view wx:else class="visitor-ph">访</view>
-            </view>
-          </block>
-          <text class="visitor-empty" wx:if="{{profile.recentVisitors.length === 0}}">暂无访客</text>
+        <view class="hero-meta hometown-row" wx:if="{{!profile.blocked && view.hometownText}}">
+          <text class="meta-item">{{view.hometownText}}</text>
         </view>
-        <text class="visitor-text">最近访客 +{{profile.recentVisitorCount}}</text>
+
+        <view class="hero-stats">
+          <text class="stat-line">动态 {{profile.postCount}} · 粉丝 {{profile.followerCount}} · 关注 {{profile.followingCount}}</text>
+        </view>
+
+        <view class="visitor-bar" wx:if="{{!profile.blocked}}" bindtap="toVisitorList">
+          <view class="visitor-avatars" wx:if="{{profile.recentVisitors.length > 0}}" style="width: {{profile.recentVisitors.length * 30 + 30}}rpx;">
+            <block wx:if="{{profile.isSelf}}">
+              <view
+                class="visitor-avatar"
+                wx:for="{{profile.recentVisitors}}"
+                wx:key="userId"
+                style="left: {{index * 30}}rpx;"
+                data-id="{{item.userId}}"
+                catchtap="openVisitorsHome"
+              >
+                <image wx:if="{{item.avatarUrl}}" class="visitor-img" src="{{item.avatarUrl}}" mode="aspectFill" />
+                <view wx:else class="visitor-ph">{{item.nickname[0]}}</view>
+              </view>
+            </block>
+            <block wx:else>
+              <view
+                class="visitor-avatar"
+                wx:for="{{profile.recentVisitors}}"
+                wx:key="avatarUrl"
+                style="left: {{index * 30}}rpx;"
+              >
+                <image wx:if="{{item.avatarUrl}}" class="visitor-img" src="{{item.avatarUrl}}" mode="aspectFill" />
+                <view wx:else class="visitor-ph">访</view>
+              </view>
+            </block>
+          </view>
+          <text class="visitor-empty" wx:else>暂无访客</text>
+          <view class="visitor-count-wrapper">
+            <text class="visitor-text">最近访客</text>
+            <text class="visitor-count">+{{profile.recentVisitorCount}}</text>
+          </view>
+        </view>
+
+        <view class="homepage-button-wrapper" wx:if="{{!profile.blocked}}">
+          <block wx:if="{{!profile.isSelf}}">
+            <view class="homepage-button popup-btn-default" catchtap="openFullProfile">查看完整资料</view>
+            <button
+              class="homepage-button popup-btn-primary {{profile.following ? 'followed' : ''}}"
+              bindtap="toggleFollow"
+              loading="{{followLoading}}"
+              disabled="{{followLoading}}"
+            >{{profile.following ? '已关注' : '关注'}}</button>
+          </block>
+          <view wx:else class="homepage-button popup-btn-outline" catchtap="goEdit">设置个人信息</view>
+        </view>
       </view>
     </view>
 
     <view class="blocked-banner" wx:if="{{profile.blocked}}">
       <text wx:if="{{profile.blockedByMe}}">你已拉黑对方，对方主页内容已隐藏</text>
       <text wx:elif="{{profile.blockedMe}}">对方已将你拉黑，无法查看对方主页内容</text>
+    </view>
+
+    <!-- P18-5 more 浮层（举报/拉黑/取消拉黑；与完整资料弹层 / report-sheet 互斥，统一 z-index） -->
+    <view class="overlay-mask" wx:if="{{moreVisible}}" catchtap="closeMore" catchtouchmove="noop"></view>
+    <view class="user-multi-operate-box" wx:if="{{moreVisible}}" style="top: {{navTop + navHeight + 16}}px;" catchtap="noop">
+      <view class="operation-button" data-action="report" catchtap="onMoreAction">举报</view>
+      <view class="operation-button" wx:if="{{profile.blockedByMe}}" data-action="unblock" catchtap="onMoreAction">取消拉黑</view>
+      <view class="operation-button" wx:else data-action="block" catchtap="onMoreAction">拉黑</view>
+    </view>
+
+    <!-- P18-5 他人视角「查看完整资料」页内底部弹层 -->
+    <view class="overlay-mask" wx:if="{{fullProfileVisible}}" catchtap="closeFullProfile" catchtouchmove="noop"></view>
+    <view class="full-sheet" wx:if="{{fullProfileVisible}}" catchtap="noop">
+      <view class="sheet-head">
+        <text class="sheet-title">完整资料</text>
+        <text class="sheet-close" catchtap="closeFullProfile">×</text>
+      </view>
+      <scroll-view class="sheet-body" scroll-y enhanced show-scrollbar="{{false}}">
+        <view class="sheet-user">
+          <image wx:if="{{profile.avatarUrl}}" class="sheet-avatar" src="{{profile.avatarUrl}}" mode="aspectFill" />
+          <view wx:else class="sheet-avatar sheet-avatar-ph">{{profile.nickname[0]}}</view>
+          <view class="sheet-user-info">
+            <view class="sheet-nickname">{{profile.nickname}}</view>
+            <view class="sheet-id" wx:if="{{view.canCopyNumberId}}" bindtap="copyNumberId">ID：{{profile.numberId}}</view>
+          </view>
+        </view>
+
+        <view class="info-grid">
+          <view class="info-row">
+            <text class="info-label">性别</text>
+            <text class="info-value">{{view.fullGenderText}}</text>
+          </view>
+          <view class="info-row">
+            <text class="info-label">年龄</text>
+            <text class="info-value">{{view.fullAgeText}}</text>
+          </view>
+          <view class="info-row">
+            <text class="info-label">MBTI</text>
+            <text class="info-value">{{view.fullMbtiText}}</text>
+          </view>
+          <view class="info-row">
+            <text class="info-label">家乡</text>
+            <text class="info-value">{{view.fullHometownText}}</text>
+          </view>
+          <view class="info-row" wx:if="{{profile.showInfo}}">
+            <text class="info-label">身高</text>
+            <text class="info-value">{{view.heightText}}</text>
+          </view>
+          <view class="info-row" wx:if="{{profile.showInfo}}">
+            <text class="info-label">体重</text>
+            <text class="info-value">{{view.weightText}}</text>
+          </view>
+        </view>
+
+        <view class="sheet-section-title">兴趣爱好</view>
+        <view class="sheet-hobby" wx:for="{{view.fullHobbyGroups}}" wx:key="type">
+          <text class="sheet-hobby-name">喜欢的{{item.tagName}}</text>
+          <view class="sheet-hobby-tags" wx:if="{{item.values.length > 0}}">
+            <text class="hobby-tag" wx:for="{{item.values}}" wx:for-item="tag" wx:key="*this">{{tag}}</text>
+          </view>
+          <text class="sheet-hobby-empty" wx:else>未填写</text>
+        </view>
+
+        <view class="sheet-section-title">个性签名</view>
+        <view class="sheet-signature">{{view.signatureText}}</view>
+
+        <view class="sheet-section-title">诚意度</view>
+        <view class="sincerity-row">
+          <view class="sincerity-bar">
+            <view class="sincerity-fill" style="width: {{view.sincerityPercent}}%;"></view>
+          </view>
+          <text class="sincerity-num">{{profile.sincerity}}/100</text>
+        </view>
+      </scroll-view>
     </view>
 
     <block wx:if="{{!profile.blocked}}">
@@ -127,7 +236,7 @@
         </view>
       </view>
 
-      <view class="section-title">公开动态</view>
+      <view class="section-title">历史发帖</view>
       <view class="post-list" wx:if="{{posts.length > 0}}">
         <post-card wx:for="{{posts}}" wx:key="id" post="{{item}}" bind:like="onLike"></post-card>
         <view class="list-tip" wx:if="{{loadingMore}}">加载中...</view>

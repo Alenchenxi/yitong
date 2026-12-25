@@ -9,11 +9,14 @@ import {
   type UserProfileVo,
 } from '../../services/follow';
 import { bindThemePage, themePageInitData } from '../../stores/theme';
-import { genderLabel } from '../../utils/profile';
+import { genderLabel, HOBBY_CATEGORIES } from '../../utils/profile';
+import { getNavigationLayout } from '../../utils/navigation';
 import type { ReportSheetInstance, ReportSubmitDetail } from '../../services/report';
 
-// P12 个人主页（对齐 duoduo packagesA/homepage）：
-// 人气值 / 成就徽章 / VIP 标识 / 最近访客 / 性别年龄 / MBTI / 家乡 / 拉黑 + 保留介绍/标签/相册 + 公开动态。
+// P18-5 个人主页（对齐 duoduo packagesA/homepage）：
+// 自定义导航（滚出后显示头像+昵称）/ 模糊头像背景头部 / 人气值 / 成就徽章 / VIP 标识 / 最近访客叠放 /
+// 性别年龄 / MBTI / 家乡 / 他人「查看完整资料」页内底部弹层 / 本人「设置个人信息」+ more 浮层 / 历史发帖。
+// 保留：介绍 / 标签 / 相册 / 关注 / 举报 / 拉黑 / 取消拉黑。
 interface HobbyGroup {
   type: number;
   tagName: string;
@@ -29,6 +32,15 @@ interface ProfileView {
   canCopyNumberId: boolean;
   hobbyGroups: HobbyGroup[];
   hasHobbies: boolean;
+  fullGenderText: string;
+  fullAgeText: string;
+  fullMbtiText: string;
+  fullHometownText: string;
+  heightText: string;
+  weightText: string;
+  fullHobbyGroups: HobbyGroup[];
+  signatureText: string;
+  sincerityPercent: number;
 }
 
 const EMPTY_VIEW: ProfileView = {
@@ -39,6 +51,15 @@ const EMPTY_VIEW: ProfileView = {
   canCopyNumberId: false,
   hobbyGroups: [],
   hasHobbies: false,
+  fullGenderText: '未填写',
+  fullAgeText: '未填写',
+  fullMbtiText: '未填写',
+  fullHometownText: '未填写',
+  heightText: '',
+  weightText: '',
+  fullHobbyGroups: [],
+  signatureText: '未填写',
+  sincerityPercent: 0,
 };
 
 function buildView(profile: UserProfileVo): ProfileView {
@@ -48,6 +69,26 @@ function buildView(profile: UserProfileVo): ProfileView {
   const hobbyGroups: HobbyGroup[] = (profile.hobbies ?? [])
     .filter((h) => Array.isArray(h.value) && h.value.length > 0)
     .map((h) => ({ type: h.type, tagName: h.tagName, name: h.name, values: h.value }));
+  const byType = new Map<number, string[]>();
+  for (const hobby of profile.hobbies ?? []) {
+    if (Array.isArray(hobby.value)) byType.set(hobby.type, hobby.value);
+  }
+  const fullHobbyGroups: HobbyGroup[] = HOBBY_CATEGORIES.map((category) => ({
+    type: category.type,
+    tagName: category.tagName,
+    name: category.name,
+    values: byType.get(category.type) ?? [],
+  }));
+  const heightText = profile.showInfo
+    ? (typeof profile.height === 'number' ? `${profile.height}cm` : '未填写')
+    : '';
+  const weightText = profile.showInfo
+    ? (typeof profile.weight === 'number' ? `${profile.weight}kg` : '未填写')
+    : '';
+  const rawSincerity = Number(profile.sincerity);
+  const sincerityPercent = Number.isFinite(rawSincerity)
+    ? Math.max(0, Math.min(100, Math.round(rawSincerity)))
+    : 0;
   return {
     genderText,
     ageText,
@@ -56,12 +97,27 @@ function buildView(profile: UserProfileVo): ProfileView {
     canCopyNumberId: profile.numberIdVisible && !!profile.numberId && !profile.numberId.includes('*'),
     hobbyGroups,
     hasHobbies: hobbyGroups.length > 0,
+    fullGenderText: genderText || '未填写',
+    fullAgeText: ageText || '未填写',
+    fullMbtiText: profile.mbti || '未填写',
+    fullHometownText: profile.hometown || '未填写',
+    heightText,
+    weightText,
+    fullHobbyGroups,
+    signatureText: profile.signature && profile.signature.trim() ? profile.signature : '未填写',
+    sincerityPercent,
   };
 }
 
 Page({
   data: {
     ...themePageInitData(),
+    navTop: 0,
+    navHeight: 44,
+    navRight: 12,
+    showNavInfo: false,
+    moreVisible: false,
+    fullProfileVisible: false,
     userId: '',
     profile: null as UserProfileVo | null,
     view: EMPTY_VIEW,
@@ -78,27 +134,50 @@ Page({
   },
 
   themeUnsubscribe: null as (() => void) | null,
+  navObserver: null as WechatMiniprogram.IntersectionObserver | null,
 
   onLoad(options: { id?: string }) {
     this.themeUnsubscribe = bindThemePage(this);
+    const layout = getNavigationLayout();
     let userId = '';
     try {
       userId = decodeURIComponent(options.id ?? '').trim();
     } catch {
       // Invalid route input is handled by the error state.
     }
-    this.setData({ userId });
+    this.setData({ ...layout, userId });
+  },
+
+  onReady() {
+    if (this.data.profile) this.setupNavObserver();
   },
 
   onUnload() {
     this.themeUnsubscribe?.();
     this.themeUnsubscribe = null;
+    this.navObserver?.disconnect();
+    this.navObserver = null;
   },
 
   onShow() {
     const app = getApp<AppInstance>();
     app.syncThemeChrome();
     this.loadPage();
+  },
+
+  // P18-5 头部滚出后导航显示头像+昵称（IntersectionObserver，状态变更才 setData）
+  setupNavObserver() {
+    if (this.navObserver) return;
+    try {
+      const observer = wx.createIntersectionObserver(this);
+      observer.relativeToViewport({ top: -40 }).observe('.head-info', (res) => {
+        const show = res.intersectionRatio <= 0;
+        if (show !== this.data.showNavInfo) this.setData({ showNavInfo: show });
+      });
+      this.navObserver = observer;
+    } catch {
+      this.navObserver = null;
+    }
   },
 
   async loadPage() {
@@ -123,8 +202,9 @@ Page({
         posts: profile.posts.list,
         page: 1,
         hasMore: profile.posts.list.length < profile.posts.total,
+      }, () => {
+        this.setupNavObserver();
       });
-      wx.setNavigationBarTitle({ title: profile.nickname });
     } catch {
       this.setData({ loadFailed: true });
     } finally {
@@ -165,6 +245,18 @@ Page({
     }
   },
 
+  onBack() {
+    if (getCurrentPages().length > 1) {
+      wx.navigateBack();
+      return;
+    }
+    wx.switchTab({ url: '/pages/square/index' });
+  },
+
+  noop() {
+    // 阻止浮层/遮罩事件冒泡与滚动穿透
+  },
+
   async toggleFollow() {
     const profile = this.data.profile;
     if (!profile || profile.isSelf || profile.blocked || this.data.followLoading) return;
@@ -202,37 +294,66 @@ Page({
   },
 
   openVisitorsHome(e: WechatMiniprogram.TouchEvent) {
+    if (!this.data.profile?.isSelf) return;
     const id = String(e.currentTarget.dataset.id ?? '');
     if (!id) return;
     wx.navigateTo({ url: `/pages/user-profile/index?id=${encodeURIComponent(id)}` });
   },
 
+  // P18-5 more 浮层（页内浮层替代 wx.showActionSheet；与完整资料弹层 / report-sheet 互斥）
   openMore() {
     const profile = this.data.profile;
     if (!profile || profile.isSelf || this.data.blocking) return;
-    const items = profile.blockedByMe ? ['举报', '取消拉黑'] : ['举报', '拉黑'];
-    wx.showActionSheet({
-      itemList: items,
-      success: (res) => {
-        const item = items[res.tapIndex];
-        if (item === '举报') this.openReportSheet(profile.userId);
-        else if (item === '取消拉黑') this.doUnblock();
-        else if (item === '拉黑') this.doBlock();
-      },
+    this.setData({
+      moreVisible: !this.data.moreVisible,
+      fullProfileVisible: false,
     });
   },
 
+  closeMore() {
+    if (!this.data.moreVisible) return;
+    this.setData({ moreVisible: false });
+  },
+
+  onMoreAction(e: WechatMiniprogram.TouchEvent) {
+    const action = String(e.currentTarget.dataset.action ?? '');
+    const profile = this.data.profile;
+    this.setData({ moreVisible: false });
+    if (!profile) return;
+    if (action === 'report') this.openReportSheet('举报用户', profile.userId);
+    else if (action === 'unblock') this.doUnblock();
+    else if (action === 'block') this.doBlock();
+  },
+
+  // P18-5 他人视角「查看完整资料」页内底部弹层
+  openFullProfile() {
+    const profile = this.data.profile;
+    if (!profile || profile.blocked) return;
+    this.setData({ fullProfileVisible: true, moreVisible: false });
+  },
+
+  closeFullProfile() {
+    if (!this.data.fullProfileVisible) return;
+    this.setData({ fullProfileVisible: false });
+  },
+
   // P13 举报用户（统一举报原因弹层）
-  openReportSheet(userId: string) {
+  openReportSheet(title: string, userId: string) {
     this.pendingReportUserId = userId;
+    this.setData({ moreVisible: false, fullProfileVisible: false });
     const sheet = this.selectComponent('#reportSheet') as unknown as ReportSheetInstance | null;
-    if (sheet) void sheet.open({ title: '举报用户' });
+    if (sheet) void sheet.open({ title });
   },
 
   pendingReportUserId: '',
 
   onReportSheetVisibility(e: WechatMiniprogram.CustomEvent<{ visible: boolean }>) {
-    this.setData({ reportSheetVisible: e.detail.visible === true });
+    const visible = e.detail.visible === true;
+    if (visible) {
+      this.setData({ reportSheetVisible: true, moreVisible: false, fullProfileVisible: false });
+    } else {
+      this.setData({ reportSheetVisible: false });
+    }
   },
 
   async onReportSheetSubmit(e: WechatMiniprogram.CustomEvent<ReportSubmitDetail>) {
