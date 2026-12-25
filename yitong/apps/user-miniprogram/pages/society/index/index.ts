@@ -81,32 +81,39 @@ Page({
   },
 
   async reload() {
+    const startLeaderSeq = this.data.leaderReqSeq;
+    const startLeaderType = this.data.leaderType;
     this.setData({ loading: true });
     try {
       const [trackedRes, tagsRes, leaderRes, randomRes] = await Promise.all([
         getTrackedSocieties(),
         getSocietyTags(),
-        getSocietyLeaderboard(this.data.leaderType, 9),
+        getSocietyLeaderboard(startLeaderType, 9),
         getRandomSocieties(3),
       ]);
+      if (this.destroyed) return;
       const tags = tagsRes.list;
       const hasCur = tags.some((t) => t.id === this.data.curTagId);
       const curTagId = hasCur ? this.data.curTagId : (tags[0]?.id ?? 'all');
-      const leader = toLeaderData(leaderRes.list);
-      this.setData({
+      const patch: Record<string, unknown> = {
         tracked: trackedRes.list.slice(0, 15).map(toItem),
         tags,
         curTagId,
-        leaderPages: leader.pages,
-        leaderSwiperHeight: leader.height,
-        leaderSwiperCurrent: 0,
         randomList: randomRes.list,
-      });
+      };
+      // 仅当期间未切换榜单时才回写榜单，避免旧类型响应覆盖新选择
+      if (this.data.leaderReqSeq === startLeaderSeq && this.data.leaderType === startLeaderType) {
+        const leader = toLeaderData(leaderRes.list);
+        patch.leaderPages = leader.pages;
+        patch.leaderSwiperHeight = leader.height;
+        patch.leaderSwiperCurrent = this.data.leaderSwiperCurrent;
+      }
+      this.setData(patch);
       await this.loadSocietyList(curTagId);
     } catch {
       /* toast 已由 request 处理 */
     } finally {
-      this.setData({ loading: false });
+      if (!this.destroyed) this.setData({ loading: false });
     }
   },
 
