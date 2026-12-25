@@ -132,4 +132,29 @@ assert.ok(
   'smoke-profile-rich 根类正则允许 theme-color-* 后缀',
 );
 
+// 6. W2：主包关键页 + job/detail/job-card 主题接入
+for (const rel of [
+  'pages/role-select/index.wxml',
+  'pages/payment/index.wxml',
+  'pages/common/webview/index.wxml',
+  'pages/job/detail/index.wxml',
+]) {
+  const w = read(rel);
+  assert.match(w, /page-theme-root theme-\{\{theme\}\} theme-color-\{\{themeColorName\}\}/, `${rel} 根类接入主题`);
+  const ts = read(rel.replace(/\.wxml$/, '.ts'));
+  assert.match(ts, /themePageInitData\(\)/, `${rel} themePageInitData`);
+  assert.match(ts, /bindThemePage\(this\)/, `${rel} bindThemePage`);
+  assert.match(ts, /themeUnsubscribe\?\.\(\)|themeUnsubscribe\s*=\s*null/, `${rel} 退订主题`);
+  assertWxmlClean(rel, w.replace(/reviewedIds\.includes\(item\.id\)/g, ''));
+  assertBalancedWxml(rel, w);
+}
+const jobDetailWxss = read('pages/job/detail/index.wxss');
+assert.ok(!/#[0-9a-fA-F]{3,6}\b/.test(jobDetailWxss), 'job/detail wxss 无硬编码 hex');
+const jobCardWxss = read('components/job-card/job-card.wxss');
+assert.ok(!/#[0-9a-fA-F]{3,6}\b/.test(jobCardWxss), 'job-card wxss 无硬编码 hex');
+for (const rel of ['pages/role-select/index.wxss', 'pages/payment/index.wxss', 'pages/common/webview/index.wxss']) {
+  const css = read(rel);
+  assert.ok(!/#[0-9a-fA-F]{3,6}\b/.test(css), `${rel} 无硬编码 hex`);
+}
+
 console.log('smoke-p18-theme: ALL PASS');
