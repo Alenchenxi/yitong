@@ -39,6 +39,8 @@ Page({
 
   themeUnsubscribe: null as (() => void) | null,
   _loadSeq: 0,
+  _selecting: false, // 防连点：点选后延迟约 500ms 返回期间忽略重复点击
+  navTimer: null as ReturnType<typeof setTimeout> | null,
 
   onLoad(options: { topicId?: string; subId?: string }) {
     const app = getApp<AppInstance>();
@@ -58,6 +60,10 @@ Page({
   onUnload() {
     this.themeUnsubscribe?.();
     this.themeUnsubscribe = null;
+    if (this.navTimer) {
+      clearTimeout(this.navTimer);
+      this.navTimer = null;
+    }
   },
 
   onPullDownRefresh() {
@@ -89,10 +95,11 @@ Page({
     void this.loadTopics();
   },
 
-  /** 选择版块：有子版块时默认选中第一个子版块（duoduo DuoRelease.checkTopicFromSelectPage 同口径） */
+  /** 选择版块：有子版块时默认选中第一个子版块（duoduo DuoRelease.checkTopicFromSelectPage 同口径）；点选后延迟约 500ms 返回 */
   onTapTopic(e: WechatMiniprogram.TouchEvent) {
     const { topic, group } = e.currentTarget.dataset as { topic?: BoardVo; group?: TopicGroupView };
-    if (!topic?.id || !group) return;
+    if (!topic?.id || !group || this._selecting) return;
+    this._selecting = true;
     const subBoards = topic.children ?? [];
     const firstSub = subBoards[0];
     const selection: TopicSelection = {
@@ -112,6 +119,10 @@ Page({
       }
     ).getOpenerEventChannel?.();
     channel?.emit?.('selectTopic', selection);
-    wx.navigateBack();
+    // duoduo selectTopic：setTimeout 500ms 后 navigateBack，先呈现选中态
+    this.navTimer = setTimeout(() => {
+      this.navTimer = null;
+      wx.navigateBack();
+    }, 500);
   },
 });

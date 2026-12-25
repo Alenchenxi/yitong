@@ -75,7 +75,6 @@ interface PageData {
   video: { localPath: string; coverLocalPath: string; duration: number } | null; // P0-09 视频（与图片互斥）
   keptVideoUrl: string; // CR-007 编辑模式：保留原视频（未替换则透传，修复编辑丢视频）
   keptVideoCover: string;
-  showDelete: boolean; // P2-83 朋友圈式：长按媒体呼出/收起右上角删除按钮
   editId: string; // P1-10 编辑模式：被编辑帖子 id（空=新建）
   visibility: 'PUBLIC' | 'PRIVATE' | 'DRAFT'; // P1-11 可见性选择
   scheduleEnabled: boolean; // P2-06 定时发布开关
@@ -114,6 +113,10 @@ interface PageData {
   selfCheckTips: string[];
   selfCheckConfirmText: string;
   selfCheckCancelText: string;
+  // ===== P18-2 版块介绍弹窗（duoduo topicPopup：每顶级版块首次选中一次，仅确定，5 秒自动关）=====
+  topicIntroVisible: boolean;
+  topicIntroTitle: string;
+  topicIntroLines: string[]; // intro 按行在 TS 预计算（WXML 不支持 split 方法）
 }
 
 const MAX_IMAGES = 9;
@@ -136,8 +139,12 @@ const XIANZHI_GROUP_ID = 'bg_xianzhi';
 const QIUZHU_GROUP_ID = 'bg_qiuzhu';
 // 陪诊「需要的服务」可选项（与服务端 PEIZHEN_SERVICES 对齐）
 const PEIZHEN_SERVICE_OPTIONS = ['挂号', '取药', '陪同问诊', '取报告', '接送'];
-// 批2阶段5 发帖自查（原版 DuoRelease.checkTipModal 时机）：选中版块时按所属分区弹一次，Storage 记录已读版块
+// 批2阶段5 发帖自查（原版 DuoRelease.checkTipModal 时机）：
+// P18-2 起按逆向口径：首次选中某顶级版块弹「版块名 · 版块介绍」（intro；仅确定，5 秒自动关），
+// 已读后每次选中按所属分区弹闲置/求助类自查；同分区子版块切换不重复弹；Storage 按顶级版块 id 记录已读
 const SELF_CHECK_SEEN_KEY = 'yitong_board_selfcheck_seen';
+// 版块介绍弹窗自动关闭时长（duoduo topicPopup time: 5s）
+const TOPIC_INTRO_AUTO_CLOSE_MS = 5000;
 const SALE_SELF_CHECK_TIPS = [
   '请务必填写真实完整商品信息',
   '请务必主动填写价格',
@@ -188,7 +195,6 @@ Page({
     video: null,
     keptVideoUrl: '',
     keptVideoCover: '',
-    showDelete: false,
     editId: '',
     visibility: 'PUBLIC',
     scheduleEnabled: false,
@@ -226,10 +232,14 @@ Page({
     selfCheckTips: [],
     selfCheckConfirmText: '',
     selfCheckCancelText: '',
+    topicIntroVisible: false,
+    topicIntroTitle: '',
+    topicIntroLines: [],
   } as PageData,
 
   cursor: 0,
   themeUnsubscribe: null as (() => void) | null,
+  topicIntroTimer: null as ReturnType<typeof setTimeout> | null,
 
   async onLoad(options: { circleId?: string; editId?: string; boardId?: string; boardName?: string }) {
     const app = getApp<AppInstance>();
@@ -326,6 +336,7 @@ Page({
   onUnload() {
     this.themeUnsubscribe?.();
     this.themeUnsubscribe = null;
+    this.clearTopicIntroTimer();
     unbindAnonymousContentVisibility(this);
   },
 
@@ -459,11 +470,11 @@ Page({
     }
     wx.setStorageSync(BOARD_MEMORY_KEY, { id: boardId, name: displayName });
     this.setData(patch as PageData);
-    // 批2阶段5：选中版块触发发帖自查（按所属分区；每版块只弹一次）
-    this.maybeShowSelfCheck(boardId, sel.groupId);
+    // P18-2：选中顶级版块触发版块介绍（每版块首次一次）/ 自查（已读后按分区每次弹）
+    this.maybeShowSelfCheck(boardId, sel.groupId, sel.topicId, sel.topicName, sel.topicIntro);
   },
 
-  /** 发帖页内子版块 chips 切换（duoduo sub-topic-wrap；有子版块时必须选中其一） */
+  /** 发帖页内子版块 chips 切换（duoduo sub-topic-wrap；有子版块时必须选中其一；同分区子版块切换不重复弹介绍/自查） */
   onTapSubBoard(e: WechatMiniprogram.TouchEvent) {
     const { id, name } = e.currentTarget.dataset as { id?: string; name?: string };
     if (!id || id === this.data.selectedSubBoardId) return;
@@ -482,17 +493,29 @@ Page({
     }
     wx.setStorageSync(BOARD_MEMORY_KEY, { id, name: displayName });
     this.setData(patch as PageData);
-    this.maybeShowSelfCheck(id, this.data.selectedGroupId);
   },
 
-  /** 批2阶段5 发帖自查：闲置交易分区 / 求助分区版块首次选中时弹（Storage 按版块 id 记录已读） */
-  maybeShowSelfCheck(boardId: string, groupId: string) {
+  /**
+   * P18-2 发帖自查（duoduo DuoRelease.checkTipModal 口径）：
+   * - 首次选中某顶级版块：弹「版块名 · 版块介绍」（intro，仅确定，5 秒自动关），Storage 按顶级版块 id 记已读；
+   * - intro 为空：跳过介绍直接走分区自查；
+   * - 已读后每次选中顶级版块：闲置交易分区弹闲置类自查 / 求助分区弹求助类自查。
+   */
+  maybeShowSelfCheck(boardId: string, groupId: string, topicId?: string, topicName?: string, topicIntro?: string) {
+    const topId = topicId || this.data.selectedTopicId || boardId;
+    const seen = wx.getStorageSync<Record<string, number> | null>(SELF_CHECK_SEEN_KEY) || {};
+    if (!seen[topId]) {
+      wx.setStorageSync(SELF_CHECK_SEEN_KEY, { ...seen, [topId]: 1 });
+      const intro = (topicIntro ?? '').trim();
+      if (intro) {
+        this.showTopicIntro(topicName || this.data.selectedTopicName || '', intro);
+        return;
+      }
+      // intro 为空：跳过版块介绍，直接按分区走自查
+    }
     const isSale = groupId === XIANZHI_GROUP_ID;
     const isHelp = groupId === QIUZHU_GROUP_ID;
     if (!isSale && !isHelp) return;
-    const seen = wx.getStorageSync<Record<string, number> | null>(SELF_CHECK_SEEN_KEY) || {};
-    if (seen[boardId]) return;
-    wx.setStorageSync(SELF_CHECK_SEEN_KEY, { ...seen, [boardId]: 1 });
     this.setData({
       selfCheckVisible: true,
       selfCheckKind: isSale ? 'sale' : 'help',
@@ -504,6 +527,37 @@ Page({
       selfCheckConfirmText: isSale ? '我同意并继续' : '都做了,继续发帖',
       selfCheckCancelText: isSale ? '放弃发帖' : '前往搜索',
     } as Partial<PageData>);
+  },
+
+  /** 版块介绍弹窗（duoduo topicPopup：仅确定、5 秒自动关；标题「版块名 · 版块介绍」，intro 分段 TS 预计算） */
+  showTopicIntro(topicName: string, intro: string) {
+    this.clearTopicIntroTimer();
+    const lines = intro
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0);
+    this.setData({
+      topicIntroVisible: true,
+      topicIntroTitle: `${topicName} · 版块介绍`,
+      topicIntroLines: lines,
+    } as Partial<PageData>);
+    this.topicIntroTimer = setTimeout(() => {
+      this.closeTopicIntro();
+    }, TOPIC_INTRO_AUTO_CLOSE_MS);
+  },
+
+  closeTopicIntro() {
+    this.clearTopicIntroTimer();
+    if (this.data.topicIntroVisible) {
+      this.setData({ topicIntroVisible: false });
+    }
+  },
+
+  clearTopicIntroTimer() {
+    if (this.topicIntroTimer) {
+      clearTimeout(this.topicIntroTimer);
+      this.topicIntroTimer = null;
+    }
   },
 
   /** 自查弹窗：点遮罩仅关闭（不产生放弃/跳转副作用） */
@@ -577,12 +631,28 @@ Page({
   // ===== P0-31/P3 发起投票（DuoRelease：选项图 / 可多选 / 有效期 1-30 天） =====
 
   toggleVote() {
+    // P18-2 图标栏投票入口：编辑已有投票帖不可修改（原 switch 隐藏，改为入口守卫）
+    if (this.data.editId && this.data.editHasVote) {
+      wx.showToast({ title: '该帖已带投票，编辑不能修改投票', icon: 'none' });
+      return;
+    }
     // 匿名帖不允许带投票（防刷票；服务端同口径 20008）
     if (!this.data.voteEnabled && this.data.isAnonymous && this.data.showAnonymousPublish) {
       wx.showToast({ title: '匿名帖不支持投票，请先关闭匿名', icon: 'none' });
       return;
     }
     this.setData({ voteEnabled: !this.data.voteEnabled });
+  },
+
+  /** 投票有效期说明（duoduo voteTimeTip：原生 wx.showModal，规避原生 input 与自绘遮罩层级问题） */
+  showVoteDaysTip() {
+    wx.showModal({
+      title: '投票有效期',
+      content: `投票有效期是指帖子发布后可投票的有效期，最短 ${VOTE_MIN_DAYS} 天，最长 ${VOTE_MAX_DAYS} 天`,
+      showCancel: false,
+      confirmText: '我知道了',
+      confirmColor: this.data.themeColor,
+    });
   },
 
   onVoteTitleInput(e: WechatMiniprogram.Input) {
@@ -832,10 +902,7 @@ Page({
     this.setData({ tags, tagCount: tags.filter((t) => t.selected).length });
   },
 
-  // P2-83 长按任意媒体：切换删除态（右上角删除按钮显隐，删除后网格自动重排）
-  toggleDelete() {
-    this.setData({ showDelete: !this.data.showDelete });
-  },
+  // P18-2 媒体删除改为右上角显式红叉常显（点击即删，去掉长按呼出）；删除后网格自动重排
 
   // 图片选择（与视频互斥）
   chooseImage() {
@@ -901,7 +968,7 @@ Page({
     });
   },
   removeVideo() {
-    this.setData({ video: null, keptVideoUrl: '', keptVideoCover: '', showDelete: false });
+    this.setData({ video: null, keptVideoUrl: '', keptVideoCover: '' });
   },
 
   /**

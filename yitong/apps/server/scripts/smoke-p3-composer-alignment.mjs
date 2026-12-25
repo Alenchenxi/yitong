@@ -114,6 +114,36 @@ check('select-topic 根节点 theme-{{theme}}（P4 主题）', selectWxml.includ
 check('select-topic 使用主题订阅', selectTs.includes('app.subscribeTheme'));
 check('select-topic WXML 无方法调用/数组字面量', !/\.(indexOf|map|filter|slice|trim|join)\(/.test(selectWxml) && !/\|\|\s*\[\]/.test(selectWxml));
 check('select-topic 样式存在', selectWxss.includes('.topic-grid') && selectWxss.includes('.group-head'));
+check(
+  'select-topic 版式：分组头 200rpx（20/24 内边距、标题 30rpx、底部 100rpx 淡色重复标题）/ 项 108rpx / 2 列 / 间距 2rpx / 版块名 24rpx',
+  /\.group-head\s*\{[^}]*width:\s*200rpx/.test(selectWxss) &&
+    /\.group-head\s*\{[^}]*padding:\s*20rpx 24rpx/.test(selectWxss) &&
+    /\.group-title\s*\{[^}]*font-size:\s*30rpx/.test(selectWxss) &&
+    /\.group-title-deco\s*\{[^}]*font-size:\s*100rpx/.test(selectWxss) &&
+    /\.group-title-deco\s*\{[^}]*bottom:\s*-40rpx/.test(selectWxss) &&
+    /\.topic-item\s*\{[^}]*height:\s*108rpx/.test(selectWxss) &&
+    /\.topic-grid\s*\{[^}]*grid-template-columns:\s*repeat\(2/.test(selectWxss) &&
+    /\.topic-grid\s*\{[^}]*gap:\s*2rpx/.test(selectWxss) &&
+    /\.topic-name\s*\{[^}]*font-size:\s*24rpx/.test(selectWxss),
+);
+check(
+  'select-topic 项内仅版块名（去子版块数与简介）',
+  !selectWxml.includes('个子版块') &&
+    !selectWxml.includes('topic-intro') &&
+    !selectWxml.includes('topic-sub') &&
+    !selectWxss.includes('.topic-intro') &&
+    !selectWxss.includes('.topic-sub'),
+);
+check(
+  'select-topic 点选延迟约 500ms 返回（防连点 + onUnload 清定时器）',
+  /setTimeout\(\(\) => \{[\s\S]*?wx\.navigateBack\(\);[\s\S]*?\}, 500\);/.test(selectTs) &&
+    selectTs.includes('this._selecting') &&
+    /onUnload\(\)[\s\S]*?clearTimeout\(this\.navTimer\)/.test(selectTs),
+);
+check(
+  'select-topic 保留空态/加载/失败重试三态',
+  selectWxml.includes('yt-empty') && selectWxml.includes('load-tip') && selectWxml.includes('retry-btn') && selectTs.includes('retryLoad'),
+);
 
 console.log('== 8. 发帖页（版块必选 / 热搜 / 投票 / 开放评论 / 表情 / 草稿+定时） ==');
 check('版块选择跳 select-topic 页 + eventChannel', createTs.includes('/pages/post-create/select-topic/index') && createTs.includes('events: {') && createTs.includes('selectTopic'));
@@ -137,6 +167,77 @@ check('前端 service：投票类型/选项图/多选 VO/多选提交', svcConfe
 check('前端 service：createPost/editPost 带 allowComment', /allowComment: payload\.allowComment/.test(svcConfession));
 check('发帖页样式：热搜/子版块/选项图/多选/有效期', ['.hot-keyword-box', '.sub-topic-item', '.vote-opt-img-add', '.vote-more-row', '.vote-days-input'].every((c) => createWxss.includes(c)));
 check('发帖页 WXML 无方法调用/数组字面量', !/\.(indexOf|map|filter|slice|trim|join)\(/.test(createWxml) && !/\|\|\s*\[\]/.test(createWxml));
+check(
+  '发帖页全宽扁平分块 + 主题变量（--yt-bg / --yt-card，无硬编码色）',
+  /\.page\s*\{[^}]*background:\s*var\(--yt-bg\)/.test(createWxss) &&
+    /\.module\s*\{[^}]*background:\s*var\(--yt-card\)/.test(createWxss) &&
+    /\.topic-block\s*\{[^}]*background:\s*var\(--yt-card\)/.test(createWxss) &&
+    /\.compose-card\s*\{[^}]*background:\s*var\(--yt-card\)/.test(createWxss) &&
+    /\.media-grid\s*\{[^}]*background:\s*var\(--yt-card\)/.test(createWxss) &&
+    !/#[0-9a-fA-F]{3,6}\b/.test(createWxss),
+);
+check(
+  '版块块：图标占位 + 版块名 30rpx 加粗 + 右箭头 + 子版块 chips + intro tip（不渲染 warning）',
+  createWxml.includes('topic-block') &&
+    createWxml.includes('topic-icon') &&
+    createWxml.includes('class="icon-arrow"') &&
+    /\.topic-name\s*\{[^}]*font-size:\s*30rpx/.test(createWxss) &&
+    /\.topic-name\s*\{[^}]*font-weight:\s*700/.test(createWxss) &&
+    createWxml.includes('sub-topic-wrap') &&
+    createWxml.includes('topic-intro-tip') &&
+    createWxml.includes('{{selectedTopicIntro}}') &&
+    !/class="[^"]*warning/.test(createWxml) &&
+    !createWxml.includes('item-text-rule'),
+);
+check(
+  '图标栏仅投票/表情两入口（表情不再叠输入框内；匿名点投票由 toggleVote 拦截）',
+  createWxml.includes('icon-bar') &&
+    createWxml.includes('icon-vote') &&
+    createWxml.includes('icon-emoji') &&
+    (createWxml.match(/class="icon-bar-item/g) || []).length === 2 &&
+    createWxml.includes('catchtap="toggleVote"') &&
+    createWxml.includes('catchtap="toggleEmoji"') &&
+    !createWxml.includes('emoji-toggle') &&
+    createTs.includes('匿名帖不支持投票'),
+);
+check(
+  '媒体区：190rpx 虚线框 + 显式红叉常显（无长按/无 showDelete）+ 添加照片/添加视频',
+  createWxml.includes('media-del') &&
+    createWxml.includes('catchtap="removeImage"') &&
+    createWxml.includes('catchtap="removeVideo"') &&
+    !createWxml.includes('bindlongpress') &&
+    !createWxml.includes('showDelete') &&
+    createWxml.includes('添加照片') &&
+    createWxml.includes('添加视频') &&
+    /\.media-add\s*\{[^}]*width:\s*190rpx/.test(createWxss) &&
+    /\.media-add\s*\{[^}]*height:\s*190rpx/.test(createWxss) &&
+    /\.media-item\s*\{[^}]*width:\s*190rpx/.test(createWxss) &&
+    !createTs.includes('toggleDelete'),
+);
+check(
+  '投票独立模块：标题「投票」+ 左侧删除图标（前 2 项不显示）+ 选项图 90rpx + 问号图标原生弹窗说明',
+  createWxml.includes('<view class="module-title">投票</view>') &&
+    createWxml.includes('class="vote-opt-del"') &&
+    createWxml.indexOf('class="vote-opt-del"') < createWxml.indexOf('onVoteOptionInput') &&
+    /\.vote-opt-img-wrap\s*\{[^}]*width:\s*90rpx/.test(createWxss) &&
+    /\.vote-opt-img-wrap\s*\{[^}]*height:\s*90rpx/.test(createWxss) &&
+    /\.vote-opt-img-add\s*\{[^}]*width:\s*90rpx/.test(createWxss) &&
+    /\.vote-opt-img-add\s*\{[^}]*height:\s*90rpx/.test(createWxss) &&
+    createWxml.includes('showVoteDaysTip') &&
+    /showVoteDaysTip\(\)[\s\S]*?wx\.showModal\(\{[\s\S]*?VOTE_MIN_DAYS[\s\S]*?VOTE_MAX_DAYS/.test(createTs),
+);
+check(
+  '版块介绍弹窗：每顶级版块首次一次 / 仅确定 / 5 秒自动关 / intro 为空跳过直接自查',
+  createWxml.includes('topicIntroVisible') &&
+    createWxml.includes('topicIntroTitle') &&
+    createWxml.includes('topicIntroLines') &&
+    createWxml.includes('>确定<') &&
+    !createWxml.includes('topic-popup-cancel') &&
+    createTs.includes('TOPIC_INTRO_AUTO_CLOSE_MS = 5000') &&
+    createTs.includes('`${topicName} · 版块介绍`') &&
+    createTs.includes('closeTopicIntro') &&
+    createTs.includes('this.clearTopicIntroTimer()'),
+);
 
 console.log('== 9. 详情页（多选投票 / 选项图 / 关注开放评论） ==');
 check('详情：多选预选 + 确认投票', detailTs.includes('onVoteConfirm') && detailWxml.includes('vote-confirm') && detailWxml.includes('onVoteConfirm'));

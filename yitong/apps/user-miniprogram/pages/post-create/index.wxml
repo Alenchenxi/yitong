@@ -15,39 +15,39 @@
     </scroll-view>
   </view>
 
-  <!-- 分类选择 -->
-  <view class="row" bindtap="openCirclePicker">
+  <!-- 分类选择（yitong 扩展保留） -->
+  <view class="row-card" bindtap="openCirclePicker">
     <text class="label">分类</text>
     <view class="value">
       <text>{{selectedCircleName}}</text>
-      <text class="arrow">›</text>
+      <view class="icon-arrow"></view>
     </view>
   </view>
 
-  <!-- P0-30/P3 版块/话题选择（必选；duoduo selectTopic 页：父版块有子版块时须选子版块） -->
-  <view class="row" bindtap="openTopicPicker">
-    <text class="label">版块</text>
-    <view class="value">
-      <text class="{{selectedBoardId ? '' : 'placeholder'}}">{{selectedBoardName}}</text>
-      <text class="arrow">›</text>
+  <!-- P0-30/P3 版块/话题选择（DuoRelease topic 块：图标占位 + 版块名 + 右箭头 + 子版块 chips + intro tip） -->
+  <view class="topic-block">
+    <view class="topic-row" bindtap="openTopicPicker">
+      <view class="topic-icon"></view>
+      <text class="topic-name {{selectedBoardId ? '' : 'placeholder'}}">{{selectedBoardName}}</text>
+      <view class="icon-arrow"></view>
     </view>
+    <!-- 子版块 chips（duoduo sub-topic-wrap；有子版块时必选其一） -->
+    <view class="sub-topic-wrap" wx:if="{{subBoards.length > 0}}">
+      <view
+        class="sub-topic-item {{selectedSubBoardId === item.id ? 'on' : ''}}"
+        wx:for="{{subBoards}}"
+        wx:key="id"
+        data-id="{{item.id}}"
+        data-name="{{item.name}}"
+        bindtap="onTapSubBoard"
+      >{{item.name}}</view>
+    </view>
+    <!-- 版块介绍提示（duoduo tip-container；现有 intro 充当 hint，不渲染 warning） -->
+    <view class="topic-intro-tip" wx:if="{{selectedTopicIntro}}">{{selectedTopicIntro}}</view>
   </view>
-  <!-- 子版块 chips（duoduo sub-topic-wrap；有子版块时必选其一） -->
-  <view class="sub-topic-wrap" wx:if="{{subBoards.length > 0}}">
-    <view
-      class="sub-topic-item {{selectedSubBoardId === item.id ? 'on' : ''}}"
-      wx:for="{{subBoards}}"
-      wx:key="id"
-      data-id="{{item.id}}"
-      data-name="{{item.name}}"
-      bindtap="onTapSubBoard"
-    >{{item.name}}</view>
-  </view>
-  <!-- 版块介绍提示（duoduo tip-container） -->
-  <view class="topic-intro-tip" wx:if="{{selectedTopicIntro}}">{{selectedTopicIntro}}</view>
 
-  <!-- 正文 + 表情入口 -->
-  <view class="textarea-wrap">
+  <!-- 正文块（DuoRelease text-area-wrap）+ 底部图标栏（投票 / 表情） -->
+  <view class="compose-card">
     <textarea
       class="textarea"
       placeholder="{{showAnonymousPublish && isAnonymous ? '匿名写下你想分享的内容…' : '写下你想分享的内容…'}}"
@@ -58,7 +58,18 @@
       show-confirm-bar="{{false}}"
       adjust-position
     ></textarea>
-    <view class="emoji-toggle {{showEmoji ? 'active' : ''}}" catchtap="toggleEmoji">😊</view>
+    <view class="icon-bar-row">
+      <view class="icon-bar">
+        <view class="icon-bar-item {{voteEnabled ? 'on' : ''}}" catchtap="toggleVote">
+          <view class="icon-vote"></view>
+          <text class="icon-bar-text">发起投票</text>
+        </view>
+        <view class="icon-bar-item {{showEmoji ? 'on' : ''}}" catchtap="toggleEmoji">
+          <view class="icon-emoji"></view>
+          <text class="icon-bar-text">表情</text>
+        </view>
+      </view>
+    </view>
   </view>
 
   <!-- 表情面板 -->
@@ -72,30 +83,79 @@
     >{{item}}</view>
   </view>
 
-  <!-- 媒体：图片或视频（互斥）；P2-83 朋友圈式：长按媒体呼出右上角删除，删除后自动重排 -->
-  <view class="images" wx:if="{{!video && !keptVideoUrl}}">
-    <view class="img-box" wx:for="{{images}}" wx:key="*this" bindlongpress="toggleDelete">
-      <image class="img" src="{{item}}" mode="aspectFill" data-src="{{item}}" bindtap="previewImage"></image>
-      <view class="img-del" wx:if="{{showDelete}}" data-idx="{{index}}" catchtap="removeImage">×</view>
+  <!-- 媒体：3 列 190rpx 虚线框；图片或视频（互斥）；显式红叉常显，点击删除 -->
+  <view class="media-grid" wx:if="{{!video && !keptVideoUrl}}">
+    <view class="media-item" wx:for="{{images}}" wx:key="*this">
+      <image class="media-img" src="{{item}}" mode="aspectFill" data-src="{{item}}" bindtap="previewImage"></image>
+      <view class="media-del" data-idx="{{index}}" catchtap="removeImage">
+        <view class="icon-close"></view>
+      </view>
     </view>
-    <view class="img-add" wx:if="{{images.length < 9}}" bindtap="chooseImage">
-      <text class="plus">＋</text>
-      <text class="add-tip">图片</text>
+    <view class="media-add" wx:if="{{images.length < 9}}" bindtap="chooseImage">
+      <view class="icon-add-pic"></view>
+      <text class="media-add-text">添加照片</text>
     </view>
-    <view class="img-add" wx:if="{{images.length === 0}}" bindtap="chooseVideo">
-      <text class="plus">▶</text>
-      <text class="add-tip">视频</text>
+    <view class="media-add" wx:if="{{images.length === 0}}" bindtap="chooseVideo">
+      <view class="icon-add-video"></view>
+      <text class="media-add-text">添加视频</text>
     </view>
   </view>
 
-  <view class="video-box" wx:if="{{video || keptVideoUrl}}" bindlongpress="toggleDelete">
+  <view class="video-box" wx:if="{{video || keptVideoUrl}}">
     <video class="video" src="{{video ? video.localPath : keptVideoUrl}}" poster="{{video ? video.coverLocalPath : keptVideoCover}}" object-fit="cover" controls></video>
-    <view class="img-del video-del" wx:if="{{showDelete}}" catchtap="removeVideo">×</view>
+    <view class="media-del video-del" catchtap="removeVideo">
+      <view class="icon-close"></view>
+    </view>
   </view>
 
-  <!-- 标签 -->
-  <view class="section">
-    <view class="section-title">标签 <text class="section-tip">{{tagCount}}/{{5}}</text></view>
+  <!-- P0-31/P3 投票独立模块（DuoRelease vote 模块：主题 + 2~6 选项〔可带选项图 90rpx〕+ 可多选 + 有效期 1~30 天；编辑已有投票帖只显示提示） -->
+  <view class="module" wx:if="{{editId && editHasVote}}">
+    <view class="module-title">投票</view>
+    <view class="section-tip">该帖已带投票，编辑不能修改投票</view>
+  </view>
+  <view class="module" wx:if="{{!editHasVote && voteEnabled}}">
+    <view class="module-title">投票</view>
+    <!-- 投票主题（≤30 字，选填；yitong 扩展保留） -->
+    <view class="vote-opt-row vote-title-row">
+      <input class="vote-opt-input vote-title-input" value="{{voteTitle}}" bindinput="onVoteTitleInput" maxlength="30" placeholder="投票主题（≤30 字，选填）" placeholder-class="vote-opt-placeholder" />
+    </view>
+    <!-- 选项：删除图标在左侧（前 2 项不删）；文案 ≤20 字 + 选项图（每项可选 1 张，90rpx） -->
+    <view class="vote-opt-row" wx:for="{{voteOptions}}" wx:key="id">
+      <view class="vote-opt-del" wx:if="{{index >= 2}}" data-idx="{{index}}" catchtap="removeVoteOption">
+        <view class="icon-del"></view>
+      </view>
+      <input class="vote-opt-input {{index < 2 ? 'vote-opt-input-first' : ''}}" value="{{item.text}}" data-idx="{{index}}" bindinput="onVoteOptionInput" maxlength="20" placeholder="编辑选项 {{index + 1}}" placeholder-class="vote-opt-placeholder" />
+      <view class="vote-opt-img-wrap" wx:if="{{item.imagePath || item.imageUrl}}">
+        <image class="vote-opt-img" src="{{item.imagePath || item.imageUrl}}" mode="aspectFill" data-idx="{{index}}" bindtap="previewVoteOptionImage"></image>
+        <view class="vote-opt-img-del" data-idx="{{index}}" catchtap="removeVoteOptionImage">
+          <view class="icon-close"></view>
+        </view>
+      </view>
+      <view class="vote-opt-img-add" wx:else data-idx="{{index}}" bindtap="chooseVoteOptionImage">
+        <view class="icon-pic"></view>
+      </view>
+    </view>
+    <view class="vote-opt-add" wx:if="{{voteOptions.length < 6}}" bindtap="addVoteOption">＋ 添加选项（{{voteOptions.length}}/6）</view>
+    <!-- 可多选（duoduo：type 1 单选 / 2 多选） -->
+    <view class="vote-more-row">
+      <text class="pz-label">可多选</text>
+      <switch checked="{{voteMultiple}}" bindchange="onVoteMultipleChange" color="{{themeColor}}" />
+    </view>
+    <!-- 投票有效期（duoduo：最短 1 天，最长 30 天，必填；问号图标点击原生弹窗说明） -->
+    <view class="vote-expire-row">
+      <text class="pz-label">投票有效期</text>
+      <view class="vote-tip-icon" catchtap="showVoteDaysTip">
+        <view class="icon-help"></view>
+      </view>
+      <input class="vote-days-input" type="number" value="{{voteDays}}" bindinput="onVoteDaysInput" maxlength="2" placeholder="1-30" placeholder-class="vote-opt-placeholder" />
+      <text class="vote-days-unit">天</text>
+    </view>
+    <view class="section-tip">有效期最短 1 天、最长 30 天；匿名帖不支持投票；投票发布后不可修改</view>
+  </view>
+
+  <!-- 标签（yitong 扩展保留） -->
+  <view class="module">
+    <view class="module-title">标签 <text class="section-tip">{{tagCount}}/5</text></view>
     <view class="tags">
       <view
         class="tag {{item.selected ? 'tag-on' : ''}}"
@@ -108,8 +168,8 @@
   </view>
 
   <!-- P0-30 陪诊结构化表单（仅陪诊版块；全字段选填） -->
-  <view class="section" wx:if="{{isPeizhen}}">
-    <view class="section-title">陪诊信息 <text class="section-tip">选填，帮助同学快速了解需求</text></view>
+  <view class="module" wx:if="{{isPeizhen}}">
+    <view class="module-title">陪诊信息 <text class="section-tip">选填，帮助同学快速了解需求</text></view>
     <view class="pz-row">
       <text class="pz-label">就诊医院</text>
       <input class="pz-input" value="{{peizhen.hospital}}" data-field="hospital" bindinput="onPeizhenInput" maxlength="50" placeholder="如 温州医科大学附属第一医院" placeholder-class="pz-placeholder" />
@@ -149,70 +209,27 @@
     <view class="section-tip pz-safety">陪诊为信息发布版块：见面和付款前请先核实对方身份，平台不介入接单与付款</view>
   </view>
 
-  <!-- P0-31/P3 发起投票（DuoRelease：主题 + 2~6 选项〔可带选项图〕+ 可多选 + 有效期 1~30 天；编辑已有投票帖只显示提示） -->
-  <view class="section" wx:if="{{editId && editHasVote}}">
-    <view class="section-title">投票 <text class="section-tip">该帖已带投票，编辑不能修改投票</text></view>
-  </view>
-  <view class="section" wx:if="{{!editHasVote}}">
-    <view class="vote-toggle-row">
-      <view class="anon-label">
-        <text class="label">发起投票</text>
-        <text class="anon-tip">{{voteMultiple ? '多选投票，看看大家的选择' : '单选投票，看看大家的选择'}}</text>
-      </view>
-      <switch checked="{{voteEnabled}}" bindchange="toggleVote" color="#F9C801" disabled="{{isAnonymous}}" />
-    </view>
-    <block wx:if="{{voteEnabled}}">
-      <!-- 投票主题（≤30 字，选填） -->
-      <view class="vote-opt-row">
-        <input class="vote-opt-input" value="{{voteTitle}}" bindinput="onVoteTitleInput" maxlength="30" placeholder="投票主题（≤30 字，选填）" placeholder-class="vote-opt-placeholder" />
-      </view>
-      <!-- 选项：文案（≤20 字）+ 选项图（每项可选 1 张）；前 2 项不可删 -->
-      <view class="vote-opt-row" wx:for="{{voteOptions}}" wx:key="id">
-        <input class="vote-opt-input" value="{{item.text}}" data-idx="{{index}}" bindinput="onVoteOptionInput" maxlength="20" placeholder="选项 {{index + 1}}（≤20 字）" placeholder-class="vote-opt-placeholder" />
-        <view class="vote-opt-img-wrap" wx:if="{{item.imagePath || item.imageUrl}}">
-          <image class="vote-opt-img" src="{{item.imagePath || item.imageUrl}}" mode="aspectFill" data-idx="{{index}}" bindtap="previewVoteOptionImage"></image>
-          <view class="vote-opt-img-del" data-idx="{{index}}" catchtap="removeVoteOptionImage">×</view>
-        </view>
-        <view class="vote-opt-img-add" wx:else data-idx="{{index}}" bindtap="chooseVoteOptionImage">图</view>
-        <text class="vote-opt-del" wx:if="{{index >= 2}}" data-idx="{{index}}" catchtap="removeVoteOption">×</text>
-      </view>
-      <view class="vote-opt-add" wx:if="{{voteOptions.length < 6}}" bindtap="addVoteOption">＋ 添加选项（{{voteOptions.length}}/6）</view>
-      <!-- 可多选（duoduo：type 1 单选 / 2 多选） -->
-      <view class="vote-more-row">
-        <text class="pz-label">可多选</text>
-        <switch checked="{{voteMultiple}}" bindchange="onVoteMultipleChange" color="#F9C801" />
-      </view>
-      <!-- 投票有效期（duoduo：最短 1 天，最长 30 天，必填） -->
-      <view class="vote-expire-row">
-        <text class="pz-label">投票有效期</text>
-        <input class="vote-days-input" type="number" value="{{voteDays}}" bindinput="onVoteDaysInput" maxlength="2" placeholder="1-30" placeholder-class="vote-opt-placeholder" />
-        <text class="vote-days-unit">天</text>
-      </view>
-      <view class="section-tip">有效期最短 1 天、最长 30 天；匿名帖不支持投票；投票发布后不可修改</view>
-    </block>
-  </view>
-
   <!-- P3 开放评论（duoduo changeCommentDisable：默认开启，关闭后服务端拦截新评论） -->
-  <view class="row">
+  <view class="row-card">
     <view class="anon-label">
       <text class="label">开放评论</text>
       <text class="anon-tip">{{allowComment ? '所有人可评论本帖' : '关闭后他人不可评论'}}</text>
     </view>
-    <switch checked="{{allowComment}}" bindchange="onAllowCommentChange" color="#F9C801" />
+    <switch checked="{{allowComment}}" bindchange="onAllowCommentChange" color="{{themeColor}}" />
   </view>
 
   <!-- 匿名 -->
-  <view class="row" wx:if="{{showAnonymousPublish}}">
+  <view class="row-card" wx:if="{{showAnonymousPublish}}">
     <view class="anon-label">
       <text class="label">匿名发布</text>
       <text class="anon-tip">{{isAnonymous ? '将隐藏真实身份' : '默认显示昵称'}}</text>
     </view>
-    <switch checked="{{isAnonymous}}" bindchange="toggleAnonymous" color="#F9C801" disabled="{{visibility !== 'PUBLIC'}}" />
+    <switch checked="{{isAnonymous}}" bindchange="toggleAnonymous" color="{{themeColor}}" disabled="{{visibility !== 'PUBLIC'}}" />
   </view>
 
   <!-- P1-11 可见性：公开 / 私密 / 草稿 -->
-  <view class="section">
-    <view class="section-title">发布到</view>
+  <view class="module">
+    <view class="module-title">发布到</view>
     <view class="visibility-row">
       <text class="visibility-btn {{visibility === 'PUBLIC' ? 'on' : ''}}" data-visibility="PUBLIC" catchtap="setVisibility">公开</text>
       <!-- CR-007 匿名内容关闭时隐藏私密选项（updateAnonymousContentVisibility 已同步重置状态） -->
@@ -227,19 +244,19 @@
     <view class="schedule-row" wx:if="{{visibility === 'PUBLIC'}}">
       <view class="schedule-toggle">
         <text class="schedule-label">定时发布</text>
-        <switch checked="{{scheduleEnabled}}" bindchange="toggleSchedule" color="#F9C801" />
+        <switch checked="{{scheduleEnabled}}" bindchange="toggleSchedule" color="{{themeColor}}" />
       </view>
       <picker wx:if="{{scheduleEnabled}}" mode="date" value="{{publishAt}}" bindchange="onScheduleChange">
         <view class="schedule-picker">
           <text>{{publishAt || '选择发布日期'}}</text>
-          <text class="schedule-arrow">›</text>
+          <view class="icon-arrow"></view>
         </view>
       </picker>
       <view class="section-tip" wx:if="{{scheduleEnabled}}">到点自动发布并进入内容审核；审核通过后公开可见</view>
     </view>
   </view>
 
-  <!-- 提交 -->
+  <!-- 提交（页内全宽圆角按钮，不用 fixed） -->
   <button
     class="submit"
     bindtap="submit"
@@ -248,7 +265,7 @@
 </view>
 
 <!-- 分类选择弹窗 -->
-<view class="mask" wx:if="{{showCirclePicker}}" bindtap="closeCirclePicker">
+<view class="mask mask-bottom" wx:if="{{showCirclePicker}}" bindtap="closeCirclePicker">
   <view class="picker" catchtap="">
     <view class="picker-title">选择分类</view>
     <scroll-view scroll-y class="picker-list">
@@ -265,7 +282,7 @@
   </view>
 </view>
 
-<!-- 批2阶段5 发帖自查弹窗（选中版块时触发；原版 DuoRelease.checkTipModal 形态） -->
+<!-- 批2阶段5 发帖自查弹窗（版块介绍已读后，按分区每次选中触发；原版 DuoRelease.checkTipModal 形态） -->
 <view class="mask" wx:if="{{selfCheckVisible}}" bindtap="closeSelfCheck">
   <view class="selfcheck-popup" catchtap="">
     <view class="selfcheck-title">{{selfCheckTitle}}</view>
@@ -275,6 +292,17 @@
       <view class="selfcheck-btn cancel" bindtap="onSelfCheckCancel">{{selfCheckCancelText}}</view>
       <view class="selfcheck-btn ok" bindtap="onSelfCheckConfirm">{{selfCheckConfirmText}}</view>
     </view>
+  </view>
+</view>
+
+<!-- 版块介绍弹窗（duoduo topicPopup：每顶级版块首次选中弹一次，仅「确定」，5 秒自动关闭） -->
+<view class="mask" wx:if="{{topicIntroVisible}}" bindtap="closeTopicIntro">
+  <view class="topic-popup" catchtap="">
+    <view class="topic-popup-title">{{topicIntroTitle}}</view>
+    <view class="topic-popup-lines" wx:if="{{topicIntroLines.length > 0}}">
+      <view class="topic-popup-line" wx:for="{{topicIntroLines}}" wx:key="*this">{{item}}</view>
+    </view>
+    <view class="topic-popup-btn" bindtap="closeTopicIntro">确定</view>
   </view>
 </view>
 

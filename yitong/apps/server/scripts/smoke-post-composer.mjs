@@ -147,16 +147,44 @@ assert(
   !createTs.includes('const TRADE_KEYWORDS') && !createTs.includes('切换分区'),
   '旧提交时关键词扫弹窗逻辑已移除',
 );
-assert(createTs.includes('maybeShowSelfCheck(boardId, sel.groupId)'), '自查在选中版块回调时触发');
+assert(
+  createTs.includes('maybeShowSelfCheck(boardId, sel.groupId') &&
+    createTs.includes('this.maybeShowSelfCheck(boardId, sel.groupId, sel.topicId, sel.topicName, sel.topicIntro)'),
+  '自查在选中顶级版块回调时触发（传 topicId/topicName/topicIntro）',
+);
 assert(createTs.includes('闲置类发帖的自查要求') && createTs.includes('求助类发帖的自查要求'), '自查标题按分区（闲置类/求助类）');
 assert(
   createTs.includes('我同意并继续') && createTs.includes('放弃发帖') && createTs.includes('都做了,继续发帖') && createTs.includes('前往搜索'),
   '自查按钮文案对齐原版',
 );
 assert(
-  createTs.includes("const SELF_CHECK_SEEN_KEY = 'yitong_board_selfcheck_seen'") && createTs.includes('seen[boardId]'),
-  '每版块只弹一次（Storage 按 boardId 记录）',
+  createTs.includes("const SELF_CHECK_SEEN_KEY = 'yitong_board_selfcheck_seen'") && createTs.includes('seen[topId]'),
+  'Storage 按顶级版块 id 记录版块介绍已读（seen[topId]）',
 );
+assert(
+  createTs.includes('showTopicIntro(') &&
+    createTs.includes('`${topicName} · 版块介绍`') &&
+    createTs.includes('topicIntroLines') &&
+    createTs.includes('TOPIC_INTRO_AUTO_CLOSE_MS = 5000') &&
+    /topicIntroTimer = setTimeout\([\s\S]*?TOPIC_INTRO_AUTO_CLOSE_MS/.test(createTs),
+  '首次选中顶级版块弹「版块名 · 版块介绍」（仅确定，5 秒自动关）',
+);
+assert(
+  /if \(intro\) \{[\s\S]*?this\.showTopicIntro\([^)]*\);[\s\S]*?return;/.test(createTs) &&
+    createTs.includes('intro 为空：跳过版块介绍'),
+  'intro 为空跳过介绍直接走分区自查',
+);
+assert(
+  /if \(!seen\[topId\]\) \{/.test(createTs) &&
+    /const isSale = groupId === XIANZHI_GROUP_ID;[\s\S]*?const isHelp = groupId === QIUZHU_GROUP_ID;[\s\S]*?if \(!isSale && !isHelp\) return;/.test(createTs),
+  '已读后每次选中按分区弹闲置/求助类自查（不再每版块只弹一次）',
+);
+{
+  const subStart = createTs.indexOf('onTapSubBoard(e:');
+  const subEnd = createTs.indexOf('maybeShowSelfCheck(boardId: string');
+  const subBody = subStart >= 0 && subEnd > subStart ? createTs.slice(subStart, subEnd) : '';
+  assert(subBody.includes('this.setData(patch as PageData)') && !subBody.includes('maybeShowSelfCheck'), '同分区子版块切换不重复弹介绍/自查');
+}
 
 // ===== 9. 发帖页：陪诊结构化表单 =====
 assert(

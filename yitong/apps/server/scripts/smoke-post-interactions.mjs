@@ -205,7 +205,7 @@ check('点赞后刷新点赞墙头像', detailTs.includes('refreshRecentLikers')
 check('样式：点赞墙/投票卡/弹层/notFound 均有样式', ['.like-wall', '.vote-card', '.likers-panel', '.not-found'].every((c) => detailWxss.includes(c)));
 
 console.log('== 9. 发帖页（投票创建区块）==');
-check('投票开关（switch + toggleVote）', createWxml.includes('发起投票') && createWxml.includes('bindchange="toggleVote"'));
+check('图标栏投票入口（toggleVote + 保留「发起投票」字样）', createWxml.includes('icon-bar') && createWxml.includes('catchtap="toggleVote"') && createWxml.includes('发起投票') && !createWxml.includes('bindchange="toggleVote"'));
 check('选项输入 wx:for + 增删（addVoteOption/removeVoteOption）', createWxml.includes('onVoteOptionInput') && createWxml.includes('addVoteOption') && createWxml.includes('removeVoteOption'));
 check('选项数量上限 6（提示 + maxlength 20）', createWxml.includes('{{voteOptions.length}}/6') && createWxml.includes('maxlength="20"'));
 check('P3 投票规则（有效期 1~30 天 / 可多选 / 选项图）', createWxml.includes('onVoteDaysInput') && createWxml.includes('投票有效期') && createWxml.includes('onVoteMultipleChange') && createWxml.includes('chooseVoteOptionImage'));
