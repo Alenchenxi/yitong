@@ -1,10 +1,72 @@
-/* P1 人品页：余额面板 / 签到日历 / 任务列表 / 明细；全部走主题变量（默认主色 #F9C801） */
+/* P18-9 人品页对齐逆向 packagesMy/score + packagesA/scoreShop；全部走主题变量（默认主色 #F9C801）
+   几何隔离骨架：页面纵向 flex + 100vh，顶部面板普通布局（非 fixed），内容收进 scroll-view 内滚 */
 .page {
-  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
   box-sizing: border-box;
   background: var(--color-bg);
   color: var(--color-text-base);
-  padding: 24rpx 24rpx calc(60rpx + env(safe-area-inset-bottom));
+}
+
+/* 顶部面板：页面底色（去渐变圆角卡）+ 主题色数字 + 人品值 + 双胶囊 tab */
+.score-panel {
+  flex-shrink: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 40rpx 40rpx 26rpx;
+  text-align: center;
+  background: var(--color-bg);
+}
+.score-text {
+  font-size: 58rpx;
+  font-weight: 700;
+  line-height: 58rpx;
+  padding-bottom: 16rpx;
+  color: var(--yt-primary);
+}
+.score-tip {
+  font-size: 22rpx;
+  line-height: 22rpx;
+  color: var(--color-text-base);
+}
+.score-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-top: 32rpx;
+}
+.score-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 324rpx;
+  height: 74rpx;
+  border-radius: 37rpx;
+  border: 2rpx solid var(--yt-primary);
+  background: var(--color-bg-2);
+  color: var(--color-text-disabled);
+  font-size: 32rpx;
+  font-weight: 700;
+}
+.score-button-active {
+  background: var(--yt-primary);
+  color: var(--yt-text-main);
+}
+
+/* 内容区：scroll-view 内滚 */
+.page-body {
+  flex: 1;
+  min-height: 0;
+  box-sizing: border-box;
+}
+.page-inner {
+  padding: 0 40rpx calc(60rpx + env(safe-area-inset-bottom));
+  box-sizing: border-box;
 }
 
 .loading-wrap {
@@ -24,6 +86,7 @@
   border-radius: 16rpx;
   background: var(--color-bg-1);
   border: 1rpx solid var(--color-border);
+  margin-top: 24rpx;
   margin-bottom: 24rpx;
 }
 .error-banner-main {
@@ -50,52 +113,9 @@
   font-weight: 600;
 }
 
-/* 余额面板 */
-.hero {
-  background: linear-gradient(135deg, var(--yt-primary-light), var(--yt-primary));
-  border-radius: 20rpx;
-  padding: 32rpx;
-  color: var(--yt-text-main);
-  box-shadow: 0 8rpx 24rpx rgba(0, 0, 0, 0.06);
-}
-.hero-top {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-}
-.hero-label {
-  font-size: 24rpx;
-  color: var(--yt-text-body);
-}
-.hero-balance {
-  margin-top: 8rpx;
-  font-size: 72rpx;
-  font-weight: 700;
-  line-height: 80rpx;
-}
-.hero-side {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 10rpx;
-}
-.hero-chip {
-  padding: 8rpx 18rpx;
-  border-radius: 999rpx;
-  background: rgba(255, 255, 255, 0.55);
-  font-size: 22rpx;
-  color: var(--yt-text-main);
-  white-space: nowrap;
-}
-.hero-tip {
-  margin-top: 20rpx;
-  font-size: 23rpx;
-  color: var(--yt-text-body);
-}
-
 /* 余额不足提示 */
 .low-balance {
-  margin-top: 20rpx;
+  margin-top: 24rpx;
   padding: 20rpx 24rpx;
   border-radius: 16rpx;
   background: var(--yt-primary-lighter);
@@ -167,38 +187,32 @@
   color: var(--color-text-base);
 }
 
-/* 签到状态 */
+/* 签到状态行：已连续签到 N 天 / 本月已签 X 天 / 补签卡 N 张 */
 .sign-status {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8rpx;
   padding: 18rpx 20rpx;
   border-radius: 14rpx;
   background: var(--color-bg-2);
-  margin-bottom: 20rpx;
+  margin-bottom: 12rpx;
 }
-.sign-status-main {
-  flex: 1;
-  min-width: 0;
+.sign-stat {
+  text-align: center;
+  font-size: 22rpx;
+  color: var(--color-text-desc);
+  white-space: nowrap;
 }
-.sign-streak {
+.sign-stat-num {
   font-size: 27rpx;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--color-text-base);
 }
 .sign-bonus {
-  margin-top: 6rpx;
-  font-size: 22rpx;
+  margin-bottom: 16rpx;
+  font-size: 21rpx;
   color: var(--color-text-desc);
-}
-.sign-card-tip {
-  flex-shrink: 0;
-  margin-left: 16rpx;
-  padding: 8rpx 16rpx;
-  border-radius: 999rpx;
-  background: var(--yt-primary-light);
-  color: var(--yt-primary-dark);
-  font-size: 22rpx;
 }
 
 /* 日历格子 */
@@ -222,16 +236,36 @@
   height: 92rpx;
   box-sizing: border-box;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
   position: relative;
 }
+/* 连续签到连接条：从格子边缘连到圆心，圆盖住内端；格子不 overflow hidden */
+.day-link {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 52rpx;
+  background: var(--yt-primary);
+  z-index: 1;
+}
+.day-link-left {
+  left: -1rpx;
+  width: calc(50% + 1rpx);
+}
+.day-link-right {
+  right: -1rpx;
+  width: calc(50% + 1rpx);
+}
 .day-num {
+  position: relative;
+  z-index: 2;
   width: 56rpx;
   height: 56rpx;
-  line-height: 56rpx;
-  text-align: center;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 50%;
   font-size: 25rpx;
   color: var(--color-text-base);
@@ -241,41 +275,40 @@
   color: var(--yt-text-main);
   font-weight: 600;
 }
+/* 已补签：浅色填充、无角标 */
 .cell-makeup .day-num {
   background: var(--yt-primary-light);
   color: var(--yt-primary-dark);
-  border: 2rpx solid var(--yt-primary);
 }
+/* 今日未签：主题描边，圆内显示「今」 */
 .cell-today .day-num {
   border: 2rpx solid var(--yt-primary);
   color: var(--yt-primary-dark);
   font-weight: 600;
 }
+/* 近 30 天可补签：主题描边圆 + 右下「补」圆标 */
 .cell-missed .day-num {
-  background: var(--color-bg-2);
-  color: var(--color-text-desc);
-  border: 2rpx dashed var(--color-border);
+  border: 2rpx solid var(--yt-primary);
+  color: var(--color-text-base);
 }
-.day-mark {
+.cell-dim .day-num {
+  color: var(--color-text-disabled);
+}
+.day-badge {
   position: absolute;
-  top: 6rpx;
-  right: 12rpx;
-  font-size: 18rpx;
-  line-height: 24rpx;
-  color: var(--yt-primary-dark);
-  font-weight: 600;
-}
-.cell-makeup .day-mark {
-  color: var(--yt-primary-dark);
-}
-.day-today-tip {
-  position: absolute;
-  bottom: 4rpx;
-  left: 0;
-  right: 0;
-  text-align: center;
+  right: 14rpx;
+  bottom: 10rpx;
+  z-index: 3;
+  width: 28rpx;
+  height: 28rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--yt-primary);
+  color: var(--yt-text-main);
   font-size: 17rpx;
-  color: var(--yt-primary-dark);
+  font-weight: 600;
 }
 
 /* 图例 */
@@ -299,8 +332,8 @@
   border-radius: 50%;
 }
 .dot-checked { background: var(--yt-primary); }
-.dot-makeup { background: var(--yt-primary-light); border: 2rpx solid var(--yt-primary); box-sizing: border-box; }
-.dot-missed { background: var(--color-bg-2); border: 2rpx dashed var(--color-border); box-sizing: border-box; }
+.dot-makeup { background: var(--yt-primary-light); box-sizing: border-box; }
+.dot-missed { box-sizing: border-box; border: 2rpx solid var(--yt-primary); }
 
 /* 签到按钮 */
 .checkin-bar {
@@ -336,6 +369,84 @@
   margin-top: 18rpx;
   text-align: center;
   font-size: 23rpx;
+  color: var(--yt-primary-dark);
+}
+
+/* 记录 tab：描边卡（对齐 score .score-detail） */
+.ledger-card {
+  margin-top: 24rpx;
+  box-sizing: border-box;
+  padding: 0 20rpx;
+  background: var(--color-bg-1);
+  border: 12rpx solid var(--color-border);
+  border-radius: 22rpx;
+}
+.ledger-item {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 0 10rpx;
+  border-bottom: 1rpx solid var(--color-border);
+}
+.ledger-info {
+  flex: 1;
+  min-width: 0;
+  padding: 28rpx 0 36rpx;
+}
+.ledger-title {
+  font-size: 24rpx;
+  color: var(--color-text-desc);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ledger-time {
+  margin-top: 14rpx;
+  font-size: 18rpx;
+  color: var(--color-text-disabled);
+}
+.ledger-delta {
+  flex-shrink: 0;
+  font-size: 28rpx;
+  color: var(--color-text-desc);
+}
+.ledger-more,
+.ledger-end,
+.ledger-empty {
+  padding: 24rpx 0;
+  text-align: center;
+  font-size: 23rpx;
+  color: var(--color-text-disabled);
+}
+.ledger-more {
+  color: var(--yt-primary-dark);
+}
+.ledger-empty {
+  padding: 60rpx 0;
+}
+
+/* 获得 tab：规则文字（无图片） */
+.gain-rule {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding: 20rpx 0;
+  border-bottom: 1rpx solid var(--color-border);
+}
+.gain-rule:last-child {
+  border-bottom: none;
+}
+.gain-rule-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 26rpx;
+  color: var(--color-text-base);
+}
+.gain-rule-reward {
+  flex-shrink: 0;
+  font-size: 26rpx;
+  font-weight: 600;
   color: var(--yt-primary-dark);
 }
 
@@ -425,73 +536,43 @@
   font-weight: 400;
 }
 
-/* 明细 */
-.ledger-item {
-  display: flex;
-  align-items: center;
-  gap: 20rpx;
-  padding: 22rpx 0;
-  border-bottom: 1rpx solid var(--color-border);
-}
-.ledger-item:last-child {
-  border-bottom: none;
-}
-.ledger-info {
-  flex: 1;
-  min-width: 0;
-}
-.ledger-title {
-  font-size: 26rpx;
+/* 暗色主题：实心元素（圆/连接条/角标/激活 tab）改浅色填充 + 正文色文字，强调文字改正文色 */
+.theme-dark .score-text {
   color: var(--color-text-base);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
-.ledger-time {
-  margin-top: 8rpx;
-  font-size: 21rpx;
-  color: var(--color-text-desc);
+.theme-dark .score-button {
+  border-color: var(--yt-primary-light);
 }
-.ledger-delta {
-  flex-shrink: 0;
-  font-size: 30rpx;
-  font-weight: 600;
-}
-.ledger-income {
-  color: var(--yt-primary-dark);
-}
-.ledger-expense {
-  color: var(--yt-danger);
-}
-.ledger-more,
-.ledger-end,
-.ledger-empty {
-  padding: 24rpx 0 8rpx;
-  text-align: center;
-  font-size: 23rpx;
-  color: var(--color-text-desc);
-}
-.ledger-more {
-  color: var(--yt-primary-dark);
-}
-.ledger-empty {
-  padding: 40rpx 0;
-}
-
-/* 暗色主题：主色加深后，以小字强调色改用正文色保证可读性 */
-.theme-dark .hero-chip {
-  background: rgba(0, 0, 0, 0.25);
+.theme-dark .score-button-active {
+  background: var(--yt-primary-light);
   color: var(--color-text-base);
+}
+.theme-dark .cell-checked .day-num {
+  background: var(--yt-primary-light);
+  color: var(--color-text-base);
+}
+.theme-dark .day-link {
+  background: var(--yt-primary-light);
+}
+.theme-dark .day-badge {
+  background: var(--yt-primary-light);
+  color: var(--color-text-base);
+}
+.theme-dark .cell-today .day-num,
+.theme-dark .cell-missed .day-num {
+  border-color: var(--yt-primary-light);
+  color: var(--color-text-base);
+}
+.theme-dark .cell-makeup .day-num {
+  color: var(--color-text-base);
+}
+.theme-dark .dot-missed {
+  border-color: var(--yt-primary-light);
 }
 .theme-dark .low-balance-btn,
 .theme-dark .task-reward,
-.theme-dark .sign-card-tip,
-.theme-dark .ledger-income,
+.theme-dark .gain-rule-reward,
 .theme-dark .ledger-more,
-.theme-dark .calendar-reset,
-.theme-dark .day-mark,
-.theme-dark .day-today-tip,
-.theme-dark .cell-today .day-num,
-.theme-dark .cell-makeup .day-num {
+.theme-dark .calendar-reset {
   color: var(--color-text-base);
 }

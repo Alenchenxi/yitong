@@ -1,5 +1,8 @@
-// P1 人品积分页（「我的 → 人品」）：余额 / 签到日历（含补签）/ 人品任务（含去完成入口）/ 人品明细。
-// 视觉参考逆向 packagesMy/score（余额面板 + 记录列表）与 packagesA/scoreShop（签到日历 + 补签）；
+// P18-9 人品页对齐逆向（packagesMy/score 余额面板 + 记录列表 / packagesA/scoreShop 签到日历 + 补签）：
+// 顶部主题色数字 + 人品值 + 双胶囊 tab（record 记录 / gain 获得）；记录 tab 描边卡自动触底加载；
+// 获得 tab 由 getPointsTasks 动态拼规则说明（无图片）；签到日历（连接条/可补描边/已补「亡羊补牢」）。
+// 几何隔离骨架：.page 纵向 flex + 100vh，顶部面板普通布局（非 fixed），内容收进 scroll-view.page-body 内滚；
+// 页面级下拉刷新走 scroll-view refresher，触底加载走 bindscrolltolower，goTasks 走 scroll-into-view。
 // 配色全部走主题变量（默认主色 #F9C801），不写死主题色；WXML 复杂计算全部在 TS 预计算。
 import type { AppInstance } from '../../app';
 import { bindThemePage, themePageInitData } from '../../stores/theme';
@@ -28,8 +31,9 @@ interface CalendarCellView {
   checkedIn: boolean;
   isMakeup: boolean;
   isToday: boolean;
-  markText: string;
-  todayText: string;
+  canMakeup: boolean;
+  linkLeft: boolean;
+  linkRight: boolean;
   cellClass: string;
 }
 
@@ -49,9 +53,15 @@ interface LedgerItemView {
   title: string;
   timeText: string;
   deltaText: string;
-  deltaClass: string;
-  balanceText: string;
 }
+
+interface GainRuleView {
+  key: string;
+  title: string;
+  rewardText: string;
+}
+
+type ActiveTab = 'record' | 'gain';
 
 const WEEK_DAYS = ['日', '一', '二', '三', '四', '五', '六'];
 const LEDGER_PAGE_SIZE = 20;
@@ -113,6 +123,8 @@ function defaultSummary(): PointsSummaryVo {
   };
 }
 
+// 日历单元格预计算：今日显示「今」；可补日主题描边+「补」角标；已补签浅色填充无角标；
+// 已签到连续日左右连接条（列首不画左、列尾不画右）。
 function buildCalendarCells(cal: CheckinCalendarVo): CalendarCellView[] {
   const cells: CalendarCellView[] = [];
   const first = `${cal.month}-01`;
@@ -126,8 +138,9 @@ function buildCalendarCells(cal: CheckinCalendarVo): CalendarCellView[] {
       checkedIn: false,
       isMakeup: false,
       isToday: false,
-      markText: '',
-      todayText: '',
+      canMakeup: false,
+      linkLeft: false,
+      linkRight: false,
       cellClass: 'calendar-cell cell-blank',
     });
   }
@@ -138,21 +151,29 @@ function buildCalendarCells(cal: CheckinCalendarVo): CalendarCellView[] {
     if (d.checkedIn) cellClass += d.isMakeup ? ' cell-makeup' : ' cell-checked';
     else if (d.isToday) cellClass += ' cell-today';
     else if (canMakeup) cellClass += ' cell-missed';
-    let markText = '';
-    if (d.checkedIn) markText = d.isMakeup ? '补' : '✓';
-    else if (canMakeup) markText = '补';
+    else cellClass += ' cell-dim';
     cells.push({
       key: d.date,
       blank: false,
       date: d.date,
-      dayText: String(Number(d.date.slice(8, 10))),
+      dayText: d.isToday ? '今' : String(Number(d.date.slice(8, 10))),
       checkedIn: d.checkedIn,
       isMakeup: d.isMakeup,
       isToday: d.isToday,
-      markText,
-      todayText: d.isToday && !d.checkedIn ? '今' : '',
+      canMakeup,
+      linkLeft: false,
+      linkRight: false,
       cellClass,
     });
+  });
+  // 连接条：仅已签到（含已补签）日与相邻已签到日相连；按所在列判断行首/行尾
+  cells.forEach((cell, idx) => {
+    if (cell.blank || !cell.checkedIn) return;
+    const col = idx % 7;
+    const prev = cells[idx - 1];
+    const next = cells[idx + 1];
+    cell.linkLeft = col !== 0 && !!prev && !prev.blank && prev.checkedIn;
+    cell.linkRight = col !== 6 && !!next && !next.blank && next.checkedIn;
   });
   return cells;
 }
@@ -180,14 +201,36 @@ function toTaskView(t: PointsTaskVo): TaskItemView {
 
 function toLedgerView(item: PointLedgerVo): LedgerItemView {
   const remark = (item.remark || '').trim();
-  const income = item.delta >= 0;
   return {
     id: item.id,
     title: remark || POINT_SOURCE_LABELS[item.source] || '人品变动',
     timeText: formatTime(item.createdAt),
-    deltaText: income ? `+${item.delta}` : `${item.delta}`,
-    deltaClass: income ? 'ledger-delta ledger-income' : 'ledger-delta ledger-expense',
-    balanceText: `余额 ${item.balanceAfter}`,
+    deltaText: item.delta >= 0 ? `+${item.delta}` : `${item.delta}`,
+  };
+}
+
+function toGainRuleView(prefix: string, t: PointsTaskVo): GainRuleView {
+  return {
+    key: `${prefix}-${t.code}`,
+    title: t.title,
+    rewardText: `+${t.reward}`,
+  };
+}
+
+// 获得 tab 规则说明：任务标题/奖励动态取自 getPointsTasks，静态规则只补后端未下发的口径
+function buildGainRules(tasks: {
+  dailyCap: number;
+  dailyTasks: PointsTaskVo[];
+  oneTimeTasks: PointsTaskVo[];
+}): { daily: GainRuleView[]; oneTime: GainRuleView[]; staticRules: GainRuleView[] } {
+  return {
+    daily: tasks.dailyTasks.map((t) => toGainRuleView('daily', t)),
+    oneTime: tasks.oneTimeTasks.map((t) => toGainRuleView('once', t)),
+    staticRules: [
+      { key: 'rule-cap', title: `每日人品获取上限 ${tasks.dailyCap}`, rewardText: '' },
+      { key: 'rule-streak', title: '连续签到每满 7 天额外 +15', rewardText: '' },
+      { key: 'rule-card', title: '连续签到每满 30 天赠送 1 张补签卡（补签不发放人品）', rewardText: '' },
+    ],
   };
 }
 
@@ -200,13 +243,16 @@ Page({
     summary: defaultSummary(),
     lowBalance: false,
     lowBalanceText: '',
+    activeTab: 'record' as ActiveTab,
+    refreshing: false,
+    scrollIntoView: '',
     calendarMonth: localMonthStr(),
     calendarCells: [] as CalendarCellView[],
+    calendarCheckedDays: 0,
     calendarCanNext: false,
     calendarIsCurrent: true,
     calendarLoading: false,
     monthText: monthText(localMonthStr()),
-    streakTip: '',
     bonusTip: '',
     checkinTip: '每日签到 +5，连续 7 天额外 +15',
     checkingIn: false,
@@ -221,6 +267,9 @@ Page({
     },
     dailyTasks: [] as TaskItemView[],
     oneTimeTasks: [] as TaskItemView[],
+    gainDailyRules: [] as GainRuleView[],
+    gainOneTimeRules: [] as GainRuleView[],
+    gainStaticRules: [] as GainRuleView[],
     ledgerList: [] as LedgerItemView[],
     ledgerCursor: '',
     ledgerHasMore: false,
@@ -228,6 +277,7 @@ Page({
     ledgerLimitText: LEDGER_MAX_TEXT,
     ledgerLoaded: false,
     ledgerLoading: false,
+    ledgerLoadMoreFailed: false,
   },
 
   themeUnsubscribe: null as (() => void) | null,
@@ -249,13 +299,29 @@ Page({
     await this.reloadAll();
   },
 
-  async onPullDownRefresh() {
-    await this.reloadAll();
-    wx.stopPullDownRefresh();
+  // scroll-view 下拉刷新（页面级 onPullDownRefresh 已移除，json 不再启用）
+  async onRefresh() {
+    if (this.data.refreshing) return;
+    this.setData({ refreshing: true });
+    try {
+      await this.reloadAll();
+    } finally {
+      this.setData({ refreshing: false });
+    }
   },
 
-  onReachBottom() {
+  // scroll-view 触底：记录 tab 自动加载下一屏明细；上次失败后改由「加载更多」手动重试
+  onScrollLower() {
+    if (this.data.activeTab !== 'record') return;
+    if (this.data.ledgerLoadMoreFailed) return;
     void this.loadLedger(false);
+  },
+
+  switchTab(e: WechatMiniprogram.TouchEvent) {
+    const tab = String(e.currentTarget.dataset.tab ?? '');
+    if (tab !== 'record' && tab !== 'gain') return;
+    if (this.data.activeTab === tab) return;
+    this.setData({ activeTab: tab });
   },
 
   onShareAppMessage() {
@@ -313,16 +379,13 @@ Page({
   },
 
   applyCheckinHint(streak: number, todayCheckedIn: boolean) {
-    let streakTip = '还没开始连续签到';
     let bonusTip = '连续签到第 7 天额外 +15，第 30 天赠补签卡';
     if (streak > 0) {
-      streakTip = `已连续签到 ${streak} 天`;
       const mod = streak % 7;
       if (mod === 0) bonusTip = `连续第 ${streak} 天已含额外 +15`;
       else bonusTip = `再连续 ${7 - mod} 天可得额外 +15`;
     }
     this.setData({
-      streakTip,
       bonusTip,
       checkinTip: todayCheckedIn ? '今日已签到，明天记得再来哦' : '每日签到 +5，连续 7 天额外 +15',
     });
@@ -336,10 +399,14 @@ Page({
     dailyTasks: PointsTaskVo[];
     oneTimeTasks: PointsTaskVo[];
   }) {
+    const rules = buildGainRules(tasks);
     this.setData({
       tasks,
       dailyTasks: tasks.dailyTasks.map(toTaskView),
       oneTimeTasks: tasks.oneTimeTasks.map(toTaskView),
+      gainDailyRules: rules.daily,
+      gainOneTimeRules: rules.oneTime,
+      gainStaticRules: rules.staticRules,
     });
   },
 
@@ -348,6 +415,7 @@ Page({
     this.setData({
       calendarMonth: cal.month,
       calendarCells: buildCalendarCells(cal),
+      calendarCheckedDays: cal.checkedDays,
       calendarCanNext: cal.month < current,
       calendarIsCurrent: cal.month === current,
       monthText: monthText(cal.month),
@@ -371,7 +439,7 @@ Page({
   async loadLedger(reset: boolean) {
     if (this.data.ledgerLoading) return;
     if (!reset && (!this.data.ledgerHasMore || !this.data.ledgerCursor || this.data.ledgerLimitReached)) return;
-    this.setData({ ledgerLoading: true });
+    this.setData({ ledgerLoading: true, ledgerLoadMoreFailed: false });
     try {
       const cursor = reset ? undefined : (this.data.ledgerCursor || undefined);
       const page = await getPointLedger(cursor, LEDGER_PAGE_SIZE);
@@ -390,6 +458,7 @@ Page({
         ledgerHasMore: hasMore,
         ledgerLimitReached: limitReached,
         ledgerLoaded: true,
+        ledgerLoadMoreFailed: false,
       });
     } catch {
       if (reset) {
@@ -399,14 +468,20 @@ Page({
           ledgerHasMore: false,
           ledgerLimitReached: false,
           ledgerLoaded: true,
+          ledgerLoadMoreFailed: false,
         });
+      } else {
+        // 自动触底加载失败：保留已加载记录，底部露出「加载更多」供点击重试
+        this.setData({ ledgerLoadMoreFailed: true });
       }
     } finally {
       this.setData({ ledgerLoading: false });
     }
   },
 
+  // 仅失败时可见的「加载更多」重试
   onLedgerMore() {
+    if (this.data.ledgerLoading) return;
     void this.loadLedger(false);
   },
 
@@ -464,7 +539,13 @@ Page({
     const cell = this.data.calendarCells[idx];
     if (!cell || cell.blank) return;
     if (cell.checkedIn) {
-      if (cell.isMakeup) wx.showToast({ title: '该日已补签', icon: 'none' });
+      if (cell.isMakeup) {
+        wx.showModal({
+          content: '亡羊补牢 未为晚也',
+          showCancel: false,
+          confirmColor: this.data.themeColor,
+        });
+      }
       return;
     }
     if (cell.isToday) {
@@ -549,8 +630,11 @@ Page({
     wx.switchTab({ url: '/pages/square/index' });
   },
 
+  // 几何隔离骨架下 wx.pageScrollTo 失效：改用 scroll-view scroll-into-view 定位任务列表
   goTasks() {
-    wx.pageScrollTo({ selector: '#points-tasks', duration: 300, fail: () => undefined });
+    this.setData({ scrollIntoView: '' }, () => {
+      this.setData({ scrollIntoView: 'points-tasks' });
+    });
   },
 
   handleError(e: unknown) {
