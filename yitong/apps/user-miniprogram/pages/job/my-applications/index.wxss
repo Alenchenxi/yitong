@@ -24,4 +24,4 @@
 .star.on { color: var(--yt-warning); }
 .review-input { width: 100%; min-height: 160rpx; background: var(--yt-disabled-bg); color: var(--yt-text-main); border-radius: 12rpx; padding: 20rpx; font-size: 28rpx; box-sizing: border-box; }
 .send-btn { margin-top: 24rpx; background: var(--yt-primary) !important; color: var(--yt-text-main) !important; border-radius: 48rpx !important; }
-.send-btn[disabled] { background: var(--yt-disabled-bg) !important; color: var(--yt-text-disabled) !important; }
+.send-btn[disabled] { background: var(--yt-disabled-bg) !important; color: var(--yt-disabled-text) !important; }

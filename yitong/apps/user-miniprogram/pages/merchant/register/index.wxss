@@ -14,4 +14,4 @@
   border-radius: 48rpx !important;
   font-size: 30rpx !important;
 }
-.submit[disabled] { background: var(--yt-disabled-bg) !important; color: var(--yt-text-disabled) !important; }
+.submit[disabled] { background: var(--yt-disabled-bg) !important; color: var(--yt-disabled-text) !important; }
