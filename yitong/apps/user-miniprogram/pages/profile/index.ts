@@ -250,6 +250,10 @@ Page({
     wx.navigateTo({ url: '/pages/activity/my/index' });
   },
 
+  goSociety() {
+    wx.navigateTo({ url: '/pages/society/index/index' });
+  },
+
   goNotifications() {
     wx.switchTab({ url: '/pages/notifications/index' });
   },
