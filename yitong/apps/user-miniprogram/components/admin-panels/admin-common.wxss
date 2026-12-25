@@ -79,7 +79,15 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.adm-item-sub { display: block; font-size: 22rpx; color: var(--yt-text-sub); margin-top: 4rpx; }
+.adm-item-sub {
+  display: block;
+  font-size: 22rpx;
+  color: var(--yt-text-sub);
+  margin-top: 4rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .adm-item-actions { display: flex; gap: 12rpx; flex-shrink: 0; }
 
 /* 状态标签：统一状态色浅底（替代旧纯文本状态） */

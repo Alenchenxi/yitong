@@ -54,15 +54,15 @@ module.exports = {
     </view>
     <view class="adm-section-title">商家入驻 ({{filteredMerchants.length}})</view>
     <view class="adm-batch" wx:if="{{merchantStatus === 'PENDING' && filteredMerchants.length > 0}}" hover-class="adm-hover" bindtap="batchApprove">批量通过待审核</view>
-    <view class="adm-item" wx:for="{{filteredMerchants}}" wx:key="id">
+    <view class="adm-item adm-item--column" wx:for="{{filteredMerchants}}" wx:key="id">
       <view class="adm-item-main">
-        <text class="adm-item-title">{{item.shopName}}</text>
-        <text class="adm-item-sub">{{item.userNickname}} · <text class="adm-status {{st.cls(item.status)}}">{{st.text(item.status)}}</text></text>
+        <view class="adm-item-title">{{item.shopName}}</view>
+        <view class="adm-item-sub">{{item.userNickname}} · <text class="adm-status {{st.cls(item.status)}}">{{st.text(item.status)}}</text></view>
       </view>
       <view class="adm-item-actions">
-        <button size="mini" data-kind="merchant" data-id="{{item.id}}" bindtap="openContentDetail">查看</button>
-        <button wx:if="{{item.status === 'PENDING'}}" size="mini" data-id="{{item.id}}" bindtap="approve">通过</button>
-        <button wx:if="{{item.status === 'PENDING' || item.status === 'APPROVED'}}" size="mini" data-id="{{item.id}}" bindtap="reject">拒绝</button>
+        <button class="adm-action-btn" size="mini" data-kind="merchant" data-id="{{item.id}}" bindtap="openContentDetail">查看</button>
+        <button class="adm-action-btn" wx:if="{{item.status === 'PENDING'}}" size="mini" data-id="{{item.id}}" bindtap="approve">通过</button>
+        <button class="adm-action-btn" wx:if="{{item.status === 'PENDING' || item.status === 'APPROVED'}}" size="mini" data-id="{{item.id}}" bindtap="reject">拒绝</button>
       </view>
     </view>
     <view class="adm-empty" wx:if="{{filteredMerchants.length === 0}}">暂无商家</view>
@@ -78,19 +78,19 @@ module.exports = {
     </view>
     <view class="adm-search">
       <input class="adm-search-input" placeholder="搜索帖子内容" value="{{postKeyword}}" bindinput="onPostKeywordInput" bindconfirm="searchPosts" />
-      <button size="mini" bindtap="searchPosts">搜索</button>
+      <button class="adm-action-btn" size="mini" bindtap="searchPosts">搜索</button>
     </view>
-    <view class="adm-item" wx:for="{{posts}}" wx:key="id">
+    <view class="adm-item adm-item--column" wx:for="{{posts}}" wx:key="id">
       <view class="adm-item-main">
-        <text class="adm-item-title"><text wx:if="{{item.publisherScope === 'PLATFORM'}}" class="adm-platform-badge">平台发布</text>{{item.content}}</text>
-        <text class="adm-item-sub">{{item.authorNickname}} · {{item.circleName}} · <text class="adm-status {{st.cls(item.status)}}">{{st.text(item.status)}}</text>{{item.pinned ? ' · 置顶' : ''}}{{item.featured ? ' · 精' : ''}}</text>
+        <view class="adm-item-title"><text wx:if="{{item.publisherScope === 'PLATFORM'}}" class="adm-platform-badge">平台发布</text>{{item.content}}</view>
+        <view class="adm-item-sub">{{item.authorNickname}} · {{item.circleName}} · <text class="adm-status {{st.cls(item.status)}}">{{st.text(item.status)}}</text>{{item.pinned ? ' · 置顶' : ''}}{{item.featured ? ' · 精' : ''}}</view>
       </view>
       <view class="adm-item-actions">
-        <button size="mini" data-kind="post" data-id="{{item.id}}" bindtap="openContentDetail">查看</button>
-        <button size="mini" data-id="{{item.id}}" data-pinned="{{item.pinned}}" bindtap="togglePin">{{item.pinned ? '取消置顶' : '置顶'}}</button>
-        <button size="mini" data-id="{{item.id}}" data-featured="{{item.featured}}" bindtap="toggleFeature">{{item.featured ? '取消加精' : '加精'}}</button>
-        <button wx:if="{{item.status === 'APPROVED'}}" size="mini" type="warn" data-id="{{item.id}}" bindtap="takedown">下架</button>
-        <button wx:if="{{item.status === 'REJECTED' && item.moderationAuthority && (isPlatformAdmin || item.moderationAuthority === 'COMMUNITY')}}" size="mini" data-id="{{item.id}}" data-version="{{item.moderationVersion}}" bindtap="restorePostTap">恢复</button>
+        <button class="adm-action-btn" size="mini" data-kind="post" data-id="{{item.id}}" bindtap="openContentDetail">查看</button>
+        <button class="adm-action-btn" size="mini" data-id="{{item.id}}" data-pinned="{{item.pinned}}" bindtap="togglePin">{{item.pinned ? '取消置顶' : '置顶'}}</button>
+        <button class="adm-action-btn" size="mini" data-id="{{item.id}}" data-featured="{{item.featured}}" bindtap="toggleFeature">{{item.featured ? '取消加精' : '加精'}}</button>
+        <button class="adm-action-btn" wx:if="{{item.status === 'APPROVED'}}" size="mini" type="warn" data-id="{{item.id}}" bindtap="takedown">下架</button>
+        <button class="adm-action-btn" wx:if="{{item.status === 'REJECTED' && item.moderationAuthority && (isPlatformAdmin || item.moderationAuthority === 'COMMUNITY')}}" size="mini" data-id="{{item.id}}" data-version="{{item.moderationVersion}}" bindtap="restorePostTap">恢复</button>
       </view>
     </view>
     <view class="adm-loadmore" wx:if="{{postHasMore}}" bindtap="loadMorePosts">{{loadingMore ? '加载中…' : '加载更多'}}</view>
@@ -99,15 +99,15 @@ module.exports = {
 
   <!-- 树洞帖 -->
   <block wx:if="{{sub === 'anon'}}">
-    <view class="adm-item" wx:for="{{anonPosts}}" wx:key="id">
+    <view class="adm-item adm-item--column" wx:for="{{anonPosts}}" wx:key="id">
       <view class="adm-item-main">
-        <text class="adm-item-title"><text wx:if="{{item.publisherScope === 'PLATFORM'}}" class="adm-platform-badge">平台发布</text>{{item.content}}</text>
-        <text class="adm-item-sub">{{item.anonId}} · <text class="adm-status {{st.cls(item.status)}}">{{st.text(item.status)}}</text></text>
+        <view class="adm-item-title"><text wx:if="{{item.publisherScope === 'PLATFORM'}}" class="adm-platform-badge">平台发布</text>{{item.content}}</view>
+        <view class="adm-item-sub">{{item.anonId}} · <text class="adm-status {{st.cls(item.status)}}">{{st.text(item.status)}}</text></view>
       </view>
       <view class="adm-item-actions">
-        <button size="mini" data-kind="anon" data-id="{{item.id}}" bindtap="openContentDetail">查看</button>
-        <button wx:if="{{item.status === 'APPROVED'}}" size="mini" type="warn" data-id="{{item.id}}" bindtap="takedownAnon">下架</button>
-        <button wx:if="{{item.status === 'REJECTED' && item.moderationAuthority && (isPlatformAdmin || item.moderationAuthority === 'COMMUNITY')}}" size="mini" data-id="{{item.id}}" data-version="{{item.moderationVersion}}" bindtap="restoreAnonPostTap">恢复</button>
+        <button class="adm-action-btn" size="mini" data-kind="anon" data-id="{{item.id}}" bindtap="openContentDetail">查看</button>
+        <button class="adm-action-btn" wx:if="{{item.status === 'APPROVED'}}" size="mini" type="warn" data-id="{{item.id}}" bindtap="takedownAnon">下架</button>
+        <button class="adm-action-btn" wx:if="{{item.status === 'REJECTED' && item.moderationAuthority && (isPlatformAdmin || item.moderationAuthority === 'COMMUNITY')}}" size="mini" data-id="{{item.id}}" data-version="{{item.moderationVersion}}" bindtap="restoreAnonPostTap">恢复</button>
       </view>
     </view>
     <view class="adm-loadmore" wx:if="{{anonPostHasMore}}" bindtap="loadMoreAnonPosts">{{loadingMore ? '加载中…' : '加载更多'}}</view>
@@ -125,15 +125,15 @@ module.exports = {
       <input class="adm-search-input" placeholder="按作者昵称" value="{{commentAuthorNickname}}" bindinput="onAuthorNicknameInput" bindconfirm="searchComments" />
       <input class="adm-search-input" placeholder="按帖子内容" value="{{commentPostTitleKw}}" bindinput="onPostTitleKwInput" bindconfirm="searchComments" />
     </view>
-    <view class="adm-search"><button size="mini" bindtap="searchComments">筛选</button></view>
-    <view class="adm-item" wx:for="{{comments}}" wx:key="id">
+    <view class="adm-search"><button class="adm-action-btn" size="mini" bindtap="searchComments">筛选</button></view>
+    <view class="adm-item adm-item--column" wx:for="{{comments}}" wx:key="id">
       <view class="adm-item-main">
-        <text class="adm-item-title">{{item.content}}</text>
-        <text class="adm-item-sub">{{item.postTitle ? '帖：' + item.postTitle + ' · ' : ''}}赞{{item.likeCount}}{{item.pinned ? ' · 已置顶' : ''}}</text>
+        <view class="adm-item-title">{{item.content}}</view>
+        <view class="adm-item-sub">{{item.postTitle ? '帖：' + item.postTitle + ' · ' : ''}}赞{{item.likeCount}}{{item.pinned ? ' · 已置顶' : ''}}</view>
       </view>
       <view class="adm-item-actions">
-        <button size="mini" data-kind="comment" data-id="{{item.id}}" bindtap="openContentDetail">查看</button>
-        <button size="mini" data-id="{{item.id}}" data-pinned="{{item.pinned}}" bindtap="pinCommentTap">{{item.pinned ? '取消置顶' : '置顶'}}</button>
+        <button class="adm-action-btn" size="mini" data-kind="comment" data-id="{{item.id}}" bindtap="openContentDetail">查看</button>
+        <button class="adm-action-btn" size="mini" data-id="{{item.id}}" data-pinned="{{item.pinned}}" bindtap="pinCommentTap">{{item.pinned ? '取消置顶' : '置顶'}}</button>
       </view>
     </view>
     <view class="adm-loadmore" wx:if="{{commentHasMore}}" bindtap="loadMoreComments">{{loadingMore ? '加载中…' : '加载更多'}}</view>
@@ -153,7 +153,7 @@ module.exports = {
       </view>
       <view class="adm-search">
         <input class="adm-search-input" placeholder="新增举报原因（最多 20 字）" maxlength="20" value="{{newReportReason}}" bindinput="onNewReportReasonInput" />
-        <button size="mini" loading="{{savingReportReason}}" disabled="{{savingReportReason}}" bindtap="addReportReason">添加</button>
+        <button class="adm-action-btn" size="mini" loading="{{savingReportReason}}" disabled="{{savingReportReason}}" bindtap="addReportReason">添加</button>
       </view>
     </block>
     <view class="adm-filter">
@@ -161,22 +161,24 @@ module.exports = {
       <view class="adm-filter-btn {{reportStatus === 'APPROVED' ? 'on' : ''}}" data-s="APPROVED" bindtap="switchReportStatus">成立</view>
       <view class="adm-filter-btn {{reportStatus === 'REJECTED' ? 'on' : ''}}" data-s="REJECTED" bindtap="switchReportStatus">驳回</view>
     </view>
-    <view class="adm-item" wx:for="{{reports}}" wx:key="id">
+    <view class="adm-item adm-item--column" wx:for="{{reports}}" wx:key="id">
       <view class="adm-item-main" data-id="{{item.id}}" bindtap="openReportDetail">
-        <text class="adm-item-title">{{item.targetSummary || item.targetType}}</text>
-        <text class="adm-item-sub">举报人：{{item.reporterNickname || '匿名'}} · <text class="adm-status {{st.cls(item.status)}}">{{st.text(item.status)}}</text> · {{fmt.dateTime(item.createdAt)}}</text>
-        <text class="adm-item-sub adm-item-reason" wx:if="{{item.reason}}">理由：{{item.reason}}</text>
+        <view class="adm-item-title">{{item.targetSummary || item.targetType}}</view>
+        <view class="adm-item-sub">举报人：{{item.reporterNickname || '匿名'}} · <text class="adm-status {{st.cls(item.status)}}">{{st.text(item.status)}}</text> · {{fmt.dateTime(item.createdAt)}}</view>
+        <view class="adm-item-sub adm-item-reason" wx:if="{{item.reason}}">理由：{{item.reason}}</view>
       </view>
-      <view class="adm-item-actions" wx:if="{{item.status === 'PENDING'}}">
-        <button size="mini" data-id="{{item.id}}" data-action="approve" bindtap="resolveReportTap">成立</button>
-        <button size="mini" data-id="{{item.id}}" data-action="reject" bindtap="resolveReportTap">驳回</button>
+      <view class="adm-item-actions">
+        <button class="adm-action-btn" size="mini" data-id="{{item.id}}" bindtap="openReportDetail">查看</button>
+        <button class="adm-action-btn" wx:if="{{item.status === 'PENDING'}}" size="mini" data-id="{{item.id}}" data-action="approve" bindtap="resolveReportTap">成立</button>
+        <button class="adm-action-btn" wx:if="{{item.status === 'PENDING'}}" size="mini" data-id="{{item.id}}" data-action="reject" bindtap="resolveReportTap">驳回</button>
       </view>
     </view>
     <view class="adm-loadmore" wx:if="{{reportHasMore}}" bindtap="loadMoreReports">{{loadingMore ? '加载中…' : '加载更多'}}</view>
     <view class="adm-empty" wx:if="{{!loading && reports.length === 0}}">暂无举报</view>
 
     <!-- P2-95 举报详情弹层（目标全文 + 完整举报信息；表白墙/树洞/兼职/商家/报名/群聊通用） -->
-    <view wx:if="{{reportDetail}}" class="adm-dialog">
+    <root-portal wx:if="{{reportDetail}}">
+    <view class="adm-dialog">
       <view class="adm-dialog-mask" catchtouchmove="noop" bindtap="closeReportDetail" />
       <view class="adm-dialog-panel" catchtouchmove="noop">
         <view class="adm-dialog-title">举报详情 · {{reportDetail.typeText}}</view>
@@ -215,15 +217,16 @@ module.exports = {
           </view>
         </scroll-view>
         <view class="adm-dialog-footer" wx:if="{{reportDetail.status === 'PENDING'}}">
-          <button size="mini" data-id="{{reportDetail.id}}" data-action="approve" bindtap="resolveReportTap">成立</button>
-          <button size="mini" data-id="{{reportDetail.id}}" data-action="reject" bindtap="resolveReportTap">驳回</button>
-          <button size="mini" bindtap="closeReportDetail">关闭</button>
+          <button class="adm-action-btn" size="mini" data-id="{{reportDetail.id}}" data-action="approve" bindtap="resolveReportTap">成立</button>
+          <button class="adm-action-btn" size="mini" data-id="{{reportDetail.id}}" data-action="reject" bindtap="resolveReportTap">驳回</button>
+          <button class="adm-action-btn" size="mini" bindtap="closeReportDetail">关闭</button>
         </view>
         <view class="adm-dialog-footer" wx:else>
-          <button size="mini" bindtap="closeReportDetail">关闭</button>
+          <button class="adm-action-btn" size="mini" bindtap="closeReportDetail">关闭</button>
         </view>
       </view>
     </view>
+    </root-portal>
   </block>
 
   <!-- 岗位（R4 管理员主动下架）-->
@@ -260,15 +263,15 @@ module.exports = {
       </picker>
       <view class="adm-context-note" wx:if="{{moderationScope === 'PLATFORM'}}">平台发布岗位仅平台管理员可管理，处置结果对所有圈子生效</view>
     </view>
-    <view class="adm-item" wx:for="{{jobs}}" wx:key="id">
+    <view class="adm-item adm-item--column" wx:for="{{jobs}}" wx:key="id">
       <view class="adm-item-main">
-        <text class="adm-item-title"><text class="{{js.jobBadgeClass(item.source, item.publisherScope)}}">{{js.jobBadgeText(item.source, item.publisherScope)}}</text>{{item.title}}</text>
-        <text class="adm-item-sub">{{item.merchantShopName}} · <text class="adm-status {{st.cls(item.status)}}">{{st.jobText(item.status)}}</text>{{item.urgent ? ' · 急招' : ''}}{{item.featured ? ' · 精' : ''}}</text>
+        <view class="adm-item-title"><text class="{{js.jobBadgeClass(item.source, item.publisherScope)}}">{{js.jobBadgeText(item.source, item.publisherScope)}}</text>{{item.title}}</view>
+        <view class="adm-item-sub">{{item.merchantShopName}} · <text class="adm-status {{st.cls(item.status)}}">{{st.jobText(item.status)}}</text>{{item.urgent ? ' · 急招' : ''}}{{item.featured ? ' · 精' : ''}}</view>
       </view>
       <view class="adm-item-actions">
-        <button size="mini" data-kind="job" data-id="{{item.id}}" bindtap="openContentDetail">查看</button>
-        <button wx:if="{{item.status === 'PUBLISHED'}}" size="mini" type="warn" data-id="{{item.id}}" bindtap="takedownJob">下架</button>
-        <button wx:if="{{item.status === 'TAKEN_DOWN' && item.moderationAuthority && (isPlatformAdmin || item.moderationAuthority === 'COMMUNITY')}}" size="mini" data-id="{{item.id}}" data-version="{{item.moderationVersion}}" bindtap="restoreJobPostTap">恢复</button>
+        <button class="adm-action-btn" size="mini" data-kind="job" data-id="{{item.id}}" bindtap="openContentDetail">查看</button>
+        <button class="adm-action-btn" wx:if="{{item.status === 'PUBLISHED'}}" size="mini" type="warn" data-id="{{item.id}}" bindtap="takedownJob">下架</button>
+        <button class="adm-action-btn" wx:if="{{item.status === 'TAKEN_DOWN' && item.moderationAuthority && (isPlatformAdmin || item.moderationAuthority === 'COMMUNITY')}}" size="mini" data-id="{{item.id}}" data-version="{{item.moderationVersion}}" bindtap="restoreJobPostTap">恢复</button>
       </view>
     </view>
     <view class="adm-loadmore" wx:if="{{jobHasMore}}" bindtap="loadMoreJobs">{{loadingMore ? '加载中…' : '加载更多'}}</view>
@@ -276,7 +279,8 @@ module.exports = {
   </block>
 
   <!-- 审核内容只读详情弹层（表白墙 / 树洞 / 岗位 / 评论 / 商家通用；不写浏览数、不返回敏感标识） -->
-  <view wx:if="{{contentDetail}}" class="adm-dialog">
+  <root-portal wx:if="{{contentDetail}}">
+  <view class="adm-dialog">
     <view class="adm-dialog-mask" catchtouchmove="noop" bindtap="closeContentDetail" />
     <view class="adm-dialog-panel" catchtouchmove="noop">
       <view class="adm-dialog-title">{{contentDetail.typeText}}详情</view>
@@ -309,8 +313,9 @@ module.exports = {
         </view>
       </scroll-view>
       <view class="adm-dialog-footer">
-        <button size="mini" bindtap="closeContentDetail">关闭</button>
+        <button class="adm-action-btn" size="mini" bindtap="closeContentDetail">关闭</button>
       </view>
     </view>
   </view>
+  </root-portal>
 </view>
