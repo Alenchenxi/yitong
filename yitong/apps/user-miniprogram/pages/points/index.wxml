@@ -61,7 +61,7 @@
               <view class="ledger-delta">{{item.deltaText}}</view>
             </view>
             <view class="ledger-more" wx:if="{{ledgerLoadMoreFailed}}" bindtap="onLedgerMore">加载更多</view>
-            <view class="ledger-more" wx:elif="{{ledgerHasMore}}">加载中...</view>
+            <view class="ledger-more" wx:elif="{{ledgerHasMore && !ledgerLimitReached}}" bindtap="onLedgerMore">{{ledgerLoading ? '加载中...' : '加载更多'}}</view>
             <view class="ledger-end" wx:elif="{{ledgerLimitReached}}">{{ledgerLimitText}}</view>
             <view class="ledger-end" wx:else>已加载全部</view>
           </block>

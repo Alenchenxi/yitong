@@ -61,6 +61,8 @@ assert.ok(!/ledger-income|ledger-expense/.test(wxss), '移除收支分色类');
 assert.match(ts, /ledgerLoadMoreFailed:\s*false/, '失败态字段');
 assert.match(ts, /if \(reset\)[\s\S]*else \{[\s\S]*ledgerLoadMoreFailed:\s*true/, '仅追加失败才置重试态');
 assert.match(wxml, /wx:if="\{\{ledgerLoadMoreFailed\}\}" bindtap="onLedgerMore">加载更多</, '失败才显示加载更多重试');
+assert.match(wxml, /wx:elif="\{\{ledgerHasMore && !ledgerLimitReached\}\}" bindtap="onLedgerMore"/, '还有更多时提供可点击加载更多入口');
+assert.match(ts, /onScrollLower\(\) \{[\s\S]*?activeTab !== 'record'[\s\S]*?loadLedger\(false\)/, '非记录 tab 触底不请求明细');
 assert.match(ts, /LEDGER_MAX = 500/, 'LEDGER_MAX=500 保留');
 assert.match(wxml, /ledgerLimitReached\}\}">\{\{ledgerLimitText\}\}/, '达上限显示截断文案');
 assert.match(wxml, /<view class="ledger-end" wx:else>已加载全部<\/view>/, '未达上限显示已加载全部');
