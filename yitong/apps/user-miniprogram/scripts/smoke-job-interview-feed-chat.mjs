@@ -31,8 +31,9 @@ assert.match(tutorPolicy, /TUTOR_SYNC_LEGACY_PUBLISHERS/, 'policy must recognize
 assert.match(migration, /WHERE "source" = 'SENYANG_TUTOR'/, 'job rename must target sync bindings');
 assert.match(migration, /system_tutor_sync_user/, 'system publisher migration must use its stable identity');
 
-assert.doesNotMatch(squareTypes, /job_post|JobPostVo/, 'square feed type must not expose job posts');
-assert.doesNotMatch(squareService, /fetchApprovedJobs|kind: 'job_post'/, 'square feed must not query jobs');
+assert.match(squareTypes, /kind: 'job_post'/, 'square zhaopin section exposes job_post kind');
+assert.doesNotMatch(squareService, /fetchApprovedJobs/, 'square feed must reuse JobService list instead of legacy fetchApprovedJobs');
+assert.match(squareService, /this\.job\.listPosts\(uid/, 'zhaopin section reuses JobService.listPosts');
 assert.doesNotMatch(communityService, /jobPost\.count|jobPost\.groupBy/, 'community dynamic counts must exclude jobs');
 
 assert.match(schema, /enum InterviewInvitationStatus \{\s*PENDING\s+ACCEPTED\s+REJECTED\s+CANCELLED/s);

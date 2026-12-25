@@ -123,7 +123,7 @@ check('DELETE comments/:id', /@Delete\('comments\/:id'\)/.test(confessionControl
 console.log('== 5. 马住（Favorite 扩展 kind）==');
 check('FAVORITE_TARGET_TYPES 含 post_track', /'post_track'\] as const/.test(favoriteDto));
 check('马住存在性校验复用帖子', /case 'post':[\s\S]*?case 'post_track':/.test(favoriteService));
-check('收藏「全部」排除 post_track', /where\.targetType = \{ not: 'post_track' \}/.test(favoriteService));
+check('收藏「全部」排除 post_track', /where\.targetType = \{ notIn: \['post_track', 'board_follow'\] \}/.test(favoriteService));
 check('admin 举报队列支持 comment 目标（摘要/详情/权限）', /case 'comment':/.test(adminService) && /byType\('comment'\)/.test(adminService) && /targetType === 'comment'/.test(adminService));
 check('返工：resolveReport 评论下架事务分支（软删 + 幂等 count!==1 40004 + 通知评论作者）', /approved && record\.targetType === 'comment' && dto\.takedown === true/.test(adminService) && /data: \{ deletedAt: new Date\(\), pinned: false, pinSource: null \}/.test(adminService) && /评论已删除，请刷新后重试/.test(adminService) && /你的评论已被管理员删除/.test(adminService));
 
@@ -157,7 +157,7 @@ check('评论软删占位展示（WXML）', detailWxml.includes('该评论已删
 check('保留 P3 关闭评论态 + 投票卡 + 几何隔离骨架', detailWxml.includes('作者已关闭评论') && detailWxml.includes('vote-card') && detailWxml.includes('class="page-body"') && /\.bar\s*\{[^}]*display: flex/.test(detailWxss) && !/\.bar\s*\{[^}]*position:\s*fixed/.test(detailWxss));
 check('保留 P4 主题根类/订阅', detailWxml.includes('theme-{{theme}} theme-color-{{themeColorName}}') && detailTs.includes('subscribeTheme'));
 check('保留 P1 回复分页/锚点/评论点赞', detailTs.includes('loadMoreReplies') && detailTs.includes('locateAnchor') && detailTs.includes('onCommentLike'));
-check('保留 P0-31 点赞弹层 / P7 赞赏弹层互斥', /\{\{(!singlePage && )?!likersVisible && !admireSheetVisible\}\}/.test(detailWxml));
+check('保留 P0-31 点赞弹层 / P7 赞赏弹层互斥', /\{\{!singlePage && !likersVisible && !admireSheetVisible/.test(detailWxml));
 check('详情页 WXML 无方法调用/数组对象字面量', !/\.(indexOf|map|filter|slice|trim|join)\(/.test(detailWxml) && !detailWxml.includes('|| []') && !detailWxml.includes('|| {}'));
 
 console.log(`\n静态断言结果：${pass} 通过 / ${fail} 失败`);
