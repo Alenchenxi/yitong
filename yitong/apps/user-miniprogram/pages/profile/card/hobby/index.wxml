@@ -8,12 +8,12 @@
         data-index="{{index}}"
         bindtap="onSwitchCategory"
       >
-        <text>{{item.title}}</text>
-        <text class="tab-count" wx:if="{{item.values.length > 0}}">{{item.values.length}}</text>
+        <text class="tab-title">{{item.title}}</text>
+        <text class="tab-count">已填 {{item.values.length}}</text>
       </view>
     </view>
 
-    <view class="card">
+    <view class="panel">
       <view class="section-title">{{currentTitle}}</view>
       <view class="input-row">
         <input

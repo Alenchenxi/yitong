@@ -1,15 +1,37 @@
 import type { AppInstance } from '../../../app';
-import { myVisitors } from '../../../services/follow';
+import { myVisitors, type MyVisitorItem } from '../../../services/follow';
 import { bindThemePage, themePageInitData } from '../../../stores/theme';
 import { formatVisitTime } from '../../../utils/profile';
 
 // P12 最近访客（对齐 duoduo packagesA/homepage/visitorList）：仅本人可见
+// 三态渲染：accessible 可点 / 不可访问且非隐身昵称模糊 / 隐身置灰+头像脱敏+不可点
 interface VisitorView {
   userId: string;
   nickname: string;
   avatarUrl: string | null;
+  avatarChar: string;
   visitTimeText: string;
   visitCount: number;
+  accessible: boolean;
+  isIncognito: boolean;
+  btnText: string;
+}
+
+function toVisitorView(item: MyVisitorItem): VisitorView {
+  const nickname = item.nickname ?? '';
+  const isIncognito = !!item.isIncognito;
+  return {
+    userId: item.userId,
+    nickname,
+    avatarUrl: item.avatarUrl,
+    avatarChar: isIncognito || !nickname ? '?' : nickname.slice(0, 1),
+    visitTimeText: formatVisitTime(item.lastVisitAt),
+    visitCount: item.visitCount,
+    // 兼容后端当前写死 accessible:true；显式 false 才视为不可访问
+    accessible: item.accessible !== false,
+    isIncognito,
+    btnText: (item.btnText ?? '').trim() || '查看主页',
+  };
 }
 
 Page({
@@ -55,13 +77,7 @@ Page({
     if (!silent) this.setData({ loading: true });
     try {
       const res = await myVisitors(1, this.data.pageSize);
-      const list = res.list.map((item) => ({
-        userId: item.userId,
-        nickname: item.nickname,
-        avatarUrl: item.avatarUrl,
-        visitTimeText: formatVisitTime(item.lastVisitAt),
-        visitCount: item.visitCount,
-      }));
+      const list = res.list.map(toVisitorView);
       this.setData({
         list,
         page: 1,
@@ -81,13 +97,7 @@ Page({
     try {
       const nextPage = this.data.page + 1;
       const res = await myVisitors(nextPage, this.data.pageSize);
-      const more = res.list.map((item) => ({
-        userId: item.userId,
-        nickname: item.nickname,
-        avatarUrl: item.avatarUrl,
-        visitTimeText: formatVisitTime(item.lastVisitAt),
-        visitCount: item.visitCount,
-      }));
+      const more = res.list.map(toVisitorView);
       const list = [...this.data.list, ...more];
       this.setData({
         list,
@@ -105,6 +115,9 @@ Page({
   openProfile(e: WechatMiniprogram.TouchEvent) {
     const userId = String(e.currentTarget.dataset.id ?? '');
     if (!userId) return;
+    const hit = this.data.list.find((v) => v.userId === userId);
+    // 隐身访客与不可访问访客不可点
+    if (!hit || !hit.accessible || hit.isIncognito) return;
     wx.navigateTo({ url: `/pages/user-profile/index?id=${encodeURIComponent(userId)}` });
   },
 

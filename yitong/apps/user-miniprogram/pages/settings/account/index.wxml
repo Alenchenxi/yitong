@@ -1,5 +1,5 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
-  <view class="section">
+  <view class="group">
     <view class="row" bindtap="onChooseAvatar">
       <text class="row-label">头像</text>
       <view class="row-right">
@@ -38,13 +38,52 @@
     </view>
   </view>
 
-  <view class="section">
+  <view class="group-gap"></view>
+
+  <view class="group">
     <view class="row" bindtap="goCard">
       <text class="row-label">修改个人资料卡片</text>
       <view class="row-right">
         <text class="arrow">›</text>
       </view>
     </view>
+  </view>
+
+  <view class="group-gap"></view>
+
+  <view class="group">
+    <view class="switch-row">
+      <view class="switch-text">
+        <view class="switch-title">展示个人信息</view>
+        <view class="switch-desc">开启后你的头像卡片中将展示年龄和家乡信息</view>
+      </view>
+      <switch checked="{{showInfo}}" color="{{themeColor}}" bindchange="onShowInfoChange" />
+    </view>
+  </view>
+  <view class="group-gap"></view>
+  <view class="group">
+    <view class="switch-row">
+      <view class="switch-text">
+        <view class="switch-title">展示会员标识</view>
+        <view class="switch-desc">关闭后，会员标识将不会对外展示</view>
+      </view>
+      <switch checked="{{showVipBadge}}" color="{{themeColor}}" bindchange="onVipBadgeChange" />
+    </view>
+  </view>
+  <view class="group-gap"></view>
+  <view class="group">
+    <view class="switch-row">
+      <view class="switch-text">
+        <view class="switch-title">个人主页展示 ID</view>
+        <view class="switch-desc">ID 可用于赠送会员，关闭后，个人主页将隐藏 ID</view>
+      </view>
+      <switch checked="{{numberIdDisplay}}" color="{{themeColor}}" bindchange="onNumberIdDisplayChange" />
+    </view>
+  </view>
+
+  <view class="group-gap"></view>
+
+  <view class="group">
     <view class="row" bindtap="goEditProfile">
       <text class="row-label">介绍 / 标签 / 相册</text>
       <view class="row-right">
@@ -56,30 +95,6 @@
       <view class="row-right">
         <text class="arrow">›</text>
       </view>
-    </view>
-  </view>
-
-  <view class="section">
-    <view class="switch-row">
-      <view class="switch-text">
-        <view class="switch-title">展示个人信息</view>
-        <view class="switch-desc">开启后你的头像卡片中将展示年龄和家乡信息</view>
-      </view>
-      <switch checked="{{showInfo}}" color="{{themeColor}}" bindchange="onShowInfoChange" />
-    </view>
-    <view class="switch-row">
-      <view class="switch-text">
-        <view class="switch-title">展示会员标识</view>
-        <view class="switch-desc">关闭后，会员标识将不会对外展示</view>
-      </view>
-      <switch checked="{{showVipBadge}}" color="{{themeColor}}" bindchange="onVipBadgeChange" />
-    </view>
-    <view class="switch-row">
-      <view class="switch-text">
-        <view class="switch-title">个人主页展示 ID</view>
-        <view class="switch-desc">关闭后，个人主页将隐藏 ID 中间位</view>
-      </view>
-      <switch checked="{{numberIdDisplay}}" color="{{themeColor}}" bindchange="onNumberIdDisplayChange" />
     </view>
   </view>
 </view>

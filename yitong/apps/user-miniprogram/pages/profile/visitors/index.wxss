@@ -1,3 +1,4 @@
+/* P18-5 最近访客：三态渲染（可访问 / 不可访问模糊 / 隐身置灰脱敏不可点） */
 .page {
   min-height: 100vh;
   background: var(--color-bg);
@@ -9,7 +10,7 @@
   display: flex;
   align-items: center;
   gap: 20rpx;
-  padding: 26rpx 28rpx;
+  padding: 26rpx 32rpx;
   border-bottom: 1rpx solid var(--color-border);
 }
 .avatar {
@@ -27,6 +28,10 @@
   font-weight: 600;
   color: var(--color-text-base);
 }
+.avatar-incognito {
+  filter: blur(10rpx);
+  opacity: 0.6;
+}
 .info { flex: 1; min-width: 0; }
 .nickname {
   font-size: 29rpx;
@@ -35,6 +40,14 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.nickname-normal { color: var(--color-text-base); }
+.nickname-incognito {
+  color: var(--color-text-desc);
+  font-weight: 500;
+}
+.nickname-blur {
+  filter: blur(10rpx);
 }
 .meta {
   margin-top: 8rpx;
@@ -49,6 +62,11 @@
   background: var(--color-bg-2);
   color: var(--color-text-base);
   font-size: 23rpx;
+}
+.visit-btn-muted {
+  color: var(--color-text-desc);
+  border-color: var(--color-border);
+  background: var(--color-bg-2);
 }
 .list-tip, .empty {
   padding: 40rpx 0;

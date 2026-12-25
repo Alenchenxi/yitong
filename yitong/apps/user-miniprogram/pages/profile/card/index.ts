@@ -5,6 +5,7 @@ import { bindThemePage, themePageInitData } from '../../../stores/theme';
 import {
   GENDERS,
   HEIGHT_RANGE,
+  HOBBY_CATEGORIES,
   MAX_SIGNATURE_LEN,
   MBTI_LIST,
   WEIGHT_RANGE,
@@ -12,8 +13,9 @@ import {
   type HobbyCategoryItem,
 } from '../../../utils/profile';
 
-// P12 个人资料卡（对齐 duoduo packagesParty/personalInfo/basicInfo）：
-// 性别 / 生日 / MBTI / 身高 / 体重 / 家乡 / 个性签名 / 诚意度；爱好在子页编辑。
+// P12 个人资料卡（对齐 duoduo packagesParty/personalInfo）：
+// 同页三步：1 基本信息（性别/生日/MBTI/身高/体重/家乡）→ 2 爱好 → 3 个性签名/确定。
+// 前三步仅暂存本页，最后「确定」一次 PUT /auth/account（不含 hobbies；爱好页自行保存）。
 // 几何隔离骨架：.page 纵向 flex + 100vh，内容区 scroll-view 内滚，底栏普通布局（非 fixed）。
 function todayStr(): string {
   const d = new Date();
@@ -21,9 +23,22 @@ function todayStr(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+function buildHobbyList(saved: Array<{ type: number; value: string[] }>): HobbyCategoryItem[] {
+  return HOBBY_CATEGORIES.map((preset) => {
+    const hit = saved.find((s) => s.type === preset.type);
+    return {
+      type: preset.type,
+      name: preset.name,
+      tagName: preset.tagName,
+      value: hit && Array.isArray(hit.value) ? [...hit.value] : [],
+    };
+  });
+}
+
 Page({
   data: {
     ...themePageInitData(),
+    step: 1,
     genderList: GENDERS.map((g) => g.label),
     genderIndex: -1,
     birthday: '',
@@ -38,13 +53,13 @@ Page({
     homeRegion: [] as string[],
     signature: '',
     signatureLen: 0,
-    hobbyList: [] as HobbyCategoryItem[],
-    hobbyCount: 0,
+    hobbyList: buildHobbyList([]),
     degree: 0,
     saving: false,
   },
 
   themeUnsubscribe: null as (() => void) | null,
+  loaded: false,
 
   onLoad() {
     this.themeUnsubscribe = bindThemePage(this);
@@ -61,42 +76,62 @@ Page({
     if (!app.requireAuth()) return;
     try {
       const a = await getAccount();
-      const genderIndex = GENDERS.findIndex((g) => g.value === a.gender);
-      const mbtiIndex = a.mbti ? MBTI_LIST.indexOf(a.mbti.toUpperCase()) : -1;
-      const heightIndex = typeof a.height === 'number' ? HEIGHT_RANGE.indexOf(a.height) : -1;
-      const weightIndex = typeof a.weight === 'number' ? WEIGHT_RANGE.indexOf(a.weight) : -1;
-      const hobbyList = a.hobbies ?? [];
-      const degree = computeSincerity({
-        birthday: a.birthday,
-        hometown: a.hometown,
-        height: a.height,
-        weight: a.weight,
-        mbti: a.mbti,
-        hobbies: hobbyList,
-        signature: a.signature,
-      });
-      this.setData({
-        genderIndex,
-        birthday: a.birthday ?? '',
-        birthdayEnd: todayStr(),
-        mbtiIndex,
-        heightIndex,
-        weightIndex,
-        hometown: a.hometown ?? '',
-        homeRegion: a.hometown ? a.hometown.split('-') : [],
-        signature: a.signature ?? '',
-        signatureLen: (a.signature ?? '').length,
-        hobbyList,
-        hobbyCount: hobbyList.filter((h) => h.value.length > 0).length,
-        degree,
-      });
+      const hobbyList = buildHobbyList(a.hobbies ?? []);
+      if (!this.loaded) {
+        const genderIndex = GENDERS.findIndex((g) => g.value === a.gender);
+        const mbtiIndex = a.mbti ? MBTI_LIST.indexOf(a.mbti.toUpperCase()) : -1;
+        const heightIndex = typeof a.height === 'number' ? HEIGHT_RANGE.indexOf(a.height) : -1;
+        const weightIndex = typeof a.weight === 'number' ? WEIGHT_RANGE.indexOf(a.weight) : -1;
+        const degree = computeSincerity({
+          birthday: a.birthday,
+          hometown: a.hometown,
+          height: a.height,
+          weight: a.weight,
+          mbti: a.mbti,
+          hobbies: hobbyList,
+          signature: a.signature,
+        });
+        this.setData({
+          genderIndex,
+          birthday: a.birthday ?? '',
+          birthdayEnd: todayStr(),
+          mbtiIndex,
+          heightIndex,
+          weightIndex,
+          hometown: a.hometown ?? '',
+          homeRegion: a.hometown ? a.hometown.split('-') : [],
+          signature: a.signature ?? '',
+          signatureLen: (a.signature ?? '').length,
+          hobbyList,
+          degree,
+        });
+        this.loaded = true;
+        return;
+      }
+      // 从爱好页返回：只刷新爱好与诚意度，保留本页前三步暂存的其他字段
+      this.setData({ hobbyList }, () => this.updateDegree());
     } catch {
       /* toast */
     }
   },
 
-  onGenderChange(e: WechatMiniprogram.PickerChange) {
-    this.setData({ genderIndex: Number(e.detail.value) });
+  // 步骤切换：前三步仅在本页暂存，不触发保存
+  nextStep() {
+    const step = this.data.step;
+    if (step >= 3) return;
+    this.setData({ step: step + 1 });
+  },
+
+  prevStep() {
+    const step = this.data.step;
+    if (step <= 1) return;
+    this.setData({ step: step - 1 });
+  },
+
+  onGenderChange(e: WechatMiniprogram.TouchEvent) {
+    const genderIndex = Number(e.currentTarget.dataset.index);
+    if (Number.isNaN(genderIndex) || genderIndex < 0 || genderIndex >= GENDERS.length) return;
+    this.setData({ genderIndex });
   },
 
   onBirthdayChange(e: WechatMiniprogram.PickerChange) {

@@ -1,3 +1,4 @@
+/* P12/P18-5 爱好分类标签：几何隔离骨架 + 全宽扁平样式（对齐 duoduo addHobby） */
 .page {
   display: flex;
   flex-direction: column;
@@ -6,44 +7,46 @@
 }
 .page-body {
   flex: 1;
-  padding: 24rpx;
+  min-height: 0;
   box-sizing: border-box;
 }
 .tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 14rpx;
-  margin-bottom: 24rpx;
+  background: var(--color-bg-1);
+  border-bottom: 1rpx solid var(--color-border);
 }
 .tab {
+  width: 50%;
+  box-sizing: border-box;
   display: flex;
-  align-items: center;
-  gap: 8rpx;
-  padding: 12rpx 24rpx;
-  border-radius: 999rpx;
-  background: var(--color-bg-1);
+  flex-direction: column;
+  gap: 6rpx;
+  padding: 22rpx 32rpx;
+  border-bottom: 1rpx solid var(--color-border);
+  border-left: 1rpx solid var(--color-border);
   color: var(--color-text-body);
-  font-size: 25rpx;
-  border: 2rpx solid transparent;
+  font-size: 26rpx;
 }
+.tab:nth-child(2n + 1) { border-left: none; }
 .tab-active {
-  border-color: var(--color-theme);
+  background: var(--color-bg-2);
   color: var(--color-text-base);
-  font-weight: 600;
-  background: var(--color-bg-1);
+  font-weight: 700;
 }
+.tab-title { font-size: 27rpx; }
 .tab-count {
-  font-size: 20rpx;
+  font-size: 22rpx;
+  font-weight: 400;
   color: var(--color-text-desc);
 }
-.card {
+.panel {
+  padding: 28rpx 32rpx 36rpx;
   background: var(--color-bg-1);
-  border-radius: 16rpx;
-  padding: 28rpx;
 }
 .section-title {
   font-size: 29rpx;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--color-text-base);
   margin-bottom: 20rpx;
 }
@@ -105,15 +108,17 @@
   color: var(--color-text-desc);
 }
 .footer {
-  padding: 20rpx 24rpx calc(20rpx + env(safe-area-inset-bottom));
+  padding: 20rpx 32rpx calc(20rpx + env(safe-area-inset-bottom));
   background: var(--color-bg-1);
   border-top: 1rpx solid var(--color-border);
 }
 .save-btn {
+  margin: 0;
   background: var(--color-theme) !important;
   color: #1D2129 !important;
   border-radius: 12rpx !important;
   font-size: 30rpx !important;
+  font-weight: 600 !important;
   height: 88rpx !important;
   line-height: 88rpx !important;
 }
