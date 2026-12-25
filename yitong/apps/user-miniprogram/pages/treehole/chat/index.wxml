@@ -1,4 +1,19 @@
 <view class="page theme-{{theme}} skin-{{chatSkin}}" style="--color-theme: {{themeColor}}; --yt-primary: {{themeColor}};">
+  <!-- P18-3 自定义导航：返回 + 左常驻举报 + 中昵称（最长 286rpx 省略，duoduo chatDetail navigation-bar） -->
+  <view class="nav" style="padding-top: {{navTop}}px;">
+    <view class="nav-inner" style="height: {{navHeight}}px; padding-right: {{navRight}}px;">
+      <view class="nav-left">
+        <view class="nav-back" bindtap="goBack" aria-role="button" aria-label="返回">
+          <text class="nav-back-icon">‹</text>
+        </view>
+        <view class="nav-report" catchtap="onReportUser">
+          <text class="nav-report-text">举报</text>
+        </view>
+      </view>
+      <view class="nav-title">{{navTitle}}</view>
+    </view>
+  </view>
+
   <block wx:if="{{!pageReady}}">
     <view class="center">
       <view class="hint">正在加载...</view>
@@ -21,23 +36,45 @@
   </block>
 
   <block wx:else>
-    <!-- P1-15 匹配度卡片 -->
+    <!-- P1-15 匹配度卡片（P18-3 可收起，duoduo match-info-wrap） -->
     <view class="match-card" wx:if="{{matchScore > 0 || matchedTags.length > 0}}">
-      <view class="mc-score">匹配度 {{matchScore}}%</view>
-      <view class="mc-tags" wx:if="{{matchedTags.length > 0}}">
-        <text class="mc-tag" wx:for="{{matchedTags}}" wx:key="*this">{{item}}</text>
+      <view class="mc-main">
+        <view class="mc-avatar-wrap">
+          <image wx:if="{{peerAvatar}}" class="mc-avatar" src="{{peerAvatar}}" mode="aspectFill"></image>
+          <view wx:else class="mc-avatar mc-avatar-ph">🌙</view>
+        </view>
+        <view class="mc-mid">
+          <view class="mc-score">匹配度 {{matchScore}}%</view>
+          <view class="mc-progress">
+            <view class="mc-progress-front" style="width: {{matchScore}}%;"></view>
+          </view>
+        </view>
+        <view class="mc-avatar-wrap mine">
+          <image wx:if="{{myAvatar}}" class="mc-avatar" src="{{myAvatar}}" mode="aspectFill"></image>
+          <view wx:else class="mc-avatar mc-avatar-ph">我</view>
+        </view>
       </view>
-      <view class="mc-peer-tags" wx:if="{{peerTags.length > 0}}">
-        <text class="mc-peer-label">TA 的标签：</text>
-        <text class="mc-peer-tag" wx:for="{{peerTags}}" wx:key="*this">{{item}}</text>
+      <view class="mc-detail" wx:if="{{!matchInfoCollapsed}}">
+        <view class="mc-tags" wx:if="{{matchedTags.length > 0}}">
+          <text class="mc-tag" wx:for="{{matchedTags}}" wx:key="*this">{{item}}</text>
+        </view>
+        <view class="mc-peer-tags" wx:if="{{peerTags.length > 0}}">
+          <text class="mc-peer-label">TA 的标签：</text>
+          <text class="mc-peer-tag" wx:for="{{peerTags}}" wx:key="*this">{{item}}</text>
+        </view>
+      </view>
+      <view class="mc-toggle" catchtap="toggleMatchInfo">
+        <text>{{matchInfoCollapsed ? '展开' : '收起'}}</text>
       </view>
     </view>
+
     <view class="top-bar">
       <view class="session-label" wx:if="{{matchKind === 'DIRECT'}}">匿名聊天</view>
       <view class="countdown {{expired ? 'expired' : ''}}" wx:if="{{remainingText}}">⏳ {{remainingText}}</view>
       <view class="skip-btn" wx:if="{{matchKind === 'RANDOM'}}" bindtap="skipPeer">跳过</view>
       <view class="block-btn" bindtap="blockPeer">屏蔽</view>
     </view>
+
     <!-- P0-27 几何隔离骨架（AGENTS.md §8 强制）：内容区收 scroll-view 内滚，底栏普通布局常驻底部，
          原生输入控件与底栏几何上永不重叠；滚动控制走 scroll-into-view 锚点。 -->
     <scroll-view class="msgs" scroll-y scroll-into-view="{{scrollAnchor}}" show-scrollbar="{{false}}">
@@ -47,7 +84,7 @@
         id="msg-{{index}}"
         class="message-row {{item.mine ? 'mine' : 'peer'}} {{item.type === 'system' ? 'system-row' : ''}}"
       >
-        <!-- P8 私聊握手系统消息（duoduo TYPE=3：APPLY / PASS_APPLY）：居中提示，无同意/拒绝按钮 -->
+        <!-- P8 私聊握手系统消息（duoduo TYPE=3：APPLY / PASS_APPLY）：居中黑胶囊提示，无同意/拒绝按钮 -->
         <block wx:if="{{item.type === 'system'}}">
           <view class="sys-msg">
             <view class="sys-msg-text">{{item.systemText}}</view>
@@ -59,51 +96,67 @@
         </block>
 
         <block wx:else>
-          <view
-            class="message-bubble {{item.type === 'voice' && !item.deleted ? 'voice-bubble' : ''}} {{item.deleted ? 'deleted' : ''}}"
-            style="{{item.type === 'voice' && !item.deleted ? 'width:' + item.voiceWidth + 'vw;' : ''}}"
-            bindlongpress="onMsgLongPress"
-            data-idx="{{index}}"
-          >
-            <image
-              wx:if="{{item.type === 'image' && !item.deleted}}"
-              class="msg-img"
-              src="{{item.content}}"
-              mode="widthFix"
-              data-url="{{item.content}}"
-              bindtap="previewImage"
-            ></image>
-            <!-- P2-36 语音气泡：1-60 秒按时长增长，最大不超过页面一半 -->
-            <view
-              wx:elif="{{item.type === 'voice' && !item.deleted}}"
-              class="msg-voice {{playingIdx === index ? 'playing' : ''}}"
-              data-url="{{item.content}}"
-              data-idx="{{index}}"
-              bindtap="playVoice"
-            >
-              <text class="voice-icon">{{item.mine ? '◀' : '▶'}}</text>
-              <text class="voice-len">{{item.duration || 1}}″</text>
-            </view>
-            <text class="msg-text" wx:elif="{{item.deleted}}">[已撤回]</text>
-            <text class="msg-text" wx:else>{{item.content}}</text>
+          <view class="msg-avatar-wrap">
+            <image wx:if="{{item.mine ? myAvatar : peerAvatar}}" class="msg-avatar" src="{{item.mine ? myAvatar : peerAvatar}}" mode="aspectFill"></image>
+            <view wx:else class="msg-avatar msg-avatar-ph">{{item.mine ? '我' : '🌙'}}</view>
           </view>
-          <!-- P0-27 已读标记：自己最后一条被对方读到的消息显示「已读」 -->
-          <text class="message-time" wx:if="{{item.displayTime}}">{{item.displayTime}}</text>
-          <text class="read-tip" wx:if="{{item.showReadTip}}">已读</text>
+          <view class="msg-main">
+            <view
+              class="message-bubble {{item.type === 'voice' && !item.deleted ? 'voice-bubble' : ''}} {{item.type === 'image' && !item.deleted ? 'image-bubble' : ''}} {{item.deleted ? 'deleted' : ''}}"
+              style="{{item.type === 'voice' && !item.deleted ? 'width:' + item.voiceWidth + 'vw;' : ''}}"
+              bindlongpress="onMsgLongPress"
+              data-idx="{{index}}"
+            >
+              <image
+                wx:if="{{item.type === 'image' && !item.deleted}}"
+                class="msg-img"
+                src="{{item.content}}"
+                mode="widthFix"
+                data-url="{{item.content}}"
+                bindtap="previewImage"
+              ></image>
+              <!-- P2-36 语音气泡：1-60 秒按时长增长，最大不超过页面一半 -->
+              <view
+                wx:elif="{{item.type === 'voice' && !item.deleted}}"
+                class="msg-voice {{playingIdx === index ? 'playing' : ''}}"
+                data-url="{{item.content}}"
+                data-idx="{{index}}"
+                bindtap="playVoice"
+              >
+                <text class="voice-icon">{{item.mine ? '◀' : '▶'}}</text>
+                <text class="voice-len">{{item.duration || 1}}″</text>
+              </view>
+              <text class="msg-text" wx:elif="{{item.deleted}}">[已撤回]</text>
+              <text class="msg-text" wx:else>{{item.content}}</text>
+            </view>
+            <!-- P18-3 消息下 20rpx 时间 + 「发送中/发送失败」状态（duoduo chat-content-time） -->
+            <view class="msg-status" wx:if="{{item.sending}}">
+              <text class="message-time">发送中</text>
+            </view>
+            <view class="msg-status" wx:elif="{{item.sendFailed}}">
+              <text class="message-time send-failed">发送失败</text>
+            </view>
+            <view class="msg-meta" wx:else>
+              <!-- P0-27 已读标记：自己最后一条被对方读到的消息显示「已读」 -->
+              <text class="message-time" wx:if="{{item.displayTime}}">{{item.displayTime}}</text>
+              <text class="read-tip" wx:if="{{item.showReadTip}}">已读</text>
+            </view>
+          </view>
         </block>
       </view>
       <view class="empty-tip" wx:if="{{messages.length === 0}}">对方已连接，打个招呼吧</view>
       <view class="msgs-bottom-space" />
     </scroll-view>
 
-    <!-- 批2阶段5 开场白浮层：输入栏上方普通文档流布局（非 fixed，与原生 input 几何隔离不重叠） -->
-    <view class="prologue-sheet" wx:if="{{showPrologueSheet && prologues.length > 0}}">
+    <!-- 批2阶段5 开场白卡片：输入栏上方普通文档流（非 fixed，与原生输入几何隔离不重叠）；P18-3 带尾角卡片 -->
+    <view class="prologue-sheet" wx:if="{{showPrologueSheet && prologues.length > 0 && !reportSheetVisible}}">
       <view class="prologue-head">
+        <text class="prologue-icon">💡</text>
         <text class="prologue-desc">为你准备了几个开场白，点击编辑</text>
         <text class="prologue-refresh" bindtap="onRefreshPrologue">{{prologueLoading ? '加载中…' : '换一批'}}</text>
         <text class="prologue-close" bindtap="closePrologueSheet">×</text>
       </view>
-      <scroll-view scroll-y class="prologue-list" show-scrollbar="{{false}}">
+      <view class="prologue-list">
         <view
           class="prologue-item"
           wx:for="{{prologues}}"
@@ -111,24 +164,70 @@
           data-content="{{item}}"
           bindtap="onClickPrologue"
         >{{item}}</view>
-      </scroll-view>
+      </view>
     </view>
 
-    <view class="bar" wx:if="{{!reportSheetVisible}}">
-      <view class="img-btn" bindtap="toggleVoiceMode">{{voiceMode ? '⌨️' : '🎤'}}</view>
-      <view class="img-btn" wx:if="{{!voiceMode}}" bindtap="sendImage">📷</view>
+    <!-- P18-3 输入栏（几何隔离骨架：普通布局常驻底部，非 fixed；adjust-position=false + keyboardheightchange 补 padding） -->
+    <view class="bar" wx:if="{{!reportSheetVisible}}" style="{{keyboardHeight > 0 ? 'padding-bottom:' + keyboardHeight + 'px;' : ''}}">
+      <view class="icon-btn" bindtap="toggleVoiceMode">{{barMode === 'voice' ? '⌨️' : '🎤'}}</view>
       <!-- P1-18 语音模式：按住说话 -->
       <view
-        wx:if="{{voiceMode}}"
+        wx:if="{{barMode === 'voice'}}"
         class="record-btn {{recording ? 'recording' : ''}}"
         bindtouchstart="startRecord"
         bindtouchend="stopRecord"
         bindtouchcancel="cancelRecord"
       >{{recording ? '松开 发送' : '按住 说话'}}</view>
       <block wx:else>
-        <input class="input" placeholder="发消息…" value="{{input}}" bindinput="onInput" confirm-type="send" bindconfirm="send" adjust-position />
-        <button class="send-btn" size="mini" bindtap="send">发送</button>
+        <view class="input-wrap">
+          <textarea
+            class="input-textarea"
+            value="{{input}}"
+            placeholder="发消息…"
+            placeholder-class="input-placeholder"
+            maxlength="-1"
+            adjust-position="{{false}}"
+            show-confirm-bar="{{false}}"
+            disable-default-padding="{{true}}"
+            cursor-spacing="20"
+            confirm-type="send"
+            focus="{{inputFocus}}"
+            bindinput="onInput"
+            bindlinechange="onLineChange"
+            bindkeyboardheightchange="onKeyboardHeight"
+            bindfocus="onInputFocus"
+            bindblur="onInputBlur"
+            bindconfirm="send"
+            style="height: {{inputLines * 48}}rpx;"
+          ></textarea>
+        </view>
+        <view class="icon-btn" bindtap="toggleEmoji">{{barMode === 'emoji' ? '⌨️' : '😊'}}</view>
+        <view class="icon-btn plus-btn {{barMode === 'more' ? 'rotate' : ''}}" wx:if="{{!input}}" bindtap="toggleMore">
+          <text class="plus-glyph">＋</text>
+        </view>
+        <view class="send-circle" wx:else bindtap="send">
+          <text class="send-arrow">↑</text>
+        </view>
       </block>
+    </view>
+
+    <!-- P18-3 表情面板（文字 emoji 列表，与键盘互斥） -->
+    <view class="panel emoji-panel" wx:if="{{!reportSheetVisible && barMode === 'emoji'}}">
+      <view class="emoji-grid">
+        <view class="emoji-item" wx:for="{{emojis}}" wx:key="*this" data-emoji="{{item}}" catchtap="onTapEmoji">{{item}}</view>
+      </view>
+    </view>
+
+    <!-- P18-3 更多面板（图片/拍摄，复用 sendImage(sourceType)） -->
+    <view class="panel more-panel" wx:if="{{!reportSheetVisible && barMode === 'more'}}">
+      <view class="more-item" data-source-type="album" bindtap="sendImage">
+        <view class="more-icon"><text>🖼️</text></view>
+        <text class="more-label">图片</text>
+      </view>
+      <view class="more-item" data-source-type="camera" bindtap="sendImage">
+        <view class="more-icon"><text>📷</text></view>
+        <text class="more-label">拍摄</text>
+      </view>
     </view>
   </block>
   <!-- P13 统一举报原因弹层（置于 theme 根节点内，暗色主题变量不丢失） -->

@@ -14,6 +14,7 @@ import {
   reportAnonChat,
   getAnonChatPrologue,
   getAnonAuthor,
+  getAnonProfile,
   startAnonAuthorChat,
   type MatchResp,
 } from '../../../services/treehole';
@@ -47,6 +48,9 @@ interface Msg {
   needWarn?: boolean; // duoduo chatDetail：对方 APPLY / 可疑系统消息显示举报提醒
   read?: boolean; // P0-27 自己这条消息已被对方读
   showReadTip?: boolean; // P0-27 仅最后一条自己的可读消息显示「已读」
+  sending?: boolean; // P18-3 乐观发送中（duoduo item.isPost）
+  sendFailed?: boolean; // P18-3 乐观发送失败（duoduo item.postFail）
+  localKey?: string; // P18-3 本地乐观消息键（服务端返回后回填 id）
 }
 
 const MAX_VOICE_SECONDS = 60;
@@ -109,6 +113,38 @@ function getVoiceWidth(duration?: number) {
   return Math.round((18 + ((seconds - 1) / (MAX_VOICE_SECONDS - 1)) * 32) * 10) / 10;
 }
 
+// P18-3 自定义导航尺寸：状态栏高度 + 胶囊按钮避让（duoduo chatDetail navigation-bar）
+function computeNavLayout() {
+  let statusBarHeight = 0;
+  let screenWidth = 0;
+  try {
+    const info = wx.getWindowInfo();
+    statusBarHeight = info.statusBarHeight ?? 0;
+    screenWidth = info.screenWidth ?? 0;
+  } catch {
+    statusBarHeight = 0;
+  }
+  let navHeight = 44;
+  let navRight = 12;
+  try {
+    const menu = wx.getMenuButtonBoundingClientRect();
+    if (menu && menu.left > 0 && menu.top >= statusBarHeight && menu.width > 0 && menu.height > 0) {
+      navHeight = Math.max(40, (menu.top - statusBarHeight) * 2 + menu.height);
+      navRight = screenWidth > 0 ? Math.max(12, screenWidth - menu.left + 8) : 12;
+    }
+  } catch {
+    // 开发者工具个别版本此 API 抛错时走默认导航尺寸
+  }
+  return { navTop: statusBarHeight, navHeight, navRight };
+}
+
+const CHAT_EMOJIS = [
+  '😀', '😄', '😂', '😊', '😍', '😘', '😜', '🤔',
+  '😭', '😡', '😳', '🙄', '😴', '🥺', '😎', '🤗',
+  '👍', '👎', '👏', '🙏', '💪', '🤝', '❤️', '💔',
+  '🎉', '🌙', '☀️', '🌈', '🌸', '🔥', '✨', '🍀',
+];
+
 Page({
   data: {
     theme: 'light' as 'light' | 'dark', // P0-25 主题骨架：根节点 theme-{{theme}} 驱动 --color-* 变量
@@ -129,11 +165,25 @@ Page({
     expired: false,
     messages: [] as Msg[],
     input: '',
+    inputLines: 1, // P18-3 textarea 行数（随行数增高，最多 5 行）
+    inputFocus: false, // P18-3 textarea 焦点（切面板时失焦收起键盘）
     sending: false,
     // P1-18 语音消息
     voiceMode: false,
     recording: false,
     playingIdx: -1,
+    // P18-3 输入栏模式与面板（duoduo chatDetail chat-input-container）
+    barMode: 'input' as 'input' | 'voice' | 'emoji' | 'more',
+    keyboardHeight: 0, // 键盘高度（px；adjust-position=false 时给底栏补 padding）
+    emojis: CHAT_EMOJIS, // 文字 emoji 面板（不新增图片资源）
+    // P18-3 自定义导航 / 头像 / 匹配度条收起
+    navTop: 0,
+    navHeight: 44,
+    navRight: 12,
+    navTitle: '随机匹配',
+    peerAvatar: '',
+    myAvatar: '',
+    matchInfoCollapsed: false,
     // P0-27 私聊握手 / 已读回执 / 开场白
     prologues: [] as string[], // P8：一次展示 2 条开场白
     allPrologues: [] as string[], // P8：全部候选池（换一批轮转用）
@@ -160,9 +210,10 @@ Page({
 
   async onLoad(options: { matchId?: string; peerAnonId?: string }) {
     this.applyDirectNavTitle();
+    const navLayout = computeNavLayout();
     const hasResumeParams = Boolean(options.matchId || options.peerAnonId);
     const resumeTarget = this.parseResumeTarget(options);
-    this.setData({ pageReady: true, restoring: hasResumeParams });
+    this.setData({ ...navLayout, pageReady: true, restoring: hasResumeParams });
 
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
@@ -174,6 +225,7 @@ Page({
     });
     if (!await requireAnonymousContentVisibility()) return;
     bindAnonymousContentPageGuard(this);
+    void this.loadMyAvatar();
     if (!hasAnonToken()) {
       try {
         await getAnonymousToken();
@@ -207,17 +259,43 @@ Page({
   },
 
   applyDirectNavTitle() {
+    const fallback = this.data.matchKind === 'DIRECT' ? '匿名聊天' : '随机匹配';
+    this.setData({ navTitle: this.data.peerNickname || fallback });
     if (this.data.matchKind === 'DIRECT') {
       wx.setNavigationBarTitle({ title: this.data.peerNickname || '匿名聊天' });
     }
   },
 
-  // 批2阶段5：拉取对方匿名昵称（DIRECT 会话标题用；失败兜底「匿名聊天」）
+  // P18-3 自定义导航返回：无上一页时回秘密校园首页
+  goBack() {
+    if (getCurrentPages().length > 1) {
+      wx.navigateBack();
+    } else {
+      wx.redirectTo({ url: '/pages/treehole/index' });
+    }
+  },
+
+  // P18-3 匹配度条收起/展开（duoduo toggleMatchInfo）
+  toggleMatchInfo() {
+    this.setData({ matchInfoCollapsed: !this.data.matchInfoCollapsed });
+  },
+
+  // P18-3 自己匿名头像（消息行头像，duoduo myUserInfo.avatar）
+  async loadMyAvatar() {
+    try {
+      const profile = await getAnonProfile();
+      if (profile.avatar) this.setData({ myAvatar: profile.avatar });
+    } catch {
+      // 拉取失败用占位头像
+    }
+  },
+
+  // 批2阶段5：拉取对方匿名昵称/头像（导航标题与消息头像；失败兜底默认文案/占位）
   async loadPeerNickname(peerAnonId: string) {
     try {
       const author = await getAnonAuthor(peerAnonId);
       if (this.data.peerAnonId !== peerAnonId) return;
-      this.setData({ peerNickname: author.nickname });
+      this.setData({ peerNickname: author.nickname, peerAvatar: author.avatar || '' });
       this.applyDirectNavTitle();
     } catch {
       if (this.data.peerAnonId === peerAnonId) this.applyDirectNavTitle();
@@ -393,14 +471,22 @@ Page({
       showPrologueSheet: false,
       prologueLoading: false,
       peerNickname: '',
+      peerAvatar: '',
+      matchInfoCollapsed: false,
+      barMode: 'input' as const,
+      voiceMode: false,
+      keyboardHeight: 0,
+      inputFocus: false,
+      navTitle: this.data.matchKind === 'DIRECT' ? '匿名聊天' : '随机匹配',
     });
     // 批2阶段5：DIRECT 会话导航标题显示对方昵称；RANDOM 复位默认标题
     if (this.data.matchKind === 'DIRECT') {
       wx.setNavigationBarTitle({ title: '匿名聊天' });
-      void this.loadPeerNickname(r.peerAnonId);
     } else {
       wx.setNavigationBarTitle({ title: '随机匹配' });
     }
+    // P18-3 两种匹配都拉取对方昵称/头像（自定义导航中昵称 + 消息行头像）
+    void this.loadPeerNickname(r.peerAnonId);
     this.startCountdown(r.expireAt ?? '');
     // 进入 1v1 聊天：清零对方会话未读（fire-and-forget，失败不阻塞）
     // P0-27 起后端同时落已读回执（对端 peerReadAt + WS 'read-update'）
@@ -543,7 +629,7 @@ Page({
       }
       if (r.waiting) {
         // 无新对象，回到未匹配状态
-        this.setData({ matched: false, matchId: '', peerAnonId: '', matchKind: 'RANDOM', messages: [], peerReadAtMs: 0, prologues: [], allPrologues: [], prologueIndex: 0, showPrologueSheet: false, peerNickname: '' });
+        this.setData({ matched: false, matchId: '', peerAnonId: '', matchKind: 'RANDOM', messages: [], peerReadAtMs: 0, prologues: [], allPrologues: [], prologueIndex: 0, showPrologueSheet: false, peerNickname: '', peerAvatar: '', navTitle: '随机匹配', matchInfoCollapsed: false, barMode: 'input' as const });
         wx.setNavigationBarTitle({ title: '随机匹配' });
         wx.showToast({ title: '暂无更多对象', icon: 'none' });
       } else {
@@ -618,13 +704,15 @@ Page({
         m.mine &&
         !m.deleted &&
         m.type !== 'system' &&
+        !m.sending &&
+        !m.sendFailed &&
         !!m.createdAt &&
         new Date(m.createdAt).getTime() <= peerReadAtMs;
       return { ...m, read, showReadTip: false };
     });
     for (let i = messages.length - 1; i >= 0; i -= 1) {
       const m = messages[i];
-      if (m && m.mine && !m.deleted && m.type !== 'system') {
+      if (m && m.mine && !m.deleted && m.type !== 'system' && !m.sending && !m.sendFailed) {
         if (m.read) m.showReadTip = true;
         break;
       }
@@ -636,66 +724,154 @@ Page({
     this.setData({ input: e.detail.value });
   },
 
+  // P18-3 textarea 行数变化（随行数增高，最多 5 行）
+  onLineChange(e: WechatMiniprogram.CustomEvent<{ lineCount: number }>) {
+    const raw = Number(e.detail?.lineCount ?? 1);
+    const count = Math.min(5, Math.max(1, Number.isFinite(raw) ? raw : 1));
+    if (count !== this.data.inputLines) this.setData({ inputLines: count });
+  },
+
+  // P18-3 键盘高度（adjust-position=false 时由底栏 padding-bottom 让位）
+  onKeyboardHeight(e: WechatMiniprogram.CustomEvent<{ height: number }>) {
+    const raw = Number(e.detail?.height ?? 0);
+    const height = Number.isFinite(raw) && raw > 0 ? Math.round(raw) : 0;
+    if (height !== this.data.keyboardHeight) this.setData({ keyboardHeight: height });
+  },
+
+  onInputFocus() {
+    if (this.data.barMode !== 'input' || this.data.voiceMode) {
+      this.setData({ barMode: 'input', voiceMode: false });
+    }
+    if (!this.data.inputFocus) this.setData({ inputFocus: true });
+  },
+
+  onInputBlur() {
+    if (this.data.inputFocus) this.setData({ inputFocus: false });
+  },
+
+  // P18-3 表情面板（文字 emoji 列表，点击追加到输入框）
+  toggleEmoji() {
+    if (this.data.barMode === 'emoji') {
+      this.setData({ barMode: 'input', inputFocus: true, keyboardHeight: 0 });
+      return;
+    }
+    this.setData({ barMode: 'emoji', voiceMode: false, inputFocus: false, keyboardHeight: 0 });
+  },
+
+  onTapEmoji(e: WechatMiniprogram.TouchEvent) {
+    const emoji = e.currentTarget.dataset.emoji as string;
+    if (!emoji) return;
+    this.setData({ input: this.data.input + emoji });
+  },
+
+  // P18-3 「+」更多面板（图片/拍摄，与键盘/表情/语音互斥）
+  toggleMore() {
+    if (this.data.barMode === 'more') {
+      this.setData({ barMode: 'input', inputFocus: true, keyboardHeight: 0 });
+      return;
+    }
+    this.setData({ barMode: 'more', voiceMode: false, inputFocus: false, keyboardHeight: 0 });
+  },
+
+  // P18-3 乐观发送：先本地插入「发送中」气泡，服务端返回后回填 id/时间
+  appendOutgoingMessage(content: string, type: 'text' | 'image' | 'voice', extra?: Partial<Msg>): string {
+    const localKey = `local-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const createdAt = new Date().toISOString();
+    const messages = [
+      ...this.data.messages,
+      {
+        fromId: getAnonId(),
+        content,
+        mine: true,
+        type,
+        localKey,
+        sending: true,
+        displayTime: formatMessageTime(createdAt),
+        createdAt,
+        ...extra,
+      } as Msg,
+    ];
+    this.setData({ messages, scrollAnchor: `msg-${messages.length - 1}` });
+    return localKey;
+  },
+
+  settleOutgoingMessage(localKey: string, id: string, createdAt: string, content?: string) {
+    const autoConsent = this.buildAutoConsentIfNeeded();
+    const settled = this.data.messages.map((msg) =>
+      msg.localKey === localKey
+        ? {
+            ...msg,
+            id,
+            content: content ?? msg.content,
+            createdAt,
+            displayTime: formatMessageTime(createdAt),
+            sending: false,
+            sendFailed: false,
+          }
+        : msg,
+    );
+    let messages = settled;
+    if (autoConsent.length > 0) {
+      const idx = settled.findIndex((msg) => msg.localKey === localKey);
+      messages =
+        idx >= 0
+          ? [...settled.slice(0, idx), ...autoConsent, ...settled.slice(idx)]
+          : [...settled, ...autoConsent];
+    }
+    this.setData({ messages, scrollAnchor: `msg-${messages.length - 1}` });
+    this.applyReadState();
+  },
+
+  failOutgoingMessage(localKey: string) {
+    this.setData({
+      messages: this.data.messages.map((msg) =>
+        msg.localKey === localKey ? { ...msg, sending: false, sendFailed: true } : msg,
+      ),
+    });
+  },
+
   async send() {
     const c = this.data.input.trim();
     if (!c || !this.data.peerAnonId || this.data.sending) return;
     const peerAnonId = this.data.peerAnonId;
-    this.setData({ sending: true });
+    this.setData({ sending: true, input: '', inputLines: 1 });
+    const localKey = this.appendOutgoingMessage(c, 'text');
     try {
       const m = await sendAnonMessage(peerAnonId, c);
-      const messages = [
-        ...this.data.messages,
-        ...this.buildAutoConsentIfNeeded(),
-        {
-          fromId: getAnonId(),
-          content: c,
-          mine: true,
-          type: 'text' as const,
-          id: m.id,
-          displayTime: formatMessageTime(m.createdAt),
-          createdAt: m.createdAt,
-        },
-      ];
-      this.setData({ messages, input: '', scrollAnchor: `msg-${messages.length - 1}` });
+      this.settleOutgoingMessage(localKey, m.id, m.createdAt);
     } catch {
+      this.failOutgoingMessage(localKey);
       wx.showToast({ title: '发送失败', icon: 'none' });
     } finally {
       this.setData({ sending: false });
     }
   },
 
-  // P0-14 发送图片消息：选图 -> 上传(anon) -> 存 + WS 转发
-  async sendImage() {
+  // P0-14 发送图片消息：选图 -> 上传(anon) -> 存 + WS 转发（P18-3 支持更多面板 sourceType）
+  async sendImage(e?: WechatMiniprogram.TouchEvent | string) {
     if (!this.data.peerAnonId || this.data.sending) return;
+    let sourceType: Array<'album' | 'camera'> = ['album', 'camera'];
+    const rawSource = typeof e === 'string' ? e : (e?.currentTarget?.dataset?.sourceType as string | undefined);
+    if (rawSource === 'album' || rawSource === 'camera') sourceType = [rawSource];
     const peerAnonId = this.data.peerAnonId;
+    this.setData({ barMode: 'input', inputFocus: false });
     wx.chooseMedia({
       count: 1,
       mediaType: ['image'],
       sizeType: ['compressed'],
-      sourceType: ['album', 'camera'],
+      sourceType,
       success: async (res) => {
         const f = res.tempFiles[0];
         if (!f) return;
         this.setData({ sending: true });
         wx.showLoading({ title: '发送中...', mask: true });
+        const localKey = this.appendOutgoingMessage(f.tempFilePath, 'image');
         try {
           const url = await uploadImage(f.tempFilePath, 'anon');
           const m = await sendAnonMessage(peerAnonId, url, 'image');
-          const messages = [
-            ...this.data.messages,
-            ...this.buildAutoConsentIfNeeded(),
-            {
-              fromId: getAnonId(),
-              content: url,
-              mine: true,
-              type: 'image' as const,
-              id: m.id,
-              displayTime: formatMessageTime(m.createdAt),
-              createdAt: m.createdAt,
-            },
-          ];
-          this.setData({ messages, scrollAnchor: `msg-${messages.length - 1}` });
+          this.settleOutgoingMessage(localKey, m.id, m.createdAt, url);
         } catch {
+          this.failOutgoingMessage(localKey);
           wx.showToast({ title: '发送失败', icon: 'none' });
         } finally {
           wx.hideLoading();
@@ -744,9 +920,13 @@ Page({
     this.recorder = recorder;
   },
 
-  // 切换语音/键盘输入模式
+  // 切换语音/键盘输入模式（P18-3 与表情/更多面板互斥）
   toggleVoiceMode() {
-    this.setData({ voiceMode: !this.data.voiceMode });
+    if (this.data.barMode === 'voice') {
+      this.setData({ voiceMode: false, barMode: 'input', inputFocus: true, keyboardHeight: 0 });
+      return;
+    }
+    this.setData({ voiceMode: true, barMode: 'voice', inputFocus: false, keyboardHeight: 0 });
   },
 
   // 按住开始录音（最长 60s，mp3）
@@ -797,33 +977,23 @@ Page({
     }
   },
 
-  // 上传语音 -> 存消息 -> WS 转发
+  // 上传语音 -> 存消息 -> WS 转发（P18-3 乐观「发送中/发送失败」状态）
   async sendVoice(tempFilePath: string, secs: number) {
     const peerAnonId = this.data.peerAnonId;
     if (!peerAnonId || this.data.sending) return;
     const duration = normalizeVoiceDuration(secs);
     this.setData({ sending: true });
     wx.showLoading({ title: '发送中...', mask: true });
+    const localKey = this.appendOutgoingMessage(tempFilePath, 'voice', {
+      duration,
+      voiceWidth: getVoiceWidth(duration),
+    });
     try {
       const url = await uploadVoice(tempFilePath);
       const m = await sendAnonMessage(peerAnonId, url, 'voice', duration);
-      const messages = [
-        ...this.data.messages,
-        ...this.buildAutoConsentIfNeeded(),
-        {
-          fromId: getAnonId(),
-          content: url,
-          mine: true,
-          type: 'voice' as const,
-          duration,
-          voiceWidth: getVoiceWidth(duration),
-          id: m.id,
-          displayTime: formatMessageTime(m.createdAt),
-          createdAt: m.createdAt,
-        },
-      ];
-      this.setData({ messages, scrollAnchor: `msg-${messages.length - 1}` });
+      this.settleOutgoingMessage(localKey, m.id, m.createdAt, url);
     } catch {
+      this.failOutgoingMessage(localKey);
       wx.showToast({ title: '发送失败', icon: 'none' });
     } finally {
       wx.hideLoading();
@@ -869,7 +1039,7 @@ Page({
   onMsgLongPress(e: WechatMiniprogram.TouchEvent) {
     const idx = Number(e.currentTarget.dataset.idx);
     const msg = this.data.messages[idx];
-    if (!msg || !msg.mine || msg.deleted || !msg.id) return;
+    if (!msg || !msg.mine || msg.deleted || !msg.id || msg.sending || msg.sendFailed) return;
     wx.showModal({
       title: '撤回消息',
       content: '确定撤回这条消息？',
