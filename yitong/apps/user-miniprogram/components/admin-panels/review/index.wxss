@@ -77,8 +77,10 @@
 }
 .adm-item--column .adm-item-main { width: 100%; }
 .adm-item--column .adm-item-actions {
-  justify-content: flex-end;
-  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 12rpx;
 }
 
 /* 列表标题/理由统一单行省略，不折叠多行 */
