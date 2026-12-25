@@ -1,4 +1,4 @@
-<view class="page theme-{{theme}}" style="--color-theme: {{themeColor}}; --yt-primary: {{themeColor}};">
+<view class="page theme-{{theme}} theme-color-{{themeColorName}}">
   <!-- 顶部吸顶三段锚点（原版 area-item-wrapper：图标+名称，选中态下划线/加粗） -->
   <view class="hot-header">
     <view class="hot-tabs">

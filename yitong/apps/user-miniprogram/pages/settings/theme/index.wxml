@@ -204,6 +204,7 @@
         wx:for="{{detailSlides}}"
         wx:key="key"
         class="dot-item {{detailCurIndex === index ? 'dot-active' : ''}}"
+        style="{{detailCurIndex === index ? detailDotStyle : ''}}"
       ></view>
     </view>
     <view class="detail-footer">

@@ -38,6 +38,7 @@ function drawRoundRect(
 Page({
   data: {
     theme: 'light' as 'light' | 'dark',
+    themeColorName: 'yellow',
     skins: CHAT_SKINS as ChatSkin[],
     curId: 'default', // 当前使用中的皮肤
     selectId: 'default', // 预览中选中的皮肤
@@ -49,12 +50,20 @@ Page({
     const app = getApp<AppInstance>();
     const curId = getChatSkinId();
     const curIndex = Math.max(0, CHAT_SKINS.findIndex((s) => s.id === curId));
+    const state = app.getThemeState();
     this.setData({
-      theme: app.globalData.theme,
+      theme: state.theme,
+      themeColorName: state.themeColorName,
       curId,
       selectId: curId,
       curIndex,
     });
+  },
+
+  onShow() {
+    const app = getApp<AppInstance>();
+    const state = app.getThemeState();
+    this.setData({ theme: state.theme, themeColorName: state.themeColorName });
   },
 
   onClickItem(e: WechatMiniprogram.TouchEvent) {

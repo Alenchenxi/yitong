@@ -262,8 +262,12 @@
   font-size: 18rpx;
   font-weight: 700;
   background: #1D2129;
-  color: #F9C801;
+  color: var(--color-theme);
   border-top-left-radius: 10rpx;
+}
+
+.theme-dark .vip-logo {
+  color: var(--color-text-base);
 }
 
 .item-inner-fill {
@@ -310,6 +314,7 @@
   display: flex;
   flex-direction: column;
   height: 100vh;
+  min-height: 800rpx;
   background: var(--color-bg);
   color: var(--color-text-base);
   box-sizing: border-box;
@@ -340,10 +345,10 @@
 }
 
 .swiper-box {
-  height: 960rpx;
+  height: 1090rpx;
   flex-shrink: 0;
   width: 100%;
-  margin-top: 20rpx;
+  margin-top: 60rpx;
 }
 
 .swiper-slide {
@@ -354,7 +359,7 @@
 
 .swiper-item {
   width: 500rpx;
-  height: 960rpx;
+  height: 1083rpx;
   border-radius: 20rpx;
   overflow: hidden;
   box-shadow: 0 2rpx 6rpx 0 rgba(0, 0, 0, 0.25);
@@ -545,7 +550,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20rpx 0 10rpx;
+  margin-top: 40rpx;
+  padding: 0 0 10rpx;
   flex-shrink: 0;
 }
 

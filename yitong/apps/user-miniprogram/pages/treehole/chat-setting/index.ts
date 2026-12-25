@@ -35,6 +35,7 @@ interface BlockItem {
 Page({
   data: {
     theme: 'light' as 'light' | 'dark',
+    themeColorName: 'yellow',
     methods: METHOD_LIST,
     selectIndex: 0,
     saving: false,
@@ -46,6 +47,7 @@ Page({
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
     this.setData({ theme: app.globalData.theme });
+    this.setData({ themeColorName: app.getThemeState().themeColorName });
     if (!await requireAnonymousContentVisibility()) return;
     bindAnonymousContentPageGuard(this);
     if (!hasAnonToken()) {
@@ -56,6 +58,12 @@ Page({
       }
     }
     await this.reload();
+  },
+
+  onShow() {
+    const app = getApp<AppInstance>();
+    const state = app.getThemeState();
+    this.setData({ theme: state.theme, themeColorName: state.themeColorName });
   },
 
   onUnload() {

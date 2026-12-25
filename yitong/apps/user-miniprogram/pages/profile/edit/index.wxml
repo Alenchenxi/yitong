@@ -1,7 +1,7 @@
 <!-- P0-26 资料编辑页（duoduo pages/user/userInfo 交互版式，配色用平台主色 #F9C801 体系）。
      几何隔离骨架（AGENTS.md §8 强制，参考 pages/activity/publish）：.page 纵向 flex + 100vh，
      内容区收进 scroll-view 内滚，底栏普通布局不 fixed——input/textarea 原生层级穿透被物理隔离。 -->
-<view class="page page-theme-root theme-{{theme}}">
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
   <scroll-view class="page-body" scroll-y>
     <view class="card">
       <view class="section-title">基础资料</view>

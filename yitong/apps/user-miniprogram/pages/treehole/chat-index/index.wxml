@@ -1,4 +1,4 @@
-<view class="page theme-{{theme}}">
+<view class="page theme-{{theme}} theme-color-{{themeColorName}}">
   <view class="top-bar">
     <view class="btn-config" hover-class="btn-config-hover" bindtap="goSetting">
       <text class="icon-config">⚙</text>

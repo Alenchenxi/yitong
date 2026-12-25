@@ -58,6 +58,8 @@ interface ManualOption {
   active: boolean;
 }
 
+const PAGE_TITLE = '主题设置';
+
 function readableTextColor(hex: string): string {
   const normalized = hex.replace('#', '');
   if (normalized.length !== 6) return '#FFFFFF';
@@ -67,6 +69,21 @@ function readableTextColor(hex: string): string {
   if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b)) return '#FFFFFF';
   const luminance = 0.299 * r + 0.587 * g + 0.114 * b;
   return luminance > 170 ? '#1D2129' : '#FFFFFF';
+}
+
+// 导航栏前景色（黑/白）按背景亮度计算（与 stores/theme.ts applyThemeChrome 同口径）
+function resolveNavFrontColor(hex: string): '#ffffff' | '#000000' {
+  const normalized = hex.replace('#', '');
+  if (normalized.length === 6) {
+    const r = parseInt(normalized.slice(0, 2), 16);
+    const g = parseInt(normalized.slice(2, 4), 16);
+    const b = parseInt(normalized.slice(4, 6), 16);
+    if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) {
+      const luminance = 0.299 * r + 0.587 * g + 0.114 * b;
+      return luminance > 170 ? '#000000' : '#ffffff';
+    }
+  }
+  return '#ffffff';
 }
 
 function buildThemeItems(state: ThemeState): ThemeItemView[] {
@@ -155,9 +172,12 @@ Page({
     detailCurIndex: 0,
     detailSlides: [] as DetailSlide[],
     detailBtnStyle: '',
+    detailDotStyle: '',
+    detailSubmitting: false,
   },
 
   themeUnsubscribe: null as (() => void) | null,
+  detailSubmitTimer: null as ReturnType<typeof setTimeout> | null,
 
   onLoad() {
     const app = getApp<AppInstance>();
@@ -167,12 +187,21 @@ Page({
   onShow() {
     const app = getApp<AppInstance>();
     app.syncThemeChrome();
-    this.syncThemeView(app.getThemeState());
+    const state = app.getThemeState();
+    this.syncThemeView(state);
+    if (this.data.detailVisible && this.data.detailName) {
+      const option = getThemeOption(this.data.detailName);
+      if (option) this.applyPreviewNavChrome(option, state);
+    }
   },
 
   onUnload() {
     this.themeUnsubscribe?.();
     this.themeUnsubscribe = null;
+    if (this.detailSubmitTimer) {
+      clearTimeout(this.detailSubmitTimer);
+      this.detailSubmitTimer = null;
+    }
   },
 
   syncThemeView(state: ThemeState) {
@@ -194,6 +223,7 @@ Page({
       const option = getThemeOption(this.data.detailName);
       if (option) {
         Object.assign(update, this.buildDetailUpdate(this.data.detailName, option, state));
+        this.applyPreviewNavChrome(option, state);
       }
     }
     this.setData(update);
@@ -209,7 +239,24 @@ Page({
       detailIsVip: !!option.vip,
       detailSlides: buildDetailSlides(option, state.onDark),
       detailBtnStyle: isUsing ? '' : `background: ${buttonColor}; color: ${readableTextColor(buttonColor)};`,
+      // 预览圆点选中色取预览主题非暗色变体 color（duoduo detail: themeName + '-theme-background-color'）
+      detailDotStyle: `background-color: ${option.color};`,
     };
+  },
+
+  // 预览浮层期：导航标题改为被预览主题名，导航底色取预览主题（暗色取 darkColor），前景黑白按亮度计算
+  applyPreviewNavChrome(option: ThemeColorOption, state: ThemeState) {
+    const backgroundColor = state.onDark && option.darkColor ? option.darkColor : option.color;
+    try {
+      wx.setNavigationBarTitle({ title: option.name });
+      wx.setNavigationBarColor({
+        frontColor: resolveNavFrontColor(backgroundColor),
+        backgroundColor,
+        animation: { duration: 0, timingFunc: 'linear' },
+      });
+    } catch {
+      // 忽略非页面上下文调用
+    }
   },
 
   openDetail(name: string) {
@@ -220,8 +267,10 @@ Page({
     this.setData({
       detailVisible: true,
       detailCurIndex: 0,
+      detailSubmitting: false,
       ...this.buildDetailUpdate(name, option, state),
     });
+    this.applyPreviewNavChrome(option, state);
   },
 
   showVipTip() {
@@ -284,7 +333,7 @@ Page({
   },
 
   onDetailConfirm() {
-    if (this.data.detailIsUsing) return;
+    if (this.data.detailSubmitting || this.data.detailIsUsing) return;
     const name = this.data.detailName;
     if (!name) return;
     const app = getApp<AppInstance>();
@@ -293,15 +342,33 @@ Page({
       this.showVipTip();
       return;
     }
+    // 提交锁：选中态回写前 400ms 内忽略重复点击，防连点重复切换/重复 toast
+    this.setData({ detailSubmitting: true });
     if (!app.selectThemeColor(name)) {
+      this.setData({ detailSubmitting: false });
       this.showVipTip();
       return;
     }
     wx.showToast({ title: '已切换主题', icon: 'none' });
+    if (this.detailSubmitTimer) clearTimeout(this.detailSubmitTimer);
+    this.detailSubmitTimer = setTimeout(() => {
+      this.detailSubmitTimer = null;
+      this.setData({ detailSubmitting: false });
+    }, 400);
   },
 
   onCloseDetail() {
-    this.setData({ detailVisible: false });
+    if (this.detailSubmitTimer) {
+      clearTimeout(this.detailSubmitTimer);
+      this.detailSubmitTimer = null;
+    }
+    this.setData({ detailVisible: false, detailSubmitting: false });
+    try {
+      wx.setNavigationBarTitle({ title: PAGE_TITLE });
+    } catch {
+      // 忽略非页面上下文调用
+    }
+    getApp<AppInstance>().syncThemeChrome();
   },
 
   noop() {

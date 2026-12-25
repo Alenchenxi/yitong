@@ -25,6 +25,7 @@ interface SessionItem extends AnonChatSessionVo {
 Page({
   data: {
     theme: 'light' as 'light' | 'dark',
+    themeColorName: 'yellow',
     list: [] as SessionItem[],
     loading: true,
     opening: false,
@@ -38,7 +39,8 @@ Page({
     if (!app.requireAuth()) return;
     // P18-3 暗色主题 token：跟随全局主题（切主题广播实时刷新）
     this.themeUnsubscribe = app.subscribeTheme((theme) => {
-      this.setData({ theme });
+      const state = app.getThemeState();
+      this.setData({ theme, themeColorName: state.themeColorName });
       app.syncThemeChrome();
     });
     if (!await requireAnonymousContentVisibility()) return;
@@ -55,6 +57,9 @@ Page({
   },
 
   onShow() {
+    const app = getApp<AppInstance>();
+    const state = app.getThemeState();
+    this.setData({ theme: state.theme, themeColorName: state.themeColorName });
     if (!this.data.loading && (hasAnonToken() || this.data.list.length > 0)) {
       void this.loadSessions();
     }

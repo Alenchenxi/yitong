@@ -1,4 +1,4 @@
-<view class="page theme-{{theme}}" style="--color-theme: {{themeColor}}; --yt-primary: {{themeColor}};">
+<view class="page theme-{{theme}} theme-color-{{themeColorName}}">
   <!-- 分区彩色分组 + 版块网格（duoduo selectTopic 形态：分组头 200rpx + 右侧 2 列 108rpx 项，项内仅版块名） -->
   <view class="topic-list" wx:if="{{groups.length > 0}}">
     <view class="group-wrap" wx:for="{{groups}}" wx:key="id" wx:for-item="group">

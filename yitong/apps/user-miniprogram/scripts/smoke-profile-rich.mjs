@@ -32,7 +32,7 @@ for (const ext of ['json', 'ts', 'wxml', 'wxss']) {
 const editWxml = readFileSync(resolve(root, 'pages/profile/edit/index.wxml'), 'utf8');
 const editWxss = readFileSync(resolve(root, 'pages/profile/edit/index.wxss'), 'utf8');
 assert.match(editWxml, /<scroll-view[^>]*class="page-body"[^>]*scroll-y/u, '编辑页内容区必须收进 scroll-view scroll-y（几何隔离骨架）');
-assert.match(editWxml, /<view class="page page-theme-root theme-\{\{theme\}\}">/u, '编辑页根节点必须挂 page-theme-root + theme-{{theme}}');
+assert.match(editWxml, /<view class="page page-theme-root theme-\{\{theme\}\}(?: theme-color-\{\{themeColorName\}\})?">/u, '编辑页根节点必须挂 page-theme-root + theme-{{theme}}（允许 theme-color-* 后缀）');
 assert.match(editWxml, /<view class="footer">/u, '编辑页底栏必须为普通布局节点（非 fixed 悬浮）');
 assert.ok(!/position:\s*fixed/u.test(editWxss), '编辑页样式不得使用 position: fixed（几何隔离骨架）');
 assert.match(editWxss, /\.page\s*\{[\s\S]*?display:\s*flex;[\s\S]*?height:\s*100vh;/u, '编辑页 .page 必须 flex 纵向 + 100vh');
