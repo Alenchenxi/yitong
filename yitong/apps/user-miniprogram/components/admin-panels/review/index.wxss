@@ -134,3 +134,44 @@
 .adm-detail-row .adm-status { align-self: flex-start; } /* 弹层行是 column flex，否则胶囊背景被 stretch 拉满整行 */
 .adm-detail-label { font-size: 22rpx; color: var(--yt-text-sub); }
 .adm-detail-content { font-size: 28rpx; color: var(--yt-text-main); line-height: 1.6; word-break: break-all; white-space: pre-wrap; }
+
+/* 审核内容只读详情弹层（状态徽标 / 图片宫格 / 视频 / 标签） */
+.adm-detail-status-line {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+.adm-detail-images {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8rpx;
+  padding: 14rpx 0;
+  border-bottom: 1rpx solid var(--yt-border);
+}
+.adm-detail-image {
+  width: 100%;
+  height: 200rpx;
+  border-radius: 8rpx;
+  background: var(--yt-disabled-bg);
+}
+.adm-detail-video {
+  width: 100%;
+  height: 360rpx;
+  margin: 14rpx 0;
+  border-radius: 8rpx;
+  background: var(--yt-disabled-bg);
+}
+.adm-detail-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  padding: 14rpx 0;
+  border-bottom: 1rpx solid var(--yt-border);
+}
+.adm-detail-tag {
+  padding: 4rpx 16rpx;
+  border-radius: 999rpx;
+  background: var(--yt-disabled-bg);
+  color: var(--yt-text-sub);
+  font-size: 24rpx;
+}

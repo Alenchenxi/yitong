@@ -240,7 +240,7 @@ export class JobService {
     );
   }
 
-  private async resolveCommunityOwnerContact(
+  async resolveCommunityOwnerContact(
     posts: Array<{
       applyMode?: JobApplyMode;
       publisherName?: string | null;

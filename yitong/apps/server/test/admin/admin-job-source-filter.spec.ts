@@ -124,6 +124,7 @@ describe('admin job-posts source filter', () => {
     expect(findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: {
         publisherScope: PublicationScope.PLATFORM,
+        deletedAt: null,
         AND: [{ applyMode: JobApplyMode.CONTACT_ONLY, publisherName: { in: tutorPublisherNames } }],
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -133,6 +134,7 @@ describe('admin job-posts source filter', () => {
     expect(count).toHaveBeenCalledWith({
       where: {
         publisherScope: PublicationScope.PLATFORM,
+        deletedAt: null,
         AND: [{ applyMode: JobApplyMode.CONTACT_ONLY, publisherName: { in: tutorPublisherNames } }],
       },
     });
@@ -163,6 +165,7 @@ describe('admin job-posts source filter', () => {
     expect(findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: {
         publisherScope: PublicationScope.PLATFORM,
+        deletedAt: null,
         AND: [{ applyMode: JobApplyMode.CONTACT_ONLY, publisherName: { in: tutorPublisherNames } }],
       },
     }));
@@ -186,6 +189,7 @@ describe('admin job-posts source filter', () => {
 
     const expectedWhere = {
       publisherScope: PublicationScope.PLATFORM,
+      deletedAt: null,
       AND: [{
         OR: [
           { applyMode: { not: JobApplyMode.CONTACT_ONLY } },
@@ -229,11 +233,11 @@ describe('admin job-posts source filter', () => {
     const result = await service.listJobPostsAdmin(1, 20, 'PLATFORM', undefined, platformAccess);
 
     expect(findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { publisherScope: PublicationScope.PLATFORM },
+      where: { publisherScope: PublicationScope.PLATFORM, deletedAt: null },
       skip: 0,
       take: 20,
     }));
-    expect(count).toHaveBeenCalledWith({ where: { publisherScope: PublicationScope.PLATFORM } });
+    expect(count).toHaveBeenCalledWith({ where: { publisherScope: PublicationScope.PLATFORM, deletedAt: null } });
     expect(result.list.map((item) => item.source)).toEqual(['TUTOR', 'LOCAL']);
   });
 
@@ -259,6 +263,7 @@ describe('admin job-posts source filter', () => {
       where: {
         publisherScope: PublicationScope.COMMUNITY,
         communityId: 'community_a',
+        deletedAt: null,
       },
     }));
     expect(result.list.map((item) => ({
@@ -285,7 +290,7 @@ describe('admin job-posts source filter', () => {
     );
 
     expect(findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { publisherScope: PublicationScope.PLATFORM },
+      where: { publisherScope: PublicationScope.PLATFORM, deletedAt: null },
     }));
   });
 });

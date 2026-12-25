@@ -100,6 +100,13 @@ export class AdminController {
     return ok(await this.dashboard.getStats());
   }
 
+  // 商家审核只读详情（与列表同权限；不做圈子 scope 校验）
+  @Get('merchants/:id')
+  @RequireAdminPermission(ADMIN_PERMISSIONS.MERCHANT_REVIEW)
+  async getMerchantDetail(@Param('id') id: string) {
+    return ok(await this.admin.getMerchantDetail(id));
+  }
+
   @Post('merchants/:id/approve')
   @RequireAdminPermission(ADMIN_PERMISSIONS.MERCHANT_REVIEW)
   async approveMerchant(@Param('id') id: string, @Req() req: Request) {
@@ -296,6 +303,25 @@ export class AdminController {
     );
   }
 
+  // 审核面板只读详情（不写浏览计数；权限与列表同源：CONTENT_MODERATE + 目标发布范围校验）
+  @Get('posts/:id')
+  @RequireAdminPermission(ADMIN_PERMISSIONS.CONTENT_MODERATE)
+  async getPostDetail(@Param('id') id: string, @Req() req: Request) {
+    return ok(await this.admin.getPostDetail(id, (req as AuthenticatedRequest).adminAccess!));
+  }
+
+  @Get('anon-posts/:id')
+  @RequireAdminPermission(ADMIN_PERMISSIONS.CONTENT_MODERATE)
+  async getAnonPostDetail(@Param('id') id: string, @Req() req: Request) {
+    return ok(await this.admin.getAnonPostDetail(id, (req as AuthenticatedRequest).adminAccess!));
+  }
+
+  @Get('job-posts/:id')
+  @RequireAdminPermission(ADMIN_PERMISSIONS.CONTENT_MODERATE)
+  async getJobPostDetail(@Param('id') id: string, @Req() req: Request) {
+    return ok(await this.admin.getJobPostDetail(id, (req as AuthenticatedRequest).adminAccess!));
+  }
+
   // F 评论管理（人工置顶）
   @Get('comments')
   @RequireAdminPermission(ADMIN_PERMISSIONS.CONTENT_MODERATE)
@@ -321,6 +347,13 @@ export class AdminController {
         (req as AuthenticatedRequest).adminAccess!,
       ),
     );
+  }
+
+  // 评论只读详情（CONTENT_MODERATE + 所属帖子发布范围校验）
+  @Get('comments/:id')
+  @RequireAdminPermission(ADMIN_PERMISSIONS.CONTENT_MODERATE)
+  async getCommentDetail(@Param('id') id: string, @Req() req: Request) {
+    return ok(await this.admin.getCommentDetail(id, (req as AuthenticatedRequest).adminAccess!));
   }
 
   @Post('comments/:id/pin')

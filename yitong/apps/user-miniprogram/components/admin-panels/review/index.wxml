@@ -60,6 +60,7 @@ module.exports = {
         <text class="adm-item-sub">{{item.userNickname}} · <text class="adm-status {{st.cls(item.status)}}">{{st.text(item.status)}}</text></text>
       </view>
       <view class="adm-item-actions">
+        <button size="mini" data-kind="merchant" data-id="{{item.id}}" bindtap="openContentDetail">查看</button>
         <button wx:if="{{item.status === 'PENDING'}}" size="mini" data-id="{{item.id}}" bindtap="approve">通过</button>
         <button wx:if="{{item.status === 'PENDING' || item.status === 'APPROVED'}}" size="mini" data-id="{{item.id}}" bindtap="reject">拒绝</button>
       </view>
@@ -85,6 +86,7 @@ module.exports = {
         <text class="adm-item-sub">{{item.authorNickname}} · {{item.circleName}} · <text class="adm-status {{st.cls(item.status)}}">{{st.text(item.status)}}</text>{{item.pinned ? ' · 置顶' : ''}}{{item.featured ? ' · 精' : ''}}</text>
       </view>
       <view class="adm-item-actions">
+        <button size="mini" data-kind="post" data-id="{{item.id}}" bindtap="openContentDetail">查看</button>
         <button size="mini" data-id="{{item.id}}" data-pinned="{{item.pinned}}" bindtap="togglePin">{{item.pinned ? '取消置顶' : '置顶'}}</button>
         <button size="mini" data-id="{{item.id}}" data-featured="{{item.featured}}" bindtap="toggleFeature">{{item.featured ? '取消加精' : '加精'}}</button>
         <button wx:if="{{item.status === 'APPROVED'}}" size="mini" type="warn" data-id="{{item.id}}" bindtap="takedown">下架</button>
@@ -103,6 +105,7 @@ module.exports = {
         <text class="adm-item-sub">{{item.anonId}} · <text class="adm-status {{st.cls(item.status)}}">{{st.text(item.status)}}</text></text>
       </view>
       <view class="adm-item-actions">
+        <button size="mini" data-kind="anon" data-id="{{item.id}}" bindtap="openContentDetail">查看</button>
         <button wx:if="{{item.status === 'APPROVED'}}" size="mini" type="warn" data-id="{{item.id}}" bindtap="takedownAnon">下架</button>
         <button wx:if="{{item.status === 'REJECTED' && item.moderationAuthority && (isPlatformAdmin || item.moderationAuthority === 'COMMUNITY')}}" size="mini" data-id="{{item.id}}" data-version="{{item.moderationVersion}}" bindtap="restoreAnonPostTap">恢复</button>
       </view>
@@ -129,6 +132,7 @@ module.exports = {
         <text class="adm-item-sub">{{item.postTitle ? '帖：' + item.postTitle + ' · ' : ''}}赞{{item.likeCount}}{{item.pinned ? ' · 已置顶' : ''}}</text>
       </view>
       <view class="adm-item-actions">
+        <button size="mini" data-kind="comment" data-id="{{item.id}}" bindtap="openContentDetail">查看</button>
         <button size="mini" data-id="{{item.id}}" data-pinned="{{item.pinned}}" bindtap="pinCommentTap">{{item.pinned ? '取消置顶' : '置顶'}}</button>
       </view>
     </view>
@@ -248,6 +252,7 @@ module.exports = {
         <text class="adm-item-sub">{{item.merchantShopName}} · <text class="adm-status {{st.cls(item.status)}}">{{st.jobText(item.status)}}</text>{{item.urgent ? ' · 急招' : ''}}{{item.featured ? ' · 精' : ''}}</text>
       </view>
       <view class="adm-item-actions">
+        <button size="mini" data-kind="job" data-id="{{item.id}}" bindtap="openContentDetail">查看</button>
         <button wx:if="{{item.status === 'PUBLISHED'}}" size="mini" type="warn" data-id="{{item.id}}" bindtap="takedownJob">下架</button>
         <button wx:if="{{item.status === 'TAKEN_DOWN' && item.moderationAuthority && (isPlatformAdmin || item.moderationAuthority === 'COMMUNITY')}}" size="mini" data-id="{{item.id}}" data-version="{{item.moderationVersion}}" bindtap="restoreJobPostTap">恢复</button>
       </view>
@@ -255,4 +260,43 @@ module.exports = {
     <view class="adm-loadmore" wx:if="{{jobHasMore}}" bindtap="loadMoreJobs">{{loadingMore ? '加载中…' : '加载更多'}}</view>
     <view class="adm-empty" wx:if="{{!loading && jobs.length === 0}}">{{jobSource ? '当前筛选下暂无岗位' : '暂无岗位'}}</view>
   </block>
+
+  <!-- 审核内容只读详情弹层（表白墙 / 树洞 / 岗位 / 评论 / 商家通用；不写浏览数、不返回敏感标识） -->
+  <view wx:if="{{contentDetail}}" class="adm-dialog">
+    <view class="adm-dialog-mask" catchtouchmove="noop" bindtap="closeContentDetail" />
+    <view class="adm-dialog-panel">
+      <view class="adm-dialog-title">{{contentDetail.typeText}}详情</view>
+      <scroll-view scroll-y class="adm-dialog-list" enhanced show-scrollbar="{{false}}">
+        <view class="adm-detail-row">
+          <text class="adm-detail-label">状态</text>
+          <view class="adm-detail-status-line">
+            <text class="adm-status {{contentDetail.statusClass}}">{{contentDetail.statusText}}</text>
+            <text wx:if="{{contentDetail.badgeText}}" class="{{contentDetail.badgeClass}}">{{contentDetail.badgeText}}</text>
+          </view>
+        </view>
+        <view class="adm-detail-row" wx:if="{{contentDetail.title}}">
+          <text class="adm-detail-label">标题</text>
+          <text class="adm-detail-content">{{contentDetail.title}}</text>
+        </view>
+        <view class="adm-detail-row" wx:if="{{contentDetail.showContent}}">
+          <text class="adm-detail-label">正文</text>
+          <text class="adm-detail-content">{{contentDetail.content || '（无正文）'}}</text>
+        </view>
+        <view class="adm-detail-images" wx:if="{{contentDetail.images.length > 0}}">
+          <image wx:for="{{contentDetail.images}}" wx:key="*this" class="adm-detail-image" src="{{item}}" mode="aspectFill" data-url="{{item}}" bindtap="previewDetailImage" />
+        </view>
+        <video wx:if="{{contentDetail.videoUrl}}" class="adm-detail-video" src="{{contentDetail.videoUrl}}" poster="{{contentDetail.videoPoster}}" controls="{{true}}" object-fit="contain" />
+        <view class="adm-detail-tags" wx:if="{{contentDetail.tags.length > 0}}">
+          <text class="adm-detail-tag" wx:for="{{contentDetail.tags}}" wx:key="*this">#{{item}}</text>
+        </view>
+        <view class="adm-detail-row" wx:for="{{contentDetail.rows}}" wx:key="label">
+          <text class="adm-detail-label">{{item.label}}</text>
+          <text class="adm-detail-content">{{item.value || '—'}}</text>
+        </view>
+      </scroll-view>
+      <view class="adm-dialog-footer">
+        <button size="mini" bindtap="closeContentDetail">关闭</button>
+      </view>
+    </view>
+  </view>
 </view>
