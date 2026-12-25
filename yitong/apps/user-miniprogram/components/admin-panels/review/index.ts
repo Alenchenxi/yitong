@@ -41,8 +41,8 @@ const SUBS: Sub[] = ['merchant', 'posts', 'anon', 'comments', 'reports', 'jobs']
 // P2-95 举报目标类型中文映射（详情弹层展示用）
 const REPORT_TYPE_TEXT: Record<string, string> = {
   post: '表白墙帖',
-  'anon-post': '树洞帖',
-  'anon-group': '树洞群聊',
+  'anon-post': '秘密校园帖',
+  'anon-group': '秘密校园群聊',
   job_post: '兼职岗位',
   merchant: '商家',
   application: '兼职报名',
@@ -54,7 +54,7 @@ const REPORT_TAKEDOWN_TARGET_TYPES = ['post', 'comment', 'anon-post', 'job_post'
 const SUB_LABELS: Record<Sub, string> = {
   merchant: '商家入驻',
   posts: '表白墙帖',
-  anon: '树洞帖',
+  anon: '秘密校园帖',
   comments: '评论',
   reports: '举报处理',
   jobs: '岗位',

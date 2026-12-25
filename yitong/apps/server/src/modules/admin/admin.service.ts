@@ -420,7 +420,7 @@ export class AdminService {
       }
       case 'anon-post': {
         const p = await this.prisma.anonymousPost.findUnique({ where: { id: targetId }, select: { content: true } });
-        return p ? { summary: `树洞帖「${p.content.slice(0, 20)}」`, content: p.content } : { summary: '', content: '' };
+        return p ? { summary: `秘密校园帖「${p.content.slice(0, 20)}」`, content: p.content } : { summary: '', content: '' };
       }
       case 'anon-group': {
         const g = await this.prisma.anonGroup.findUnique({ where: { id: targetId }, select: { name: true, description: true } });
@@ -487,7 +487,7 @@ export class AdminService {
     const anonPostIds = byType('anon-post');
     if (anonPostIds.length) {
       const posts = await this.prisma.anonymousPost.findMany({ where: { id: { in: anonPostIds } }, select: { id: true, content: true } });
-      for (const p of posts) map.set(`anon-post:${p.id}`, `树洞帖「${p.content.slice(0, 20)}」`);
+      for (const p of posts) map.set(`anon-post:${p.id}`, `秘密校园帖「${p.content.slice(0, 20)}」`);
     }
     const anonGroupIds = byType('anon-group');
     if (anonGroupIds.length) {

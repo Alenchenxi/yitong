@@ -68,9 +68,9 @@ export class SubscriptionNotifyService {
           userId: sub.userId,
           type: NotificationType.SEARCH_SUBSCRIPTION,
           // 树洞匿名帖：只提示有新帖 + 关键词摘要，不含任何作者信息（匿名红线）
-          title: post.anonymous ? '树洞有新帖' : '订阅关键词有新帖',
+          title: post.anonymous ? '秘密校园有新帖' : '订阅关键词有新帖',
           content: post.anonymous
-            ? `你订阅的关键词「${sub.keyword}」在树洞有新帖：${snippet}`
+            ? `你订阅的关键词「${sub.keyword}」在秘密校园有新帖：${snippet}`
             : `你订阅的关键词「${sub.keyword}」有新帖：${snippet}`,
           targetType,
           targetId: post.id,

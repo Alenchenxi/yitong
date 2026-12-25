@@ -92,7 +92,7 @@
       </view>
     </view>
     <view class="adm-loadmore" wx:if="{{anonPostHasMore}}" bindtap="loadMoreAnonPosts">{{loadingMore ? '加载中…' : '加载更多'}}</view>
-    <view class="adm-empty" wx:if="{{!loading && anonPosts.length === 0}}">暂无树洞帖</view>
+    <view class="adm-empty" wx:if="{{!loading && anonPosts.length === 0}}">暂无秘密校园帖</view>
   </block>
 
   <!-- 评论 -->

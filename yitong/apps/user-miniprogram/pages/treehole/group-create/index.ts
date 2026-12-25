@@ -7,7 +7,7 @@ import {
   unbindAnonymousContentVisibility,
 } from '../../../utils/anonymous-content';
 
-const PRESET_TAGS = ['情感', '学习', '游戏', '音乐', '电影', '运动', '美食', '树洞', '闲聊'];
+const PRESET_TAGS = ['情感', '学习', '游戏', '音乐', '电影', '运动', '美食', '秘密校园', '闲聊'];
 const PRESET_EMOJIS = ['🌙', '⭐', '🌸', '🍀', '🌊', '☁️', '🔥', '🎵', '📚', '🎮'];
 
 Page({

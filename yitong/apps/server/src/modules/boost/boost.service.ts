@@ -55,7 +55,7 @@ export class BoostService {
       return until;
     }
     const anon = await tx.anonymousPost.findUnique({ where: { id: targetId }, select: { boostUntil: true } });
-    if (!anon) throw new BizException(50007, '树洞内容不存在', HttpStatus.NOT_FOUND);
+    if (!anon) throw new BizException(50007, '秘密校园内容不存在', HttpStatus.NOT_FOUND);
     const base = anon.boostUntil && anon.boostUntil.getTime() > now ? anon.boostUntil : new Date(now);
     const until = new Date(base.getTime() + durationHours * 3_600_000);
     await tx.anonymousPost.update({ where: { id: targetId }, data: { boostUntil: until } });

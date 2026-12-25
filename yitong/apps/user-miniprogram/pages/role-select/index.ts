@@ -12,7 +12,7 @@ import {
 // 用户角色描述随两个平台开关变化（树洞受匿名内容开关、兼职受兼职板块开关控制）
 function userRoleDesc(anonymousContentEnabled: boolean, jobModuleEnabled: boolean): string {
   const parts = ['表白墙'];
-  if (anonymousContentEnabled) parts.push('树洞');
+  if (anonymousContentEnabled) parts.push('秘密校园');
   if (jobModuleEnabled) parts.push('兼职');
   return parts.join(' · ');
 }

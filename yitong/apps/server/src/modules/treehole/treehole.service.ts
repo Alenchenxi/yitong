@@ -1252,7 +1252,7 @@ export class TreeholeService {
       data: {
         targetType: 'anon-post',
         targetId: post.id,
-        reason: reason ?? '用户举报树洞帖',
+        reason: reason ?? '用户举报秘密校园帖',
         reporterId: anonId,
         targetPublisherScope: post.publisherScope,
         targetCommunityId: post.communityId,

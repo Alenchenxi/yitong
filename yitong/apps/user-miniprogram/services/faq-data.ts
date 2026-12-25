@@ -175,8 +175,8 @@ export const USER_FAQ_LIST: FaqItem[] = [
   {
     id: 'u-cm-3',
     category: 'common',
-    q: '树洞是匿名的吗？',
-    a: '是。树洞走匿名身份发帖，前台不展示真实信息，可放心倾诉。',
+    q: '秘密校园是匿名的吗？',
+    a: '是。秘密校园走匿名身份发帖，前台不展示真实信息，可放心倾诉。',
     anonymousOnly: true,
   },
   {

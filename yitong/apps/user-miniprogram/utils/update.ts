@@ -79,7 +79,7 @@ function notifyUpdateModal(state: UpdateModalState): void {
 // 更新说明行 → emoji 前缀：按关键词映射三大板块，其余用 ✨
 function pickLogIcon(line: string): string {
   if (line.includes('表白')) return '❤️';
-  if (line.includes('树洞') || line.includes('匿名')) return '💭';
+  if (line.includes('秘密校园') || line.includes('树洞') || line.includes('匿名')) return '💭';
   if (line.includes('兼职') || line.includes('岗位') || line.includes('招聘')) return '💼';
   return '✨';
 }

@@ -1,4 +1,4 @@
-<tab-page-header title="树洞" back="{{true}}" />
+<tab-page-header title="秘密校园" back="{{true}}" />
 
 <view class="page">
   <!-- 匿名身份卡 -->
@@ -94,7 +94,7 @@
 
   <view class="yt-empty" wx:elif="{{activeTab !== 'nearby' && !loading && !singlePage}}">
     <view class="yt-empty-emoji">🌙</view>
-    <view class="yt-empty-text">树洞空空的，说点什么吧</view>
+    <view class="yt-empty-text">秘密校园空空的，说点什么吧</view>
   </view>
 
   <!-- 发动态 FAB -->

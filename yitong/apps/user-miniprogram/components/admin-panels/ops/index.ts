@@ -94,7 +94,7 @@ const SUB_LABELS: Record<Sub, string> = {
   announce: '公告',
   activity: '活动专题',
   topic: '话题',
-  tags: '树洞标签',
+  tags: '秘密校园标签',
   jobs: '岗位精品',
   pricing: '岗位单价',
   boost: '推广价',

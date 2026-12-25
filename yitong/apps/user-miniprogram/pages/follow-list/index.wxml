@@ -1,7 +1,7 @@
 <view class="page">
   <view class="tabs">
     <text class="tab {{mode === 'following' ? 'active' : ''}}" data-mode="following" catchtap="switchMode">我的关注</text>
-    <text wx:if="{{anonymousContentEnabled}}" class="tab {{mode === 'anon-following' ? 'active' : ''}}" data-mode="anon-following" catchtap="switchMode">树洞关注</text>
+    <text wx:if="{{anonymousContentEnabled}}" class="tab {{mode === 'anon-following' ? 'active' : ''}}" data-mode="anon-following" catchtap="switchMode">秘密校园关注</text>
     <text class="tab {{mode === 'followers' ? 'active' : ''}}" data-mode="followers" catchtap="switchMode">我的粉丝</text>
   </view>
   <view class="list" wx:if="{{list.length > 0}}">
@@ -11,7 +11,7 @@
       <view wx:else class="avatar ph">{{item.avatarText}}</view>
       <view class="meta">
         <view class="nickname">{{item.nickname}}</view>
-        <view class="identity" wx:if="{{item.anonId}}">树洞匿名身份</view>
+        <view class="identity" wx:if="{{item.anonId}}">秘密校园匿名身份</view>
         <view class="time">{{mode === 'followers' ? '关注我于' : '关注于'}} {{item.timeText}}</view>
       </view>
       <text wx:if="{{mode !== 'followers'}}" class="action-btn" data-key="{{item.key}}" catchtap="unfollow">取关</text>

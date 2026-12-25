@@ -125,7 +125,7 @@ Page({
   // 暴露供 wxml 使用的辅助函数
   typeLabel(t: FavoriteTargetType): string {
     if (t === 'post') return '表白墙';
-    if (t === 'anon_post') return '树洞';
+    if (t === 'anon_post') return '秘密校园';
     return '兼职';
   },
 });

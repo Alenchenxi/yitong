@@ -52,7 +52,7 @@ for (const [pagePath, title, back] of [
   ['pages/square/index', null, false],
   ['pages/party/index', '攒局', false],
   ['pages/confession/index', '表白墙', true],
-  ['pages/treehole/index', '树洞', true],
+  ['pages/treehole/index', '秘密校园', true],
   ['pages/job/index', '兼职', true],
   ['pages/profile/index', '我的', false],
 ]) {

@@ -422,7 +422,7 @@
     <view class="adm-item">
       <view class="adm-item-main">
         <text class="adm-item-title">匿名内容展示</text>
-        <text class="adm-item-sub">控制用户端树洞模块、树洞内容和表白墙匿名发布入口</text>
+        <text class="adm-item-sub">控制用户端秘密校园模块、秘密校园内容和表白墙匿名发布入口</text>
       </view>
       <view class="adm-item-actions">
         <switch checked="{{anonymousContentEnabled}}" color="#F9C801" disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes}}" bindchange="toggleAnonymousContent" />

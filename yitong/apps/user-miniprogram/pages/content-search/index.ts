@@ -122,7 +122,7 @@ const TYPE_LIST: TypeConfig[] = [
   },
   { key: 'ymt', label: '羊毛团', kind: 'pending', pendingHint: '暂不支持羊毛团搜索', filterGroups: [RANGE_GROUP] },
 ];
-const TREEHOLE_TYPE: TypeConfig = { key: 'treehole', label: '树洞', kind: 'treehole', filterGroups: [] };
+const TREEHOLE_TYPE: TypeConfig = { key: 'treehole', label: '秘密校园', kind: 'treehole', filterGroups: [] };
 
 const DEFAULT_FILTERS: Record<string, Record<string, string>> = {
   timeline: { sort: 'time', range: 'local' },

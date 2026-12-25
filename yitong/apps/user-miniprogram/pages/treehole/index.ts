@@ -210,14 +210,14 @@ Page({
   onShareAppMessage(e: { target?: { dataset?: { id?: string } } }) {
     const id = e?.target?.dataset?.id ?? this.data.posts[0]?.id ?? '';
     return {
-      title: '树洞匿名分享',
+      title: '秘密校园匿名分享',
       path: id ? `/pages/treehole/detail/index?id=${id}` : '/pages/treehole/index',
     };
   },
 
   // 分享到朋友圈：仅 Android 右上角入口，打开为单页模式
   onShareTimeline() {
-    return { title: '树洞匿名分享', query: '' };
+    return { title: '秘密校园匿名分享', query: '' };
   },
 
   // 转发按钮 catchtap 吞冒泡（防卡片 onTap 跳详情）

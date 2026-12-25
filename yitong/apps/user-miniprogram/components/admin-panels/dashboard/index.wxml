@@ -23,7 +23,7 @@
       <view class="adm-stat"><text class="adm-stat-num accent">{{stats.overview.totalUsers}}</text><text class="adm-stat-label">总用户</text></view>
       <view class="adm-stat"><text class="adm-stat-num accent">{{stats.overview.totalMerchants}}</text><text class="adm-stat-label">商家</text></view>
       <view class="adm-stat"><text class="adm-stat-num">{{stats.overview.totalPosts}}</text><text class="adm-stat-label">表白墙帖</text></view>
-      <view class="adm-stat"><text class="adm-stat-num">{{stats.overview.totalAnonPosts}}</text><text class="adm-stat-label">树洞帖</text></view>
+      <view class="adm-stat"><text class="adm-stat-num">{{stats.overview.totalAnonPosts}}</text><text class="adm-stat-label">秘密校园帖</text></view>
       <view class="adm-stat"><text class="adm-stat-num">{{stats.overview.publishedJobPosts}}</text><text class="adm-stat-label">在招岗位</text></view>
       <view class="adm-stat"><text class="adm-stat-num">{{stats.overview.totalApplications}}</text><text class="adm-stat-label">总报名</text></view>
     </view>
@@ -33,7 +33,7 @@
     <view class="adm-stats-grid">
       <view class="adm-stat"><text class="adm-stat-num">{{stats.today.newUsers}}</text><text class="adm-stat-label">新用户</text></view>
       <view class="adm-stat"><text class="adm-stat-num">{{stats.today.newPosts}}</text><text class="adm-stat-label">新表白帖</text></view>
-      <view class="adm-stat"><text class="adm-stat-num">{{stats.today.newAnonPosts}}</text><text class="adm-stat-label">新树洞帖</text></view>
+      <view class="adm-stat"><text class="adm-stat-num">{{stats.today.newAnonPosts}}</text><text class="adm-stat-label">新秘密校园帖</text></view>
       <view class="adm-stat"><text class="adm-stat-num">{{stats.today.newApplications}}</text><text class="adm-stat-label">新报名</text></view>
     </view>
 

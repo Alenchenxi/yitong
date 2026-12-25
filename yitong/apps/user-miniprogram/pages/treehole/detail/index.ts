@@ -320,7 +320,7 @@ Page({
   onShareAppMessage() {
     const post = this.data.post;
     return {
-      title: post ? post.content.slice(0, 20) : '树洞匿名分享',
+      title: post ? post.content.slice(0, 20) : '秘密校园匿名分享',
       path: `/pages/treehole/detail/index?id=${this.data.id}`,
     };
   },
@@ -329,7 +329,7 @@ Page({
   onShareTimeline() {
     const post = this.data.post;
     return {
-      title: post ? post.content.slice(0, 20) : '树洞匿名分享',
+      title: post ? post.content.slice(0, 20) : '秘密校园匿名分享',
       query: `id=${this.data.id}`,
     };
   },

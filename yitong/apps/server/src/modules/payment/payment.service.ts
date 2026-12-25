@@ -1449,7 +1449,7 @@ export class PaymentService {
       targetId,
     );
     if (!anonPost) {
-      throw new BizException(50007, '树洞内容不存在', HttpStatus.NOT_FOUND);
+      throw new BizException(50007, '秘密校园内容不存在', HttpStatus.NOT_FOUND);
     }
     if (anonPost.status !== PostStatus.APPROVED) {
       throw new BizException(50007, '该内容当前不可推广', HttpStatus.CONFLICT);

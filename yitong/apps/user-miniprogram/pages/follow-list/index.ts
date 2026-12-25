@@ -37,13 +37,13 @@ interface PageData {
 
 function titleForMode(mode: Mode): string {
   if (mode === 'followers') return '我的粉丝';
-  if (mode === 'anon-following') return '树洞关注';
+  if (mode === 'anon-following') return '秘密校园关注';
   return '我的关注';
 }
 
 function emptyTextForMode(mode: Mode): string {
   if (mode === 'followers') return '还没有粉丝';
-  if (mode === 'anon-following') return '还没有关注树洞用户';
+  if (mode === 'anon-following') return '还没有关注秘密校园用户';
   return '还没关注任何人';
 }
 

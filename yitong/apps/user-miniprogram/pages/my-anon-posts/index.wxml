@@ -30,7 +30,7 @@
   </view>
   <view class="empty" wx:elif="{{!loading}}">
     <view class="empty-emoji">🌙</view>
-    <view class="empty-text">还没有发过树洞</view>
+    <view class="empty-text">还没有在秘密校园发过帖</view>
   </view>
   <view class="loading" wx:if="{{loading}}">加载中...</view>
 </view>

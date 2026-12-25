@@ -41,7 +41,7 @@ export const ADMIN_PERMISSION_CATALOG: Array<{
 }> = [
   { code: ADMIN_PERMISSIONS.DASHBOARD_VIEW, module: '看板', name: '查看看板', description: '查看平台全局统计', sortOrder: 10 },
   { code: ADMIN_PERMISSIONS.MERCHANT_REVIEW, module: '审核', name: '商家审核', description: '审核商家入驻', sortOrder: 20 },
-  { code: ADMIN_PERMISSIONS.CONTENT_MODERATE, module: '审核', name: '圈内内容管理', description: '管理授权圈子内表白墙、树洞和岗位内容', sortOrder: 30 },
+  { code: ADMIN_PERMISSIONS.CONTENT_MODERATE, module: '审核', name: '圈内内容管理', description: '管理授权圈子内表白墙、秘密校园和岗位内容', sortOrder: 30 },
   { code: ADMIN_PERMISSIONS.REPORT_MANAGE, module: '审核', name: '举报处理', description: '处理平台举报', sortOrder: 40 },
   { code: ADMIN_PERMISSIONS.GLOBAL_OPERATIONS, module: '运营', name: '全局运营', description: '管理公告、专题、标签、价格和系统设置', sortOrder: 50 },
   { code: ADMIN_PERMISSIONS.BANNER_MANAGE, module: '圈子', name: '圈子广告位', description: '管理授权圈子的广告位', sortOrder: 60 },

@@ -16,7 +16,7 @@
   <view class="section-title">拉黑列表</view>
   <view class="block-card">
     <view class="block-row" wx:for="{{blocks}}" wx:key="blockedAnonId">
-      <text class="block-name">树洞 {{item.short}}</text>
+      <text class="block-name">秘密校园 {{item.short}}</text>
       <view class="block-unblock" data-id="{{item.blockedAnonId}}" catchtap="unblock">取消屏蔽</view>
     </view>
     <view class="block-empty" wx:if="{{blocks.length === 0}}">暂无拉黑用户</view>
