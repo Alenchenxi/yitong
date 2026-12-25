@@ -2,115 +2,263 @@
   "pages": [
     "pages/square/index",
     "pages/party/index",
-    "pages/party/search/index",
-    "pages/party/join-list/index",
-    "pages/party/publish/index",
-    "pages/party/detail/index",
-    "pages/party/messages/index",
-    "pages/party/banner/index",
-    "pages/role-select/index",
-    "pages/confession/index",
-    "pages/treehole/index",
-    "pages/job/index",
-    "pages/job/post-create/index",
-    "pages/job/publish/index",
-    "pages/profile/index",
-    "pages/profile/edit/index",
-    "pages/profile/card/index",
-    "pages/profile/card/hobby/index",
-    "pages/profile/visitors/index",
-    "pages/points/index",
-    "pages/post-detail/index",
-    "pages/post-detail/admire-wall",
-    "pages/post-create/index",
-    "pages/post-create/select-topic/index",
-    "pages/confession-search/index",
-    "pages/confession/today-hit/index",
-    "pages/confession/activity/index",
-    "pages/confession/activity-detail/index",
-    "pages/confession/topic/index",
-    "pages/confession/topic-detail/index",
-    "pages/follow-list/index",
-    "pages/user-profile/index",
-    "pages/merchant/index",
-    "pages/merchant/post-edit/index",
-    "pages/merchant/job-detail/index",
-    "pages/merchant/register/index",
-    "pages/merchant/reviews/index",
-    "pages/merchant/orders/index",
-    "pages/merchant/dashboard/index",
-    "pages/job/detail/index",
-    "pages/job/my-applications/index",
-    "pages/job/search/index",
-    "pages/job/apply/index",
-    "pages/job/chat/index",
-    "pages/candidates/detail/index",
-    "pages/resume/index",
-    "pages/payment/index",
-    "pages/boost/index",
-    "pages/treehole/post/index",
-    "pages/treehole/detail/index",
-    "pages/treehole/chat/index",
-    "pages/treehole/chat-index/index",
-    "pages/treehole/chat-setting/index",
-    "pages/treehole/chat-theme/index",
-    "pages/treehole/party/index",
-    "pages/treehole/groups/index",
-    "pages/treehole/group-create/index",
-    "pages/treehole/group-detail/index",
-    "pages/treehole/my-groups/index",
-    "pages/treehole/profile/index",
-    "pages/treehole/author/index",
-    "pages/treehole/quiz/index",
-    "pages/treehole/matches/index",
-    "pages/activity/index",
-    "pages/activity/detail/index",
-    "pages/activity/enroll/index",
-    "pages/activity/my/index",
-    "pages/activity/publish/index",
-    "pages/activity/manage/index",
-    "pages/activity/settings/index",
-    "pages/activity/chat/index",
-    "pages/activity/remind/index",
-    "pages/activity/connections/index",
-    "pages/society/index/index",
-    "pages/society/search/index",
-    "pages/society/leaderboard/index",
-    "pages/society/homepage/index",
-    "pages/society/login/index",
-    "pages/society/activity/index",
-    "pages/admin/index",
-    "pages/board/classify/index",
-    "pages/board/board/index",
-    "pages/hot/index",
-    "pages/common/webview/index",
-    "pages/community/list/index",
-    "pages/community/join/index",
-    "pages/community/plaza/index",
-    "pages/community/search/index",
-    "pages/community/create/index",
-    "pages/community/mine/index",
-    "pages/community/invite/index",
-    "pages/content-search/index",
-    "pages/search/subscribe/index",
     "pages/notifications/index",
-    "pages/favorites/index",
-    "pages/referral/index",
-    "pages/my-posts/index",
-    "pages/my-anon-posts/index",
-    "pages/account-security/index",
-    "pages/feedback/index",
-    "pages/help/index",
-    "pages/help/apply-rules/index",
-    "pages/help/faq/index",
-    "pages/settings/index",
-    "pages/settings/account/index",
-    "pages/settings/account/nickname/index",
-    "pages/settings/account/school/index",
-    "pages/settings/account/phone/index",
-    "pages/settings/theme/index",
-    "pages/agreement/index"
+    "pages/profile/index",
+    "pages/role-select/index",
+    "pages/content-search/index",
+    "pages/user-profile/index",
+    "pages/common/webview/index",
+    "pages/payment/index"
   ],
+  "subPackages": [
+    {
+      "root": "pages/treehole",
+      "name": "treehole",
+      "pages": [
+        "index",
+        "post/index",
+        "detail/index",
+        "chat/index",
+        "chat-index/index",
+        "chat-setting/index",
+        "chat-theme/index",
+        "party/index",
+        "groups/index",
+        "group-create/index",
+        "group-detail/index",
+        "my-groups/index",
+        "profile/index",
+        "author/index",
+        "quiz/index",
+        "matches/index"
+      ]
+    },
+    {
+      "root": "pages/activity",
+      "pages": [
+        "index",
+        "detail/index",
+        "enroll/index",
+        "my/index",
+        "publish/index",
+        "manage/index",
+        "settings/index",
+        "chat/index",
+        "remind/index",
+        "connections/index"
+      ]
+    },
+    {
+      "root": "pages/job",
+      "pages": [
+        "index",
+        "post-create/index",
+        "publish/index",
+        "detail/index",
+        "my-applications/index",
+        "search/index",
+        "apply/index",
+        "chat/index"
+      ]
+    },
+    {
+      "root": "pages/merchant",
+      "pages": [
+        "index",
+        "post-edit/index",
+        "job-detail/index",
+        "register/index",
+        "reviews/index",
+        "orders/index",
+        "dashboard/index"
+      ]
+    },
+    {
+      "root": "pages/community",
+      "pages": [
+        "list/index",
+        "join/index",
+        "plaza/index",
+        "search/index",
+        "create/index",
+        "mine/index",
+        "invite/index"
+      ]
+    },
+    {
+      "root": "pages/confession",
+      "pages": [
+        "index",
+        "today-hit/index",
+        "activity/index",
+        "activity-detail/index",
+        "topic/index",
+        "topic-detail/index"
+      ]
+    },
+    {
+      "root": "pages/society",
+      "pages": [
+        "index/index",
+        "search/index",
+        "leaderboard/index",
+        "homepage/index",
+        "login/index",
+        "activity/index"
+      ]
+    },
+    {
+      "root": "pages/settings",
+      "pages": [
+        "index",
+        "account/index",
+        "account/nickname/index",
+        "account/school/index",
+        "account/phone/index",
+        "theme/index"
+      ]
+    },
+    {
+      "root": "pages/board",
+      "pages": [
+        "classify/index",
+        "board/index"
+      ]
+    },
+    {
+      "root": "pages/post-create",
+      "name": "postCreate",
+      "pages": [
+        "index",
+        "select-topic/index"
+      ]
+    },
+    {
+      "root": "pages/post-detail",
+      "name": "postDetail",
+      "pages": [
+        "index",
+        "admire-wall"
+      ]
+    },
+    {
+      "root": "pages/help",
+      "pages": [
+        "index",
+        "apply-rules/index",
+        "faq/index"
+      ]
+    },
+    {
+      "root": "pages/party/search",
+      "pages": ["index"]
+    },
+    {
+      "root": "pages/party/join-list",
+      "pages": ["index"]
+    },
+    {
+      "root": "pages/party/publish",
+      "pages": ["index"]
+    },
+    {
+      "root": "pages/party/detail",
+      "pages": ["index"]
+    },
+    {
+      "root": "pages/party/messages",
+      "pages": ["index"]
+    },
+    {
+      "root": "pages/party/banner",
+      "pages": ["index"]
+    },
+    {
+      "root": "pages/profile/edit",
+      "pages": ["index"]
+    },
+    {
+      "root": "pages/profile/visitors",
+      "pages": ["index"]
+    },
+    {
+      "root": "pages/profile/card",
+      "pages": [
+        "index",
+        "hobby/index"
+      ]
+    },
+    {
+      "root": "pages/points",
+      "pages": ["index"]
+    },
+    {
+      "root": "pages/confession-search",
+      "pages": ["index"]
+    },
+    {
+      "root": "pages/follow-list",
+      "pages": ["index"]
+    },
+    {
+      "root": "pages/candidates",
+      "pages": ["detail/index"]
+    },
+    {
+      "root": "pages/resume",
+      "pages": ["index"]
+    },
+    {
+      "root": "pages/boost",
+      "pages": ["index"]
+    },
+    {
+      "root": "pages/admin",
+      "pages": ["index"]
+    },
+    {
+      "root": "pages/hot",
+      "pages": ["index"]
+    },
+    {
+      "root": "pages/favorites",
+      "pages": ["index"]
+    },
+    {
+      "root": "pages/referral",
+      "pages": ["index"]
+    },
+    {
+      "root": "pages/my-posts",
+      "pages": ["index"]
+    },
+    {
+      "root": "pages/my-anon-posts",
+      "pages": ["index"]
+    },
+    {
+      "root": "pages/account-security",
+      "pages": ["index"]
+    },
+    {
+      "root": "pages/feedback",
+      "pages": ["index"]
+    },
+    {
+      "root": "pages/search",
+      "pages": ["subscribe/index"]
+    },
+    {
+      "root": "pages/agreement",
+      "pages": ["index"]
+    }
+  ],
+  "preloadRule": {
+    "pages/square/index": {
+      "network": "wifi",
+      "packages": ["postDetail", "postCreate", "treehole"]
+    }
+  },
   "usingComponents": {
     "update-modal": "/components/update-modal/index",
     "report-sheet": "/components/report-sheet/index"

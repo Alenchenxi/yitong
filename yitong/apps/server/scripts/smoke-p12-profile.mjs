@@ -96,6 +96,10 @@ const [
 ]);
 
 const appJson = JSON.parse(appJsonRaw);
+const appRoutes = new Set([
+  ...appJson.pages,
+  ...(appJson.subPackages ?? []).flatMap((s) => s.pages.map((p) => `${s.root}/${p}`)),
+]);
 let pass = 0;
 let fail = 0;
 function check(name, cond) {
@@ -297,7 +301,7 @@ const newPages = [
 ];
 check(
   'app.json 注册全部 P12 新页面且文件四件套齐全',
-  newPages.every((p) => appJson.pages.includes(p))
+  newPages.every((p) => appRoutes.has(p))
     && newPages.every((p) => ['ts', 'wxml', 'wxss', 'json'].every((ext) => exists(`apps/user-miniprogram/${p}.${ext}`))),
 );
 check(

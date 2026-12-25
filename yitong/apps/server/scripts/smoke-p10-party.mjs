@@ -93,6 +93,12 @@ const [
   read('apps/server/scripts/smoke-p10-party.mjs'),
 ]);
 
+const appJsonConfig = JSON.parse(appJson);
+const appRoutes = new Set([
+  ...appJsonConfig.pages,
+  ...(appJsonConfig.subPackages ?? []).flatMap((s) => s.pages.map((p) => `${s.root}/${p}`)),
+]);
+
 let pass = 0;
 let fail = 0;
 function check(name, cond) {
@@ -158,7 +164,7 @@ check('写接口限流：create/join/refresh/report/comments/chat 均 @Throttle'
 check('DTO：content 必填上限999/图片≤9/人数上限12/评论500/私聊type白名单', /PARTY_MAX_CONTENT_LEN/.test(partyDto) && /ArrayMaxSize\(PARTY_MAX_IMAGES\)/.test(partyDto) && /PARTY_MAX_TOTAL/.test(partyDto) && /PARTY_MAX_COMMENT_LEN/.test(partyDto) && /@IsIn\(\['text', 'image'\]\)/.test(partyDto) && /PAGE|pageSize/.test(partyDto));
 
 console.log('== 4. 前端：页面注册 / 服务 / 组件 ==');
-check('app.json 注册攒局 7 页（index 首页 + search/join-list/publish/detail/messages/banner）', ['pages/party/index', 'pages/party/search/index', 'pages/party/join-list/index', 'pages/party/publish/index', 'pages/party/detail/index', 'pages/party/messages/index', 'pages/party/banner/index'].every((p) => appJson.includes(`"${p}"`)));
+check('app.json 注册攒局 7 页（index 首页在主包 pages，search/join-list/publish/detail/messages/banner 在分包路由）', appJsonConfig.pages.includes('pages/party/index') && ['pages/party/search/index', 'pages/party/join-list/index', 'pages/party/publish/index', 'pages/party/detail/index', 'pages/party/messages/index', 'pages/party/banner/index'].every((p) => appRoutes.has(p)));
 check('services/party.ts 覆盖 meta/banner/stats/list/joined/detail/create/update/join/exit/expel/start/disband/refresh/report/comments/chat/messages', ['getPartyMeta', 'getPartyBanner', 'getPartyStats', 'listParties', 'listJoinedParties', 'getPartyDetail', 'createParty', 'updateParty', 'joinParty', 'exitParty', 'expelPartyMember', 'startParty', 'disbandParty', 'refreshParty', 'reportParty', 'listPartyComments', 'createPartyComment', 'deletePartyComment', 'listPartyChat', 'sendPartyChat', 'listPartyMessages', 'readAllPartyMessages', 'readPartyMessages'].every((f) => partyServiceTs.includes(f)));
 check('components/party-card：标签/内容/进度色块/局长/已攒人数', /party\.progress/.test(cardWxml) && /party\.content/.test(cardWxml) && /party\.hostNickname/.test(cardWxml) && /party\.memberCount/.test(cardWxml));
 check('首页：Banner + 我加入的局/发起攒局/已攒人数 + 标签/有空位筛选 + 搜索 + 消息入口', /goBanner/.test(indexWxml) && /goJoinList/.test(indexWxml) && /goPublish/.test(indexWxml) && /gatheredCount/.test(indexWxml) && /onTagTap/.test(indexWxml) && /onToggleFree/.test(indexWxml) && /goSearch/.test(indexWxml) && /goMessages/.test(indexWxml) && /syncCustomTabBar\(this, '\/pages\/party\/index'\)/.test(indexTs));

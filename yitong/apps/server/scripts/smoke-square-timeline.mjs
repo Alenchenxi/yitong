@@ -95,6 +95,12 @@ const [
   readFile(path.join(miniRoot, 'pages/board/board/index.wxss'), 'utf8'),
 ]);
 
+const appJsonConfig = JSON.parse(appJson);
+const appRoutes = new Set([
+  ...appJsonConfig.pages,
+  ...(appJsonConfig.subPackages ?? []).flatMap((s) => s.pages.map((p) => `${s.root}/${p}`)),
+]);
+
 const checks = [
   // ===== schema / 迁移（Banner 三类跳转） =====
   ['schema：BannerTargetType enum（每行一个值 PAGE/MINI_PROGRAM/H5）', /enum BannerTargetType \{\s*\n\s*PAGE\s*\n\s*MINI_PROGRAM\s*\n\s*H5\s*\n\}/.test(schemaPrisma)],
@@ -128,7 +134,7 @@ const checks = [
   ['square.service：分区不存在/停用返回空页', /if \(!group\) return \{ list: \[\], nextCursor: null, hasMore: false \};/.test(squareServiceTs)],
 
   // ===== 前端：广场分区 chips + banner 分发 =====
-  ['app.json 注册 H5 承载页 pages/common/webview', appJson.includes('pages/common/webview/index')],
+  ['app.json 注册 H5 承载页 pages/common/webview', appRoutes.has('pages/common/webview/index')],
   ['广场：分区筛选 chips（duoduo filter 形态）', squareWxml.includes('class="filter-item {{activeGroup === item.id ? \'active\' : \'\'}}"') && squareWxml.includes('bindtap="switchGroup"')],
   ['广场：chips 横向滑动 scroll-x', squareWxml.includes('class="filter-scroll" scroll-x')],
   ['广场：内部 5 tab 移除（switchTab/main-tab 不再使用）', !squareWxml.includes('main-tab') && !squareTs.includes('switchTab(e: WechatMiniprogram.TouchEvent)') && !squareTs.includes("activeTab: 'dynamic'")],

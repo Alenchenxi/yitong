@@ -69,6 +69,12 @@ const [
   readFile(path.join(miniRoot, 'utils/chat-theme.ts'), 'utf8'),
 ]);
 
+const appJsonConfig = JSON.parse(appJson);
+const appRoutes = new Set([
+  ...appJsonConfig.pages,
+  ...(appJsonConfig.subPackages ?? []).flatMap((s) => s.pages.map((p) => `${s.root}/${p}`)),
+]);
+
 const checks = [
   // 后端路由契约
   ['POST /chat/apply 路由存在', /@Post\('apply'\)/.test(controllerTs)],
@@ -158,7 +164,7 @@ const checks = [
   ['聊天皮肤页：列表/预览/使用中', chatThemeWxml.includes('使用中') && chatThemeWxml.includes('使用皮肤') && chatThemeTs.includes('setChatSkinId')],
   ['皮肤工具：本地存储', chatThemeUtilTs.includes('yt_chat_theme') && chatThemeUtilTs.includes('CHAT_SKINS')],
   ['聊天气泡皮肤无 VIP 标识/门槛', !/vip/i.test(chatThemeUtilTs) && !/vip/i.test(chatThemeWxml) && !/vip/i.test(chatThemeWxss) && !/vip/i.test(chatThemeTs)],
-  ['app.json 注册新页面', appJson.includes('pages/treehole/chat-index/index') && appJson.includes('pages/treehole/chat-setting/index') && appJson.includes('pages/treehole/chat-theme/index')],
+  ['app.json 注册新页面', appRoutes.has('pages/treehole/chat-index/index') && appRoutes.has('pages/treehole/chat-setting/index') && appRoutes.has('pages/treehole/chat-theme/index')],
   ['前端作者页私聊按钮保持 apply', authorTs.includes("startAnonAuthorChat(this.data.anonId, 'apply')")],
   ['前端作者页 pending 提示对齐回复即同意', authorTs.includes("result.status === 'pending'") && authorTs.includes('已发送私聊申请，对方回复即可开始聊天')],
 

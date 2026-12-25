@@ -73,6 +73,12 @@ const [
   readFile(path.join(serverRoot, 'prisma/scripts/backfill-post-boards.ts'), 'utf8'),
 ]);
 
+const appJsonConfig = JSON.parse(appJson);
+const appRoutes = new Set([
+  ...appJsonConfig.pages,
+  ...(appJsonConfig.subPackages ?? []).flatMap((s) => s.pages.map((p) => `${s.root}/${p}`)),
+]);
+
 const checks = [
   // ===== schema / 迁移 =====
   ['schema：BoardGroup 模型（board_groups 表）', /model BoardGroup \{[\s\S]*?@@map\("board_groups"\)/.test(schemaPrisma)],
@@ -116,7 +122,7 @@ const checks = [
   ['管理端：操作入审计日志（accessService.audit）', (boardAdminServiceTs.match(/this\.accessService\.audit\(/g) ?? []).length >= 6],
 
   // ===== 前端：版块分类页 / 版块页骨架 / 广场入口 =====
-  ['app.json 注册版块分类页与版块页', appJson.includes('pages/board/classify/index') && appJson.includes('pages/board/board/index')],
+  ['app.json 注册版块分类页与版块页', appRoutes.has('pages/board/classify/index') && appRoutes.has('pages/board/board/index')],
   ['分类页根节点 theme-{{theme}}', classifyWxml.includes('class="page theme-{{theme}}"')],
   ['分类页：分区切换条 + 版块宫格', classifyWxml.includes('group-scroll') && classifyWxml.includes('board-grid') && classifyWxml.includes('board-cell')],
   ['分类页：版块介绍入口（catchtap 防冒泡）+ 介绍弹窗', classifyWxml.includes('catchtap="showBoardIntro"') && classifyWxml.includes('intro-sheet')],

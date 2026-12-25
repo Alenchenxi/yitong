@@ -77,6 +77,12 @@ const [
   read(serverRoot, '.env.example'),
 ]);
 
+const appJsonConfig = JSON.parse(appJson);
+const appRoutes = new Set([
+  ...appJsonConfig.pages,
+  ...(appJsonConfig.subPackages ?? []).flatMap((s) => s.pages.map((p) => `${s.root}/${p}`)),
+]);
+
 console.log('== 1. schema / 迁移 ==');
 check('schema：SearchSubscription 模型 + userId/keyword 唯一', /model SearchSubscription[\s\S]*?@@unique\(\[userId, keyword\]\)/.test(schema));
 check('schema：userId+createdAt 索引', /model SearchSubscription[\s\S]*?@@index\(\[userId, createdAt\]\)/.test(schema));
@@ -133,7 +139,7 @@ check('confession.service：搜索游标带排序标记 s（切排序旧游标�
 check('search.module 引入 JobVisibilityModule（复用岗位可见性策略）', /JobVisibilityModule/.test(await read(serverRoot, 'src/modules/search/search.module.ts')));
 
 console.log('== 6. 前端：订阅页 + 全局弹窗 ==');
-check('app.json 注册 pages/search/subscribe/index', appJson.includes('"pages/search/subscribe/index"'));
+check('app.json 注册 pages/search/subscribe/index', appRoutes.has('pages/search/subscribe/index'));
 check('services/confession 导出订阅四接口', ['listSearchSubscriptions', 'createSearchSubscription', 'deleteSearchSubscription', 'getSearchSubscriptionTimeline'].every((fn) => new RegExp(`export (async )?function ${fn}`).test(miniConfessionService)));
 check('订阅页四件套存在且 json 标题', subscribeJson.includes('"navigationBarTitleText"') && subscribeWxml.includes('关键词') && subscribeTs.length > 0 && subscribeWxss.length > 0);
 check('订阅页：全部 chip 不可删 + 添加关键词弹层 + 删除确认', subscribeWxml.includes('全部') && subscribeWxml.includes('添加关键词') && subscribeTs.includes('deleteSearchSubscription') && /showModal\(/.test(subscribeTs));

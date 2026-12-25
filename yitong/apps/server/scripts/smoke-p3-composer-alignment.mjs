@@ -36,6 +36,11 @@ const squareService = read('apps/server/src/modules/square/square.service.ts');
 const svcConfession = read('apps/user-miniprogram/services/confession.ts');
 const svcBoard = read('apps/user-miniprogram/services/board.ts');
 const appJson = read('apps/user-miniprogram/app.json');
+const appJsonConfig = JSON.parse(appJson);
+const appRoutes = new Set([
+  ...appJsonConfig.pages,
+  ...(appJsonConfig.subPackages ?? []).flatMap((s) => s.pages.map((p) => `${s.root}/${p}`)),
+]);
 const createTs = read('apps/user-miniprogram/pages/post-create/index.ts');
 const createWxml = read('apps/user-miniprogram/pages/post-create/index.wxml');
 const createWxss = read('apps/user-miniprogram/pages/post-create/index.wxss');
@@ -107,7 +112,7 @@ check('前端 listReleaseTopics 服务', svcBoard.includes("export function list
 check('版块页发布入口带选中子版块', boardPageTs.includes('selectedChildId') && boardPageTs.includes('post-create/index?boardId='));
 
 console.log('== 7. select-topic 页面 ==');
-check('app.json 注册 pages/post-create/select-topic/index', appJson.includes('"pages/post-create/select-topic/index"'));
+check('app.json 注册 pages/post-create/select-topic/index', appRoutes.has('pages/post-create/select-topic/index'));
 check('select-topic 拉取 listReleaseTopics 并在 onTapTopic 回传', selectTs.includes('listReleaseTopics()') && selectTs.includes("emit?.('selectTopic', selection)"));
 check('select-topic 父版块有子版块默认选第一个子版块', /const firstSub = subBoards\[0\];/.test(selectTs));
 check('select-topic 根节点 theme-{{theme}}（P4 主题）', selectWxml.includes('class="page theme-{{theme}}"'));

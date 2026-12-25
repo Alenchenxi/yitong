@@ -84,6 +84,12 @@ const [
   read('apps/user-miniprogram/pages/content-search/index.wxml'),
 ]);
 
+const appJsonConfig = JSON.parse(appJson);
+const appRoutes = new Set([
+  ...appJsonConfig.pages,
+  ...(appJsonConfig.subPackages ?? []).flatMap((s) => s.pages.map((p) => `${s.root}/${p}`)),
+]);
+
 let pass = 0;
 let fail = 0;
 function check(name, cond) {
@@ -133,7 +139,7 @@ check('ActivityService 创建/更新校验社团 + 列表支持 societyId 筛选
 check('搜索聚合 society 类型可搜（移除暂未上线提示）', /SearchSocietyItemVo/.test(searchService) && /private async searchSocieties/.test(searchService) && !/society: '社团功能即将上线/.test(searchService));
 
 console.log('== 4. 前端：页面与契约 ==');
-check('app.json 注册 6 个社团页面', ['pages/society/index/index', 'pages/society/search/index', 'pages/society/leaderboard/index', 'pages/society/homepage/index', 'pages/society/login/index', 'pages/society/activity/index'].every((p) => appJson.includes(`"${p}"`)));
+check('app.json 注册 6 个社团页面', ['pages/society/index/index', 'pages/society/search/index', 'pages/society/leaderboard/index', 'pages/society/homepage/index', 'pages/society/login/index', 'pages/society/activity/index'].every((p) => appRoutes.has(p)));
 check('services/society.ts 覆盖列表/关注/详情/帖子/登录/活动/CRUD', /getSocietyList/.test(societyFront) && /getTrackedSocieties/.test(societyFront) && /getSocietyLeaderboard/.test(societyFront) && /trackSociety/.test(societyFront) && /getSocietyPosts/.test(societyFront) && /loginSociety/.test(societyFront) && /getSocietyActivityFeed/.test(societyFront) && /createSociety/.test(societyFront));
 const wxmlList = [
   ['index', indexWxml],

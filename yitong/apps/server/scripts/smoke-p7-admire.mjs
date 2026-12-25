@@ -81,6 +81,12 @@ const [
   read('apps/user-miniprogram/app.json'),
 ]);
 
+const appJsonConfig = JSON.parse(appJson);
+const appRoutes = new Set([
+  ...appJsonConfig.pages,
+  ...(appJsonConfig.subPackages ?? []).flatMap((s) => s.pages.map((p) => `${s.root}/${p}`)),
+]);
+
 let pass = 0;
 let fail = 0;
 function check(name, cond) {
@@ -140,7 +146,7 @@ check('自定义金额二次确认 + 预设直接提交（对齐逆向）', /确
 check('防重复提交：requestId 幂等键 + admiring 守卫 + 请求中禁关', /admireRequestId/.test(detailTs) && /if \(this\.data\.admiring\) return/.test(detailTs) && /admiring: true/.test(detailTs) && /if \(this\.data\.admiring\) return;/.test(detailTs));
 check('人民币赞赏入口/流程已移除（无 ¥ 档位 / wx.requestPayment / syncOrderStatus）', !/¥\{\{item\.price\}\}/.test(detailWxml) && !/不可退款/.test(detailWxml) && !/wx\.requestPayment/.test(detailTs) && !/createPostReward|listRewardPlans|listPostRewarders/.test(detailTs) && !/rewardSheetVisible|rewardersVisible/.test(detailWxml));
 check('独立赞赏墙页：N 人已赞赏 / 共获得 X 人品赞赏 / 还没有人赞赏', /人已赞赏/.test(wallTs) && /共获得 \$\{r\.total \?\? 0\} 人品赞赏/.test(wallTs) && /还没有人赞赏/.test(wallTs) && /avatarList\.length > 0/.test(wallWxml) && /emptyText/.test(wallWxml));
-check('独立赞赏墙页：注册路由 + 标题 + 头像网格样式', /"pages\/post-detail\/admire-wall"/.test(appJson) && /"navigationBarTitleText": "赞赏墙"/.test(wallJson) && /\.single-avatar \{[\s\S]*?width: 70rpx/.test(wallWxss) && /getAdmireWall\(this\.data\.targetType, this\.data\.targetId\)/.test(wallTs));
+check('独立赞赏墙页：注册路由 + 标题 + 头像网格样式', appRoutes.has('pages/post-detail/admire-wall') && /"navigationBarTitleText": "赞赏墙"/.test(wallJson) && /\.single-avatar \{[\s\S]*?width: 70rpx/.test(wallWxss) && /getAdmireWall\(this\.data\.targetType, this\.data\.targetId\)/.test(wallTs));
 check('赞赏墙页兼容逆向 targetId=postId|commentId + 主题订阅', /targetId\.includes\('\|'\)/.test(wallTs) && /subscribeTheme/.test(wallTs) && /theme-\{\{theme\}\}/.test(wallWxml));
 
 console.log('== 6. 既有能力保留（P6/P4/P3/P1） ==');

@@ -8,13 +8,17 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (path) => readFileSync(resolve(root, path), 'utf8');
 
 const appConfig = JSON.parse(read('app.json'));
+const appRoutes = new Set([
+  ...appConfig.pages,
+  ...(appConfig.subPackages ?? []).flatMap((s) => s.pages.map((p) => `${s.root}/${p}`)),
+]);
 assert.equal(appConfig.tabBar.custom, true, '底部导航必须启用 custom tabBar');
 // 4 tab 骨架：兼职从 tab 降级为广场二级快捷入口，显隐仍由兼职板块开关控制
 assert.ok(
   appConfig.tabBar.list.some((item) => item.pagePath === 'pages/job/index') === false,
   '兼职不再作为 tab 页',
 );
-assert.ok(appConfig.pages.includes('pages/job/index'), '兼职首页必须保持注册');
+assert.ok(appRoutes.has('pages/job/index'), '兼职首页必须保持注册');
 assert.match(
   read('pages/square/index.wxml'),
   /wx:if="\{\{jobModuleEnabled\}\}"[^>]*data-path="\/pages\/job\/index"/,

@@ -5,6 +5,10 @@ import { fileURLToPath } from 'node:url';
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
 const appJson = JSON.parse(read('app.json'));
+const appRoutes = new Set([
+  ...appJson.pages,
+  ...(appJson.subPackages ?? []).flatMap((s) => s.pages.map((p) => `${s.root}/${p}`)),
+]);
 const treeholeService = read('services/treehole.ts');
 const followService = read('services/follow.ts');
 const anonAuthorTs = read('pages/treehole/author/index.ts');
@@ -17,7 +21,7 @@ const followListWxml = read('pages/follow-list/index.wxml');
 const notifications = read('components/notifications-view/index.ts');
 
 assert.ok(
-  appJson.pages.includes('pages/user-profile/index'),
+  appRoutes.has('pages/user-profile/index'),
   '实名用户主页必须注册到 app.json',
 );
 for (const extension of ['ts', 'wxml', 'wxss', 'json']) {

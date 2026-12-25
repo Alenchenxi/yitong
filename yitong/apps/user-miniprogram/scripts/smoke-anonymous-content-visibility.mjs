@@ -7,9 +7,13 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (path) => readFileSync(resolve(root, path), 'utf8');
 
 const appConfig = JSON.parse(read('app.json'));
+const appRoutes = new Set([
+  ...appConfig.pages,
+  ...(appConfig.subPackages ?? []).flatMap((s) => s.pages.map((p) => `${s.root}/${p}`)),
+]);
 assert.equal(appConfig.tabBar.custom, true, '底部导航必须启用 custom tabBar');
-assert.ok(appConfig.pages.includes('pages/treehole/index'), '树洞首页必须重新注册');
-assert.ok(appConfig.pages.includes('pages/my-anon-posts/index'), '我的树洞必须重新注册');
+assert.ok(appRoutes.has('pages/treehole/index'), '树洞首页必须重新注册');
+assert.ok(appRoutes.has('pages/my-anon-posts/index'), '我的树洞必须重新注册');
 // 4 tab 骨架：树洞从 tab 降级为广场二级快捷入口（navigateTo 进入），显隐仍由匿名内容开关控制
 assert.ok(
   appConfig.tabBar.list.some((item) => item.pagePath === 'pages/treehole/index') === false,

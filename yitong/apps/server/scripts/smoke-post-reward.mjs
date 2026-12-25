@@ -95,6 +95,12 @@ const [
   readFile(path.join(miniRoot, 'app.json'), 'utf8'),
 ]);
 
+const appJsonConfig = JSON.parse(appJson);
+const appRoutes = new Set([
+  ...appJsonConfig.pages,
+  ...(appJsonConfig.subPackages ?? []).flatMap((s) => s.pages.map((p) => `${s.root}/${p}`)),
+]);
+
 let pass = 0;
 let fail = 0;
 function check(name, cond) {
@@ -244,7 +250,7 @@ check('ops 启停（toggleRewardPlan）', /toggleRewardPlan/.test(opsTs) && /upd
 check('ops wxml：赞赏价区块（列表 + 编辑行 + 启停按钮）', /sub === 'reward'/.test(opsWxml) && /editingRewardCode/.test(opsWxml) && /toggleRewardPlan/.test(opsWxml));
 
 console.log('== 11.5 独立赞赏墙页 ==');
-check('app.json 注册 pages/post-detail/admire-wall', /"pages\/post-detail\/admire-wall"/.test(appJson));
+check('app.json 注册 pages/post-detail/admire-wall', appRoutes.has('pages/post-detail/admire-wall'));
 check('赞赏墙页：N 人已赞赏 / 共获得 X 人品赞赏 / 空态「还没有人赞赏」', /人已赞赏/.test(admineWallTs) && /共获得 \$\{r\.total \?\? 0\} 人品赞赏/.test(admineWallTs) && /还没有人赞赏/.test(admineWallTs));
 check('赞赏墙页：头像网格 + 空态模板', /avatarList\.length > 0/.test(admineWallWxml) && /avatarItems/.test(admineWallWxml) && /emptyText/.test(admineWallWxml));
 check('赞赏墙页：getAdmireWall + 路由参数 targetType/targetId', /getAdmireWall\(this\.data\.targetType, this\.data\.targetId\)/.test(admineWallTs) && /targetId=/.test(detailTs));

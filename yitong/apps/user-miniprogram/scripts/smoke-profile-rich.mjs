@@ -13,8 +13,12 @@ const serverRoot = resolve(root, '../server');
 
 // 1. app.json 注册
 const appJson = JSON.parse(readFileSync(resolve(root, 'app.json'), 'utf8'));
+const appRoutes = new Set([
+  ...appJson.pages,
+  ...(appJson.subPackages ?? []).flatMap((s) => s.pages.map((p) => `${s.root}/${p}`)),
+]);
 assert.ok(
-  appJson.pages.includes('pages/profile/edit/index'),
+  appRoutes.has('pages/profile/edit/index'),
   'app.json 必须注册 pages/profile/edit/index 编辑页',
 );
 

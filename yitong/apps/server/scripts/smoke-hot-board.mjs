@@ -68,6 +68,12 @@ const [
   readFile(path.join(docsRoot, '开发记录/改动记录.md'), 'utf8'),
 ]);
 
+const appJsonConfig = JSON.parse(appJson);
+const appRoutes = new Set([
+  ...appJsonConfig.pages,
+  ...(appJsonConfig.subPackages ?? []).flatMap((s) => s.pages.map((p) => `${s.root}/${p}`)),
+]);
+
 const wxssNoComments = hotPageWxss.replace(/\/\*[\s\S]*?\*\//g, '');
 
 const checks = [
@@ -117,7 +123,7 @@ const checks = [
   ['红线：匿名帖不泄露真实 authorId/头像', hotServiceTs.includes("authorId: isAnonymous ? '' : post.authorId") && hotServiceTs.includes('authorAvatarUrl: isAnonymous ? null : post.author.avatarUrl')],
 
   // ===== 前端：服务层 / 注册 / 入口 =====
-  ['app.json 注册 pages/hot/index', appJson.includes('"pages/hot/index"')],
+  ['app.json 注册 pages/hot/index', appRoutes.has('pages/hot/index')],
   ['广场：快捷宫格「热榜」第 6 项 + 第 7 项家教入口（共 7 项，pages/hot/index + quick-icon-hot）', squareWxml.includes('data-path="/pages/hot/index"') && squareWxml.includes('quick-icon-hot') && squareWxml.includes('goTutorMiniProgram') && squareWxml.includes('quick-icon-tutor') && (squareWxml.match(/class="quick-item"/g) ?? []).length === 7],
   ['广场：热榜入口沿用品牌黄浅底（无独立频道配色）+ 快捷宫格 flex 自动换行（不固定列数）', squareWxss.includes('.quick-icon-hot') && squareWxss.includes('var(--yt-primary-light)') && /\.quick-entries \{[^}]*display: flex;[^}]*flex-wrap: wrap;/.test(squareWxss) && /\.quick-item \{[^}]*flex: 0 0 auto;/.test(squareWxss) && !squareWxss.includes('grid-template-columns') && !squareWxss.includes('33.333%') && !squareWxss.includes('#FF6B6B')],
   ['services/hot.ts：三接口封装', hotServiceFrontTs.includes('export function getHotTen(') && hotServiceFrontTs.includes('export function getHotBoards(') && hotServiceFrontTs.includes('export function getHotHistory(') && hotServiceFrontTs.includes('/hot/ten') && hotServiceFrontTs.includes('/hot/boards') && hotServiceFrontTs.includes('/hot/history')],

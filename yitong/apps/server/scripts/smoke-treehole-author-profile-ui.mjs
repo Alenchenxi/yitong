@@ -12,6 +12,10 @@ function assert(condition, message) {
 }
 
 const appJson = JSON.parse(read('apps/user-miniprogram/app.json'));
+const appRoutes = new Set([
+  ...appJson.pages,
+  ...(appJson.subPackages ?? []).flatMap((s) => s.pages.map((p) => `${s.root}/${p}`)),
+]);
 const service = read('apps/user-miniprogram/services/treehole.ts');
 const authorTs = read('apps/user-miniprogram/pages/treehole/author/index.ts');
 const authorWxml = read('apps/user-miniprogram/pages/treehole/author/index.wxml');
@@ -25,7 +29,7 @@ const postCardTs = read('apps/user-miniprogram/components/post-card/post-card.ts
 const postCardWxml = read('apps/user-miniprogram/components/post-card/post-card.wxml');
 const chatWxml = read('apps/user-miniprogram/pages/treehole/chat/index.wxml');
 
-assert(appJson.pages.includes('pages/treehole/author/index'), 'app.json 注册匿名作者主页');
+assert(appRoutes.has('pages/treehole/author/index'), 'app.json 注册匿名作者主页');
 assert(service.includes('/treehole/authors/${encodeURIComponent(targetAnonId)}'), '作者资料接口编码 anonId');
 assert(service.includes('/treehole/authors/${encodeURIComponent(targetAnonId)}/posts'), '作者动态接口编码 anonId');
 assert(service.includes('/treehole/authors/${encodeURIComponent(targetAnonId)}/chat'), '作者直聊接口编码 anonId');
