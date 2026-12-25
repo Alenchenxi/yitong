@@ -1,0 +1,168 @@
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <!-- 加载失败错误态（顶部错误块 + 重试） -->
+  <view class="error-banner" wx:if="{{loadError}}">
+    <view class="error-banner-main">
+      <view class="error-banner-title">人品数据加载失败</view>
+      <view class="error-banner-sub">请检查网络后重试</view>
+    </view>
+    <view class="error-retry" bindtap="reloadAll">重试</view>
+  </view>
+
+  <view class="loading-wrap" wx:if="{{!loaded && !loadError}}">加载中...</view>
+
+  <block wx:if="{{loaded}}">
+    <!-- 余额面板 -->
+    <view class="hero">
+      <view class="hero-top">
+        <view class="hero-main">
+          <view class="hero-label">人品值</view>
+          <view class="hero-balance">{{summary.balance}}</view>
+        </view>
+        <view class="hero-side">
+          <view class="hero-chip">今日已得 {{summary.todayEarned}}/{{summary.dailyCap}}</view>
+          <view class="hero-chip">补签卡 {{summary.makeupCards}} 张</view>
+        </view>
+      </view>
+      <view class="hero-tip" wx:if="{{summary.capped}}">今日人品已达上限，明日 0 点重置</view>
+      <view class="hero-tip" wx:elif="{{summary.todayCheckedIn}}">今日已签到 · 连续签到 {{summary.checkinStreak}} 天</view>
+      <view class="hero-tip" wx:else>今日还未签到，签到可得 +5 人品</view>
+    </view>
+
+    <!-- 余额不足提示，引导做任务 -->
+    <view class="low-balance" wx:if="{{lowBalance}}" bindtap="goTasks">
+      <text class="low-balance-text">{{lowBalanceText}}</text>
+      <text class="low-balance-btn">去做任务 ›</text>
+    </view>
+
+    <!-- 签到日历 -->
+    <view class="card calendar-card" id="points-calendar">
+      <view class="card-head">
+        <view class="card-title">签到日历</view>
+        <view class="month-nav">
+          <view class="month-btn" bindtap="prevMonth">‹</view>
+          <view class="month-text">{{monthText}}</view>
+          <view class="month-btn {{calendarCanNext ? '' : 'month-btn-disabled'}}" bindtap="nextMonth">›</view>
+        </view>
+      </view>
+
+      <view class="sign-status">
+        <view class="sign-status-main">
+          <view class="sign-streak">{{streakTip}}</view>
+          <view class="sign-bonus">{{bonusTip}}</view>
+        </view>
+        <view class="sign-card-tip">补签卡 {{summary.makeupCards}} 张</view>
+      </view>
+
+      <view class="week-row">
+        <view class="week-cell" wx:for="{{weekDays}}" wx:key="*this">{{item}}</view>
+      </view>
+      <view class="calendar-grid">
+        <view
+          wx:for="{{calendarCells}}"
+          wx:key="key"
+          class="{{item.cellClass}}"
+          data-index="{{index}}"
+          bindtap="onDayTap"
+        >
+          <block wx:if="{{!item.blank}}">
+            <text class="day-num">{{item.dayText}}</text>
+            <text wx:if="{{item.markText}}" class="day-mark">{{item.markText}}</text>
+            <text wx:if="{{item.todayText}}" class="day-today-tip">{{item.todayText}}</text>
+          </block>
+        </view>
+      </view>
+
+      <view class="calendar-legend">
+        <view class="legend-item"><view class="legend-dot dot-checked"></view><text>已签到</text></view>
+        <view class="legend-item"><view class="legend-dot dot-makeup"></view><text>已补签</text></view>
+        <view class="legend-item"><view class="legend-dot dot-missed"></view><text>近30天可补签</text></view>
+      </view>
+
+      <view class="checkin-bar">
+        <view class="checkin-tip">{{checkinTip}}</view>
+        <button
+          class="checkin-btn {{summary.todayCheckedIn ? 'checkin-btn-done' : ''}}"
+          loading="{{checkingIn}}"
+          disabled="{{checkingIn || summary.todayCheckedIn}}"
+          bindtap="doCheckin"
+        >{{summary.todayCheckedIn ? '今日已签到' : '立即签到 +5'}}</button>
+      </view>
+      <view class="calendar-reset" wx:if="{{!calendarIsCurrent}}" bindtap="backToCurrentMonth">回到本月</view>
+    </view>
+
+    <!-- 人品任务 -->
+    <view class="card tasks-card" id="points-tasks">
+      <view class="card-head">
+        <view class="card-title">人品任务</view>
+        <view class="card-sub">今日已得 {{tasks.todayEarned}}/{{tasks.dailyCap}}</view>
+      </view>
+      <view class="cap-tip" wx:if="{{tasks.capped}}">今日人品已达上限，继续任务不再发放人品</view>
+
+      <view class="task-group-title">每日任务</view>
+      <view class="task-item" wx:for="{{dailyTasks}}" wx:key="code">
+        <view class="task-main">
+          <view class="task-row">
+            <text class="task-title">{{item.title}}</text>
+            <text class="task-reward">{{item.rewardText}}</text>
+          </view>
+          <view class="task-progress-row">
+            <view class="task-progress"><view class="task-progress-inner" style="{{item.progressStyle}}"></view></view>
+            <text class="task-progress-text">{{item.progressText}}</text>
+          </view>
+        </view>
+        <view wx:if="{{item.completed}}" class="task-btn task-btn-done">已完成</view>
+        <view
+          wx:else
+          class="task-btn"
+          data-code="{{item.code}}"
+          data-type="{{item.actionType}}"
+          bindtap="onTaskAction"
+        >{{item.actionText}}</view>
+      </view>
+
+      <view class="task-group-title">一次性任务</view>
+      <view class="task-item" wx:for="{{oneTimeTasks}}" wx:key="code">
+        <view class="task-main">
+          <view class="task-row">
+            <text class="task-title">{{item.title}}</text>
+            <text class="task-reward">{{item.rewardText}}</text>
+          </view>
+          <view class="task-progress-row">
+            <view class="task-progress"><view class="task-progress-inner" style="{{item.progressStyle}}"></view></view>
+            <text class="task-progress-text">{{item.progressText}}</text>
+          </view>
+        </view>
+        <view wx:if="{{item.completed}}" class="task-btn task-btn-done">已完成</view>
+        <view
+          wx:else
+          class="task-btn"
+          data-code="{{item.code}}"
+          data-type="{{item.actionType}}"
+          bindtap="onTaskAction"
+        >{{item.actionText}}</view>
+      </view>
+    </view>
+
+    <!-- 人品明细 -->
+    <view class="card ledger-card">
+      <view class="card-head">
+        <view class="card-title">人品明细</view>
+        <view class="card-sub">当前余额 {{summary.balance}}</view>
+      </view>
+      <block wx:if="{{ledgerList.length > 0}}">
+        <view class="ledger-item" wx:for="{{ledgerList}}" wx:key="id">
+          <view class="ledger-info">
+            <view class="ledger-title">{{item.title}}</view>
+            <view class="ledger-time">{{item.timeText}} · {{item.balanceText}}</view>
+          </view>
+          <view class="{{item.deltaClass}}">{{item.deltaText}}</view>
+        </view>
+        <view class="ledger-more" wx:if="{{ledgerHasMore}}" bindtap="onLedgerMore">{{ledgerLoading ? '加载中...' : '加载更多'}}</view>
+        <view class="ledger-end" wx:elif="{{ledgerLimitReached}}">{{ledgerLimitText}}</view>
+        <view class="ledger-end" wx:else>已加载全部</view>
+      </block>
+      <view class="ledger-empty" wx:elif="{{ledgerLoaded}}">这里目前空空如也</view>
+      <view class="ledger-empty" wx:else>加载中...</view>
+    </view>
+  </block>
+</view>

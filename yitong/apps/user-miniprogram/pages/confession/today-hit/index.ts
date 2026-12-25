@@ -1,5 +1,6 @@
 import type { AppInstance } from '../../../app';
 import { listTodayHit, toggleLike, countPostShare, buildPostSharePath, type PostVo } from '../../../services/confession';
+import { reportShareTask } from '../../../services/points';
 import {
   bindAnonymousContentVisibility,
   unbindAnonymousContentVisibility,
@@ -109,6 +110,7 @@ Page({
     const id = e?.target?.dataset?.id ?? '';
     if (id) {
       void countPostShare(id).catch(() => undefined);
+      void reportShareTask('post', id).catch(() => undefined);
       return { title: '今日上头 · 表白墙', path: buildPostSharePath(id) };
     }
     return { title: '今日上头 · 表白墙', path: '/pages/confession/today-hit/index' };

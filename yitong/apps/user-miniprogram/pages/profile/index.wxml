@@ -15,6 +15,21 @@
     <view class="edit-entry" bindtap="goEditProfile">编辑资料</view>
   </view>
 
+  <!-- P1 我的人品入口（显示当前人品余额） -->
+  <view class="points-entry yt-card" bindtap="goPoints">
+    <view class="points-entry-left">
+      <view class="points-entry-icon">人品</view>
+      <view class="points-entry-info">
+        <view class="points-entry-title">我的人品</view>
+        <view class="points-entry-sub">签到、做任务攒人品，可用于赞赏与攒局</view>
+      </view>
+    </view>
+    <view class="points-entry-right">
+      <text class="points-entry-balance">{{pointsBalanceText}}</text>
+      <text class="points-entry-arrow">›</text>
+    </view>
+  </view>
+
   <!-- 切换角色（P2-72 实时权限渲染：ADMIN 未拥有不渲染，MERCHANT 未入驻显示「去入驻」引导） -->
   <view class="section yt-card">
     <view class="section-title">切换角色</view>

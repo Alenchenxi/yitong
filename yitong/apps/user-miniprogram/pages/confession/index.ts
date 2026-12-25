@@ -1,5 +1,6 @@
 import type { AppInstance } from '../../app';
 import { feed, toggleLike, countPostShare, buildPostSharePath, type PostVo } from '../../services/confession';
+import { reportShareTask } from '../../services/points';
 import { listAnnouncements, type AnnouncementVo } from '../../services/announcement';
 import {
   bindAnonymousContentVisibility,
@@ -170,6 +171,7 @@ Page({
     const id = e?.target?.dataset?.id ?? '';
     if (id) {
       void countPostShare(id).catch(() => undefined);
+      void reportShareTask('post', id).catch(() => undefined);
       return { title: '表白墙', path: buildPostSharePath(id) };
     }
     return { title: '表白墙', path: '/pages/confession/index' };

@@ -19,6 +19,7 @@
     "pages/profile/card/index",
     "pages/profile/card/hobby/index",
     "pages/profile/visitors/index",
+    "pages/points/index",
     "pages/post-detail/index",
     "pages/post-detail/admire-wall",
     "pages/post-create/index",

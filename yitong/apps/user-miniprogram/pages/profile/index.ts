@@ -12,6 +12,7 @@ import {
   unbindJobModuleVisibility,
 } from '../../utils/job-module';
 import { bindThemePage, themePageInitData } from '../../stores/theme';
+import { getPointsSummary } from '../../services/points';
 
 // P2-72 切换角色入口格子：实时权限渲染（与管理端 profile panel 同口径）
 // guide=true 为「去入驻」引导态（未入驻商家，点击进商家端由 shell 探测跳入驻页）
@@ -80,6 +81,7 @@ Page({
     switchingRole: '',              // 正在切换中的角色（loading 态）
     anonymousContentEnabled: false,
     jobModuleEnabled: false,
+    pointsBalanceText: '--',
   },
 
   themeUnsubscribe: null as (() => void) | null,
@@ -144,6 +146,12 @@ Page({
     } catch {
       this.setData({ unreadCount: 0 });
     }
+    // P1 人品入口余额（静默失败不阻塞页面）
+    getPointsSummary()
+      .then((summary) => {
+        this.setData({ pointsBalanceText: String(summary.balance) });
+      })
+      .catch(() => undefined);
   },
 
   // P2-72 刷新角色后同步徽章与切换格子（refreshRoles 已把最新 adminTypeName 写回 globalData.user）
@@ -208,6 +216,11 @@ Page({
     const id = getApp<AppInstance>().globalData.user?.id;
     if (!id) return;
     wx.navigateTo({ url: `/pages/user-profile/index?id=${encodeURIComponent(id)}` });
+  },
+
+  // P1 我的人品（余额/签到日历/任务/明细）
+  goPoints() {
+    wx.navigateTo({ url: '/pages/points/index' });
   },
 
   // P12 个人设置（usersetting：头像/昵称/学校/手机/数字 ID/资料卡/展示开关）

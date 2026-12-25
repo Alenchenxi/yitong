@@ -1,5 +1,6 @@
 import type { AppInstance } from '../../../app';
 import { getActivityTopic, toggleLike, countPostShare, buildPostSharePath, type PostVo } from '../../../services/confession';
+import { reportShareTask } from '../../../services/points';
 import {
   bindAnonymousContentVisibility,
   unbindAnonymousContentVisibility,
@@ -90,6 +91,7 @@ Page({
     const title = this.data.topic?.title ? `#${this.data.topic.title}#` : '活动专题';
     if (id) {
       void countPostShare(id).catch(() => undefined);
+      void reportShareTask('post', id).catch(() => undefined);
       return { title, path: buildPostSharePath(id) };
     }
     return { title, path: `/pages/confession/activity-detail/index?id=${this.topicId}` };

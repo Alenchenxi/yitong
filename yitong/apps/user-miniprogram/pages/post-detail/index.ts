@@ -35,6 +35,7 @@ import {
   type AdmireResultVo,
 } from '../../services/reward';
 import { checkFavorite, toggleFavorite } from '../../services/favorite';
+import { reportShareTask } from '../../services/points';
 import { toggleFollow } from '../../services/follow';
 import { uploadImage } from '../../services/upload';
 import { formatTime } from '../../utils/auth';
@@ -1544,6 +1545,8 @@ Page({
   async addShareTimes() {
     if (!this.postId || this.data.singlePage) return;
     if (!getApp<AppInstance>().globalData.token) return;
+    // P1 分享任务上报：每日首次分享帖子 +5（静默失败不影响分享计数）
+    void reportShareTask('post', this.postId).catch(() => undefined);
     try {
       const r = await countPostShare(this.postId);
       const p = this.data.post;
