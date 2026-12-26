@@ -1,4 +1,5 @@
 import type { AppInstance } from '../../../app';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 import { bindJobModulePageGuard, requireJobModuleVisibility } from '../../../utils/job-module';
 import {
   applyJob,
@@ -13,6 +14,7 @@ import { requestJobStatusSubscribe } from '../../../services/subscribe-message';
 
 Page({
   data: {
+    ...themePageInitData(),
     postId: '',
     post: null as JobPostVo | null,
     resume: null as ResumeVo | null,
@@ -22,7 +24,10 @@ Page({
     application: null as JobAppVo | null,
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
   async onLoad(query: Record<string, string | undefined>) {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     // 兼职板块平台开关：关闭时 user 角色退出本页
     bindJobModulePageGuard(this);
     if (!(await requireJobModuleVisibility())) return;
@@ -31,8 +36,14 @@ Page({
   },
 
   async onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     // 从简历页返回后刷新简历
     if (this.data.postId && this.data.loaded) await this.loadResume();
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   async load() {

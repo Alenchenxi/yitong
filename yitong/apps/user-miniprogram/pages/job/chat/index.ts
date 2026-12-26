@@ -1,4 +1,5 @@
 import type { AppInstance } from '../../../app';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 import { bindJobModulePageGuard, requireJobModuleVisibility } from '../../../utils/job-module';
 import {
   cancelInterviewInvitation,
@@ -114,6 +115,7 @@ function createClientMessageId() {
 
 Page({
   data: {
+    ...themePageInitData(),
     applicationId: '',
     conversationId: '',
     conversation: null as JobConversationVo | null,
@@ -152,7 +154,10 @@ Page({
   exchangeReadinessRefresh: null as Promise<void> | null,
   exchangeReadinessRefreshNeeded: false,
 
+  themeUnsubscribe: null as (() => void) | null,
+
   async onLoad(options: { applicationId?: string; conversationId?: string }) {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     // 兼职板块平台开关：关闭时 user 角色退出本页（商家沟通不受影响）
     bindJobModulePageGuard(this);
     if (!(await requireJobModuleVisibility())) return;
@@ -166,11 +171,17 @@ Page({
     await this.initialize();
   },
 
+  onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
+  },
+
   onUnload() {
     this.destroyed = true;
     this.stopPolling();
     this.messageUnsubscribe?.();
     this.messageUnsubscribe = null;
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
     this.exchangeReadinessRefreshNeeded = false;
   },
 

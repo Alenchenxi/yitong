@@ -1,4 +1,5 @@
 import type { AppInstance } from '../../../app';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 import { bindJobModulePageGuard, requireJobModuleVisibility } from '../../../utils/job-module';
 import {
   cancelApp,
@@ -21,6 +22,7 @@ const STATUS_TEXT: Record<string, string> = {
 
 Page({
   data: {
+    ...themePageInitData(),
     apps: [] as Array<JobAppVo & { statusText: string }>,
     starValues: [1, 2, 3, 4, 5],
     reviewAppId: '',
@@ -30,14 +32,23 @@ Page({
     reportSheetVisible: false, // P13 返工：举报弹层打开时隐藏底部原生输入区
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
   async onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     // 兼职板块平台开关：关闭时 user 角色退出本页
     if (!(await requireJobModuleVisibility())) return;
     await this.load();
   },
 
   onLoad() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     bindJobModulePageGuard(this);
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   async load() {

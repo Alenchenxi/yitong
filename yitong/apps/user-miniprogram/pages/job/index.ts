@@ -9,6 +9,7 @@ import {
   type JobPostVo,
   type Settlement,
 } from '../../services/job';
+import { bindThemePage, themePageInitData } from '../../stores/theme';
 import { bindJobModulePageGuard, requireJobModuleVisibility } from '../../utils/job-module';
 
 type Tab = 'recommend' | 'latest' | 'urgent' | 'nearest';
@@ -16,6 +17,7 @@ type FilterSection = 'district' | 'settlement';
 
 Page({
   data: {
+    ...themePageInitData(),
     tab: 'recommend' as Tab,
     posts: [] as JobPostVo[],
     nextCursor: null as string | null,
@@ -47,17 +49,26 @@ Page({
     districtsLoading: false,
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
   onLoad() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     // 兼职板块平台开关：关闭时 user 角色退出本页（商家发岗不受影响）
     bindJobModulePageGuard(this);
   },
 
   async onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     if (!(await requireJobModuleVisibility())) return;
     const app = getApp<AppInstance>();
     const isMerchant = app.globalData.currentRole === 'MERCHANT';
     this.setData({ isMerchant, tab: isMerchant ? 'latest' : 'recommend' });
     this.reload();
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   switchTab(e: WechatMiniprogram.TouchEvent) {

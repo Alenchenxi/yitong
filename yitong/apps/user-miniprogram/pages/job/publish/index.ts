@@ -2,6 +2,7 @@ import { getJobCategories, type JobCategoryGridItem } from '../../../services/jo
 import { chooseLocation } from '../../../utils/choose-location';
 import { buildJobCommunityPicker, listCommunities, type CommunityVo } from '../../../services/community';
 import type { AppInstance } from '../../../app';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 
 interface ChosenLocationState {
   name: string;
@@ -19,6 +20,7 @@ interface ChosenLocationState {
 // 坐标为 GCJ-02(微信系),与后端 createPost 入参契约一致,原样提交不回填 VO 的 BD-09 坐标
 Page({
   data: {
+    ...themePageInitData(),
     categories: [] as JobCategoryGridItem[],
     selectedKey: '' as string,
     categoryLabel: '' as string,
@@ -35,9 +37,21 @@ Page({
     canSubmit: false,
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
   onLoad() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     this.loadCategories();
     this.loadCommunities();
+  },
+
+  onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   // 加载圈子供发岗选择：默认当前圈子（app.globalData.activeCommunityId），否则第一个

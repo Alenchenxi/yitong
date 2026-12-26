@@ -1,47 +1,47 @@
-.container { padding: 24rpx; background: #F6F7FB; min-height: 100vh; }
+.container { padding: 24rpx; background: var(--yt-bg); min-height: 100vh; }
 .top-chip {
   position: sticky; top: 0;
-  background: #F9C801; color: #1D2129;
+  background: var(--yt-primary); color: var(--yt-text-main);
   padding: 16rpx 24rpx; border-radius: 12rpx;
   font-size: 26rpx; font-weight: 500;
   display: flex; justify-content: space-between; gap: 16rpx;
 }
-.field { margin-top: 24rpx; background: #FFFFFF; border-radius: 12rpx; padding: 24rpx; }
-.field .label { font-size: 28rpx; color: #4E5969; margin-bottom: 12rpx; }
-.circle-hint { font-size: 24rpx; color: #86909C; margin: -4rpx 0 12rpx; }
+.field { margin-top: 24rpx; background: var(--yt-card); border-radius: 12rpx; padding: 24rpx; }
+.field .label { font-size: 28rpx; color: var(--yt-text-body); margin-bottom: 12rpx; }
+.circle-hint { font-size: 24rpx; color: var(--yt-text-sub); margin: -4rpx 0 12rpx; }
 .input-row { display: flex; gap: 16rpx; align-items: center; }
-.input { flex: 1 1 auto; font-size: 30rpx; color: #1D2129; padding: 8rpx 0; }
-.textarea { width: 100%; min-height: 160rpx; font-size: 28rpx; color: #1D2129; }
+.input { flex: 1 1 auto; font-size: 30rpx; color: var(--yt-text-main); padding: 8rpx 0; }
+.textarea { width: 100%; min-height: 160rpx; font-size: 28rpx; color: var(--yt-text-main); }
 .textarea-actions { display: flex; gap: 16rpx; margin-top: 12rpx; }
 .btn-refresh {
-  background: #FFF7CC; color: #1D2129; font-size: 24rpx;
+  background: var(--yt-primary-light); color: var(--yt-text-main); font-size: 24rpx;
   padding: 8rpx 16rpx; border-radius: 8rpx;
 }
 .chip-row { display: flex; flex-wrap: wrap; gap: 12rpx; }
 .chip {
-  background: #F2F3F5; color: #4E5969; font-size: 26rpx;
+  background: var(--yt-disabled-bg); color: var(--yt-text-body); font-size: 26rpx;
   padding: 12rpx 24rpx; border-radius: 999rpx;
 }
-.chip.active { background: #F9C801; color: #1D2129; }
+.chip.active { background: var(--yt-primary); color: var(--yt-text-main); }
 .readonly-row { display: flex; align-items: center; gap: 16rpx; }
-.readonly-row .value { flex: 1 1 auto; font-size: 30rpx; color: #1D2129; }
-.readonly-row .link { color: #F9C801; font-size: 28rpx; }
+.readonly-row .value { flex: 1 1 auto; font-size: 30rpx; color: var(--yt-text-main); }
+.readonly-row .link { color: var(--yt-primary-dark); font-size: 28rpx; }
 .collapsible { display: flex; justify-content: space-between; align-items: center; }
-.collapsible .arrow { color: #86909C; font-size: 24rpx; }
-.more-fields .field { background: #FFFFFF; }
+.collapsible .arrow { color: var(--yt-text-sub); font-size: 24rpx; }
+.more-fields .field { background: var(--yt-card); }
 /* P2-76 继续完善新增：开关行 + 报名问题标签（与编辑表单对齐） */
 .switch-row { display: flex; justify-content: space-between; align-items: center; }
-.switch-row .label { margin-bottom: 0; font-size: 28rpx; color: #4E5969; }
+.switch-row .label { margin-bottom: 0; font-size: 28rpx; color: var(--yt-text-body); }
 .switch-row + .switch-row { margin-top: 24rpx; }
 .q-tags { display: flex; flex-wrap: wrap; gap: 12rpx; }
-.q-tag { background: #FFF7CC; color: #1D2129; font-size: 24rpx; padding: 8rpx 16rpx; border-radius: 8rpx; }
+.q-tag { background: var(--yt-primary-light); color: var(--yt-text-main); font-size: 24rpx; padding: 8rpx 16rpx; border-radius: 8rpx; }
 .add-row { display: flex; gap: 16rpx; margin-top: 12rpx; }
-.add-input { flex: 1 1 auto; background: #F2F3F5; border-radius: 8rpx; padding: 12rpx 16rpx; font-size: 28rpx; color: #1D2129; }
-.add-btn { background: #F9C801; color: #1D2129; font-size: 26rpx; padding: 12rpx 24rpx; border-radius: 8rpx; }
+.add-input { flex: 1 1 auto; background: var(--yt-disabled-bg); border-radius: 8rpx; padding: 12rpx 16rpx; font-size: 28rpx; color: var(--yt-text-main); }
+.add-btn { background: var(--yt-primary); color: var(--yt-text-main); font-size: 26rpx; padding: 12rpx 24rpx; border-radius: 8rpx; }
 .action { margin-top: 48rpx; padding-bottom: 48rpx; }
 .btn-primary {
   width: 100%; height: 88rpx; line-height: 88rpx;
-  background: #F9C801; color: #1D2129; font-size: 32rpx; font-weight: 600;
+  background: var(--yt-primary); color: var(--yt-text-main); font-size: 32rpx; font-weight: 600;
   border-radius: 16rpx; border: none;
 }
-.btn-primary.disabled { background: #F2F3F5; color: #86909C; }
+.btn-primary.disabled { background: var(--yt-disabled-bg); color: var(--yt-text-sub); }

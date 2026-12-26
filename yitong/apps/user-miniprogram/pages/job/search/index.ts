@@ -1,4 +1,5 @@
 import type { AppInstance } from '../../../app';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 import { bindJobModulePageGuard, requireJobModuleVisibility } from '../../../utils/job-module';
 import {
   listJobPosts,
@@ -37,6 +38,7 @@ const SETTLEMENT_OPTIONS: CatOpt[] = [
 
 Page({
   data: {
+    ...themePageInitData(),
     keyword: '',
     categoryOptions: CATEGORY_OPTIONS,
     settlementOptions: SETTLEMENT_OPTIONS,
@@ -52,10 +54,22 @@ Page({
     searched: false,
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
   async onLoad() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     // 兼职板块平台开关：关闭时 user 角色退出本页
     bindJobModulePageGuard(this);
     await requireJobModuleVisibility();
+  },
+
+  onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   onKeywordInput(e: WechatMiniprogram.Input) {

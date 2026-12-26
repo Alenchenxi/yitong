@@ -20,7 +20,7 @@
   </view>
 </tab-page-header>
 
-<view class="page">
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
 
   <view class="main-tabs" wx:if="{{!isMerchant}}">
     <view class="main-tab {{tab === 'recommend' ? 'active' : ''}}" data-tab="recommend" bindtap="switchTab">推荐</view>
@@ -57,7 +57,7 @@
   </view>
 </view>
 
-<view class="filter-mask" wx:if="{{filterVisible}}" bindtap="closeFilter">
+<view class="filter-mask theme-{{theme}} theme-color-{{themeColorName}}" wx:if="{{filterVisible}}" bindtap="closeFilter">
   <view class="filter-sheet" catchtap="noop">
     <view class="filter-header">
       <view>

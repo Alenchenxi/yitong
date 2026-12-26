@@ -7,6 +7,7 @@ import {
 import { buildJobCommunityPicker, listCommunities, type CommunityVo } from '../../../services/community';
 import { publishJob } from '../../../services/payment';
 import type { AppInstance } from '../../../app';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 
 interface PeriodOpt {
   label: string;
@@ -16,6 +17,7 @@ interface PeriodOpt {
 // 智能生成流程(2026-08-10):截图 2 落地
 Page({
   data: {
+    ...themePageInitData(),
     selectedKey: '' as string,
     categoryLabel: '' as string,
     customCategory: '' as string,
@@ -77,7 +79,10 @@ Page({
     pendingCommunityId: '', // publish 页已选圈子（opts.communityId），加载后优先预选
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
   onLoad(opts: Record<string, string>) {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     this.setData({
       selectedKey: opts.selectedKey ?? '',
       categoryLabel: decodeURIComponent(opts.categoryLabel ?? ''),
@@ -90,6 +95,15 @@ Page({
     });
     this.loadCommunities();
     this.generate();
+  },
+
+  onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   // 加载圈子供发岗选择：默认当前圈子（app.globalData.activeCommunityId），否则第一个

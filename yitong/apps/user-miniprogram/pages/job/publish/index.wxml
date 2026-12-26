@@ -1,4 +1,4 @@
-<view class="container">
+<view class="container page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
   <view class="title">选择要招的职位类别</view>
 
   <view class="grid">

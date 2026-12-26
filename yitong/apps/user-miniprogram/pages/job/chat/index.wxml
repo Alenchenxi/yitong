@@ -1,4 +1,4 @@
-<view class="page">
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
   <block wx:if="{{loading}}">
     <view class="state-wrap">
       <view class="state-icon skeleton-icon"></view>
@@ -483,7 +483,7 @@
   </block>
 </view>
 
-<view wx:if="{{invitationOpen}}" class="sheet-mask" catchtap="closeInvitation">
+<view wx:if="{{invitationOpen}}" class="sheet-mask theme-{{theme}} theme-color-{{themeColorName}}" catchtap="closeInvitation">
   <view class="invitation-sheet" catchtap="stopPropagation">
     <view class="sheet-handle"></view>
     <view class="sheet-head">
