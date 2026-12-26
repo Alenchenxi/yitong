@@ -167,6 +167,8 @@ async function expectBiz(promise: Promise<unknown>, code: number) {
 
 describe('P22-04 跑腿订单：计价 / 发布 / 状态机 / 权限 / 隐私脱敏', () => {
   it('GET price 等计价：按地址坐标算距离，金额只由服务端规则决定', async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(NOW);
     const { service, addresses } = makeService();
     const result = await service.quote('author', {
       type: 'ERRAND',
@@ -187,6 +189,7 @@ describe('P22-04 跑腿订单：计价 / 发布 / 状态机 / 权限 / 隐私脱
     // 距离约 1112m → 超出 500m 按 1km 计 1 元；init 3 + cargo(express 1 + 0.3) + distance 1 = 5.3
     expect(result.totalPrice).toBe('5.30');
     expect(result.totalFen).toBe(530);
+    jest.useRealTimers();
   });
 
   it('发布代办小事：悬赏金必填且走内容审核（传真实 openid），服务端落金额', async () => {
