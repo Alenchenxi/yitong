@@ -17,7 +17,7 @@
 .card-label { font-size: 22rpx; color: var(--yt-text-sub); margin-top: 4rpx; }
 
 .status-pending { color: var(--yt-text-main); }
-.status-accepted { color: #2BA471; }
-.status-completed { color: #2BA471; }
-.status-rejected { color: #E63946; }
+.status-accepted { color: var(--yt-success); }
+.status-completed { color: var(--yt-success); }
+.status-rejected { color: var(--yt-danger); }
 .status-cancelled { color: var(--yt-text-sub); }

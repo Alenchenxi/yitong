@@ -1,6 +1,7 @@
 import type { AppInstance } from '../../../app';
 import { getMerchantOrders, type MerchantOrderVo } from '../../../services/merchant';
 import { syncOrderStatus } from '../../../services/payment';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 
 const STATUS_TEXT: Record<string, string> = {
   PENDING: '待支付', PAID: '已支付', REFUNDING: '退款中', REFUNDED: '已退款', CLOSED: '已关闭',
@@ -9,12 +10,24 @@ const STATUS_TEXT: Record<string, string> = {
 type OrderRow = MerchantOrderVo & { statusText: string };
 
 Page({
-  data: { orders: [] as OrderRow[], loading: false },
+  data: { ...themePageInitData(), orders: [] as OrderRow[], loading: false },
+
+  themeUnsubscribe: null as (() => void) | null,
 
   onLoad() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
     this.load();
+  },
+
+  onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   async load() {

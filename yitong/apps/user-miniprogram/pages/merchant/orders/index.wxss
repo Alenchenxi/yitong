@@ -1,18 +1,18 @@
 .page { padding: 24rpx; }
-.item { background: #fff; border-radius: 16rpx; padding: 24rpx; margin-bottom: 16rpx; }
+.item { background: var(--yt-card); border-radius: 16rpx; padding: 24rpx; margin-bottom: 16rpx; }
 .head { display: flex; justify-content: space-between; align-items: center; }
-.job { min-width: 0; font-size: 28rpx; font-weight: 600; color: #222; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.amount { flex-shrink: 0; font-size: 32rpx; font-weight: 600; color: #ff4d6d; }
-.meta { display: flex; justify-content: space-between; margin-top: 12rpx; font-size: 24rpx; color: #888; }
+.job { min-width: 0; font-size: 28rpx; font-weight: 600; color: var(--yt-text-main); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.amount { flex-shrink: 0; font-size: 32rpx; font-weight: 600; color: var(--yt-danger); }
+.meta { display: flex; justify-content: space-between; margin-top: 12rpx; font-size: 24rpx; color: var(--yt-text-sub); }
 .status { padding: 4rpx 14rpx; border-radius: 20rpx; }
-.status-PAID { color: #52c41a; }
-.status-PENDING { color: #faad14; }
-.status-REFUNDING { color: #1890ff; }
-.status-REFUNDED { color: #888; }
-.status-CLOSED { color: #bbb; }
-.time { font-size: 22rpx; color: #aaa; margin-top: 8rpx; }
-.refund-reason { font-size: 22rpx; color: #888; margin-top: 8rpx; }
+.status-PAID { color: var(--yt-success); }
+.status-PENDING { color: var(--yt-warning); }
+.status-REFUNDING { color: var(--yt-info); }
+.status-REFUNDED { color: var(--yt-text-sub); }
+.status-CLOSED { color: var(--yt-text-weak); }
+.time { font-size: 22rpx; color: var(--yt-text-sub); margin-top: 8rpx; }
+.refund-reason { font-size: 22rpx; color: var(--yt-text-sub); margin-top: 8rpx; }
 .actions { margin-top: 14rpx; display: flex; gap: 16rpx; }
-.refund { margin: 0; background: #f5f6f8; color: #444; }
-.sync { margin: 0; background: #f5f6f8; color: #1890ff; }
-.empty { text-align: center; padding-top: 200rpx; color: #999; font-size: 28rpx; }
+.refund { margin: 0; background: var(--yt-bg); color: var(--yt-text-body); }
+.sync { margin: 0; background: var(--yt-bg); color: var(--yt-info); }
+.empty { text-align: center; padding-top: 200rpx; color: var(--yt-text-sub); font-size: 28rpx; }

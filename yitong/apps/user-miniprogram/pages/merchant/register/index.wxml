@@ -1,4 +1,4 @@
-<view class="page">
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
   <view class="title">{{title}}</view>
   <view wx:if="{{mode === 'resubmit' && lastRejectReason}}" class="last-reject">上次未通过原因：{{lastRejectReason}}</view>
   <view class="hint">填写资质信息，提交后等待审核</view>

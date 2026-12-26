@@ -4,6 +4,7 @@ import {
   type DashboardRange,
   type MerchantDashboardVo,
 } from '../../../services/job';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 
 const RANGE_TABS: Array<{ key: DashboardRange; label: string }> = [
   { key: 'day', label: '今日' },
@@ -14,19 +15,29 @@ const RANGE_TABS: Array<{ key: DashboardRange; label: string }> = [
 
 Page({
   data: {
+    ...themePageInitData(),
     range: 'all' as DashboardRange,
     tabs: RANGE_TABS,
     data: null as MerchantDashboardVo | null,
     loading: false,
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
   onLoad() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
   },
 
   onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     this.load();
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   async load() {

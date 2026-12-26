@@ -1,5 +1,6 @@
 import type { AppInstance } from '../../app';
 import { getMerchantProfile } from '../../services/merchant';
+import { bindThemePage, themePageInitData } from '../../stores/theme';
 
 // 商家 shell 5 tab：候选人 / 职位 / 发布 / 消息 / 我的，默认落「职位」
 const MERCHANT_TABS = [
@@ -27,6 +28,7 @@ interface PanelInstance {
 
 Page({
   data: {
+    ...themePageInitData(),
     tabs: MERCHANT_TABS,
     activeTab: DEFAULT_TAB,
     loaded: {} as Record<string, boolean>,
@@ -40,7 +42,10 @@ Page({
     refreshing: false, // scroll-view 下拉刷新受控态
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
   onLoad(options: { tab?: string } & Record<string, string>) {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
     // 入驻探测：未入驻 redirectTo register（getMerchantProfile 成功则放行）
@@ -62,8 +67,14 @@ Page({
   },
 
   onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     wx.hideHomeButton();
     this.notifyPanel();
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   onReady() {

@@ -1,4 +1,6 @@
-<post-panel id="post" params="{{postParams}}" bind:switchtab="onSwitchTab" />
+<view class="page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <post-panel id="post" params="{{postParams}}" theme-color="{{themeColor}}" bind:switchtab="onSwitchTab" />
+</view>
 
 <!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->
 <update-modal />

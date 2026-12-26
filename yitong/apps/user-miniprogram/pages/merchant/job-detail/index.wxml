@@ -1,6 +1,7 @@
 <!--pages/merchant/job-detail/index.wxml-->
 <single-page-guide wx:if="{{singlePage}}" />
-<view class="page" wx:if="{{post}}">
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <block wx:if="{{post}}">
   <!-- Card 1 标题卡：状态徽标 + 权益不足徽标 + 标题 + 薪资 + chip -->
   <view class="yt-card hero">
     <view class="hero-top">
@@ -120,6 +121,7 @@
       {{post.status === 'PENDING' ? (post.canFreeRepublish ? '发布' : '开始招聘') : '重新发布'}}
     </view>
   </view>
+  </block>
 </view>
 
 <!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->

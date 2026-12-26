@@ -5,11 +5,11 @@
 }
 
 .banner {
-  background: linear-gradient(135deg, #ffe27a, var(--yt-primary, #f9c801));
+  background: linear-gradient(135deg, var(--yt-primary-light), var(--yt-primary));
   border-radius: 20rpx;
   padding: 36rpx 32rpx;
   margin-bottom: 24rpx;
-  color: var(--yt-text-main, #1d2129);
+  color: var(--yt-text-main);
 }
 .banner-title {
   font-size: 36rpx;
@@ -24,23 +24,23 @@
 /* 顶部子 tab */
 .subtabs {
   display: flex;
-  background: #fff;
+  background: var(--yt-card);
   border-radius: 16rpx;
   padding: 8rpx;
   margin-bottom: 16rpx;
-  border: 1rpx solid var(--yt-border, #e5e6eb);
+  border: 1rpx solid var(--yt-border);
 }
 .subtab {
   flex: 1;
   text-align: center;
   padding: 16rpx 0;
   font-size: 28rpx;
-  color: var(--yt-text-body, #4e5969);
+  color: var(--yt-text-body);
   border-radius: 12rpx;
 }
 .subtab-active {
-  background: var(--yt-primary, #f9c801);
-  color: var(--yt-text-main, #1d2129);
+  background: var(--yt-primary);
+  color: var(--yt-text-main);
   font-weight: 600;
 }
 
@@ -52,20 +52,20 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: var(--yt-bg, #f6f7fb);
+  background: var(--yt-bg);
   border-radius: 12rpx;
   padding: 16rpx 20rpx;
 }
 .post-picker-text {
   font-size: 26rpx;
-  color: var(--yt-text-main, #1d2129);
+  color: var(--yt-text-main);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 .post-picker-arrow {
   font-size: 24rpx;
-  color: var(--yt-text-sub, #86909c);
+  color: var(--yt-text-sub);
   margin-left: 16rpx;
 }
 .status-scroll {
@@ -81,12 +81,12 @@
   margin-right: 16rpx;
   border-radius: 999rpx;
   font-size: 24rpx;
-  background: var(--yt-bg, #f6f7fb);
-  color: var(--yt-text-body, #4e5969);
+  background: var(--yt-bg);
+  color: var(--yt-text-body);
 }
 .status-chip-active {
-  background: var(--yt-primary, #f9c801);
-  color: var(--yt-text-main, #1d2129);
+  background: var(--yt-primary);
+  color: var(--yt-text-main);
   font-weight: 600;
 }
 .search-row {
@@ -97,11 +97,12 @@
 .search-input {
   flex: 1;
   min-width: 0;
-  background: var(--yt-bg, #f6f7fb);
+  background: var(--yt-bg);
   border-radius: 12rpx;
   height: 72rpx;
   padding: 0 20rpx;
   font-size: 26rpx;
+  color: var(--yt-text-main);
 }
 .search-btn {
   flex-shrink: 0;
@@ -110,8 +111,8 @@
   line-height: 72rpx;
   padding: 0 32rpx;
   border-radius: 12rpx;
-  background: var(--yt-primary, #f9c801);
-  color: var(--yt-text-main, #1d2129);
+  background: var(--yt-primary);
+  color: var(--yt-text-main);
   font-size: 26rpx;
   font-weight: 600;
 }
@@ -127,24 +128,24 @@
 }
 .batch-toggle {
   font-size: 26rpx;
-  color: var(--yt-primary-dark, #c59a00);
+  color: var(--yt-text-main);
   font-weight: 600;
 }
 .batch-select {
   font-size: 26rpx;
-  color: var(--yt-info, #2f80ed);
+  color: var(--yt-info);
 }
 .batch-action {
   font-size: 24rpx;
   padding: 8rpx 20rpx;
   border-radius: 999rpx;
-  background: var(--yt-primary-light, #fff7d1);
-  color: var(--yt-text-main, #1d2129);
+  background: var(--yt-primary-light);
+  color: var(--yt-text-main);
 }
 
 .summary {
   font-size: 22rpx;
-  color: var(--yt-text-sub, #86909c);
+  color: var(--yt-text-sub);
   margin: 8rpx 4rpx 16rpx;
 }
 
@@ -153,8 +154,8 @@
   margin-bottom: 16rpx;
 }
 .card-selected {
-  border-color: var(--yt-primary, #f9c801);
-  box-shadow: 0 0 0 2rpx var(--yt-primary, #f9c801);
+  border-color: var(--yt-primary);
+  box-shadow: 0 0 0 2rpx var(--yt-primary);
 }
 .card-head {
   display: flex;
@@ -172,21 +173,21 @@
   line-height: 36rpx;
   text-align: center;
   border-radius: 50%;
-  border: 2rpx solid var(--yt-border, #e5e6eb);
+  border: 2rpx solid var(--yt-border);
   font-size: 24rpx;
-  color: #fff;
+  color: var(--color-bg-1);
   margin-right: 16rpx;
   flex-shrink: 0;
 }
 .checkbox-on {
-  background: var(--yt-primary, #f9c801);
-  border-color: var(--yt-primary, #f9c801);
-  color: var(--yt-text-main, #1d2129);
+  background: var(--yt-primary);
+  border-color: var(--yt-primary);
+  color: var(--yt-text-main);
 }
 .card-name {
   font-size: 30rpx;
   font-weight: 600;
-  color: var(--yt-text-main, #1d2129);
+  color: var(--yt-text-main);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -199,28 +200,28 @@
   border-radius: 8rpx;
 }
 .tag-PENDING {
-  background: #fff7e6;
-  color: #ff7d00;
+  background: rgba(255, 176, 32, 0.14);
+  color: var(--yt-warning);
 }
 .tag-ACCEPTED {
-  background: #e8f7ee;
-  color: var(--yt-success, #00b42a);
+  background: rgba(0, 180, 42, 0.12);
+  color: var(--yt-success);
 }
 .tag-DONE {
-  background: #e8f3ff;
-  color: var(--yt-info, #2f80ed);
+  background: rgba(47, 128, 237, 0.12);
+  color: var(--yt-info);
 }
 .tag-REJECTED {
-  background: var(--yt-disabled-bg, #f2f3f5);
-  color: var(--yt-text-sub, #86909c);
+  background: var(--yt-disabled-bg);
+  color: var(--yt-text-sub);
 }
 .tag-CANCELLED {
-  background: var(--yt-disabled-bg, #f2f3f5);
-  color: var(--yt-text-weak, #c9cdd4);
+  background: var(--yt-disabled-bg);
+  color: var(--yt-text-weak);
 }
 .card-line {
   font-size: 26rpx;
-  color: var(--yt-text-body, #4e5969);
+  color: var(--yt-text-body);
   margin-top: 12rpx;
   overflow: hidden;
   white-space: nowrap;
@@ -229,24 +230,24 @@
 .interview-summary {
   margin-top: 14rpx;
   padding: 14rpx 16rpx;
-  border-left: 6rpx solid var(--yt-primary, #f9c801);
-  background: #fffbe6;
+  border-left: 6rpx solid var(--yt-primary);
+  background: var(--yt-primary-lighter);
   display: flex;
   flex-direction: column;
   gap: 6rpx;
 }
 .interview-summary-label {
   font-size: 22rpx;
-  color: #ad6800;
+  color: var(--yt-text-main);
   font-weight: 600;
 }
 .interview-summary-main {
   font-size: 25rpx;
-  color: var(--yt-text-main, #1d2129);
+  color: var(--yt-text-main);
 }
 .interview-summary-sub {
   font-size: 22rpx;
-  color: var(--yt-text-sub, #86909c);
+  color: var(--yt-text-sub);
 }
 .card-marks {
   display: flex;
@@ -260,20 +261,20 @@
   border-radius: 8rpx;
 }
 .mark-contacted {
-  background: #e8f3ff;
-  color: var(--yt-info, #2f80ed);
+  background: rgba(47, 128, 237, 0.12);
+  color: var(--yt-info);
 }
 .mark-fit {
-  background: #e8f7ee;
-  color: var(--yt-success, #00b42a);
+  background: rgba(0, 180, 42, 0.12);
+  color: var(--yt-success);
 }
 .mark-unfit {
-  background: #ffece8;
-  color: var(--yt-danger, #f53f3f);
+  background: rgba(245, 63, 63, 0.12);
+  color: var(--yt-danger);
 }
 .card-foot {
   font-size: 22rpx;
-  color: var(--yt-text-sub, #86909c);
+  color: var(--yt-text-sub);
   margin-top: 12rpx;
 }
 .card-actions {
@@ -281,7 +282,7 @@
   gap: 12rpx;
   margin-top: 20rpx;
   padding-top: 20rpx;
-  border-top: 1rpx solid var(--yt-border, #e5e6eb);
+  border-top: 1rpx solid var(--yt-border);
 }
 .act-btn {
   flex: 1;
@@ -292,12 +293,12 @@
   font-size: 24rpx;
   padding: 14rpx 0;
   border-radius: 12rpx;
-  background: var(--yt-bg, #f6f7fb);
-  color: var(--yt-text-body, #4e5969);
+  background: var(--yt-bg);
+  color: var(--yt-text-body);
 }
 .act-btn-primary {
-  background: var(--yt-primary, #f9c801);
-  color: var(--yt-text-main, #1d2129);
+  background: var(--yt-primary);
+  color: var(--yt-text-main);
   font-weight: 600;
 }
 .act-icon {
@@ -315,21 +316,21 @@
   font-size: 21rpx;
   padding: 7rpx 16rpx;
   border-radius: 999rpx;
-  background: #fff;
-  border: 1rpx solid var(--yt-border, #e5e6eb);
-  color: var(--yt-text-sub, #86909c);
+  background: var(--yt-card);
+  border: 1rpx solid var(--yt-border);
+  color: var(--yt-text-sub);
 }
 .act-btn-on {
-  background: #e8f3ff;
-  color: var(--yt-info, #2f80ed);
+  background: rgba(47, 128, 237, 0.12);
+  color: var(--yt-info);
 }
 .act-btn-fit {
-  background: #e8f7ee;
-  color: var(--yt-success, #00b42a);
+  background: rgba(0, 180, 42, 0.12);
+  color: var(--yt-success);
 }
 .act-btn-unfit {
-  background: #ffece8;
-  color: var(--yt-danger, #f53f3f);
+  background: rgba(245, 63, 63, 0.12);
+  color: var(--yt-danger);
 }
 
 .empty {
@@ -338,20 +339,20 @@
 }
 .empty-title {
   font-size: 28rpx;
-  color: var(--yt-text-main, #1d2129);
+  color: var(--yt-text-main);
   margin-bottom: 8rpx;
 }
 .empty-sub {
   font-size: 22rpx;
-  color: var(--yt-text-sub, #86909c);
+  color: var(--yt-text-sub);
 }
 
 .more {
   text-align: center;
   font-size: 24rpx;
-  color: var(--yt-text-sub, #86909c);
+  color: var(--yt-text-sub);
   padding: 24rpx 0;
 }
 .more-end {
-  color: var(--yt-text-weak, #c9cdd4);
+  color: var(--yt-text-weak);
 }

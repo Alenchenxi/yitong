@@ -15,6 +15,7 @@ import {
 } from '../../../services/job';
 import { isSinglePageMode } from '../../../utils/single-page';
 import { reportShareTask } from '../../../services/points';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 
 const STATUS_TEXT: Record<JobPostVo['status'], string> = {
   PENDING: '待发布',
@@ -27,6 +28,7 @@ type StatKey = 'exposureCount' | 'applicationCount' | 'conversionRate';
 
 Page({
   data: {
+    ...themePageInitData(),
     post: null as JobPostVo | null,
     stats: null as PostStatsVo | null, // null = 加载失败/未到，回退显示 '--'
     activeRange: 'month' as DashboardRange,
@@ -45,8 +47,10 @@ Page({
 
   postId: '',
   loading: false,
+  themeUnsubscribe: null as (() => void) | null,
 
   onLoad(options: { id?: string }) {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
     if (isSinglePageMode()) {
       this.setData({ singlePage: true });
@@ -60,9 +64,15 @@ Page({
   },
 
   async onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
     if (this.postId) await this.load();
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   async load() {

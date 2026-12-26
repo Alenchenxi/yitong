@@ -1,5 +1,6 @@
 import type { AppInstance } from '../../../app';
 import { registerMerchant, reapplyMerchant, getMerchantProfile } from '../../../services/merchant';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 
 // 本页多由商家 shell `wx.redirectTo` 进入（未入驻探测），此时页面栈只有本页，
 // wx.navigateBack() 会失败并把用户卡死在入驻页 —— 统一走这个兜底：
@@ -14,6 +15,7 @@ function backOrShell(tab = 'profile') {
 
 Page({
   data: {
+    ...themePageInitData(),
     shopName: '',
     licenseNo: '',
     contactPhone: '',
@@ -23,7 +25,10 @@ Page({
     title: '商家入驻', // 标题栏 + 页面顶部 title 视图同步
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
   onLoad(options: Record<string, string | undefined>) {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
     const mode = options?.mode === 'resubmit' ? 'resubmit' : '';
@@ -66,6 +71,15 @@ Page({
       .catch(() => {
         /* 未入驻，留在本页 */
       });
+  },
+
+  onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   onInput(e: WechatMiniprogram.Input) {

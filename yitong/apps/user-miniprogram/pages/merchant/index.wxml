@@ -1,4 +1,4 @@
-<view class="shell">
+<view class="shell page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
   <scroll-view scroll-y class="shell-content" refresher-enabled="{{true}}" refresher-triggered="{{refreshing}}" bindscrolltolower="onScrollLower" bindrefresherrefresh="onRefresh">
     <view hidden="{{activeTab !== 'candidates'}}">
       <candidates-panel

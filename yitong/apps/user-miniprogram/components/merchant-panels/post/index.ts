@@ -62,6 +62,11 @@ Component({
         this.onParams((n || {}) as Record<string, unknown>);
       },
     },
+    // 主题主色（宿主页面传入，用于原生 switch 的 color 属性）
+    themeColor: {
+      type: String,
+      value: '#F9C801',
+    },
   },
 
   data: {
