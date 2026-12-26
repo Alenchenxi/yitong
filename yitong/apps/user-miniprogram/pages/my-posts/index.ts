@@ -15,6 +15,7 @@ import {
   bindAnonymousContentVisibility,
   unbindAnonymousContentVisibility,
 } from '../../utils/anonymous-content';
+import { bindThemePage, themePageInitData } from '../../stores/theme';
 
 type Tab = 'posts' | 'liked' | 'favorites' | 'commented' | 'drafts' | 'private';
 
@@ -35,6 +36,7 @@ function toViews(arr: PostVo[]) {
 
 Page({
   data: {
+    ...themePageInitData(),
     activeTab: 'posts',
     posts: [],
     loading: true,
@@ -45,7 +47,10 @@ Page({
     anonymousContentEnabled: false,
   } as PageData,
 
+  themeUnsubscribe: null as (() => void) | null,
+
   onLoad() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     bindAnonymousContentVisibility(this, (enabled) => {
       this.updateAnonymousContentVisibility(enabled);
     });
@@ -53,6 +58,8 @@ Page({
 
   onUnload() {
     unbindAnonymousContentVisibility(this);
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   updateAnonymousContentVisibility(enabled: boolean) {
@@ -63,6 +70,7 @@ Page({
   },
 
   async onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
     this.updateAnonymousContentVisibility(await app.getAnonymousContentVisibility());

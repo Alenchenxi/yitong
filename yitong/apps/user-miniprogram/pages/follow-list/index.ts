@@ -9,6 +9,7 @@ import {
   type AnonFollowItem,
 } from '../../services/treehole';
 import { formatTime } from '../../utils/auth';
+import { bindThemePage, themePageInitData } from '../../stores/theme';
 
 type Mode = 'following' | 'anon-following' | 'followers';
 
@@ -75,6 +76,7 @@ function mapAnonItem(item: AnonFollowItem): FollowListItem {
 
 Page({
   data: {
+    ...themePageInitData(),
     mode: 'following',
     list: [],
     loading: true,
@@ -86,7 +88,10 @@ Page({
     emptyText: '还没关注任何人',
   } as PageData,
 
+  themeUnsubscribe: null as (() => void) | null,
+
   onLoad(options: { mode?: string }) {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     const anonymousContentEnabled = getApp<AppInstance>().globalData.anonymousContentEnabled;
     const requestedMode = options?.mode as Mode;
     const mode: Mode = requestedMode === 'followers'
@@ -103,6 +108,7 @@ Page({
   },
 
   async onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
     const anonymousContentEnabled = await app.getAnonymousContentVisibility();
@@ -116,6 +122,11 @@ Page({
     });
     wx.setNavigationBarTitle({ title: titleForMode(mode) });
     await this.reload();
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   async fetchPage(page: number): Promise<{ list: FollowListItem[]; total: number }> {

@@ -6,11 +6,23 @@ import {
   requireAnonymousContentVisibility,
   unbindAnonymousContentVisibility,
 } from '../../utils/anonymous-content';
+import { bindThemePage, themePageInitData } from '../../stores/theme';
 
 Page({
-  data: { posts: [] as Array<AnonPostVo & { timeText: string }>, loading: true },
+  data: {
+    ...themePageInitData(),
+    posts: [] as Array<AnonPostVo & { timeText: string }>,
+    loading: true,
+  },
+
+  themeUnsubscribe: null as (() => void) | null,
+
+  onLoad() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
+  },
 
   async onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
     if (!await requireAnonymousContentVisibility()) return;
@@ -27,6 +39,8 @@ Page({
 
   onUnload() {
     unbindAnonymousContentVisibility(this);
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   previewImage(e: WechatMiniprogram.TouchEvent) {

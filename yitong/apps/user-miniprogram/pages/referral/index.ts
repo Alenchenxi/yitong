@@ -1,25 +1,36 @@
 import type { AppInstance } from '../../app';
 import { getMyReferralCode, getMyReferralStats, type ReferralRecordVo } from '../../services/referral';
 import { reportShareTask } from '../../services/points';
+import { bindThemePage, themePageInitData } from '../../stores/theme';
 
 Page({
   data: {
+    ...themePageInitData(),
     code: '',
     inviteCount: 0,
     records: [] as ReferralRecordVo[],
     loading: true,
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
   onLoad() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     wx.showShareMenu({
       menus: ['shareAppMessage', 'shareTimeline'],
     });
   },
 
   async onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
     await this.load();
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   async load() {

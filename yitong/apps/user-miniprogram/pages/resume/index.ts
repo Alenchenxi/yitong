@@ -1,6 +1,7 @@
 import type { AppInstance } from '../../app';
 import { getMyResume, upsertResume, listResumeApplications, type ResumeApplicationVo } from '../../services/job';
 import { bindJobModulePageGuard, requireJobModuleVisibility } from '../../utils/job-module';
+import { bindThemePage, themePageInitData } from '../../stores/theme';
 
 const AVAILABILITIES = ['周末', '工作日晚上', '全天', '寒暑假', '节假日'];
 
@@ -14,6 +15,7 @@ const APP_STATUS_TEXT: Record<string, string> = {
 
 Page({
   data: {
+    ...themePageInitData(),
     name: '',
     phone: '',
     wechat: '',
@@ -32,7 +34,10 @@ Page({
     applications: [] as Array<ResumeApplicationVo & { statusText: string }>,
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
   async onLoad() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     // 兼职板块平台开关：关闭时 user 角色退出本页
     bindJobModulePageGuard(this);
     if (!(await requireJobModuleVisibility())) return;
@@ -40,8 +45,14 @@ Page({
   },
 
   async onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     // 从报名页返回后刷新投递记录
     if (this.data.loaded) await this.loadApplications();
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   async load() {

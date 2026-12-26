@@ -16,6 +16,7 @@ import {
   bindAnonymousContentVisibility,
   unbindAnonymousContentVisibility,
 } from '../../utils/anonymous-content';
+import { bindThemePage, themePageInitData } from '../../stores/theme';
 
 type Tab = 'post' | 'user' | 'tag';
 
@@ -38,6 +39,7 @@ function toPostViews(posts: PostVo[]) {
 
 Page({
   data: {
+    ...themePageInitData(),
     q: '',
     tab: 'post',
     loading: false,
@@ -50,7 +52,10 @@ Page({
     anonymousContentEnabled: false,
   } as PageData,
 
+  themeUnsubscribe: null as (() => void) | null,
+
   onLoad(options?: { keyword?: string }) {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     // P3 发帖器热搜词条点击直达搜索（?keyword=xxx）：预填关键词，onShow 鉴权后自动搜索
     const kw = options?.keyword ? decodeURIComponent(options.keyword) : '';
     if (kw) this.setData({ q: kw });
@@ -63,6 +68,8 @@ Page({
 
   onUnload() {
     unbindAnonymousContentVisibility(this);
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   updateAnonymousContentVisibility(enabled: boolean) {
@@ -75,6 +82,7 @@ Page({
   },
 
   async onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
     const anonymousContentEnabled = await app.getAnonymousContentVisibility();

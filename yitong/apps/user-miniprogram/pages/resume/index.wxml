@@ -1,5 +1,5 @@
 <wxs src="../../utils/format.wxs" module="fmt" />
-<view class="page">
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
   <!-- P1-21 简历完整度 -->
   <view class="completeness-card" wx:if="{{loaded}}">
     <view class="comp-head">

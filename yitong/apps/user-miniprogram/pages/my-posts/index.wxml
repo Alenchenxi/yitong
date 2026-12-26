@@ -1,4 +1,4 @@
-<view class="page">
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
   <scroll-view scroll-x class="tabs-scroll">
     <view class="tabs">
       <text class="tab {{activeTab === 'posts' ? 'active' : ''}}" data-tab="posts" catchtap="switchTab">我的发布</text>

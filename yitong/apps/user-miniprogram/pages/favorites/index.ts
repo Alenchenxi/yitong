@@ -13,11 +13,13 @@ import {
   bindJobModuleVisibility,
   unbindJobModuleVisibility,
 } from '../../utils/job-module';
+import { bindThemePage, themePageInitData } from '../../stores/theme';
 
 type TabKey = FavoriteTargetType | 'all';
 
 Page({
   data: {
+    ...themePageInitData(),
     tab: 'all' as TabKey,
     items: [] as FavoriteVo[],
     total: 0,
@@ -26,7 +28,10 @@ Page({
     jobModuleEnabled: false,
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
   onLoad() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     bindAnonymousContentVisibility(this, (enabled) => {
       this.updateAnonymousContentVisibility(enabled);
     });
@@ -38,6 +43,8 @@ Page({
   onUnload() {
     unbindAnonymousContentVisibility(this);
     unbindJobModuleVisibility(this);
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   updateAnonymousContentVisibility(enabled: boolean) {
@@ -67,6 +74,7 @@ Page({
   },
 
   async onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
     const anonymousContentEnabled = await app.getAnonymousContentVisibility();

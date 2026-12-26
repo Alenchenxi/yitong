@@ -4,17 +4,17 @@
   display: inline-flex;
   gap: 32rpx;
   padding: 12rpx 8rpx;
-  border-bottom: 1rpx solid #eee;
+  border-bottom: 1rpx solid var(--yt-border);
   margin-bottom: 24rpx;
 }
-.tab { font-size: 28rpx; color: #86909C; padding: 8rpx 0; flex-shrink: 0; }
-.tab.active { color: #1D2129; font-weight: 600; border-bottom: 4rpx solid var(--yt-primary, #F9C801); }
+.tab { font-size: 28rpx; color: var(--yt-text-sub); padding: 8rpx 0; flex-shrink: 0; }
+.tab.active { color: var(--yt-text-main); font-weight: 600; border-bottom: 4rpx solid var(--yt-primary); }
 
 .list { display: flex; flex-direction: column; gap: 16rpx; }
 .item {
   display: flex;
   align-items: center;
-  background: #fff;
+  background: var(--yt-card);
   border-radius: 12rpx;
   padding: 24rpx;
   gap: 16rpx;
@@ -29,18 +29,18 @@
   margin-right: 8rpx;
   vertical-align: middle;
 }
-.badge-draft { background: #FFF7D1; color: #B45309; }
-.badge-private { background: #E6E6FA; color: #5D3FD3; }
+.badge-draft { background: var(--yt-primary-light); color: var(--yt-primary-dark); }
+.badge-private { background: var(--yt-disabled-bg); color: var(--yt-text-body); }
 
-.content { font-size: 28rpx; color: #333; line-height: 1.5; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; word-break: break-word; }
-.meta { display: flex; justify-content: space-between; margin-top: 16rpx; font-size: 22rpx; color: #999; }
-.stats { color: #ff4d6d; }
+.content { font-size: 28rpx; color: var(--yt-text-main); line-height: 1.5; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; word-break: break-word; }
+.meta { display: flex; justify-content: space-between; margin-top: 16rpx; font-size: 22rpx; color: var(--yt-text-sub); }
+.stats { color: var(--yt-danger); }
 
 .action {
   padding: 12rpx 24rpx;
   border-radius: 999rpx;
-  background: var(--yt-primary, #F9C801);
-  color: var(--yt-text-main, #1D2129);
+  background: var(--yt-primary);
+  color: var(--yt-text-main);
   font-size: 24rpx;
   font-weight: 600;
   flex-shrink: 0;
@@ -48,12 +48,15 @@
 
 /* CR-007 删除入口（危险色，同表白墙详情 danger 口径） */
 .action.danger {
-  background: #FFF0F4;
-  color: #ff4d6d;
+  background: var(--yt-disabled-bg);
+  color: var(--yt-danger);
 }
 
-.empty { text-align: center; padding-top: 200rpx; color: #999; }
+.empty { text-align: center; padding-top: 200rpx; color: var(--yt-text-sub); }
 .empty-emoji { font-size: 80rpx; margin-bottom: 16rpx; }
 .empty-text { font-size: 28rpx; }
-.loading { text-align: center; color: #999; font-size: 24rpx; padding: 24rpx 0; }
-.tip { text-align: center; color: #C9CDD4; font-size: 24rpx; padding: 16rpx 0; }
+.loading { text-align: center; color: var(--yt-text-sub); font-size: 24rpx; padding: 24rpx 0; }
+.tip { text-align: center; color: var(--yt-text-weak); font-size: 24rpx; padding: 16rpx 0; }
+
+/* 暗色下 primary-dark 文字改浅色，保证状态标签/选中项可读 */
+.page.theme-dark { --yt-primary-dark: var(--yt-text-main); }
