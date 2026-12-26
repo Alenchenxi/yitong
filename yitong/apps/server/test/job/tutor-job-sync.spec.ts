@@ -313,6 +313,18 @@ function buildOpsSettingsComponent() {
     exports: {},
     require(specifier: string) {
       if (specifier === '../../../services/admin') return adminModule;
+      if (specifier === '../../../stores/theme') {
+        return {
+          bindThemePage: jest.fn(() => () => {}),
+          themePageInitData: () => ({
+            theme: 'light',
+            themeColorName: 'yellow',
+            themeColor: '#F9C801',
+            onDark: false,
+            rootBackgroundColor: '#F6F7FB',
+          }),
+        };
+      }
       if (specifier === '../../../services/upload') return { uploadImage: jest.fn() };
       if (specifier === '../../../services/announcement')
         return new Proxy(
