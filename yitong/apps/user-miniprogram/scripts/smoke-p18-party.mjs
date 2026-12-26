@@ -49,7 +49,7 @@ assert.match(detailTs, /openCard\(detail\.hostCard, 0\)/, '自动打开局长卡
 
 // 发布：色条 chip + 单按钮
 assert.match(publishWxml, /bottom-bar/, '发布保留 bottom-bar');
-assert.match(publishWxml, /costText/, '发布保留人品消耗文案');
+assert.match(publishWxml, /costText/, '发布保留校园豆消耗文案');
 assert.match(publishWxml, /tag-text-dark/, '发布浅色主题 chip 使用深色文字');
 assert.ok(!/取消/.test(publishWxml), '发布页去除取消按钮');
 

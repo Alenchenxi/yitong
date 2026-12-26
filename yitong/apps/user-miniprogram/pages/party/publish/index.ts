@@ -156,7 +156,7 @@ Page({
         this.data.female,
         this.data.freeAll,
       );
-      this.setData({ partyScore: cost, costText: cost > 0 ? `（需消耗 ${cost} 人品）` : '' });
+      this.setData({ partyScore: cost, costText: cost > 0 ? `（需消耗 ${cost} 校园豆）` : '' });
       return;
     }
     const cost = estimateUpdateCost(
@@ -176,7 +176,7 @@ Page({
         total: this.data.genderFree ? this.data.freeAll : this.data.male + this.data.female,
       },
     );
-    this.setData({ partyScore: cost, costText: cost > 0 ? `（需消耗 ${cost} 人品）` : '' });
+    this.setData({ partyScore: cost, costText: cost > 0 ? `（需消耗 ${cost} 校园豆）` : '' });
   },
 
   onTagTap(e: WechatMiniprogram.TouchEvent) {

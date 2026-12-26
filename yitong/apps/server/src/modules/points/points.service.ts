@@ -277,7 +277,7 @@ export class PointsService {
             balanceAfter: POINTS_INITIAL_BALANCE,
             idempotencyKey: `init:${uid}`,
             statDate: shanghaiDateOnly(),
-            remark: '新用户初始人品',
+            remark: '新用户初始校园豆',
           },
         });
         return account;
@@ -781,7 +781,7 @@ export class PointsService {
             statDate,
             bizType: opts.bizType,
             bizId: opts.bizId,
-            remark: opts.remark ?? '人品转赠支出',
+            remark: opts.remark ?? '校园豆转赠支出',
           },
         });
         const toAccount = await tx.pointAccount.update({
@@ -799,7 +799,7 @@ export class PointsService {
             statDate,
             bizType: opts.bizType,
             bizId: opts.bizId,
-            remark: opts.remark ?? '人品转赠收入',
+            remark: opts.remark ?? '校园豆转赠收入',
           },
         });
         return {
@@ -871,7 +871,7 @@ export class PointsService {
         idempotencyKey,
         bizType: target.bizType,
         bizId: target.bizId,
-        remark: target.bizType === ADMIRE_BIZ_TYPE.POST ? '帖子人品赞赏' : '评论人品赞赏',
+        remark: target.bizType === ADMIRE_BIZ_TYPE.POST ? '帖子校园豆赞赏' : '评论校园豆赞赏',
       });
     } catch (e) {
       if (e instanceof BizException && e.bizCode === 81001) {
@@ -894,8 +894,8 @@ export class PointsService {
           title: isPost ? '表白墙 · 新赞赏' : '表白墙 · 评论赞赏',
           content: (a) =>
             isPost
-              ? `${a} 赞赏了你的帖子（${amount} 人品）`
-              : `${a} 赞赏了你的评论（${amount} 人品）`,
+              ? `${a} 赞赏了你的帖子（${amount} 校园豆）`
+              : `${a} 赞赏了你的评论（${amount} 校园豆）`,
           targetType: 'post',
           targetId: isPost ? target.bizId : target.postId,
           extraId: isPost ? undefined : target.bizId,
@@ -1565,7 +1565,7 @@ export class PointsService {
         statDate: shanghaiDateOnly(),
         bizType: opts.bizType,
         bizId: opts.bizId,
-        remark: opts.remark ?? '人品支出',
+        remark: opts.remark ?? '校园豆支出',
       },
     });
     return { deducted: true, already: false, amount: opts.amount, balance };

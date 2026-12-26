@@ -372,7 +372,7 @@ function makeService() {
   return { fake, service };
 }
 
-describe('PointsService 账户与初始人品', () => {
+describe('PointsService 账户与初始校园豆', () => {
   it('新用户 ensureAccount 初始 100 并写 INITIAL 流水，重复调幂等不重复发放', async () => {
     const { fake, service } = makeService();
     const a1 = await service.ensureAccount('u1');
@@ -688,10 +688,10 @@ describe('PointsService 每日任务与一次性任务', () => {
     });
     const share = await service.awardShare('u1');
     expect(share).toMatchObject({ awarded: true, amount: 2, capped: true, balance: 102 });
-    expect(share.message).toBe('今日人品已达上限');
+    expect(share.message).toBe('今日校园豆已达上限');
     const vote = await service.awardVote('u1', 'post1');
     expect(vote).toMatchObject({ awarded: false, amount: 0, capped: true, balance: 102 });
-    expect(vote.message).toBe('今日人品已达上限');
+    expect(vote.message).toBe('今日校园豆已达上限');
     const s = await service.getSummary('u1');
     expect(s).toMatchObject({ todayEarned: 100, remaining: 0, capped: true });
     // 签到在满上限后仍记录签到/连续天数，但不发分

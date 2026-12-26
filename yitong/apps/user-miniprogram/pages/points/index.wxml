@@ -5,18 +5,18 @@
   <!-- 顶部面板：主题色数字 58rpx 居中 + 人品值 + 双 324×74rpx 胶囊 tab -->
   <view class="score-panel">
     <view class="score-text">{{loaded ? summary.balance : '--'}}</view>
-    <view class="score-tip">人品值</view>
+    <view class="score-tip">校园豆</view>
     <view class="score-tabs">
       <view
         class="score-button {{activeTab === 'record' ? 'score-button-active' : ''}}"
         data-tab="record"
         catchtap="switchTab"
-      >人品记录</view>
+      >校园豆记录</view>
       <view
         class="score-button {{activeTab === 'gain' ? 'score-button-active' : ''}}"
         data-tab="gain"
         catchtap="switchTab"
-      >人品获得</view>
+      >校园豆获得</view>
     </view>
   </view>
 
@@ -35,7 +35,7 @@
       <!-- 加载失败错误态（顶部错误块 + 重试） -->
       <view class="error-banner" wx:if="{{loadError}}">
         <view class="error-banner-main">
-          <view class="error-banner-title">人品数据加载失败</view>
+          <view class="error-banner-title">校园豆数据加载失败</view>
           <view class="error-banner-sub">请检查网络后重试</view>
         </view>
         <view class="error-retry" bindtap="reloadAll">重试</view>
@@ -72,7 +72,7 @@
         <!-- 获得 tab：动态任务规则文字（无图片） -->
         <view class="card gain-card" wx:elif="{{activeTab === 'gain'}}">
           <view class="card-head">
-            <view class="card-title">人品获得</view>
+            <view class="card-title">校园豆获得</view>
             <view class="card-sub">今日已得 {{tasks.todayEarned}}/{{tasks.dailyCap}}</view>
           </view>
           <view class="task-group-title">每日任务</view>
@@ -150,10 +150,10 @@
         <!-- 人品任务（保留去完成入口，始终展示） -->
         <view class="card tasks-card" id="points-tasks">
           <view class="card-head">
-            <view class="card-title">人品任务</view>
+            <view class="card-title">校园豆任务</view>
             <view class="card-sub">今日已得 {{tasks.todayEarned}}/{{tasks.dailyCap}}</view>
           </view>
-          <view class="cap-tip" wx:if="{{tasks.capped}}">今日人品已达上限，继续任务不再发放人品</view>
+          <view class="cap-tip" wx:if="{{tasks.capped}}">今日校园豆已达上限，继续任务不再发放校园豆</view>
 
           <view class="task-group-title">每日任务</view>
           <view class="task-item" wx:for="{{dailyTasks}}" wx:key="code">

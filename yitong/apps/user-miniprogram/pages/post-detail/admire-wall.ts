@@ -96,7 +96,7 @@ Page({
         count: r.count ?? 0,
         total: r.total ?? 0,
         countText: `${r.count ?? 0} 人已赞赏`,
-        totalText: `共获得 ${r.total ?? 0} 人品赞赏`,
+        totalText: `共获得 ${r.total ?? 0} 校园豆赞赏`,
         hasLoad: true,
         loading: false,
         loadFailed: false,

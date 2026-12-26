@@ -365,7 +365,7 @@
         catchtap="selectAdmirePreset"
       >
         <text class="admire-preset-num">{{item}}</text>
-        <text class="admire-preset-unit">人品</text>
+        <text class="admire-preset-unit">校园豆</text>
       </view>
       <view class="admire-preset admire-custom-wrap {{selectedAdmireIndex === -1 ? 'on' : ''}}">
         <input
@@ -380,11 +380,11 @@
         />
       </view>
     </view>
-    <view class="admire-sheet-tip">赞赏为自愿赠予对方的人品值，赞赏后不可撤回</view>
+    <view class="admire-sheet-tip">赞赏为自愿赠予对方的校园豆，赞赏后不可撤回</view>
     <view class="likers-close admire-cancel" bindtap="closeAdmireSheet">取消</view>
     <view class="admire-confirm-btn {{admiring ? 'disabled' : ''}}" bindtap="confirmAdmire">
       <text>{{admiring ? '赞赏中…' : '确定'}}</text>
-      <text class="admire-confirm-score" wx:if="{{admireScoreLoaded}}">（当前人品：{{admireAllScore}}）</text>
+      <text class="admire-confirm-score" wx:if="{{admireScoreLoaded}}">（当前校园豆：{{admireAllScore}}）</text>
     </view>
   </view>
 </view>

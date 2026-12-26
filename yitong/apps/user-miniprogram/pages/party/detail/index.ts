@@ -192,9 +192,9 @@ Page({
         avatarUrl: m.avatarUrl,
         avatarText: m.avatarText,
       }));
-    const joinGuideText = `● 确认入局则代表你与局长和其他成员建立契约，请慎重！\n● 入局状态及个人资料仅对局长和其他组员开放\n● 入局后可以进行局内私聊\n● 入局后${config.leaveFreeHours}小时内退局，将会扣除${config.earlyLeaveCost}人品`;
-    const exitGuideText = `● 入局${config.leaveFreeHours}小时内退局将自动扣除${config.earlyLeaveCost}人品\n● 多次恶意退局可能会受到封禁\n● 局内成员在线下活动有违规违法等行为可以保留证据进行举报`;
-    const refreshTip = `继续擦亮将消耗 ${config.refreshCost} 人品，每日最多擦亮三次（当前第 ${detail.refreshCount + 1} 次）`;
+    const joinGuideText = `● 确认入局则代表你与局长和其他成员建立契约，请慎重！\n● 入局状态及个人资料仅对局长和其他组员开放\n● 入局后可以进行局内私聊\n● 入局后${config.leaveFreeHours}小时内退局，将会扣除${config.earlyLeaveCost}校园豆`;
+    const exitGuideText = `● 入局${config.leaveFreeHours}小时内退局将自动扣除${config.earlyLeaveCost}校园豆\n● 多次恶意退局可能会受到封禁\n● 局内成员在线下活动有违规违法等行为可以保留证据进行举报`;
+    const refreshTip = `继续擦亮将消耗 ${config.refreshCost} 校园豆，每日最多擦亮三次（当前第 ${detail.refreshCount + 1} 次）`;
     const tab = this.data.tab === 'private' && !detail.isIn ? 'public' : this.data.tab;
     this.setData({
       detail,
@@ -604,7 +604,7 @@ Page({
       success: (res) => {
         if (!res.confirm) return;
         void exitParty(this.data.id).then((result) => {
-          const tip = result.penalty > 0 ? `退局成功，扣除 ${result.penalty} 人品` : '退局成功';
+          const tip = result.penalty > 0 ? `退局成功，扣除 ${result.penalty} 校园豆` : '退局成功';
           wx.showToast({ title: tip, icon: 'none' });
           void this.reloadDetail();
         }).catch(() => undefined);
@@ -623,7 +623,7 @@ Page({
     wx.showModal({
       title: '擦亮攒局',
       content: this.data.refreshTip,
-      confirmText: '消耗人品擦亮',
+      confirmText: '消耗校园豆擦亮',
       success: (res) => {
         if (!res.confirm) return;
         void refreshParty(this.data.id).then(() => {

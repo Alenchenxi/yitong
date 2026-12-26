@@ -25,6 +25,6 @@ describe('P7 人民币赞赏下线', () => {
     ).rejects.toMatchObject({ bizCode: REWARD_DISCONTINUED_CODE });
     expect(rewardPlan.findUnique).not.toHaveBeenCalled();
     expect(paymentOrder.create).not.toHaveBeenCalled();
-    expect(REWARD_DISCONTINUED_MESSAGE).toContain('人品赞赏');
+    expect(REWARD_DISCONTINUED_MESSAGE).toContain('校园豆赞赏');
   });
 });

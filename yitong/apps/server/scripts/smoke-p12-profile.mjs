@@ -374,8 +374,8 @@ check(
     && /accessible/.test(visitorsWxml),
 );
 check(
-  '主页页：人气值/成就徽章/VIP/最近访客/性别年龄/MBTI/家乡/拉黑 + 保留介绍/标签/相册/关注/动态',
-  /人气值/.test(homepageWxml)
+  '主页页：校园豆/成就徽章/VIP/最近访客/性别年龄/MBTI/家乡/拉黑 + 保留介绍/标签/相册/关注/动态',
+  /校园豆/.test(homepageWxml)
     && /achieve-chip/.test(homepageWxml)
     && /vip-badge/.test(homepageWxml)
     && /visitor-bar/.test(homepageWxml)
@@ -506,7 +506,7 @@ try {
   const p1 = bViewA.body.data;
   assert(p1.age === null && p1.gender === null && p1.mbti === null && p1.hometown === null, 'showInfo=false 隐藏性别/年龄/MBTI/家乡');
   assert(!p1.numberIdVisible && p1.numberId.includes('*'), 'numberIdDisplay=false 数字 ID 脱敏');
-  assert(Array.isArray(p1.achievements) && p1.achievements.length > 0 && typeof p1.popularity === 'number', '主页返回成就徽章与人气值');
+  assert(Array.isArray(p1.achievements) && p1.achievements.length > 0 && typeof p1.popularity === 'number', '主页返回成就徽章与校园豆余额');
   assert(p1.introduction && p1.tags.length === 2 && p1.photos.length === 1 && p1.signature, '主页保留介绍/标签/相册/签名');
 
   // 访客记录：A 查看最近访客应有 B；B 查看自己最近访客应有 A? 否，A 未访问 B → 先让 A 访问 B

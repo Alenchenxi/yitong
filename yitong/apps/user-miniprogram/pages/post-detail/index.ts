@@ -298,7 +298,7 @@ function buildAdmireBarText(total: number): string {
 
 function buildAdmireSummaryText(count: number, total: number): string {
   if (count <= 0) return '';
-  return `${count} 人已赞赏 · 共获得 ${total} 人品赞赏`;
+  return `${count} 人已赞赏 · 共获得 ${total} 校园豆赞赏`;
 }
 
 function toCommentView(c: CommentVo, postAuthorId = ''): CommentView {
@@ -1258,7 +1258,7 @@ Page({
       return;
     }
     if (this.data.admireScoreLoaded && amount > this.data.admireAllScore) {
-      wx.showToast({ title: '人品值不足', icon: 'none' });
+      wx.showToast({ title: '校园豆不足', icon: 'none' });
       return;
     }
     if (targetType === 'POST' && this.data.isAuthor) {
@@ -1293,7 +1293,7 @@ Page({
     if (this.data.selectedAdmireIndex === -1) {
       wx.showModal({
         title: '确认赞赏',
-        content: `确认赞赏 ${amount} 人品?`,
+        content: `确认赞赏 ${amount} 校园豆?`,
         confirmColor: this.data.themeColor,
         success: (r) => {
           if (r.confirm) void submit();

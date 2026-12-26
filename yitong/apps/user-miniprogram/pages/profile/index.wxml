@@ -18,10 +18,10 @@
   <!-- P1 我的人品入口（显示当前人品余额） -->
   <view class="points-entry yt-card" bindtap="goPoints">
     <view class="points-entry-left">
-      <view class="points-entry-icon">人品</view>
+      <view class="points-entry-icon">校园豆</view>
       <view class="points-entry-info">
-        <view class="points-entry-title">我的人品</view>
-        <view class="points-entry-sub">签到、做任务攒人品，可用于赞赏与攒局</view>
+        <view class="points-entry-title">我的校园豆</view>
+        <view class="points-entry-sub">签到、做任务攒校园豆，可用于赞赏与攒局</view>
       </view>
     </view>
     <view class="points-entry-right">

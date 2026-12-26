@@ -37,17 +37,17 @@ export const POINTS_EARNING_SOURCES: PointSource[] = [
 
 // 人品错误码段（81xxx，与现有 10001~90003 不冲突）
 export const POINTS_ERR = {
-  INSUFFICIENT: [81001, '人品不足'] as const,
+  INSUFFICIENT: [81001, '校园豆不足'] as const,
   MAKEUP_DATE_INVALID: [81002, '补签日期不合法'] as const,
   MAKEUP_ALREADY_CHECKED: [81003, '该日期已签到，无需补签'] as const,
   MAKEUP_CARD_INSUFFICIENT: [81004, '补签卡不足'] as const,
-  AMOUNT_INVALID: [81005, '人品变动数量无效'] as const,
-  TRANSFER_SELF: [81006, '不能给自己转赠人品'] as const,
+  AMOUNT_INVALID: [81005, '校园豆变动数量无效'] as const,
+  TRANSFER_SELF: [81006, '不能给自己转赠校园豆'] as const,
   MONTH_INVALID: [81007, '月份格式不正确，应为 YYYY-MM'] as const,
 };
 
 export const POINTS_TASK_MESSAGES = {
-  DAILY_CAP_REACHED: '今日人品已达上限',
+  DAILY_CAP_REACHED: '今日校园豆已达上限',
 } as const;
 
 // ===== P7 人品赞赏 =====
@@ -65,8 +65,8 @@ export const ADMIRE_TARGET_TYPES: AdmireTargetType[] = ['POST', 'COMMENT'];
 // 读路径上限：赞赏墙头像最多 50 个；按流水倒序多取 3 倍扫描量以容忍同一用户多次赞赏后再去重截断
 export const ADMIRE_WALL_AVATAR_LIMIT = 50;
 export const ADMIRE_RECENT_SCAN_FACTOR = 3;
-// 赞赏余额不足提示（逆向文案「人品值不足」；沿用 81001 错误码段，与 P1 余额不足同码）
-export const ADMIRE_INSUFFICIENT_MESSAGE = '人品值不足';
+// 赞赏余额不足提示（沿用 81001 错误码段，与 P1 余额不足同码）
+export const ADMIRE_INSUFFICIENT_MESSAGE = '校园豆不足';
 
 // 每日 0 点重置按北京时间（UTC+8，无夏令时）
 const SHANGHAI_OFFSET_MS = 8 * 60 * 60 * 1000;

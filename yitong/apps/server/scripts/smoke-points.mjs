@@ -1,6 +1,6 @@
 /* eslint-disable no-console */
 /**
- * P1 人品积分体系（后端底座）静态契约 smoke。
+ * P1 校园豆积分体系（后端底座）静态契约 smoke。
  * 纯静态断言：不起 server、不碰库。
  *
  * 覆盖：
@@ -97,8 +97,8 @@ check('初始 100 / 每日上限 100', /POINTS_INITIAL_BALANCE = 100/.test(const
 check('签到奖励：每日 +5 / 连续每 7 天 +15 / 每 30 天补签卡', /CHECKIN_BASE: 5/.test(constantsTs) && /CHECKIN_STREAK_BONUS: 15/.test(constantsTs) && /CHECKIN_STREAK_BONUS_EVERY: 7/.test(constantsTs) && /CHECKIN_MAKEUP_CARD_EVERY: 30/.test(constantsTs));
 check('每日任务奖励：评论 5（≥5 字/日 3 条）/分享 5/浏览 5 条 +5/发帖 20（日 2 条）/投票 2', /COMMENT: 5/.test(constantsTs) && /COMMENT_DAILY_MAX: 3/.test(constantsTs) && /COMMENT_MIN_LENGTH: 5/.test(constantsTs) && /SHARE: 5/.test(constantsTs) && /BROWSE: 5/.test(constantsTs) && /BROWSE_POSTS_REQUIRED: 5/.test(constantsTs) && /POST: 20/.test(constantsTs) && /POST_DAILY_MAX: 2/.test(constantsTs) && /VOTE: 2/.test(constantsTs));
 check('一次性任务：完善资料 50 / 首次发帖 10', /PROFILE: 50/.test(constantsTs) && /FIRST_POST: 10/.test(constantsTs));
-check('每日上限提示「今日人品已达上限」', constantsTs.includes('今日人品已达上限') && serviceTs.includes('POINTS_TASK_MESSAGES.DAILY_CAP_REACHED'));
-check('错误码段 81001~81007（人品不足/补签/金额/转赠自己/月份）', ['81001', '81002', '81003', '81004', '81005', '81006', '81007'].every((c) => constantsTs.includes(c)));
+check('每日上限提示「今日校园豆已达上限」', constantsTs.includes('今日校园豆已达上限') && serviceTs.includes('POINTS_TASK_MESSAGES.DAILY_CAP_REACHED'));
+check('错误码段 81001~81007（校园豆不足/补签/金额/转赠自己/月份）', ['81001', '81002', '81003', '81004', '81005', '81006', '81007'].every((c) => constantsTs.includes(c)));
 check('北京时间自然日 0 点重置（UTC+8 偏移 + 日期工具）', /SHANGHAI_OFFSET_MS = 8 \* 60 \* 60 \* 1000/.test(constantsTs) && /shanghaiDateOnly/.test(constantsTs) && /statDate/.test(serviceTs));
 check('幂等键：user+taskCode+日期（init/checkin/comment/share/browse/post/first_post/vote/profile/post_revoke）', ['init:', 'checkin:', 'checkin_bonus:', 'comment:', 'share:', 'browse:', 'post:', 'first_post:', 'vote:', 'profile:', 'post_revoke:'].every((k) => serviceTs.includes(k)));
 check('每日上限按 EARNING_SOURCES 当日正流水聚合 + 超出截断/不再发分', /POINTS_EARNING_SOURCES/.test(serviceTs) && /earnedOnTx/.test(serviceTs) && /remaining <= 0/.test(serviceTs) && /actual = remaining/.test(serviceTs));

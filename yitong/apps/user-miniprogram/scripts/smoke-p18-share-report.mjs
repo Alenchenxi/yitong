@@ -96,7 +96,7 @@ for (const [file, timelineQuery] of TIMELINE_ONLY) {
   assert.ok(!/reportShareTask\([^)]*,/.test(timeline), `${file} 朋友圈回调不得传 postId`);
 }
 
-// 5. 人品页自身分享保持双回调上报
+// 5. 校园豆页自身分享保持双回调上报
 {
   const src = read('pages/points/index.ts');
   const friend = fnBody(src, 'onShareAppMessage', 'pages/points/index.ts');

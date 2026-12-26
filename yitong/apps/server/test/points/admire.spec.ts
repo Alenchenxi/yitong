@@ -317,7 +317,7 @@ function createFake() {
   };
 }
 
-describe('PointsService 人品赞赏（P7）', () => {
+describe('PointsService 校园豆赞赏（P7）', () => {
   function setup() {
     const fake = createFake();
     const policy = new PublicationPolicyService(fake.prisma as never);
@@ -354,7 +354,7 @@ describe('PointsService 人品赞赏（P7）', () => {
     expect(fake.ledgers.filter((l) => l.source === PointSource.ADMIRE_INCOME)).toHaveLength(1);
   });
 
-  it('余额不足：抛 81001「人品值不足」，不透支且不写流水', async () => {
+  it('余额不足：抛 81001「校园豆不足」，不透支且不写流水', async () => {
     const { fake, service } = setup();
     await expect(service.admire('a1', 'POST', 'post1', 233, 'req-insufficient')).rejects.toMatchObject({
       bizCode: 81001,
@@ -363,7 +363,7 @@ describe('PointsService 人品赞赏（P7）', () => {
       await service.admire('a1', 'POST', 'post1', 233, 'req-insufficient-2');
     } catch (e) {
       const body = (e as { getResponse: () => { code: number; message: string } }).getResponse();
-      expect(body).toMatchObject({ code: 81001, message: '人品值不足' });
+      expect(body).toMatchObject({ code: 81001, message: '校园豆不足' });
     }
     expect(fake.accounts.find((a) => a.userId === 'a1')?.balance).toBe(100);
     expect(fake.ledgers.filter((l) => l.source === PointSource.ADMIRE)).toHaveLength(0);
@@ -428,7 +428,7 @@ describe('PointsService 人品赞赏（P7）', () => {
     expect(detail).toMatchObject({ count: 1, total: 20, admired: false });
   });
 
-  it('赞赏墙：去重人数/累计人品/头像列表，同一人多次赞赏只计 1 人', async () => {
+  it('赞赏墙：去重人数/累计校园豆/头像列表，同一人多次赞赏只计 1 人', async () => {
     const { fake, service } = setup();
     await service.admire('a1', 'POST', 'post1', 20, 'w1');
     await service.admire('a1', 'POST', 'post1', 66, 'w2');

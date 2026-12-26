@@ -141,7 +141,7 @@ check('迁移：无存量回填（无数据 DML）', !/(?<!ON )UPDATE(?! CASCADE
 
 console.log('== 2. 金额红线（不信前端金额）==');
 check('下单 DTO 只有 planCode（无 amount 字段）', /class CreateRewardOrderDto[\s\S]*?planCode!: string;[\s\S]*?\n\}/.test(rewardDto) && !/amount/.test(rewardDto));
-// P7：人民币赞赏下线，前端 services/reward.ts 改为人品口径，不再提供 planCode 下单
+// P7：人民币赞赏下线，前端 services/reward.ts 改为校园豆口径，不再提供 planCode 下单
 check('P7：前端已移除人民币赞赏下单（无 planCode / createPostReward / wx.requestPayment）', !/planCode|createPostReward|listRewardPlans|listPostRewarders|listPostRewarders/.test(rewardServiceFront) && !/createPostReward\(/.test(detailTs) && !/wx\.requestPayment/.test(detailTs) && !/syncOrderStatus/.test(detailTs));
 check('服务端历史金额红线保留（RewardPlan.price 查库，仅历史代码追溯）', /prisma\.rewardPlan\.findUnique\(\{ where: \{ code: dto\.planCode \} \}\)/.test(paymentService) && /amount: plan\.price/.test(paymentService));
 check('P7：人民币赞赏下单拒绝新单 50011（控制器 + 服务双保险）', /REWARD_DISCONTINUED_CODE = 50011/.test(paymentService) && /throw new BizException\(REWARD_DISCONTINUED_CODE, REWARD_DISCONTINUED_MESSAGE/.test(paymentService) && /throw new BizException\(REWARD_DISCONTINUED_CODE, REWARD_DISCONTINUED_MESSAGE/.test(rewardController) && /人民币赞赏已下线/.test(paymentService));
@@ -217,25 +217,25 @@ check('post_reward 归入互动消息（赞·赞赏）分组', /like: \['post_li
 console.log('== 8. 种子 ==');
 check('RewardPlan 种子 3 档（REWARD_1/5/10 = 1/5/10 元）', /REWARD_1[\s\S]*?REWARD_5[\s\S]*?REWARD_10/.test(seedTs) && /reward plans ensured/.test(seedTs));
 
-console.log('== 9. P7 前端 service（人品口径） ==');
+console.log('== 9. P7 前端 service（校园豆口径） ==');
 check('services/reward.ts：ADMIRE_PRESETS 20/66/99/233', /ADMIRE_PRESETS[^=]*=\s*\[20,\s*66,\s*99,\s*233\]/.test(rewardServiceFront));
 check('services/reward.ts：getPointsSummary/admirePost/admireComment/getAdmireWall', /export function getPointsSummary\(/.test(rewardServiceFront) && /export function admirePost\(/.test(rewardServiceFront) && /export function admireComment\(/.test(rewardServiceFront) && /export function getAdmireWall\(/.test(rewardServiceFront));
 check('services/reward.ts：按 targetType POST/COMMENT 调 /points/admire + requestId 幂等', /url: '\/points\/admire'/.test(rewardServiceFront) && /requestId/.test(rewardServiceFront) && /type AdmireTargetType = 'POST' \| 'COMMENT'/.test(rewardServiceFront));
-check('services/confession.ts：PostVo 加 P7 人品赞赏字段', /admireCount\?: number;[\s\S]*?admireTotal\?: number;[\s\S]*?admired\?: boolean;[\s\S]*?recentAdmirers\?: RecentAdmirerVo\[\]/.test(confessionServiceFront));
+check('services/confession.ts：PostVo 加 P7 校园豆赞赏字段', /admireCount\?: number;[\s\S]*?admireTotal\?: number;[\s\S]*?admired\?: boolean;[\s\S]*?recentAdmirers\?: RecentAdmirerVo\[\]/.test(confessionServiceFront));
 check('services/confession.ts：CommentVo 加已赞态与 number', /admireCount\?: number;[\s\S]*?admireTotal\?: number;[\s\S]*?admired\?: boolean;/.test(confessionServiceFront));
 
-console.log('== 10. 详情页交互（P7 人品赞赏） ==');
+console.log('== 10. 详情页交互（P7 校园豆赞赏） ==');
 check('赞赏入口（💛，自己帖隐藏，已赞态 + number）', /admire-link[\s\S]*?openPostAdmire[\s\S]*?post\.admireBarText/.test(detailWxml) && /buildAdmireBarText/.test(detailTs) && /wx:if="\{\{!isAuthor\}\}"/.test(detailWxml));
 check('赞赏墙块（admireCount > 0 才显示）', /class="admire-wall" wx:if="\{\{post\.admireCount > 0\}\}"/.test(detailWxml));
 check('赞赏墙头像（recentAdmirers + isMe 徽标）', /wx:for="\{\{post\.recentAdmirers\}\}"[\s\S]*?rw-me-badge/.test(detailWxml));
-check('汇总文案 TS 预计算（N 人已赞赏 · 共获得 X 人品赞赏）', /buildAdmireSummaryText/.test(detailTs) && /人已赞赏 · 共获得/.test(detailTs) && /人品赞赏/.test(detailTs) && /\{\{post\.admireSummaryText\}\}/.test(detailWxml));
-check('评论/回复操作行接人品赞赏（已赞态 + number）', /c-admire[\s\S]*?openCommentAdmire/.test(detailWxml) && /r-admire[\s\S]*?openCommentAdmire/.test(detailWxml));
+check('汇总文案 TS 预计算（N 人已赞赏 · 共获得 X 校园豆赞赏）', /buildAdmireSummaryText/.test(detailTs) && /人已赞赏 · 共获得/.test(detailTs) && /校园豆赞赏/.test(detailTs) && /\{\{post\.admireSummaryText\}\}/.test(detailWxml));
+check('评论/回复操作行接校园豆赞赏（已赞态 + number）', /c-admire[\s\S]*?openCommentAdmire/.test(detailWxml) && /r-admire[\s\S]*?openCommentAdmire/.test(detailWxml));
 check('评论长按菜单「赞赏」接入（非本人评论）', /key: 'admire'/.test(detailTs) && /openAdmireSheet\('COMMENT', comment\.id\)/.test(detailTs) && /comment\.authorId !== myId/.test(detailTs));
 check('赞赏弹层：预设 20/66/99/233 + 自定义输入 + 赞赏墙入口', /赞赏墙 ＞/.test(detailWxml) && /admirePresets[\s\S]*?admire-preset[\s\S]*?admire-custom-input/.test(detailWxml));
-check('赞赏弹层：当前人品展示 + 确认按钮', /当前人品：\{\{admireAllScore\}\}/.test(detailWxml) && /confirmAdmire/.test(detailWxml));
-check('余额校验：前端不满足提示「人品值不足」+ 服务端 81001 同文案', /人品值不足/.test(detailTs) && new RegExp('ADMIRE_INSUFFICIENT_MESSAGE = \'人品值不足\'').test(pointsConstants));
+check('赞赏弹层：当前校园豆展示 + 确认按钮', /当前校园豆：\{\{admireAllScore\}\}/.test(detailWxml) && /confirmAdmire/.test(detailWxml));
+check('余额校验：前端不满足提示「校园豆不足」+ 服务端 81001 同文案', /校园豆不足/.test(detailTs) && new RegExp('ADMIRE_INSUFFICIENT_MESSAGE = \'校园豆不足\'').test(pointsConstants));
 check('未选数值提示「请选择数值」（逆向 admineRP 文案）', /请选择数值/.test(detailTs));
-check('自定义金额二次确认「确认赞赏 X 人品?」', /确认赞赏 \$\{amount\} 人品\?/.test(detailTs));
+check('自定义金额二次确认「确认赞赏 X 校园豆?」', /确认赞赏 \$\{amount\} 校园豆\?/.test(detailTs));
 check('赞赏请求幂等 requestId + 防连点（admiring 守卫）', /admireRequestId/.test(detailTs) && /if \(this\.data\.admiring\) return/.test(detailTs) && /admiring: true/.test(detailTs));
 check('赞赏成功后就地更新目标已赞态与 number + 刷新帖子', /applyAdmireResult/.test(detailTs) && /admireTotal: result\.total/.test(detailTs) && /refreshPost\(\)/.test(detailTs));
 check('人民币赞赏前端入口已移除（无 ¥ 档位 / 不可退款 / wx.requestPayment）', !/¥\{\{item\.price\}\}/.test(detailWxml) && !/不可退款/.test(detailWxml) && !/wx\.requestPayment/.test(detailTs) && !/rewardPlans/.test(detailTs));
@@ -249,7 +249,7 @@ check('ops wxml 已移除赞赏价区块（列表 + 编辑行 + 启停按钮）'
 
 console.log('== 11.5 独立赞赏墙页 ==');
 check('app.json 注册 pages/post-detail/admire-wall', appRoutes.has('pages/post-detail/admire-wall'));
-check('赞赏墙页：N 人已赞赏 / 共获得 X 人品赞赏 / 空态「还没有人赞赏」', /人已赞赏/.test(admineWallTs) && /共获得 \$\{r\.total \?\? 0\} 人品赞赏/.test(admineWallTs) && /还没有人赞赏/.test(admineWallTs));
+check('赞赏墙页：N 人已赞赏 / 共获得 X 校园豆赞赏 / 空态「还没有人赞赏」', /人已赞赏/.test(admineWallTs) && /共获得 \$\{r\.total \?\? 0\} 校园豆赞赏/.test(admineWallTs) && /还没有人赞赏/.test(admineWallTs));
 check('赞赏墙页：头像网格 + 空态模板', /avatarList\.length > 0/.test(admineWallWxml) && /avatarItems/.test(admineWallWxml) && /emptyText/.test(admineWallWxml));
 check('赞赏墙页：getAdmireWall + 路由参数 targetType/targetId', /getAdmireWall\(this\.data\.targetType, this\.data\.targetId\)/.test(admineWallTs) && /targetId=/.test(detailTs));
 check('赞赏墙页样式（头像 70rpx 网格 + 分隔线）', /\.single-avatar \{[\s\S]*?width: 70rpx[\s\S]*?height: 70rpx/.test(admineWallWxss) && /\.avatar-container \{/.test(admineWallWxss) && /\.division \{/.test(admineWallWxss));

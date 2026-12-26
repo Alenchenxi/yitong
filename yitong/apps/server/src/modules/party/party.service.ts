@@ -402,7 +402,7 @@ export class PartyService {
           idempotencyKey: `party:create:${created.id}`,
           bizType: 'party_create',
           bizId: created.id,
-          remark: '发布攒局消耗人品',
+          remark: '发布攒局消耗校园豆',
         });
         balance = debit.balance;
       } catch (e) {
@@ -488,7 +488,7 @@ export class PartyService {
         idempotencyKey: `party:extra:${party.id}`,
         bizType: 'party_update',
         bizId: party.id,
-        remark: '修改攒局人数消耗人品',
+        remark: '修改攒局人数消耗校园豆',
       });
       balance = debit.balance;
     }
@@ -518,7 +518,7 @@ export class PartyService {
           idempotencyKey: `party:extra_refund:${party.id}`,
           bizType: 'party_update_refund',
           bizId: party.id,
-          remark: '修改攒局失败退回人品',
+          remark: '修改攒局失败退回校园豆',
           dailyCap: false,
         }).catch(() => undefined);
       }
@@ -677,7 +677,7 @@ export class PartyService {
             idempotencyKey: `party:leave:${id}:${uid}`,
             bizType: 'party_leave',
             bizId: id,
-            remark: `${cfg.leaveFreeHours}小时内退局扣人品`,
+            remark: `${cfg.leaveFreeHours}小时内退局扣校园豆`,
           });
           balance = res.balance;
           penalty = res.deducted ? res.amount : 0;
@@ -693,7 +693,7 @@ export class PartyService {
       type: PARTY_NOTIFY.EXIT,
       title: '有人退出你的攒局',
       content: penalty > 0
-        ? `${nickname} 退出了攒局（${cfg.leaveFreeHours}小时内退局扣除 ${penalty} 人品）`
+        ? `${nickname} 退出了攒局（${cfg.leaveFreeHours}小时内退局扣除 ${penalty} 校园豆）`
         : `${nickname} 退出了攒局`,
       partyId: id,
       actorNickname: nickname,
@@ -823,7 +823,7 @@ export class PartyService {
             idempotencyKey: `party:refresh:${id}:${nextCount}`,
             bizType: 'party_refresh',
             bizId: id,
-            remark: '擦亮攒局消耗人品',
+            remark: '擦亮攒局消耗校园豆',
           });
           balance = res.balance;
           charged = res.deducted;
@@ -843,7 +843,7 @@ export class PartyService {
           idempotencyKey: `party:refresh_refund:${id}:${attemptedCount || 1}`,
           bizType: 'party_refresh_refund',
           bizId: id,
-          remark: '擦亮攒局失败退回人品',
+          remark: '擦亮攒局失败退回校园豆',
           dailyCap: false,
         }).catch(() => undefined);
       }

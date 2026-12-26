@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
-// P18-9 人品页对齐逆向（packagesMy/score + packagesA/scoreShop）静态契约 smoke
+// P18-9 校园豆页对齐逆向（packagesMy/score + packagesA/scoreShop）静态契约 smoke
 const root = path.resolve(import.meta.dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 
@@ -31,23 +31,23 @@ assert.match(ts, /onRefresh\([\s\S]*refreshing:\s*true[\s\S]*reloadAll\(\)[\s\S]
 assert.match(ts, /scrollIntoView:\s*'points-tasks'/, 'goTasks 定位 #points-tasks');
 assert.match(wxml, /id="points-tasks"/, '任务列表锚点存在');
 
-// 2. 顶部面板：主题色数字 58rpx 居中 + 人品值 + 双 324×74rpx 胶囊 tab
+// 2. 顶部面板：主题色数字 58rpx 居中 + 校园豆 + 双 324×74rpx 胶囊 tab
 assert.match(wxss, /\.score-text\s*\{[^}]*font-size:\s*58rpx/s, '余额数字 58rpx');
 assert.match(wxss, /\.score-text\s*\{[^}]*color:\s*var\(--yt-primary\)/s, '数字使用主题色');
-assert.match(wxss, /\.score-tip\s*\{[^}]*font-size:\s*22rpx/s, '人品值 22rpx');
-assert.match(wxml, /class="score-tip">人品值</, '人品值标签');
+assert.match(wxss, /\.score-tip\s*\{[^}]*font-size:\s*22rpx/s, '校园豆 22rpx');
+assert.match(wxml, /class="score-tip">校园豆</, '校园豆标签');
 assert.match(wxss, /\.score-button\s*\{[^}]*width:\s*324rpx[^}]*height:\s*74rpx/s, 'tab 胶囊 324×74rpx');
 assert.match(wxss, /\.score-button\s*\{[^}]*border-radius:\s*37rpx/s, 'tab 胶囊圆角');
 assert.match(wxss, /\.score-button\s*\{[^}]*background:\s*var\(--color-bg-2\)[^}]*color:\s*var\(--color-text-disabled\)/s, '未激活 bg-2 + 禁用色文字');
 assert.match(wxss, /\.score-button-active\s*\{[^}]*background:\s*var\(--yt-primary\)[^}]*color:\s*var\(--yt-text-main\)/s, '激活主题色填充 + 主文字');
-assert.match(wxml, /class="score-button \{\{activeTab === 'record' \? 'score-button-active' : ''\}\}"[\s\S]*人品记录/, '人品记录 tab');
-assert.match(wxml, /class="score-button \{\{activeTab === 'gain' \? 'score-button-active' : ''\}\}"[\s\S]*人品获得/, '人品获得 tab');
+assert.match(wxml, /class="score-button \{\{activeTab === 'record' \? 'score-button-active' : ''\}\}"[\s\S]*校园豆记录/, '校园豆记录 tab');
+assert.match(wxml, /class="score-button \{\{activeTab === 'gain' \? 'score-button-active' : ''\}\}"[\s\S]*校园豆获得/, '校园豆获得 tab');
 assert.match(ts, /activeTab:\s*'record' as ActiveTab/, 'activeTab 默认 record');
 assert.match(ts, /switchTab\(/, 'tab 切换处理');
 assert.ok(!/hero-top|hero-chip|hero-balance|hero-tip|hero-side/.test(wxml), '去掉面板今日已得/补签卡/已达上限提示');
 assert.ok(!/\.hero\s*\{|linear-gradient\(135deg,\s*var\(--yt-primary-light\)/.test(wxss), '去渐变圆角面板');
 const panelBlock = wxml.slice(wxml.indexOf('class="score-panel"'), wxml.indexOf('<scroll-view'));
-assert.ok(panelBlock.includes('score-text') && panelBlock.includes('score-tip') && panelBlock.includes('score-tabs'), '顶部面板含数字/人品值/tab');
+assert.ok(panelBlock.includes('score-text') && panelBlock.includes('score-tip') && panelBlock.includes('score-tabs'), '顶部面板含数字/校园豆/tab');
 assert.ok(!/todayEarned|makeupCards|summary\.capped/.test(panelBlock), '顶部面板不展示今日已得/补签卡/已达上限');
 
 // 3. 记录 tab：描边卡 / +号 / 统一描述色 / 自动触底 / 失败重试 / LEDGER_MAX / 空态
@@ -79,7 +79,7 @@ assert.match(ts, /buildGainRules\(tasks\)/, '由 getPointsTasks 动态拼规则'
 assert.match(ts, /daily:\s*tasks\.dailyTasks\.map\(\(t\) => toGainRuleView\('daily', t\)\)/, '每日任务规则取自 dailyTasks 标题/奖励');
 assert.match(ts, /oneTime:\s*tasks\.oneTimeTasks\.map\(\(t\) => toGainRuleView\('once', t\)\)/, '一次性任务规则取自 oneTimeTasks');
 assert.match(ts, /title:\s*t\.title[\s\S]*rewardText:\s*`\+\$\{t\.reward\}`/, '规则标题/奖励动态取值');
-assert.match(ts, /每日人品获取上限 \$\{tasks\.dailyCap\}/, '每日上限取 tasks.dailyCap 不写死');
+assert.match(ts, /每日校园豆获取上限 \$\{tasks\.dailyCap\}/, '每日上限取 tasks.dailyCap 不写死');
 assert.match(ts, /连续签到每满 7 天额外 \+15/, '静态规则：连续 7 天 +15');
 assert.match(ts, /连续签到每满 30 天赠送 1 张补签卡/, '静态规则：满 30 天赠补签卡');
 assert.match(wxml, /wx:for="\{\{gainDailyRules\}\}" wx:key="key"/, '每日规则渲染');
@@ -109,7 +109,7 @@ assert.match(wxml, /id="points-tasks"/, '保留任务列表');
 assert.match(wxml, /low-balance/, '保留余额不足');
 assert.match(ts, /title:\s*'补签卡不足'/, '补签卡不足弹窗保留');
 assert.match(ts, /POINTS_INSUFFICIENT_CODE/, '81001 余额不足处理保留');
-assert.match(ts, /reportShareTask\('miniprogram'\)/, '人品页分享上报保留');
+assert.match(ts, /reportShareTask\('miniprogram'\)/, '校园豆页分享上报保留');
 
 // 6. 暗色覆写：实心圆/连接条/激活 tab -> --yt-primary-light 填充 + --color-text-base 文字
 assert.match(wxss, /\.theme-dark \.cell-checked \.day-num\s*\{[^}]*background:\s*var\(--yt-primary-light\)[^}]*color:\s*var\(--color-text-base\)/s, '暗色实心圆覆写');
@@ -145,7 +145,7 @@ const orderIdx = ['low-balance', 'ledger-card', 'gain-card', 'calendar-card', 't
 assert.ok(orderIdx.every((n) => n >= 0), '顺序区块均存在');
 assert.ok(orderIdx[0] < orderIdx[1] && orderIdx[0] < orderIdx[2], '余额提示在 tab 内容前');
 assert.ok(orderIdx[1] < orderIdx[3] && orderIdx[2] < orderIdx[3], 'tab 内容（记录/获得）在签到日历前');
-assert.ok(orderIdx[3] < orderIdx[4], '签到日历在人品任务前（日历与任务常驻）');
+assert.ok(orderIdx[3] < orderIdx[4], '签到日历在校园豆任务前（日历与任务常驻）');
 assert.ok(!/goTasks[\s\S]{0,120}activeTab/.test(ts), 'goTasks 不切换 tab');
 
 console.log('smoke-p18-points: ALL PASS');

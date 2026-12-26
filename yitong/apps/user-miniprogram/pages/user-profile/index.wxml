@@ -53,7 +53,7 @@
 
         <view class="popularity-row">
           <view class="popularity">
-            <text class="popularity-label">人气值：</text>
+            <text class="popularity-label">校园豆：</text>
             <text class="popularity-num">{{profile.popularity}}</text>
           </view>
           <view class="hero-meta" wx:if="{{!profile.blocked && view.hasMeta}}">

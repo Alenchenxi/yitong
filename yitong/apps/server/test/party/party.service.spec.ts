@@ -145,7 +145,7 @@ async function expectBiz(promise: Promise<unknown>, bizCode: number) {
 describe('PartyService (P10)', () => {
   // ===== 发布 =====
 
-  it('create：校验内容安全(openid)、发布扣人品并创建局长席位', async () => {
+  it('create：校验内容安全(openid)、发布扣校园豆并创建局长席位', async () => {
     const { service, prisma, moderation, points } = buildService();
     prisma.user.findUnique.mockResolvedValue({ id: 'u1', openid: 'openid_u1', nickname: '张三', gender: 'male', avatarUrl: null });
     prisma.party.create.mockResolvedValue({ id: 'p_new' });
@@ -195,7 +195,7 @@ describe('PartyService (P10)', () => {
     expect(prisma.party.create.mock.calls[0][0].data).toMatchObject({ hasExtraCost: true, publishCost: 30 });
   });
 
-  it('create：人品不足直接拒绝（81001），不创建攒局', async () => {
+  it('create：校园豆不足直接拒绝（81001），不创建攒局', async () => {
     const { service, prisma, points } = buildService();
     prisma.user.findUnique.mockResolvedValue({ id: 'u1', openid: 'openid_u1', nickname: '张三', gender: 'male', avatarUrl: null });
     points.getSummary.mockResolvedValue({ balance: 0 });
@@ -228,7 +228,7 @@ describe('PartyService (P10)', () => {
 
   // ===== 入局 =====
 
-  it('join：按性别自动选座（女→空位2），通知局长，不扣人品', async () => {
+  it('join：按性别自动选座（女→空位2），通知局长，不扣校园豆', async () => {
     const { service, prisma, points, notification } = buildService();
     const before = partyRow();
     const after = partyRow({
@@ -317,7 +317,7 @@ describe('PartyService (P10)', () => {
 
   // ===== 退局 =====
 
-  it('exit：24h内退局按余额上限扣人品（不透支），并释放席位', async () => {
+  it('exit：24h内退局按余额上限扣校园豆（不透支），并释放席位', async () => {
     const { service, prisma, points, notification } = buildService();
     const joined = new Date(Date.now() - 60 * 60 * 1000);
     const base = partyRow();
@@ -398,7 +398,7 @@ describe('PartyService (P10)', () => {
     expect(notification.create).toHaveBeenCalledTimes(1);
   });
 
-  it('exit：超过24h不扣人品；局长不可退局；非成员拒绝', async () => {
+  it('exit：超过24h不扣校园豆；局长不可退局；非成员拒绝', async () => {
     const { service, prisma, points } = buildService();
     const joined = new Date(Date.now() - 25 * 60 * 60 * 1000);
     prisma.party.findUnique.mockResolvedValue(partyRow({
@@ -420,7 +420,7 @@ describe('PartyService (P10)', () => {
 
   // ===== 擦亮 =====
 
-  it('refresh：局长擦亮扣 50 人品并累计次数；超过三次 72010；非局长 72002', async () => {
+  it('refresh：局长擦亮扣 50 校园豆并累计次数；超过三次 72010；非局长 72002', async () => {
     const { service, prisma, points } = buildService();
     prisma.party.findUnique.mockResolvedValue(partyRow());
     prisma.party.updateMany.mockResolvedValue({ count: 1 });
@@ -447,7 +447,7 @@ describe('PartyService (P10)', () => {
     await expectBiz(service.refresh('u2', 'p1'), 72002);
   });
 
-  it('refresh：人品不足时透传 81001 且不更新擦亮次数', async () => {
+  it('refresh：校园豆不足时透传 81001 且不更新擦亮次数', async () => {
     const { service, prisma, points } = buildService();
     prisma.party.findUnique.mockResolvedValue(partyRow());
     prisma.party.updateMany.mockClear();

@@ -100,7 +100,7 @@ export interface PointAwardResultVo {
 
 // 人品来源中文标签（流水 remark 为空时兜底展示）
 export const POINT_SOURCE_LABELS: Record<string, string> = {
-  INITIAL: '新用户初始人品',
+  INITIAL: '新用户初始校园豆',
   CHECKIN: '每日签到',
   CHECKIN_STREAK_BONUS: '连续签到奖励',
   COMMENT: '评论奖励',
@@ -111,10 +111,10 @@ export const POINT_SOURCE_LABELS: Record<string, string> = {
   PROFILE: '完善个人资料',
   FIRST_POST: '首次发帖奖励',
   POST_REVOKE: '帖子下架扣回',
-  ADMIRE: '人品赞赏',
-  ADMIRE_INCOME: '收到人品赞赏',
+  ADMIRE: '校园豆赞赏',
+  ADMIRE_INCOME: '收到校园豆赞赏',
   PARTY: '攒局消耗',
-  ADJUST: '人品调整',
+  ADJUST: '校园豆调整',
 };
 
 export const POINTS_INSUFFICIENT_CODE = 81001;

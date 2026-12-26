@@ -29,7 +29,7 @@ import type { PublishJobDto } from './dto/payment.dto';
 
 // 错误码 5xxxx 支付段（API §3）：50001 订单不存在 / 50002 订单已完成或无效 / 50003 金额不匹配 / 50004 单价未配置 / 50005 退款不可用 / 50006 推广档位不存在或已下架 / 50007 内容不可推广 / 50008 新道具未生效（对用户提示「当前支付人数过多，请稍后重试」）/ 50009 赞赏档位不存在或已下架（P0-32）/ 50010 赞赏不可自助退款（P0-32 返工：产品拍板「赞赏不可退」）/ 50011 人民币赞赏已下线（P7：改用人品赞赏）
 export const REWARD_DISCONTINUED_CODE = 50011;
-export const REWARD_DISCONTINUED_MESSAGE = '人民币赞赏已下线，请使用人品赞赏';
+export const REWARD_DISCONTINUED_MESSAGE = '人民币赞赏已下线，请使用校园豆赞赏';
 
 // 岗位付费发布道具 ID 不再静态映射，由 XpayPropSyncService 按价格动态生成（jp_d30_p9000，价格编码进 ID）。
 // 管理端改价后自动上传+发布新道具；微信侧约 10~15 分钟生效，期间下单抛 50008（提示「当前支付人数过多，请稍后重试」）。

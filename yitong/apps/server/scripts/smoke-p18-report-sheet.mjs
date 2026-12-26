@@ -68,7 +68,7 @@ console.log('== 2. 提示语与《社区规范》说明弹窗 ==');
 check('提示语精确为《社区规范》条目', sheetWxml.includes('请选择被举报内容违反的《社区规范》条目'));
 check('提示图标可点击且触发 onTip', /report-tip-btn[^>]*catchtap="onTip"/.test(sheetWxml) && /onTip\s*\(\)\s*\{/.test(sheetTs));
 check('提示图标点击 wx.showModal，确认「了解」且无取消', /wx\.showModal\(\{[\s\S]*?confirmText:\s*'了解'[\s\S]*?showCancel:\s*false/.test(sheetTs));
-check('说明文案中性：无 AI / 奖励 / 人品值', !/AI|人工智能|奖励|人品|有奖/.test(sheetTs + sheetWxml));
+check('说明文案中性：无 AI / 奖励 / 人品值 / 校园豆', !/AI|人工智能|奖励|人品|校园豆|有奖/.test(sheetTs + sheetWxml));
 
 console.log('== 3. 选项与单选圈 ==');
 check('选项字号 28rpx、上下内边距 24rpx', /\.report-option-text\s*\{[^}]*font-size:\s*28rpx/.test(sheetWxss) && /\.report-option\s*\{[^}]*padding:\s*24rpx/.test(sheetWxss));
@@ -101,7 +101,7 @@ check('WXML 标签平衡（view/text/scroll-view/textarea）', (() => {
   }
   return true;
 })());
-check('不新增「完整举报有奖」/ 奖励文案', !/完整举报有奖|有奖|奖励|人品值/.test(sheetWxml + sheetWxss + sheetTs));
+check('不新增「完整举报有奖」/ 奖励文案', !/完整举报有奖|有奖|奖励|人品值|校园豆/.test(sheetWxml + sheetWxss + sheetTs));
 
 console.log('== 6. 7 个宿主 toast 统一 ==');
 const hosts = [

@@ -1,21 +1,21 @@
 /* eslint-disable no-console */
 /**
- * P7 人品赞赏 + 赞赏墙 + 人民币赞赏下线 smoke：静态契约 + 可选运行时端到端。
+ * P7 校园豆赞赏 + 赞赏墙 + 人民币赞赏下线 smoke：静态契约 + 可选运行时端到端。
  *
  * 静态覆盖（默认也跑，不依赖 server）：
  *   - 后端：PointSource ADMIRE/ADMIRE_INCOME 复用；points 模块赞赏接口（POST /points/admire、
  *     GET /points/admire/wall）；预设 20/66/99/233 + 自定义；帖子/评论目标校验；不能自赞（81006）；
- *     余额不足 81001 文案「人品值不足」；双向流水 + 幂等键 requestId；点赞/已赞态/累计/人数；
+ *     余额不足 81001 文案「校园豆不足」；双向流水 + 幂等键 requestId；点赞/已赞态/累计/人数；
  *     Confession PostVo/CommentVo 附 admireCount/admireTotal/admired/recentAdmirers；
  *     人民币赞赏下线：reward.controller 与 payment.service 拒新单 50011，RewardPlan/PostReward/
  *     PaymentOrder 历史数据模型与查询保留
- *   - 前端：services/reward.ts 改人品口径（ADMIRE_PRESETS 20/66/99/233、admirePost/admireComment/
- *     getAdmireWall/getPointsSummary）；post-detail 赞赏弹层（预设 + 自定义 + 当前人品 + 赞赏墙入口），
+ *   - 前端：services/reward.ts 改校园豆口径（ADMIRE_PRESETS 20/66/99/233、admirePost/admireComment/
+ *     getAdmireWall/getPointsSummary）；post-detail 赞赏弹层（预设 + 自定义 + 当前校园豆 + 赞赏墙入口），
  *     操作栏与评论/回复操作行 + 长按菜单接入，已赞赏态与 number；独立赞赏墙页
- *     「N 人已赞赏 / 共获得 X 人品赞赏 / 还没有人赞赏」；P6/P4/P3/P1 既有能力保留；WXML 合规
+ *     「N 人已赞赏 / 共获得 X 校园豆赞赏 / 还没有人赞赏」；P6/P4/P3/P1 既有能力保留；WXML 合规
  *
  * 运行时覆盖（需本地 server 已起，dev mock；`--static` 跳过；会写测试数据，见末尾清理提示）：
- *   - 帖子赞赏扣加双向流水、幂等重放、余额不足 81001「人品值不足」、自赞 81006
+ *   - 帖子赞赏扣加双向流水、幂等重放、余额不足 81001「校园豆不足」、自赞 81006
  *   - 评论赞赏、赞赏墙（人数/累计/头像）、详情已赞态与 number
  *   - 旧人民币赞赏下单被拒 50011
  *
@@ -99,11 +99,11 @@ function check(name, cond) {
   }
 }
 
-console.log('== 1. 后端：人品赞赏规则与接口 ==');
+console.log('== 1. 后端：校园豆赞赏规则与接口 ==');
 check('PointSource 复用 ADMIRE / ADMIRE_INCOME（schema 无新增枚举）', /ADMIRE\b/.test(schemaPrisma) && /ADMIRE_INCOME\b/.test(schemaPrisma));
 check('预设档位 20/66/99/233 + 自定义金额上下限', /ADMIRE_PRESETS = \[20, 66, 99, 233\]/.test(pointsConstants) && /ADMIRE_AMOUNT_MAX/.test(pointsConstants) && /ADMIRE_AMOUNT_MIN/.test(pointsConstants));
 check('bizType 区分帖子/评论（admire_post / admire_comment）', /POST: 'admire_post'/.test(pointsConstants) && /COMMENT: 'admire_comment'/.test(pointsConstants));
-check('余额不足文案「人品值不足」（81001）', /ADMIRE_INSUFFICIENT_MESSAGE = '人品值不足'/.test(pointsConstants) && /bizCode === 81001/.test(pointsService) && /ADMIRE_INSUFFICIENT_MESSAGE/.test(pointsService));
+check('余额不足文案「校园豆不足」（81001）', /ADMIRE_INSUFFICIENT_MESSAGE = '校园豆不足'/.test(pointsConstants) && /bizCode === 81001/.test(pointsService) && /ADMIRE_INSUFFICIENT_MESSAGE/.test(pointsService));
 check('双向流水：支出 ADMIRE / 收入 ADMIRE_INCOME', /sourceOut: PointSource\.ADMIRE\b/.test(pointsService) && /sourceIn: PointSource\.ADMIRE_INCOME/.test(pointsService));
 check('幂等键含 user + bizType + bizId + requestId（防重复提交/重复自增）', /`admire:\$\{uid\}:\$\{target\.bizType\}:\$\{target\.bizId\}:\$\{rid\}`/.test(pointsService) && /requestId\?\.trim\(\)/.test(pointsService));
 check('不能自赞（作者===赞赏人抛 81006）', /target\.authorId === uid/.test(pointsService) && /POINTS_ERR\.TRANSFER_SELF/.test(pointsService));
@@ -125,27 +125,27 @@ console.log('== 3. 人民币赞赏下线（历史数据保留） ==');
 check('reward.controller 拒绝新单 50011（人民币赞赏已下线）', /REWARD_DISCONTINUED_CODE/.test(rewardController) && /throw new BizException\(REWARD_DISCONTINUED_CODE, REWARD_DISCONTINUED_MESSAGE/.test(rewardController));
 check('payment.service createRewardOrder 拒绝新单 50011', /async createRewardOrder\(.*?\): Promise<never>[\s\S]*?throw new BizException\(REWARD_DISCONTINUED_CODE, REWARD_DISCONTINUED_MESSAGE/.test(paymentService) && /50011/.test(paymentService));
 check('RewardPlan / PostReward / PaymentOrder 模型与历史查询保留', /model RewardPlan/.test(schemaPrisma) && /model PostReward/.test(schemaPrisma) && /model PaymentOrder/.test(schemaPrisma) && /postReward\.create\(/.test(paymentService) && /listRewarders/.test(confessionService));
-check('旧静态 smoke & P7 单测存在（回归可跑）', /人品赞赏/.test(rewardSmokeSpec) && /人品赞赏/.test(admireSpec) && /人品值不足/.test(admireSpec) && /ADMIRE/.test(admireSpec));
+check('旧静态 smoke & P7 单测存在（回归可跑）', /校园豆赞赏/.test(rewardSmokeSpec) && /校园豆赞赏/.test(admireSpec) && /校园豆不足/.test(admireSpec) && /ADMIRE/.test(admireSpec));
 check('无 schema.prisma / 新增 migration 依赖（P7 不改 schema）', !/admire_|ADMIRE_ACCOUNT/.test(schemaPrisma));
 
 console.log('== 4. 前端：赞赏 service / 类型 ==');
-check('services/reward.ts：预设 20/66/99/233 + 人品口径 API', /ADMIRE_PRESETS[^=]*=\s*\[20,\s*66,\s*99,\s*233\]/.test(rewardServiceFront) && /\/points\/admire/.test(rewardServiceFront) && /admirePost|admireComment/.test(rewardServiceFront) && /getAdmireWall/.test(rewardServiceFront) && /getPointsSummary/.test(rewardServiceFront));
+check('services/reward.ts：预设 20/66/99/233 + 校园豆口径 API', /ADMIRE_PRESETS[^=]*=\s*\[20,\s*66,\s*99,\s*233\]/.test(rewardServiceFront) && /\/points\/admire/.test(rewardServiceFront) && /admirePost|admireComment/.test(rewardServiceFront) && /getAdmireWall/.test(rewardServiceFront) && /getPointsSummary/.test(rewardServiceFront));
 check('services/reward.ts：targetType POST/COMMENT + requestId', /'POST' \| 'COMMENT'/.test(rewardServiceFront) && /requestId/.test(rewardServiceFront));
-check('services/confession.ts：PostVo/CommentVo 人品赞赏字段', /admireCount\?: number;[\s\S]*?admireTotal\?: number;[\s\S]*?admired\?: boolean;/.test(confessionServiceFront) && /RecentAdmirerVo/.test(confessionServiceFront));
+check('services/confession.ts：PostVo/CommentVo 校园豆赞赏字段', /admireCount\?: number;[\s\S]*?admireTotal\?: number;[\s\S]*?admired\?: boolean;/.test(confessionServiceFront) && /RecentAdmirerVo/.test(confessionServiceFront));
 check('services/reward.ts 不再含人民币下单/支付参数类型', !/planCode|createPostReward|listRewardPlans|wxPayParams/.test(rewardServiceFront));
 
 console.log('== 5. 前端：详情页与赞赏墙 ==');
 check('帖子操作栏：已赞赏态 + number（逆向：有数显数字 / 无数显赞赏；评论仍保留已赞赏 X）', /admire-link[\s\S]*?openPostAdmire[\s\S]*?admireBarText/.test(detailWxml) && /buildAdmireBarText/.test(detailTs) && /buildAdmireActionText/.test(detailTs) && /已赞赏 \$\{total\}/.test(detailTs));
-check('帖子赞赏墙块：N 人已赞赏 · 共获得 X 人品赞赏 + 头像', /admire-wall[\s\S]*?recentAdmirers[\s\S]*?admireSummaryText/.test(detailWxml) && /buildAdmireSummaryText/.test(detailTs) && /人已赞赏 · 共获得/.test(detailTs));
+check('帖子赞赏墙块：N 人已赞赏 · 共获得 X 校园豆赞赏 + 头像', /admire-wall[\s\S]*?recentAdmirers[\s\S]*?admireSummaryText/.test(detailWxml) && /buildAdmireSummaryText/.test(detailTs) && /人已赞赏 · 共获得/.test(detailTs));
 check('评论/回复：已赞赏态 + number + 点击赞赏', /c-admire[\s\S]*?openCommentAdmire/.test(detailWxml) && /r-admire[\s\S]*?openCommentAdmire/.test(detailWxml) && /applyAdmireResult/.test(detailTs));
 check('评论长按菜单：回复/复制/赞赏/举报/删除/置顶（本人无赞赏）', /key: 'reply'/.test(detailTs) && /key: 'copy'/.test(detailTs) && /key: 'admire'/.test(detailTs) && /key: 'report'/.test(detailTs) && /key: 'delete'/.test(detailTs) && /key: 'setTop'/.test(detailTs) && /comment\.authorId !== myId/.test(detailTs) && /openAdmireSheet\('COMMENT', comment\.id\)/.test(detailTs));
 check('赞赏弹层：预设 20/66/99/233 + 自定义金额输入', /admire-preset-list/.test(detailWxml) && /admirePresets/.test(detailWxml) && /admire-custom-input/.test(detailWxml) && /placeholder="输入其他数值"/.test(detailWxml));
-check('赞赏弹层：当前人品（确定按钮）+ 赞赏墙入口', /当前人品：\{\{admireAllScore\}\}/.test(detailWxml) && /赞赏墙 ＞/.test(detailWxml) && /goAdmireWallFromSheet/.test(detailWxml));
-check('余额不足前端提示「人品值不足」+ 未选数值「请选择数值」', /人品值不足/.test(detailTs) && /请选择数值/.test(detailTs));
-check('自定义金额二次确认 + 预设直接提交（对齐逆向）', /确认赞赏 \$\{amount\} 人品\?/.test(detailTs) && /selectedAdmireIndex === -1/.test(detailTs));
+check('赞赏弹层：当前校园豆（确定按钮）+ 赞赏墙入口', /当前校园豆：\{\{admireAllScore\}\}/.test(detailWxml) && /赞赏墙 ＞/.test(detailWxml) && /goAdmireWallFromSheet/.test(detailWxml));
+check('余额不足前端提示「校园豆不足」+ 未选数值「请选择数值」', /校园豆不足/.test(detailTs) && /请选择数值/.test(detailTs));
+check('自定义金额二次确认 + 预设直接提交（对齐逆向）', /确认赞赏 \$\{amount\} 校园豆\?/.test(detailTs) && /selectedAdmireIndex === -1/.test(detailTs));
 check('防重复提交：requestId 幂等键 + admiring 守卫 + 请求中禁关', /admireRequestId/.test(detailTs) && /if \(this\.data\.admiring\) return/.test(detailTs) && /admiring: true/.test(detailTs) && /if \(this\.data\.admiring\) return;/.test(detailTs));
 check('人民币赞赏入口/流程已移除（无 ¥ 档位 / wx.requestPayment / syncOrderStatus）', !/¥\{\{item\.price\}\}/.test(detailWxml) && !/不可退款/.test(detailWxml) && !/wx\.requestPayment/.test(detailTs) && !/createPostReward|listRewardPlans|listPostRewarders/.test(detailTs) && !/rewardSheetVisible|rewardersVisible/.test(detailWxml));
-check('独立赞赏墙页：N 人已赞赏 / 共获得 X 人品赞赏 / 还没有人赞赏', /人已赞赏/.test(wallTs) && /共获得 \$\{r\.total \?\? 0\} 人品赞赏/.test(wallTs) && /还没有人赞赏/.test(wallTs) && /avatarList\.length > 0/.test(wallWxml) && /emptyText/.test(wallWxml));
+check('独立赞赏墙页：N 人已赞赏 / 共获得 X 校园豆赞赏 / 还没有人赞赏', /人已赞赏/.test(wallTs) && /共获得 \$\{r\.total \?\? 0\} 校园豆赞赏/.test(wallTs) && /还没有人赞赏/.test(wallTs) && /avatarList\.length > 0/.test(wallWxml) && /emptyText/.test(wallWxml));
 check('独立赞赏墙页：注册路由 + 标题 + 头像网格样式', appRoutes.has('pages/post-detail/admire-wall') && /"navigationBarTitleText": "赞赏墙"/.test(wallJson) && /\.single-avatar \{[\s\S]*?width: 70rpx/.test(wallWxss) && /getAdmireWall\(this\.data\.targetType, this\.data\.targetId\)/.test(wallTs));
 check('赞赏墙页兼容逆向 targetId=postId|commentId + 主题订阅', /targetId\.includes\('\|'\)/.test(wallTs) && /subscribeTheme/.test(wallTs) && /theme-\{\{theme\}\}/.test(wallWxml));
 
@@ -153,7 +153,7 @@ console.log('== 6. 既有能力保留（P6/P4/P3/P1） ==');
 check('P6：LikeWall 点赞墙 + 评论排序三态 + 大字号', /like-wall-grid/.test(detailWxml) && /等 \{\{post\.likeCountText\}\} 位朵友为你点赞/.test(detailWxml) && /commentSort/.test(detailTs) && /bigFont/.test(detailWxml));
 check('P6：评论图片 + 软删占位 + 长按菜单', /commentImageUrl/.test(detailTs) && /该评论已删除/.test(detailWxml) && /onCommentLongPress/.test(detailWxml));
 check('P4：主题根类 + 订阅；P3：投票卡 + 关闭评论；几何隔离骨架', /theme-\{\{theme\}\} theme-color-\{\{themeColorName\}\}/.test(detailWxml) && /subscribeTheme/.test(detailTs) && /vote-card/.test(detailWxml) && /作者已关闭评论/.test(detailWxml) && /scroll-view[\s\S]*?page-body/.test(detailWxml) && !/position:\s*fixed/.test(detailWxss.match(/\.bar\s*\{[^}]*\}/)?.[0] ?? ''));
-check('P1：回复分页/锚点/评论点赞/人品钩子', /loadMoreReplies/.test(detailTs) && /locateAnchor/.test(detailTs) && /onCommentLike/.test(detailTs) && /awardComment|awardPost|recordBrowse/.test(confessionService));
+check('P1：回复分页/锚点/评论点赞/校园豆钩子', /loadMoreReplies/.test(detailTs) && /locateAnchor/.test(detailTs) && /onCommentLike/.test(detailTs) && /awardComment|awardPost|recordBrowse/.test(confessionService));
 check('弹层互斥（点赞弹层 / 赞赏弹层 / 举报弹层）隐藏底部输入栏', /\{\{(!singlePage && )?!likersVisible && !admireSheetVisible && !reportSheetVisible\}\}/.test(detailWxml));
 
 console.log('== 7. WXML 合规（新增块零方法调用/数组对象字面量） ==');
@@ -223,13 +223,13 @@ try {
   const circles = await call('GET', '/circles', A.accessToken);
   assert(circles.body.code === 0, 'GET /circles');
   const postRes = await call('POST', `/circles/${circles.body.data[0].id}/posts`, A.accessToken, {
-    content: `smoke p7 人品赞赏帖 ${sfx}`,
+    content: `smoke p7 校园豆赞赏帖 ${sfx}`,
     boardId: 'bd_tg_qushi',
   });
   assert(postRes.body.code === 0, 'A 创建帖子');
   const postId = postRes.body.data.id;
 
-  // A 发帖后先取基线余额（发帖可能触发人品奖励/任务流水，不能硬编码初始 100）
+  // A 发帖后先取基线余额（发帖可能触发校园豆奖励/任务流水，不能硬编码初始 100）
   const aSummaryBase = await call('GET', '/points/summary', A.accessToken);
   assert(aSummaryBase.body.code === 0, 'A GET /points/summary（赞赏前基线）');
   const aBase = aSummaryBase.body.data.balance;
@@ -274,7 +274,7 @@ try {
     `A 余额 = 基线 ${aBase} + 66（${aSummary0.body.data.balance}）`,
   );
 
-  // 余额不足：B 余额 34，赞 233 → 81001 人品值不足
+  // 余额不足：B 余额 34，赞 233 → 81001 校园豆不足
   const insufficient = await call('POST', '/points/admire', B.accessToken, {
     targetType: 'POST',
     targetId: postId,
@@ -282,7 +282,7 @@ try {
     requestId: `smoke-insufficient-${sfx}`,
   });
   assert(insufficient.body.code === 81001, `余额不足 81001（got ${insufficient.body.code}）`);
-  assert(insufficient.body.message === '人品值不足', `余额不足提示「人品值不足」（got ${insufficient.body.message}）`);
+  assert(insufficient.body.message === '校园豆不足', `余额不足提示「校园豆不足」（got ${insufficient.body.message}）`);
   // 自赞：A 赞自己的帖子 → 81006
   const selfAdmire = await call('POST', '/points/admire', A.accessToken, {
     targetType: 'POST',
@@ -301,7 +301,7 @@ try {
   // 帖子赞赏墙
   const wallPost = await call('GET', `/points/admire/wall?targetType=POST&targetId=${postId}`, B.accessToken);
   assert(wallPost.body.code === 0, 'GET 帖子赞赏墙');
-  assert(wallPost.body.data.count === 1 && wallPost.body.data.total === 66 && wallPost.body.data.avatarList.length === 1, '帖子赞赏墙：1 人/66 人品/1 头像');
+  assert(wallPost.body.data.count === 1 && wallPost.body.data.total === 66 && wallPost.body.data.avatarList.length === 1, '帖子赞赏墙：1 人/66 校园豆/1 头像');
 
   // 评论赞赏：B 评论，C 赞 20
   const commentRes = await call('POST', `/posts/${postId}/comments`, B.accessToken, { content: `smoke p7 评论 ${sfx}` });
@@ -318,7 +318,7 @@ try {
   const targetComment = (comments.body.data.list ?? []).find((x) => x.id === commentId);
   assert(targetComment && targetComment.admireTotal === 20 && targetComment.admireCount === 1 && targetComment.admired === true, '评论列表透出 admireTotal=20/admireCount=1/admired=true');
   const wallComment = await call('GET', `/points/admire/wall?targetType=COMMENT&targetId=${commentId}`, C.accessToken);
-  assert(wallComment.body.code === 0 && wallComment.body.data.count === 1 && wallComment.body.data.total === 20, '评论赞赏墙：1 人/20 人品');
+  assert(wallComment.body.code === 0 && wallComment.body.data.count === 1 && wallComment.body.data.total === 20, '评论赞赏墙：1 人/20 校园豆');
   const selfComment = await call('POST', '/points/admire', B.accessToken, {
     targetType: 'COMMENT',
     targetId: commentId,

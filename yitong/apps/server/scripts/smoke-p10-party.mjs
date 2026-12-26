@@ -5,7 +5,7 @@
  * 静态覆盖（默认也跑，不依赖 server）：
  *   - 后端：Party/PartyMember/PartyComment 模型（独立于 Activity）+ 手写迁移 + User 关系；
  *     party 模块 constants/dto/service/controller/module；app.module 注册；
- *     人品扣减走 points.debit(source=PARTY, 幂等键, 不透支)；内容安全 checkText/checkImage 先取 openid；
+ *     校园豆扣减走 points.debit(source=PARTY, 幂等键, 不透支)；内容安全 checkText/checkImage 先取 openid；
  *     入局行锁/选座/性别；退局 24h 扣分上限=余额；擦亮 50/最多三次；公开讨论+删除；局内私聊复用 ChatService groupId=party-<id>；
  *     通知 type=party_ 前缀；非成员资料卡脱敏；举报写 ModerationRecord；admin AppConfig 白名单 party.* 配置；
  *     ChatGateway 可加入 party- 房间校验成员关系
@@ -14,7 +14,7 @@
  *     WXML 无方法调用/数组对象字面量；种子测试单测存在
  *
  * 运行时覆盖（需本地 server 已起，dev mock；`--static` 跳过；测试数据 cleanup 自验证）：
- *   - 发布（扣人品）→ 列表/搜索/详情 → 加入（自动选座，不扣人品）→ 擦亮（扣 50）→ 公开评论 → 局内私聊 → 攒局消息
+ *   - 发布（扣校园豆）→ 列表/搜索/详情 → 加入（自动选座，不扣校园豆）→ 擦亮（扣 50）→ 公开评论 → 局内私聊 → 攒局消息
  *   - 24h 内退局按余额扣分（不透支）→ 开始 → 解散
  *
  * 用法：
@@ -120,7 +120,7 @@ const partyModel = modelBlock('Party');
 const memberModel = modelBlock('PartyMember');
 const commentModel = modelBlock('PartyComment');
 check('schema：Party / PartyMember / PartyComment 模型存在', !!partyModel && !!memberModel && !!commentModel);
-check('schema：Party 独立模型（无 activityId，含 tag/host/席位计数/状态/人品消耗/擦亮）', !/activityId/.test(partyModel) && /hostId\s+String/.test(partyModel) && /tagId\s+Int/.test(partyModel) && /genderFree\s+Boolean/.test(partyModel) && /memberCount\s+Int/.test(partyModel) && /maleCount\s+Int/.test(partyModel) && /femaleCount\s+Int/.test(partyModel) && /state\s+PartyState/.test(partyModel) && /publishCost\s+Int/.test(partyModel) && /hasExtraCost\s+Boolean/.test(partyModel) && /refreshCount\s+Int/.test(partyModel));
+check('schema：Party 独立模型（无 activityId，含 tag/host/席位计数/状态/校园豆消耗/擦亮）', !/activityId/.test(partyModel) && /hostId\s+String/.test(partyModel) && /tagId\s+Int/.test(partyModel) && /genderFree\s+Boolean/.test(partyModel) && /memberCount\s+Int/.test(partyModel) && /maleCount\s+Int/.test(partyModel) && /femaleCount\s+Int/.test(partyModel) && /state\s+PartyState/.test(partyModel) && /publishCost\s+Int/.test(partyModel) && /hasExtraCost\s+Boolean/.test(partyModel) && /refreshCount\s+Int/.test(partyModel));
 check('schema：PartyMember 唯一(partyId,userId) + 席位/状态/加入时间', /@@unique\(\[partyId, userId\]\)/.test(memberModel) && /seatNo\s+Int/.test(memberModel) && /status\s+PartyMemberStatus/.test(memberModel) && /joinedAt\s+DateTime/.test(memberModel) && /leftAt\s+DateTime\?/.test(memberModel));
 check('schema：PartyComment 支持图片/根评论/回复快照/软删', /rootId\s+String\?/.test(commentModel) && /image\s+String\?/.test(commentModel) && /replyNickname\s+String\?/.test(commentModel) && /deletedAt\s+DateTime\?/.test(commentModel));
 check('schema：枚举值每行一个（PartyState/PartyMemberStatus/PartyMemberRole）', ['PartyState', 'PartyMemberStatus', 'PartyMemberRole'].every((e) => {
@@ -137,9 +137,9 @@ check('app.module 注册 PartyModule；模块导出 PartyService', /PartyModule/
 check('默认配置：发布 10 / 加价 20 / 擦亮 50 / 24h内退局 100 / 免责 24h（AppConfig party.* 可配置）', /publishCost: 10/.test(partyConstants) && /extraCost: 20/.test(partyConstants) && /refreshCost: 50/.test(partyConstants) && /earlyLeaveCost: 100/.test(partyConstants) && /leaveFreeHours: 24/.test(partyConstants) && /'party\.publish_cost'/.test(partyConstants) && /'party\.refresh_cost'/.test(partyConstants) && /'party\.early_leave_cost'/.test(partyConstants));
 check('admin 白名单接入 party.* 配置（含数值范围校验 + Banner 字符串）', /PARTY_CONFIG_KEYS\.PUBLISH_COST/.test(adminService) && /PARTY_NUMERIC_DEFAULTS/.test(adminService) && /BANNER_URL/.test(adminService) && /PARTY_BANNER_TITLE_MAX_LEN/.test(adminService));
 check('免费加价标签：拼车/拼单/运动/旅行；默认人数男2女2/不限4；总人数 2~12', /PARTY_FREE_COST_TAGS.*拼车.*拼单.*运动.*旅行/.test(partyConstants) && /PARTY_DEFAULT_MALE = 2/.test(partyConstants) && /PARTY_DEFAULT_FEMALE = 2/.test(partyConstants) && /PARTY_DEFAULT_FREE_TOTAL = 4/.test(partyConstants) && /PARTY_MAX_TOTAL = 12/.test(partyConstants));
-check('错误码段 72001-72017（未占用 81xxx 人品段；含 72017 被踢不可复活）', ['72001', '72002', '72003', '72004', '72005', '72006', '72007', '72008', '72009', '72010', '72011', '72012', '72013', '72014', '72015', '72016', '72017'].every((c) => partyConstants.includes(c) || partyService.includes(c)));
+check('错误码段 72001-72017（未占用 81xxx 校园豆段；含 72017 被踢不可复活）', ['72001', '72002', '72003', '72004', '72005', '72006', '72007', '72008', '72009', '72010', '72011', '72012', '72013', '72014', '72015', '72016', '72017'].every((c) => partyConstants.includes(c) || partyService.includes(c)));
 check('内容安全：create/update/comment 先取 user.openid 再 checkText，图片 checkImage；含 locationName/addressDetail/replyContent', /moderation\.checkText\(content, user\.openid\)/.test(partyService) && /moderation\.checkImage\(url\)/.test(partyService) && /checkText\(nextContent, user\?\.openid\)/.test(partyService) && /checkText\(locationName, user\.openid\)/.test(partyService) && /checkText\(addressDetail, user\.openid\)/.test(partyService) && /checkText\(nextLocationName, user\?\.openid\)/.test(partyService) && /checkText\(nextAddressDetail, user\?\.openid\)/.test(partyService) && /checkText\(replyContent, user\.openid\)/.test(partyService) && /moderation\.checkImage\(image\)/.test(partyService));
-check('人品扣减：发布/加价/擦亮/退局全部走 points.debit(source=PARTY) + 幂等键；不透支（退局取 min(余额, 100)）', /source: PointSource\.PARTY/.test(partyService) && /idempotencyKey: `party:create:\$\{created\.id\}`/.test(partyService) && /idempotencyKey: `party:extra:\$\{party\.id\}`/.test(partyService) && /idempotencyKey: `party:refresh:\$\{id\}:\$\{nextCount\}`/.test(partyService) && /idempotencyKey: `party:leave:\$\{id\}:\$\{uid\}`/.test(partyService) && !/party:leave:\$\{id\}:\$\{uid\}:\$\{Date\.now\(\)\}/.test(partyService) && /Math\.min\(summary\.balance, cfg\.earlyLeaveCost\)/.test(partyService) && /POINTS_ERR\.INSUFFICIENT/.test(partyService));
+check('校园豆扣减：发布/加价/擦亮/退局全部走 points.debit(source=PARTY) + 幂等键；不透支（退局取 min(余额, 100)）', /source: PointSource\.PARTY/.test(partyService) && /idempotencyKey: `party:create:\$\{created\.id\}`/.test(partyService) && /idempotencyKey: `party:extra:\$\{party\.id\}`/.test(partyService) && /idempotencyKey: `party:refresh:\$\{id\}:\$\{nextCount\}`/.test(partyService) && /idempotencyKey: `party:leave:\$\{id\}:\$\{uid\}`/.test(partyService) && !/party:leave:\$\{id\}:\$\{uid\}:\$\{Date\.now\(\)\}/.test(partyService) && /Math\.min\(summary\.balance, cfg\.earlyLeaveCost\)/.test(partyService) && /POINTS_ERR\.INSUFFICIENT/.test(partyService));
 check('发布扣分失败回滚攒局；余额预检不足抛 81001', /party\.delete\(\{ where: \{ id: created\.id \} \}\)/.test(partyService) && /summary\.balance < cost/.test(partyService));
 check('入局：FOR UPDATE 锁局行 + 按性别选座 + 性别不符 72006 + 满员 72004 + 已在局中 72005 + 被踢 72017 不可复活', /SELECT "id" FROM "parties" WHERE "id" = \$\{id\} FOR UPDATE/.test(partyService) && /computeSeatGenders/.test(partyService) && /PARTY_ERR\.SEAT_INVALID/.test(partyService) && /PARTY_ERR\.FULL/.test(partyService) && /PARTY_ERR\.ALREADY_IN/.test(partyService) && /existing\?\.status === PartyMemberStatus\.KICKED/.test(partyService) && /PARTY_ERR\.KICKED/.test(partyService));
 check('退局：局长不可退（72008）、非成员 72007、超出免责期不扣分；并发防线 updateMany where ACTIVE count!==1 抛 72007', /PARTY_ERR\.HOST_CANNOT_LEAVE/.test(partyService) && /PARTY_ERR\.NOT_MEMBER/.test(partyService) && /withinFreeWindow/.test(partyService) && /cfg\.leaveFreeHours \* 3600_000/.test(partyService) && /partyMember\.updateMany\(\{\s*where: \{ id: member\.id, status: PartyMemberStatus\.ACTIVE \}/.test(partyService) && /if \(changed\.count !== 1\) throw new BizException\(\.\.\.PARTY_ERR\.NOT_MEMBER\)/.test(partyService));
@@ -170,7 +170,7 @@ check('components/party-card：标签/内容/进度色块/局长/已攒人数', 
 check('首页：Banner + 我加入的局/发起攒局/已攒人数 + 标签/有空位筛选 + 搜索 + 消息入口', /goBanner/.test(indexWxml) && /goJoinList/.test(indexWxml) && /goPublish/.test(indexWxml) && /gatheredCount/.test(indexWxml) && /onTagTap/.test(indexWxml) && /onToggleFree/.test(indexWxml) && /goSearch/.test(indexWxml) && /goMessages/.test(indexWxml) && /syncCustomTabBar\(this, '\/pages\/party\/index'\)/.test(indexTs));
 check('搜索页：关键词确认 + 热门/标签 + 有空位 + 分页', /bindconfirm="onConfirm"/.test(searchWxml) && /onTagTap/.test(searchWxml) && /onToggleFree/.test(searchWxml) && /onReachBottom/.test(indexTs));
 check('我加入的局：全部 + 标签筛选 + 空态', /activeTagId === -1/.test(joinListWxml) && /onTagTap/.test(joinListWxml));
-check('发布/修改：主题/详情/图片/位置/总人数/不限性别/人数加减/人品预估', /onTagTap/.test(publishWxml) && /onChooseImages/.test(publishWxml) && /onChooseLocation/.test(publishWxml) && /onSwitchFreeGender/.test(publishWxml) && /onOperateNumber/.test(publishWxml) && /costText/.test(publishWxml) && /estimateCreateCost/.test(publishTs) && /estimateUpdateCost/.test(publishTs));
+check('发布/修改：主题/详情/图片/位置/总人数/不限性别/人数加减/校园豆预估', /onTagTap/.test(publishWxml) && /onChooseImages/.test(publishWxml) && /onChooseLocation/.test(publishWxml) && /onSwitchFreeGender/.test(publishWxml) && /onOperateNumber/.test(publishWxml) && /costText/.test(publishWxml) && /estimateCreateCost/.test(publishTs) && /estimateUpdateCost/.test(publishTs));
 check('详情：局情/成员席位/入局须知/退局须知/擦亮/开始/解散/评论/局内私聊/资料卡/踢出/举报', /onSeatTap/.test(detailWxml) && /onJoin/.test(detailWxml) && /onExit/.test(detailWxml) && /onRefresh/.test(detailWxml) && /onStart/.test(detailWxml) && /onMore/.test(detailWxml) && /onCommentTap/.test(detailWxml) && /switchTab/.test(detailWxml) && /showPersonalCard/.test(detailWxml) && /expelFromCard/.test(detailWxml) && /joinGuideText/.test(detailTs) && /exitGuideText/.test(detailTs) && /reportParty/.test(detailTs));
 check('详情举报接 P13 report-sheet：弹层打开隐藏底部原生输入区 + 统一 reasonId/customReason 入参', /<report-sheet id="reportSheet"/.test(detailWxml) && /!reportSheetVisible/.test(detailWxml) && /onReportSheetVisibility/.test(detailTs) && /onReportSheetSubmit/.test(detailTs) && /ReportSubmitDetail/.test(detailTs) && !/PARTY_REPORT_REASONS/.test(partyUtilsTs) && /toReportPayload\(payload\)/.test(partyServiceTs));
 check('局内私聊：WS joinRoom group:party-<id> + onRoomMessage + 轮询兜底 + @成员', /joinRoom\(`group:party-\$\{this\.data\.id\}`\)/.test(detailTs) && /onRoomMessage/.test(detailTs) && /startPolling/.test(detailTs) && /showAtList/.test(detailWxml) && /onAtSelect/.test(detailTs));
@@ -350,8 +350,8 @@ async function cleanup(prisma) {
     // 配置 / Banner / 统计
     const meta = await call('GET', '/parties/tags', A.accessToken);
     assertEq(meta.body?.code, 0, 'GET /parties/tags');
-    assertEq(meta.body.data.config.refreshCost, 50, '默认擦亮 50 人品');
-    assertEq(meta.body.data.config.earlyLeaveCost, 100, '默认 24h 内退局 100 人品');
+    assertEq(meta.body.data.config.refreshCost, 50, '默认擦亮 50 校园豆');
+    assertEq(meta.body.data.config.earlyLeaveCost, 100, '默认 24h 内退局 100 校园豆');
     assert(meta.body.data.tags.length >= 4, '标签列表非空');
     const banner = await call('GET', '/parties/banner', A.accessToken);
     assertEq(banner.body?.code, 0, 'GET /parties/banner');
@@ -374,9 +374,9 @@ async function cleanup(prisma) {
     assertEq(createRes.body?.code, 0, 'A 发布攒局');
     const partyId = createRes.body.data.id;
     created.partyIds.push(partyId);
-    assertEq(createRes.body.data.cost, 10, '发布消耗 10 人品（默认配置）');
+    assertEq(createRes.body.data.cost, 10, '发布消耗 10 校园豆（默认配置）');
     const summaryA1 = await call('GET', '/points/summary', A.accessToken);
-    assertEq(summaryA1.body.data.balance, balA0 - 10, 'A 人品余额扣减 10');
+    assertEq(summaryA1.body.data.balance, balA0 - 10, 'A 校园豆余额扣减 10');
 
     const detailA = await call('GET', `/parties/${partyId}`, A.accessToken);
     assertEq(detailA.body?.code, 0, 'GET /parties/:id');
@@ -396,20 +396,20 @@ async function cleanup(prisma) {
     assertEq(detailOut.body.data.members[0].nickname, `P10A_${sfx}`, '局长昵称对外可见');
     assertEq(detailOut.body.data.members[2].hasSeat, false, '空位 seat2');
 
-    // 加入（B 女 → 自动落座 seat2，不扣人品）
+    // 加入（B 女 → 自动落座 seat2，不扣校园豆）
     const joinRes = await call('POST', `/parties/${partyId}/join`, B.accessToken, {});
     assertEq(joinRes.body?.code, 0, 'B 加入攒局');
     assertEq(joinRes.body.data.isIn, true, 'B 入局后 isIn=true');
     assertEq(joinRes.body.data.mySeatNo, 2, 'B 自动选座 seat2');
     const summaryB1 = await call('GET', '/points/summary', B.accessToken);
-    assertEq(summaryB1.body.data.balance, balB0, '入局不扣人品');
+    assertEq(summaryB1.body.data.balance, balB0, '入局不扣校园豆');
     assertEq(joinRes.body.data.members[2].userId, uidB, 'B 可见其他成员资料（uid）');
 
     // 擦亮（A 局长，扣 50）
     const refreshRes = await call('POST', `/parties/${partyId}/refresh`, A.accessToken, {});
     assertEq(refreshRes.body?.code, 0, 'A 擦亮攒局');
     assertEq(refreshRes.body.data.refreshCount, 1, '擦亮次数 1');
-    assertEq(refreshRes.body.data.cost, 50, '擦亮消耗 50 人品');
+    assertEq(refreshRes.body.data.cost, 50, '擦亮消耗 50 校园豆');
     const summaryA2 = await call('GET', '/points/summary', A.accessToken);
     assertEq(summaryA2.body.data.balance, balA0 - 10 - 50, 'A 擦亮后再扣 50');
 

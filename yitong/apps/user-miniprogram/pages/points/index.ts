@@ -203,7 +203,7 @@ function toLedgerView(item: PointLedgerVo): LedgerItemView {
   const remark = (item.remark || '').trim();
   return {
     id: item.id,
-    title: remark || POINT_SOURCE_LABELS[item.source] || '人品变动',
+    title: remark || POINT_SOURCE_LABELS[item.source] || '校园豆变动',
     timeText: formatTime(item.createdAt),
     deltaText: item.delta >= 0 ? `+${item.delta}` : `${item.delta}`,
   };
@@ -227,9 +227,9 @@ function buildGainRules(tasks: {
     daily: tasks.dailyTasks.map((t) => toGainRuleView('daily', t)),
     oneTime: tasks.oneTimeTasks.map((t) => toGainRuleView('once', t)),
     staticRules: [
-      { key: 'rule-cap', title: `每日人品获取上限 ${tasks.dailyCap}`, rewardText: '' },
+      { key: 'rule-cap', title: `每日校园豆获取上限 ${tasks.dailyCap}`, rewardText: '' },
       { key: 'rule-streak', title: '连续签到每满 7 天额外 +15', rewardText: '' },
-      { key: 'rule-card', title: '连续签到每满 30 天赠送 1 张补签卡（补签不发放人品）', rewardText: '' },
+      { key: 'rule-card', title: '连续签到每满 30 天赠送 1 张补签卡（补签不发放校园豆）', rewardText: '' },
     ],
   };
 }
@@ -327,7 +327,7 @@ Page({
   onShareAppMessage() {
     void reportShareTask('miniprogram').catch(() => undefined);
     return {
-      title: '温州大学校园墙 · 我的人品',
+      title: '温州大学校园墙 · 我的校园豆',
       path: '/pages/square/index',
     };
   },
@@ -335,7 +335,7 @@ Page({
   onShareTimeline() {
     void reportShareTask('miniprogram').catch(() => undefined);
     return {
-      title: '温州大学校园墙 · 我的人品',
+      title: '温州大学校园墙 · 我的校园豆',
       query: '',
     };
   },
@@ -373,7 +373,7 @@ Page({
     this.setData({
       summary,
       lowBalance: low,
-      lowBalanceText: low ? `人品不足，当前余额仅 ${summary.balance}，完成下方任务可获取人品` : '',
+      lowBalanceText: low ? `校园豆不足，当前余额仅 ${summary.balance}，完成下方任务可获取校园豆` : '',
     });
     this.applyCheckinHint(summary.checkinStreak, summary.todayCheckedIn);
   },
@@ -514,7 +514,7 @@ Page({
       if (res.alreadyCheckedIn) {
         wx.showToast({ title: '今日已签到', icon: 'none' });
       } else {
-        const lines: string[] = [`获得 ${res.amount} 人品`];
+        const lines: string[] = [`获得 ${res.amount} 校园豆`];
         if (res.bonusAmount > 0) lines.push(`含连续第 ${res.streakDay} 天额外奖励 +${res.bonusAmount}`);
         if (res.makeupCardAwarded) lines.push('获赠 1 张补签卡');
         if (res.capped && res.message) lines.push(res.message);
@@ -565,7 +565,7 @@ Page({
     if (this.data.summary.makeupCards <= 0) {
       wx.showModal({
         title: '补签卡不足',
-        content: '连续签到每满 30 天可获赠 1 张补签卡，补签不发放人品奖励。',
+        content: '连续签到每满 30 天可获赠 1 张补签卡，补签不发放校园豆奖励。',
         showCancel: false,
         confirmText: '知道了',
         confirmColor: this.data.themeColor,
@@ -575,7 +575,7 @@ Page({
     const label = `${Number(date.slice(5, 7))}月${Number(date.slice(8, 10))}日`;
     wx.showModal({
       title: '使用补签卡',
-      content: `使用 1 张补签卡补签 ${label}？补签当日不发放人品奖励。`,
+      content: `使用 1 张补签卡补签 ${label}？补签当日不发放校园豆奖励。`,
       confirmText: '补签',
       confirmColor: this.data.themeColor,
       success: (r) => {
@@ -609,7 +609,7 @@ Page({
     if (actionType === 'share') {
       wx.showModal({
         title: '分享任务',
-        content: '点击右上角「···」转发给好友，分享帖子或小程序每日首次可得 +5 人品。',
+        content: '点击右上角「···」转发给好友，分享帖子或小程序每日首次可得 +5 校园豆。',
         showCancel: false,
         confirmText: '去广场',
         confirmColor: this.data.themeColor,
@@ -641,8 +641,8 @@ Page({
     const err = e as { code?: number; message?: string } | undefined;
     if (err?.code === POINTS_INSUFFICIENT_CODE) {
       wx.showModal({
-        title: '人品不足',
-        content: '当前人品不足，完成每日任务可以获取人品。',
+        title: '校园豆不足',
+        content: '当前校园豆不足，完成每日任务可以获取校园豆。',
         confirmText: '去做任务',
         cancelText: '取消',
         confirmColor: this.data.themeColor,

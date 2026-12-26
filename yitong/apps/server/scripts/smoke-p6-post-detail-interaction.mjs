@@ -138,7 +138,7 @@ check('FavoriteTargetType 含 post_track', /'post' \| 'anon_post' \| 'job_post' 
 console.log('== 7. 详情页（操作栏 / 排序 / 长按菜单 / 评论图片 / LikeWall） ==');
 check('操作栏含分享/收藏/马住/赞赏/点赞', ['op-share', 'onFavorite', 'onTrack', 'openPostAdmire', 'onLike'].every((s) => detailWxml.includes(s)));
 check('马住调 post_track（TS）', /toggleFavorite\(\{ targetType: 'post_track', targetId: p\.id \}\)/.test(detailTs));
-check('赞赏入口已接入 P7 人品赞赏', detailWxml.includes('openPostAdmire') && detailTs.includes('admirePost('));
+check('赞赏入口已接入 P7 校园豆赞赏', detailWxml.includes('openPostAdmire') && detailTs.includes('admirePost('));
 check('评论排序三种 + 切换重载（返工：请求成功后再一并更新文案与列表，序号防竞态）', detailTs.includes('热门排序') && detailTs.includes('时间正序') && detailTs.includes('时间倒序') && detailTs.includes('reloadComments(') && detailTs.includes('commentSortSeq') && /seq !== this\.commentSortSeq/.test(detailTs) && /commentSort: sort,\s*commentSortText: text/.test(detailTs) && !/setData\(\{ commentSort: chosen\.sort, commentSortText/.test(detailTs));
 check('返工：已删顶级评论隐藏/禁用回复入口', /wx:if="\{\{!item\.deleted\}\}" data-parent-id="\{\{item\.id\}\}" data-reply-to-id/.test(detailWxml) && /parent && parent\.deleted/.test(detailTs));
 check('返工：listComments hot 排序 id 兜底', /likeCount: 'desc'[\s\S]*?replies: \{ _count: 'desc' \}[\s\S]*?createdAt: 'desc'[\s\S]*?id: 'desc'/.test(confessionService));

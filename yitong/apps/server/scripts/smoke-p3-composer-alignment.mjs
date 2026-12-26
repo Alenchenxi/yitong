@@ -98,7 +98,7 @@ check('castVote 单选传多个拒绝「该投票为单选」', service.includes
 check('castVote 一人一票前置检查 + createMany', /postVoteRecord\.count\(\{ where: \{ postId, userId: uid \} \}\)/.test(service) && /postVoteRecord\.createMany\(/.test(service));
 check('castVote 重复仍抛 20012（P2002）', /P2002[\s\S]*?'已投过票，不能重复投票'/.test(service));
 check('castVote 并发自愈：事务行锁 + createMany 后复查 count 超限 deleteMany 回滚抛 20012', /FOR UPDATE/.test(service) && /afterCount > indexes\.length/.test(service) && /postVoteRecord\.deleteMany\(\{ where: \{ postId, userId: uid \} \}\)/.test(service));
-check('castVote 保留人品奖励钩子', /points\.awardVote\(uid, postId\)/.test(service));
+check('castVote 保留校园豆奖励钩子', /points\.awardVote\(uid, postId\)/.test(service));
 
 console.log('== 5. 读路径 VO 三处同构 ==');
 for (const [name, src] of [['confession', service], ['square', squareService], ['board', boardService]]) {

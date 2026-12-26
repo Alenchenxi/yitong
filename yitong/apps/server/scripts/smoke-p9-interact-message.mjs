@@ -11,7 +11,7 @@
  *     unread-store 未读总数含 interact；WXML 合规（零方法调用/数组对象字面量）
  *
  * 运行时覆盖（需本地 server 已起，dev mock；`--static` 跳过；测试数据见 cleanup 自验证）：
- *   - 点赞/评论/人品赞赏（帖子 + 评论）产生互动消息；category=interact 返回且 group 正确
+ *   - 点赞/评论/校园豆赞赏（帖子 + 评论）产生互动消息；category=interact 返回且 group 正确
  *   - category=system 不再包含互动类型
  *   - 未读计数 interact；read-all?category=interact 后清零
  *   - 帖子动态（马住 post_track + 新增评论数 + 取消追踪）
@@ -84,7 +84,7 @@ check('帖子动态列表：复用 Favorite post_track + 追踪后新增评论�
 check('不改 schema（Notification 无 meta 字段 / 无新增互动枚举）', !/model Notification \{[\s\S]*?meta\s/.test(schemaPrisma) && !/enum .*Interact/i.test(schemaPrisma));
 
 console.log('== 2. 后端：P7 赞赏事件接入互动消息 ==');
-check('帖子赞赏写 post_reward（人品口径，非人民币）', /NotificationType\.POST_REWARD/.test(pointsService) && /赞赏了你的帖子（\$\{amount\} 人品）/.test(pointsService));
+check('帖子赞赏写 post_reward（校园豆口径，非人民币）', /NotificationType\.POST_REWARD/.test(pointsService) && /赞赏了你的帖子（\$\{amount\} 校园豆）/.test(pointsService));
 check('评论赞赏写 comment_reward（targetId=postId, extraId=commentId）', /NotificationType\.COMMENT_REWARD/.test(pointsService) && /targetId: isPost \? target\.bizId : target\.postId/.test(pointsService) && /extraId: isPost \? undefined : target\.bizId/.test(pointsService));
 check('赞赏通知仅非幂等重放时发送（!res.already）', /if \(!res\.already && this\.notification\)/.test(pointsService));
 check('resolveAdmireTarget 返回 postId 供评论赞赏跳转帖子详情', /postId: comment\.post\.id/.test(pointsService) && /postId: post\.id/.test(pointsService));
@@ -347,11 +347,11 @@ async function cleanup(prisma) {
     const commentBId = commentRes.body?.data?.id;
     created.commentIds.push(commentBId);
 
-    // ===== 事件源 3：P7 人品赞赏（帖子） -> 互动消息（赞·赞赏 post_reward） =====
+    // ===== 事件源 3：P7 校园豆赞赏（帖子） -> 互动消息（赞·赞赏 post_reward） =====
     const admirePostRes = await call('POST', '/points/admire', B.accessToken, {
       targetType: 'POST', targetId: postId, amount: 20, requestId: `p9-post-${sfx}`,
     });
-    assertEq(admirePostRes.body?.code, 0, 'B 人品赞赏帖子');
+    assertEq(admirePostRes.body?.code, 0, 'B 校园豆赞赏帖子');
 
     // ===== 事件源 4：P7 评论赞赏 -> 互动消息（赞·赞赏 comment_reward） =====
     const aCommentRes = await call('POST', `/posts/${postId}/comments`, A.accessToken, { content: `P9 作者评论 ${sfx}` });
@@ -361,7 +361,7 @@ async function cleanup(prisma) {
     const admireCommentRes = await call('POST', '/points/admire', B.accessToken, {
       targetType: 'COMMENT', targetId: commentAId, amount: 20, requestId: `p9-cmt-${sfx}`,
     });
-    assertEq(admireCommentRes.body?.code, 0, 'B 人品赞赏评论');
+    assertEq(admireCommentRes.body?.code, 0, 'B 校园豆赞赏评论');
 
     await sleep(300); // 通知写入为 fire-and-forget
 
@@ -376,7 +376,7 @@ async function cleanup(prisma) {
     assert(types.includes('comment_reward'), 'A 收到 P7 评论赞赏 comment_reward 互动消息');
     assert(list.some((n) => n.type === 'post_comment' && n.interactGroup === 'comment'), 'post_comment 归入 comment 分组');
     assert(list.some((n) => n.type === 'post_like' && n.interactGroup === 'like'), 'post_like 归入 like 分组');
-    assert(list.some((n) => n.type === 'post_reward' && /人品/.test(n.content)), 'post_reward 内容为人品口径');
+    assert(list.some((n) => n.type === 'post_reward' && /校园豆/.test(n.content)), 'post_reward 内容为校园豆口径');
     assert(list.some((n) => n.type === 'comment_reward' && n.extraId === commentAId), 'comment_reward 带 commentId extraId');
 
     // category=system 不应包含互动类型
