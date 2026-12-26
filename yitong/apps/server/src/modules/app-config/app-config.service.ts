@@ -7,6 +7,12 @@ import {
   resolveReportReasonInput,
 } from './report-reasons';
 import { isFestivalThemeKey } from './festival-theme';
+import {
+  MODERATION_ALLOWED_WORDS_KEY,
+  MODERATION_BLOCKED_WORDS_KEY,
+  normalizeModerationWords,
+  type ModerationWordLists,
+} from './moderation-words';
 
 export const ANONYMOUS_CONTENT_ENABLED_KEY = 'content.anonymous_enabled';
 export const JOB_MODULE_ENABLED_KEY = 'job.enabled';
@@ -116,6 +122,27 @@ export class AppConfigService {
       select: { value: true },
     });
     return { reasons: normalizeReportReasons(config?.value) };
+  }
+
+  /**
+   * P21-05 内容安全本地词库：屏蔽词 + 白名单词（缺省均为空数组，脏值宽松归一化）。
+   * 仅内部服务读取，不对外暴露词库内容。
+   */
+  async getModerationWordLists(): Promise<ModerationWordLists> {
+    const rows = await this.prisma.appConfig.findMany({
+      where: { key: { in: [MODERATION_BLOCKED_WORDS_KEY, MODERATION_ALLOWED_WORDS_KEY] } },
+      select: { key: true, value: true },
+    });
+    let blockedValue: unknown;
+    let allowedValue: unknown;
+    for (const row of rows) {
+      if (row.key === MODERATION_BLOCKED_WORDS_KEY) blockedValue = row.value;
+      else if (row.key === MODERATION_ALLOWED_WORDS_KEY) allowedValue = row.value;
+    }
+    return {
+      blockedWords: normalizeModerationWords(blockedValue),
+      allowedWords: normalizeModerationWords(allowedValue),
+    };
   }
 
   /** P13 解析举报入参为最终 reason 文本（未填返回 undefined，由业务保持原有默认文案） */

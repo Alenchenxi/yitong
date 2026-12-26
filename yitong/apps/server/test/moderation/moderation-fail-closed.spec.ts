@@ -15,7 +15,10 @@ function buildService(): ModerationService {
     isMock: () => false,
     getAccessToken: async () => 'test-access-token',
   };
-  return new ModerationService(wxToken as never);
+  const appConfig = {
+    getModerationWordLists: async () => ({ blockedWords: [], allowedWords: [] }),
+  };
+  return new ModerationService(wxToken as never, appConfig as never);
 }
 
 // 生成一张合法的极小 JPEG（供图片下载 mock 使用，jimp 可解析）

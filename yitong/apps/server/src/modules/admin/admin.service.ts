@@ -44,6 +44,12 @@ import {
   REPORT_REASONS_KEY,
   validateReportReasonsInput,
 } from '../app-config/report-reasons';
+import {
+  MODERATION_ALLOWED_WORDS_KEY,
+  MODERATION_BLOCKED_WORDS_KEY,
+  serializeModerationWords,
+  validateModerationWordsInput,
+} from '../app-config/moderation-words';
 import { AdminAccessService, type AdminAccessContext } from './admin-access.service';
 import {
   PARTY_BANNER_TITLE_MAX_LEN,
@@ -3146,6 +3152,8 @@ export class AdminService {
     TUTOR_SYNC_BATCH_SIZE_KEY,
     MP_RELEASE_NOTES_KEY,
     SEARCH_SUBSCRIBE_TEMPLATE_KEY,
+    MODERATION_BLOCKED_WORDS_KEY,
+    MODERATION_ALLOWED_WORDS_KEY,
     FESTIVAL_THEME_ENABLED_KEY,
     FESTIVAL_THEME_FORCED_KEY,
     PARTY_CONFIG_KEYS.PUBLISH_COST,
@@ -3182,7 +3190,11 @@ export class AdminService {
               ? ''
               : key === SEARCH_SUBSCRIBE_TEMPLATE_KEY
                 ? ''
-                : key === PARTY_CONFIG_KEYS.BANNER_URL
+                : key === MODERATION_BLOCKED_WORDS_KEY
+                  ? ''
+                  : key === MODERATION_ALLOWED_WORDS_KEY
+                    ? ''
+                    : key === PARTY_CONFIG_KEYS.BANNER_URL
                   ? PARTY_CONFIG_DEFAULTS.bannerUrl
                   : key === PARTY_CONFIG_KEYS.BANNER_TITLE
                     ? PARTY_CONFIG_DEFAULTS.bannerTitle
@@ -3203,7 +3215,11 @@ export class AdminService {
             ? (typeof row?.value === 'string' ? row.value : '')
             : key === SEARCH_SUBSCRIBE_TEMPLATE_KEY
               ? (typeof row?.value === 'string' ? row.value : '')
-              : key === PARTY_CONFIG_KEYS.BANNER_URL
+              : key === MODERATION_BLOCKED_WORDS_KEY
+                ? (typeof row?.value === 'string' ? row.value : '')
+                : key === MODERATION_ALLOWED_WORDS_KEY
+                  ? (typeof row?.value === 'string' ? row.value : '')
+                  : key === PARTY_CONFIG_KEYS.BANNER_URL
                 ? (typeof row?.value === 'string' ? row.value : '')
                 : key === PARTY_CONFIG_KEYS.BANNER_TITLE
                   ? (typeof row?.value === 'string' ? row.value : '')
@@ -3286,6 +3302,13 @@ export class AdminService {
         );
       }
       normalizedValue = trimmed;
+    } else if (key === MODERATION_BLOCKED_WORDS_KEY || key === MODERATION_ALLOWED_WORDS_KEY) {
+      // P21-05 内容安全词库：换行/逗号分隔字符串，去重归一化后按换行保存；空串=清空词库
+      const label = key === MODERATION_BLOCKED_WORDS_KEY ? '屏蔽词' : '白名单词';
+      if (typeof value !== 'string') {
+        throw new BizException(40003, `${label}必须为字符串`, HttpStatus.BAD_REQUEST);
+      }
+      normalizedValue = serializeModerationWords(validateModerationWordsInput(value, label));
     } else if (key === FESTIVAL_THEME_ENABLED_KEY) {
       // 节日主题总开关：布尔值（缺省 true，仅显式 false 关闭）
       if (typeof value !== 'boolean') {

@@ -125,6 +125,31 @@ const FESTIVAL_FORCED_OPTIONS: Array<{ key: string; name: string }> = [
 
 const themeUnsubscribers = new WeakMap<object, () => void>();
 
+// P21-05 内容安全词库：与后端 moderation-words 校验口径一致（分隔符/长度/数量/重复）
+const MODERATION_WORD_MAX_COUNT = 500;
+const MODERATION_WORD_MAX_LENGTH = 50;
+const MODERATION_WORD_SEPARATOR = /[\r\n,，;；、]+/;
+type ModerationWordParseResult = { words: string[]; error: string };
+function parseModerationWordInput(raw: string, label: string): ModerationWordParseResult {
+  const words: string[] = [];
+  const seen = new Set<string>();
+  for (const part of raw.split(MODERATION_WORD_SEPARATOR)) {
+    const word = part.trim();
+    if (!word) continue;
+    if (word.length > MODERATION_WORD_MAX_LENGTH) {
+      return { words: [], error: `${label}单个词最多 ${MODERATION_WORD_MAX_LENGTH} 字` };
+    }
+    const key = word.toLowerCase();
+    if (seen.has(key)) return { words: [], error: `${label}重复：${word}` };
+    seen.add(key);
+    words.push(word);
+    if (words.length > MODERATION_WORD_MAX_COUNT) {
+      return { words: [], error: `${label}最多 ${MODERATION_WORD_MAX_COUNT} 个` };
+    }
+  }
+  return { words, error: '' };
+}
+
 Component({
   options: {
     addGlobalClass: true,
@@ -271,6 +296,12 @@ Component({
     mpReleaseNotes: '',
     mpReleaseNotesConfirmed: '',
     savingMpReleaseNotes: false,
+    // P21-05 内容安全词库（屏蔽词 / 白名单词，换行或逗号分隔）
+    blockedWords: '',
+    blockedWordsConfirmed: '',
+    allowedWords: '',
+    allowedWordsConfirmed: '',
+    savingModerationWords: false,
     // 节日主题：开关（缺省开启）+ 强制指定节日（缺省跟随日期自动）
     festivalThemeEnabled: true,
     togglingFestivalTheme: false,
@@ -358,6 +389,7 @@ Component({
           || this.data.togglingTutorSync
           || this.data.savingTutorSync || this.data.savingMpReleaseNotes
           || this.data.togglingFestivalTheme || this.data.savingFestivalForced
+          || this.data.savingModerationWords
         )
       ) {
         return;
@@ -447,6 +479,12 @@ Component({
             typeof mpReleaseNotesSetting?.value === 'string' ? mpReleaseNotesSetting.value : '';
           const festivalEnabledSetting = cfgList.find((item) => item.key === 'theme.festival_enabled');
           const festivalForcedSetting = cfgList.find((item) => item.key === 'theme.festival_forced_key');
+          const blockedWordsSetting = cfgList.find((item) => item.key === 'moderation.blocked_words');
+          const allowedWordsSetting = cfgList.find((item) => item.key === 'moderation.allowed_words');
+          const normalizedBlockedWords =
+            typeof blockedWordsSetting?.value === 'string' ? blockedWordsSetting.value : '';
+          const normalizedAllowedWords =
+            typeof allowedWordsSetting?.value === 'string' ? allowedWordsSetting.value : '';
           const normalizedFestivalEnabled = festivalEnabledSetting?.value !== false;
           const festivalForcedRaw =
             typeof festivalForcedSetting?.value === 'string' ? festivalForcedSetting.value.trim() : '';
@@ -467,6 +505,10 @@ Component({
             festivalForcedKey: normalizedForcedOption.key,
             festivalForcedIndex: normalizedForcedIndex,
             festivalForcedLabel: normalizedForcedOption.name,
+            blockedWords: normalizedBlockedWords,
+            blockedWordsConfirmed: normalizedBlockedWords,
+            allowedWords: normalizedAllowedWords,
+            allowedWordsConfirmed: normalizedAllowedWords,
             appSettingsLoaded: true,
           });
         }
@@ -1390,6 +1432,70 @@ Component({
         this.setData({ mpReleaseNotes: previous });
       } finally {
         this.setData({ savingMpReleaseNotes: false });
+      }
+    },
+    // ===== P21-05 内容安全词库（系统设置 → 内容安全词库）=====
+    onBlockedWordsInput(e: WechatMiniprogram.Input) {
+      this.setData({ blockedWords: e.detail.value });
+    },
+    onAllowedWordsInput(e: WechatMiniprogram.Input) {
+      this.setData({ allowedWords: e.detail.value });
+    },
+    isModerationWordsBusy() {
+      return Boolean(
+        this.data.loading
+        || !this.data.appSettingsLoaded
+        || this.data.togglingAnonymousContent
+        || this.data.togglingNeedReview
+        || this.data.togglingMerchantReview
+        || this.data.togglingJobModule
+        || this.data.togglingTutorSync
+        || this.data.savingTutorSync
+        || this.data.savingMpReleaseNotes
+        || this.data.togglingFestivalTheme
+        || this.data.savingFestivalForced
+        || this.data.savingModerationWords,
+      );
+    },
+    async saveModerationWords() {
+      if (this.isModerationWordsBusy()) return;
+      const blockedParsed = parseModerationWordInput(this.data.blockedWords, '屏蔽词');
+      if (blockedParsed.error) {
+        wx.showToast({ title: blockedParsed.error, icon: 'none' });
+        return;
+      }
+      const allowedParsed = parseModerationWordInput(this.data.allowedWords, '白名单词');
+      if (allowedParsed.error) {
+        wx.showToast({ title: allowedParsed.error, icon: 'none' });
+        return;
+      }
+      const blockedValue = blockedParsed.words.join('\n');
+      const allowedValue = allowedParsed.words.join('\n');
+      const previousBlocked = this.data.blockedWordsConfirmed;
+      const previousAllowed = this.data.allowedWordsConfirmed;
+      let failed = false;
+      this.setData({ savingModerationWords: true });
+      try {
+        try {
+          await updateAppSetting('moderation.blocked_words', blockedValue);
+          this.setData({ blockedWords: blockedValue, blockedWordsConfirmed: blockedValue });
+        } catch {
+          failed = true;
+          this.setData({ blockedWords: previousBlocked });
+        }
+        try {
+          await updateAppSetting('moderation.allowed_words', allowedValue);
+          this.setData({ allowedWords: allowedValue, allowedWordsConfirmed: allowedValue });
+        } catch {
+          failed = true;
+          this.setData({ allowedWords: previousAllowed });
+        }
+        wx.showToast({
+          title: failed ? '词库保存失败，请重试' : '词库已保存',
+          icon: failed ? 'none' : 'success',
+        });
+      } finally {
+        this.setData({ savingModerationWords: false });
       }
     },
     // ===== 节日主题（系统设置 → 节日主题）=====

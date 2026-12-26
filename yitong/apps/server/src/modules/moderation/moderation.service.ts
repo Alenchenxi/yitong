@@ -1,6 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { BizException } from '../../common/exceptions/biz.exception';
 import { WxAccessTokenService } from '../../common/wx/wx-access-token.service';
+import { AppConfigService } from '../app-config/app-config.service';
+import type { ModerationWordLists } from '../app-config/moderation-words';
 import Jimp from 'jimp';
 
 interface SecCheckResp {
@@ -32,12 +34,20 @@ const IMG_JPEG_QUALITY_FALLBACK = 60;
 @Injectable()
 export class ModerationService {
   private readonly logger = new Logger(ModerationService.name);
+  private static readonly WORD_CACHE_TTL_MS = 30_000;
+  private wordCache: { lists: ModerationWordLists; loadedAt: number } | null = null;
 
-  constructor(private readonly wxToken: WxAccessTokenService) {}
+  constructor(
+    private readonly wxToken: WxAccessTokenService,
+    @Optional() private readonly appConfig?: AppConfigService,
+  ) {}
 
   // 文本检测；openid 用于 v2 接口的用户维度（可为空，mock 模式忽略）
+  // P21-05：先查本地词库（屏蔽词拦截 90002，白名单词优先豁免），mock 模式同样生效；
+  // 白名单仅豁免本地词库，微信内容安全检测仍按原文执行。
   async checkText(content: string, openid?: string): Promise<void> {
     if (!content) return;
+    await this.checkLocalWords(content);
     if (this.wxToken.isMock()) {
       if (process.env.NODE_ENV === 'production') {
         throw new BizException(90003, '微信凭证未配置，内容安全不可用');
@@ -90,6 +100,55 @@ export class ModerationService {
     }
     if (suggest === 'review') {
       this.logger.warn(`msgSecCheck review (label=${data.result?.label}); 需人工复审`);
+    }
+  }
+
+  // 本地词库检测：白名单词先从文本剥离（以空格占位，避免拼接出新词），再匹配屏蔽词（忽略大小写）。
+  // 错误文案与微信内容安全一致，不向用户暴露具体命中的词或词库内容。
+  private async checkLocalWords(content: string): Promise<void> {
+    const lists = await this.getWordLists();
+    if (lists.blockedWords.length === 0) return;
+    const text = this.stripAllowedWords(
+      content.toLowerCase(),
+      lists.allowedWords.map((word) => word.toLowerCase()),
+    );
+    for (const word of lists.blockedWords) {
+      const needle = word.toLowerCase();
+      if (needle && text.includes(needle)) {
+        throw new BizException(90002, '内容包含违规信息，请修改后重试');
+      }
+    }
+  }
+
+  private stripAllowedWords(content: string, allowedWords: string[]): string {
+    let text = content;
+    const sorted = [...allowedWords].sort((a, b) => b.length - a.length);
+    for (const word of sorted) {
+      if (word && text.includes(word)) {
+        text = text.split(word).join(' ');
+      }
+    }
+    return text;
+  }
+
+  // 短缓存（30s）避免每次发帖/评论都查 AppConfig；读取失败按空词库降级并告警，不阻断业务。
+  private async getWordLists(): Promise<ModerationWordLists> {
+    const now = Date.now();
+    if (this.wordCache && now - this.wordCache.loadedAt < ModerationService.WORD_CACHE_TTL_MS) {
+      return this.wordCache.lists;
+    }
+    if (!this.appConfig) {
+      return { blockedWords: [], allowedWords: [] };
+    }
+    try {
+      const lists = await this.appConfig.getModerationWordLists();
+      this.wordCache = { lists, loadedAt: now };
+      return lists;
+    } catch (e) {
+      this.logger.warn(
+        `moderation local words load failed: ${e instanceof Error ? e.message : String(e)}`,
+      );
+      return this.wordCache?.lists ?? { blockedWords: [], allowedWords: [] };
     }
   }
 
