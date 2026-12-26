@@ -2,6 +2,7 @@ import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Cron } from '@nestjs/schedule';
 import {
+  ErrandState,
   JobDuration,
   MerchantStatus,
   JobPostStatus,
@@ -16,7 +17,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { BizException } from '../../common/exceptions/biz.exception';
 import { PrismaService } from '../../prisma/prisma.service';
-import { WxPayService } from '../../common/wx/wx-pay.service';
+import { WxPayService, type WxPayParams } from '../../common/wx/wx-pay.service';
 import { WxXPayService } from '../../common/wx/wx-xpay.service';
 import { XpayPropSyncService, xpayPropIdFor } from './xpay-prop-sync.service';
 import { NotificationService, NotificationType } from '../notification/notification.service';
@@ -226,6 +227,192 @@ export class PaymentService {
   async getJobPublishPricing() {
     const list = await this.prisma.pricingConfig.findMany();
     return list.map((p) => ({ duration: p.duration, price: p.price.toString() }));
+  }
+
+  // ===== P22-04 跑腿悬赏（ERRAND）：发单即付款托管 / 取消退款 / 确认后由 errand 模块结算给跑者钱包 =====
+
+  // 跑腿支付可用性预检：生产缺凭证 fail-closed（在创建跑腿单前调用，避免留下无法支付的脏单）
+  assertErrandPaymentAvailable(): void {
+    if (!this.wxPay.isReady() && process.env.NODE_ENV === 'production') {
+      throw new BizException(90003, '微信支付凭证未配置，无法发起支付', HttpStatus.SERVICE_UNAVAILABLE);
+    }
+  }
+
+  // 发单支付：创建 ERRAND 场景 PaymentOrder（V3 JSAPI）；dev 缺凭证 mock 直接置 PAID 并履约（待接单）
+  async createErrandPaymentOrder(params: {
+    userId: string;
+    errandOrderId: string;
+    amount: Prisma.Decimal | string | number;
+  }): Promise<{ paymentOrderId: string; mockPaid: boolean; wxPayParams: WxPayParams | null }> {
+    this.assertErrandPaymentAvailable();
+    const amount = new Prisma.Decimal(params.amount);
+    let payment = await this.prisma.paymentOrder.findFirst({
+      where: {
+        scene: PayScene.ERRAND,
+        errandOrderId: params.errandOrderId,
+        status: PayStatus.PENDING,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (!payment) {
+      payment = await this.prisma.paymentOrder.create({
+        data: {
+          scene: PayScene.ERRAND,
+          channel: PayChannel.WXPAY_V3,
+          userId: params.userId,
+          errandOrderId: params.errandOrderId,
+          amount,
+          status: PayStatus.PENDING,
+        },
+      });
+    }
+    if (!this.wxPay.isReady()) {
+      this.logger.warn('dev mode: mock pay & errand');
+      await this.fulfillOrder(payment.id);
+      return { paymentOrderId: payment.id, mockPaid: true, wxPayParams: null };
+    }
+    const wxPayParams = await this.createErrandJsapiParams(payment, params.userId);
+    return { paymentOrderId: payment.id, mockPaid: false, wxPayParams };
+  }
+
+  // 待支付跑腿单再次拉起支付（逆向 getPayId）：dev mock 直接支付成功；真实走 V3 JSAPI 预下单
+  async payErrandOrder(
+    userId: string,
+    errandOrderId: string,
+  ): Promise<{ paymentOrderId: string; mockPaid: boolean; wxPayParams: WxPayParams | null }> {
+    const payment = await this.prisma.paymentOrder.findFirst({
+      where: { scene: PayScene.ERRAND, errandOrderId, userId },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (!payment) throw new BizException(50001, '订单不存在', HttpStatus.NOT_FOUND);
+    if (payment.status === PayStatus.PAID) {
+      return { paymentOrderId: payment.id, mockPaid: false, wxPayParams: null };
+    }
+    if (payment.status !== PayStatus.PENDING) {
+      throw new BizException(50002, '订单已关闭或已退款，请重新下单', HttpStatus.CONFLICT);
+    }
+    if (!this.wxPay.isReady()) {
+      if (process.env.NODE_ENV === 'production') {
+        throw new BizException(90003, '微信支付凭证未配置，无法发起支付', HttpStatus.SERVICE_UNAVAILABLE);
+      }
+      this.logger.warn('dev mode: mock pay & errand');
+      await this.fulfillOrder(payment.id);
+      return { paymentOrderId: payment.id, mockPaid: true, wxPayParams: null };
+    }
+    const wxPayParams = await this.createErrandJsapiParams(payment, userId);
+    return { paymentOrderId: payment.id, mockPaid: false, wxPayParams };
+  }
+
+  // 跑腿订单退款（取消 / 超时未接单 / 管理端下架 / 关单审核通过）：
+  // - 未支付（PENDING）：关闭支付单；已支付（PAID）：dev mock 直接 REFUNDED / 真实走 V3 退款（PROCESSING 等回调）
+  // - 幂等：已 REFUNDED/REFUNDING/CLOSED 直接返回当前状态
+  async refundErrandOrder(
+    errandOrderId: string,
+    reason: string,
+  ): Promise<{ status: PayStatus | 'NONE'; refundStatus: string | null }> {
+    const order = await this.prisma.paymentOrder.findFirst({
+      where: { scene: PayScene.ERRAND, errandOrderId },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (!order) return { status: 'NONE', refundStatus: null };
+    if (order.status === PayStatus.CLOSED) {
+      return { status: PayStatus.CLOSED, refundStatus: order.refundStatus };
+    }
+    if (order.status === PayStatus.PENDING) {
+      await this.prisma.paymentOrder.updateMany({
+        where: { id: order.id, status: PayStatus.PENDING },
+        data: { status: PayStatus.CLOSED, refundReason: reason },
+      });
+      return { status: PayStatus.CLOSED, refundStatus: order.refundStatus };
+    }
+    if (order.status === PayStatus.REFUNDED || order.status === PayStatus.REFUNDING) {
+      return { status: order.status, refundStatus: order.refundStatus };
+    }
+    if (!this.isChannelReady(order)) {
+      if (process.env.NODE_ENV === 'production') {
+        throw new BizException(90003, '微信支付凭证未配置', HttpStatus.SERVICE_UNAVAILABLE);
+      }
+      const refundedAt = new Date();
+      const updated = await this.prisma.$transaction(async (tx) => {
+        await this.lockJobPostBeforeOrderMutation(tx, order);
+        const claimed = await tx.paymentOrder.updateMany({
+          where: { id: order.id, status: PayStatus.PAID },
+          data: { status: PayStatus.REFUNDED, refundedAt, refundReason: reason, refundStatus: 'SUCCESS' },
+        });
+        if (claimed.count !== 1) {
+          const current = await tx.paymentOrder.findUnique({ where: { id: order.id } });
+          return current ?? { ...order, status: PayStatus.REFUNDED, refundStatus: 'SUCCESS' };
+        }
+        if (order.fulfillmentApplied) await this.applyRefundSideEffects(order, tx);
+        return { ...order, status: PayStatus.REFUNDED, refundStatus: 'SUCCESS' };
+      });
+      this.logger.warn(`dev mode: mock refund errand order ${errandOrderId}`);
+      return { status: updated.status, refundStatus: updated.refundStatus ?? 'SUCCESS' };
+    }
+    const { refundId, status } = await this.startChannelRefund(order, `${order.id}_R1`, reason);
+    if (status === 'SUCCESS') {
+      await this.prisma.$transaction(async (tx) => {
+        await this.lockJobPostBeforeOrderMutation(tx, order);
+        const claimed = await tx.paymentOrder.updateMany({
+          where: { id: order.id, status: PayStatus.PAID },
+          data: {
+            status: PayStatus.REFUNDED,
+            refundedAt: new Date(),
+            refundReason: reason,
+            refundStatus: 'SUCCESS',
+            wxRefundId: refundId,
+          },
+        });
+        if (claimed.count === 1 && order.fulfillmentApplied) {
+          await this.applyRefundSideEffects(order, tx);
+        }
+      });
+      return { status: PayStatus.REFUNDED, refundStatus: 'SUCCESS' };
+    }
+    if (status === 'PROCESSING') {
+      await this.prisma.paymentOrder.updateMany({
+        where: { id: order.id, status: PayStatus.PAID },
+        data: {
+          status: PayStatus.REFUNDING,
+          refundReason: reason,
+          refundStatus: status,
+          wxRefundId: refundId,
+        },
+      });
+      return { status: PayStatus.REFUNDING, refundStatus: status };
+    }
+    await this.prisma.paymentOrder.updateMany({
+      where: { id: order.id, status: PayStatus.PAID },
+      data: { refundReason: reason, refundStatus: status, wxRefundId: refundId },
+    });
+    return { status: PayStatus.PAID, refundStatus: status };
+  }
+
+  private async createErrandJsapiParams(order: PaymentOrder, userId: string): Promise<WxPayParams> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { openid: true },
+    });
+    if (!user?.openid) {
+      throw new BizException(90003, '用户 openid 缺失，无法发起微信支付', HttpStatus.SERVICE_UNAVAILABLE);
+    }
+    const notifyUrl = this.config.get<string>('WX_PAY_NOTIFY_URL') ?? '';
+    if (!notifyUrl) {
+      throw new BizException(90003, '微信支付回调地址未配置', HttpStatus.SERVICE_UNAVAILABLE);
+    }
+    const amountInFen = Math.round(Number(order.amount.toString()) * 100);
+    const { prepayId, wxPayParams } = await this.wxPay.createJsapiOrder({
+      outTradeNo: order.id,
+      amountInFen,
+      description: '跑腿悬赏订单支付',
+      openid: user.openid,
+      notifyUrl,
+    });
+    await this.prisma.paymentOrder.update({
+      where: { id: order.id },
+      data: { wxPrepayId: prepayId },
+    });
+    return wxPayParams;
   }
 
   // ===== 内容推广（POST_BOOST / ANON_POST_BOOST）=====
@@ -568,6 +755,67 @@ export class PaymentService {
           })
           .catch((e: unknown) =>
             this.logger.warn(`notify payment paid failed: ${e instanceof Error ? e.message : String(e)}`),
+          );
+      }
+      return;
+    }
+
+    if (order.scene === PayScene.ERRAND) {
+      const errandOrderId = order.errandOrderId;
+      const authorId = order.userId;
+      if (!errandOrderId) {
+        throw new BizException(73001, '跑腿订单不存在', HttpStatus.NOT_FOUND);
+      }
+      const fulfilled = await this.prisma.$transaction(async (tx) => {
+        const [locked] = await tx.$queryRawUnsafe<Array<{ id: string; expiredHour: number }>>(
+          `SELECT "id", "expired_hour" AS "expiredHour"
+           FROM "errand_orders"
+           WHERE "id" = $1
+           FOR UPDATE`,
+          errandOrderId,
+        );
+        if (!locked) {
+          throw new BizException(73001, '跑腿订单不存在', HttpStatus.NOT_FOUND);
+        }
+        const claimed = await tx.paymentOrder.updateMany({
+          where: { id: orderId, status: PayStatus.PENDING },
+          data: {
+            status: PayStatus.PAID,
+            paidAt: new Date(),
+            wxTransactionId: wxTransactionId ?? order.wxTransactionId,
+            fulfillmentApplied: true,
+          },
+        });
+        if (claimed.count !== 1) return false;
+        const expireAt = new Date(
+          Date.now() + Math.max(1, locked.expiredHour || 1) * 3_600_000,
+        );
+        const updated = await tx.errandOrder.updateMany({
+          where: { id: errandOrderId, state: ErrandState.PENDING_PAY },
+          data: {
+            state: ErrandState.WAITING_TAKE,
+            paidAt: new Date(),
+            expireAt,
+          },
+        });
+        if (updated.count !== 1) {
+          throw new BizException(73003, '跑腿订单状态已变更，无法支付', HttpStatus.CONFLICT);
+        }
+        return true;
+      });
+      if (!fulfilled) return;
+      if (authorId) {
+        void this.notification
+          .create({
+            userId: authorId,
+            type: NotificationType.ERRAND_PAID,
+            title: '跑腿 · 支付成功',
+            content: '你的跑腿单已支付成功，正在等待接单员接单',
+            targetType: 'errand_order',
+            targetId: errandOrderId,
+          })
+          .catch((e: unknown) =>
+            this.logger.warn(`notify errand paid failed: ${e instanceof Error ? e.message : String(e)}`),
           );
       }
       return;
@@ -965,6 +1213,10 @@ export class PaymentService {
     if (order.scene === PayScene.POST_REWARD) {
       throw new BizException(50010, '赞赏为自愿赠予，付款后不可退款', HttpStatus.CONFLICT);
     }
+    // P22-04 跑腿订单走订单内取消/关单审核退款，不允许通用退款入口绕过状态机
+    if (order.scene === PayScene.ERRAND) {
+      throw new BizException(50012, '跑腿订单请在订单内取消，由系统自动退款', HttpStatus.CONFLICT);
+    }
     // 免支付订单（平台管理员发岗）微信侧无真实支付单，退款会失败，直接拦截
     if (order.waived) {
       throw new BizException(50005, '免支付订单无需退款', HttpStatus.CONFLICT);
@@ -1360,6 +1612,17 @@ export class PaymentService {
     tx: Prisma.TransactionClient,
     order: PaymentOrder,
   ): Promise<void> {
+    if (order.scene === PayScene.ERRAND) {
+      if (!order.errandOrderId) return;
+      await tx.$queryRawUnsafe<Array<{ id: string }>>(
+        `SELECT "id"
+         FROM "errand_orders"
+         WHERE "id" = $1
+         FOR UPDATE`,
+        order.errandOrderId,
+      );
+      return;
+    }
     if (order.scene !== PayScene.JOB_PUBLISH || !order.jobPostId) return;
     await tx.$queryRawUnsafe<Array<{ id: string }>>(
       `SELECT "id"
@@ -1373,6 +1636,8 @@ export class PaymentService {
   // 退款回滚按 scene 分支：JOB 下架岗位；boost 裁剪推广（applyBoostRefund，不再置顶）；
   // P0-32 赞赏：删 PostReward 流水 + 回减 Post 冗余计数（rewardCount gte 1 守卫防负数）
   private async applyRefundSideEffects(order: PaymentOrder, tx: Prisma.TransactionClient): Promise<void> {
+    // P22-04 跑腿：订单状态（已取消/下架）由 errand 模块在发起退款前完成流转，支付侧无需额外回滚
+    if (order.scene === PayScene.ERRAND) return;
     if (order.scene === PayScene.JOB_PUBLISH) {
       await tx.jobPost.updateMany({
         where: { id: order.jobPostId!, status: JobPostStatus.PUBLISHED },

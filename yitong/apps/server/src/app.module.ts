@@ -39,6 +39,7 @@ import { SearchModule } from './modules/search/search.module';
 import { PointsModule } from './modules/points/points.module';
 import { SocietyModule } from './modules/society/society.module';
 import { PartyModule } from './modules/party/party.module';
+import { ErrandModule } from './modules/errand/errand.module';
 
 @Module({
   imports: [
@@ -78,6 +79,7 @@ import { PartyModule } from './modules/party/party.module';
     PointsModule, // 人品积分体系（账户/流水/签到/日常任务，P1）
     SocietyModule, // P11 社团 + 社团活动
     PartyModule, // P10 攒局全套
+    ErrandModule, // P22-04 跑腿悬赏
     LicenseModule,
   ],
   providers: [

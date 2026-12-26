@@ -13,6 +13,7 @@ export const ADMIN_PERMISSIONS = {
   ADMIN_MANAGE: 'admin.manage',
   ADMIN_TYPE_MANAGE: 'admin_type.manage',
   AUDIT_VIEW: 'audit.view',
+  ERRAND_MANAGE: 'errand.manage',
 } as const;
 
 export type AdminPermissionCode =
@@ -53,6 +54,7 @@ export const ADMIN_PERMISSION_CATALOG: Array<{
   { code: ADMIN_PERMISSIONS.ADMIN_MANAGE, module: '权限', name: '管理员管理', description: '新增、调整和删除管理员', sortOrder: 120 },
   { code: ADMIN_PERMISSIONS.ADMIN_TYPE_MANAGE, module: '权限', name: '管理员类型管理', description: '新增、修改和删除管理员类型', sortOrder: 130 },
   { code: ADMIN_PERMISSIONS.AUDIT_VIEW, module: '权限', name: '操作记录', description: '查看管理员操作记录', sortOrder: 140 },
+  { code: ADMIN_PERMISSIONS.ERRAND_MANAGE, module: '跑腿', name: '跑腿管理', description: '管理跑腿订单（下架/关单审核）、跑者资格与计价规则', sortOrder: 150 },
 ];
 
 export const COMMUNITY_ADMIN_DEFAULT_PERMISSIONS: AdminPermissionCode[] = [

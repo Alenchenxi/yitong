@@ -1327,6 +1327,8 @@ model PaymentOrder {
   postId             String?      @map("post_id")
   anonPostId         String?      @map("anon_post_id")
   boostPlanId        String?      @map("boost_plan_id")
+  // P22-04 跑腿场景：关联 ErrandOrder（发单即付款 / 取消退款 / 结算托管）
+  errandOrderId      String?      @map("errand_order_id")
   amount             Decimal      @db.Decimal(10, 2)
   wxPrepayId         String?      @map("wx_prepay_id")
   status             PayStatus    @default(PENDING)
@@ -1345,6 +1347,7 @@ model PaymentOrder {
   createdAt          DateTime     @default(now()) @map("created_at")
 
   @@index([status, refundStatus, refundRetryAt, createdAt], map: "payment_orders_refund_retry_queue_idx")
+  @@index([errandOrderId])
   @@map("payment_orders")
 }
 
@@ -1361,6 +1364,7 @@ enum PayScene {
   POST_BOOST
   ANON_POST_BOOST
   POST_REWARD
+  ERRAND
 }
 
 // 支付通道：V3 = wx.requestPayment（实物/服务费）；XPAY = wx.requestVirtualPayment（虚拟支付道具直购）
@@ -2099,4 +2103,167 @@ model PartyComment {
   @@index([partyId, createdAt])
   @@index([rootId])
   @@map("party_comments")
+}
+
+// ===== P22-04 跑腿悬赏（校内跑腿 / 代办小事）=====
+// 状态映射（与逆向 packagesPao 一致）：PENDING_PAY=0 待支付 / WAITING_TAKE=1 待接单 / WAITING_PICKUP=2 待取货 /
+// DELIVERING=3 配送中 / WAITING_CONFIRM=4 待确认（已送达） / COMPLETED=5 已完成 / CANCELLED=-1 已取消 / CLOSE_AUDIT=-2 关单审核中
+enum ErrandType {
+  ERRAND // 校内跑腿（取快递/外卖/其他，按物品/重量/距离/楼层计价）
+  HELP // 代办小事（发单方悬赏明码标价）
+}
+
+enum ErrandState {
+  PENDING_PAY
+  WAITING_TAKE
+  WAITING_PICKUP
+  DELIVERING
+  WAITING_CONFIRM
+  COMPLETED
+  CANCELLED
+  CLOSE_AUDIT
+}
+
+enum ErrandRunnerStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  DISABLED
+}
+
+enum ErrandWalletLogType {
+  INCOME
+  WITHDRAW
+  REFUND
+  ADJUST
+}
+
+enum ErrandWalletLogStatus {
+  SUCCESS
+  PROCESSING
+  FAILED
+}
+
+// 跑者入驻：申请 + 接单开关 + 协议版本留痕
+model ErrandRunner {
+  id               String             @id @default(cuid())
+  userId           String             @unique @map("user_id")
+  realName         String             @map("real_name")
+  phone            String             @db.VarChar(20)
+  studentNo        String?            @map("student_no")
+  status           ErrandRunnerStatus @default(APPROVED)
+  enabled          Boolean            @default(true)
+  agreementVersion String             @map("agreement_version")
+  agreedAt         DateTime           @map("agreed_at")
+  reviewNote       String?            @map("review_note")
+  createdAt        DateTime           @default(now()) @map("created_at")
+  updatedAt        DateTime           @updatedAt @map("updated_at")
+
+  @@index([status, enabled])
+  @@map("errand_runners")
+}
+
+// 跑腿地址簿（发单人取货/送达地址；电话与详细地址仅接单后相关人员可见）
+model ErrandAddress {
+  id          String   @id @default(cuid())
+  userId      String   @map("user_id")
+  username    String // 联系人姓名/称呼
+  gender      Int      @default(0) // 1 先生 / 2 女士 / 0 未填
+  phone       String   @db.VarChar(20)
+  addressName String   @map("address_name") // 地图选点名称（如 温州大学茶山校区）
+  address     String // 完整地址
+  detail      String   @default("") // 楼栋/楼层/门牌号
+  latitude    Decimal? @db.Decimal(10, 6)
+  longitude   Decimal? @db.Decimal(9, 6)
+  isDefault   Boolean  @default(false) @map("is_default")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@index([userId, isDefault])
+  @@map("errand_addresses")
+}
+
+// 跑腿订单：取货/送达地址以 JSON 快照落库（地址簿修改/删除不影响历史订单）；手机号/详细地址按关系脱敏
+model ErrandOrder {
+  id                  String          @id @default(cuid())
+  orderNo             String          @unique @map("order_no")
+  type                ErrandType
+  state               ErrandState     @default(PENDING_PAY)
+  authorId            String          @map("author_id")
+  runnerId            String?         @map("runner_id")
+  cargo               Json? // { type, express, takeout, other, weight }
+  startPoint          Json?           @map("start_point") // 取货地址快照
+  endPoint            Json?           @map("end_point") // 送达地址快照
+  deliveryRequirement Json?           @map("delivery_requirement") // { gender, upstairs, elevator, floors }
+  bounty              Decimal         @default(0) @db.Decimal(10, 2) // 悬赏金（HELP 必填 / ERRAND 可选小费）
+  pricing             Json? // 服务端计价明细快照
+  amount              Decimal         @db.Decimal(10, 2) // 实付金额（服务端算，不信前端）
+  runnerIncome        Decimal         @default(0) @map("runner_income") @db.Decimal(10, 2)
+  remark              String?
+  privateInfo         Json?           @map("private_info") // { content, images[] }
+  summary             String          @default("") // 搜索摘要（物品类型/备注/地址名）
+  expiredHour         Int             @default(1) @map("expired_hour") // 待接单超时小时数
+  expireAt            DateTime?       @map("expire_at")
+  paidAt              DateTime?       @map("paid_at")
+  takenAt             DateTime?       @map("taken_at")
+  pickUpImage         String?         @map("pick_up_image")
+  pickUpTime          DateTime?       @map("pick_up_time")
+  deliveryImage       String?         @map("delivery_image")
+  deliveryTime        DateTime?       @map("delivery_time")
+  finishTime          DateTime?       @map("finish_time")
+  cancelTime          DateTime?       @map("cancel_time")
+  cancelReason        String?         @map("cancel_reason")
+  closeReason         String?         @map("close_reason")
+  closeImage          String?         @map("close_image")
+  closePrevState      ErrandState?    @map("close_prev_state")
+  closedBy            String?         @map("closed_by")
+  closeReviewNote     String?         @map("close_review_note")
+  paymentOrderId      String?         @unique @map("payment_order_id")
+  settled             Boolean         @default(false)
+  settledAt           DateTime?       @map("settled_at")
+  takenDownAt         DateTime?       @map("taken_down_at")
+  takenDownBy         String?         @map("taken_down_by")
+  takenDownReason     String?         @map("taken_down_reason")
+  createdAt           DateTime        @default(now()) @map("created_at")
+  updatedAt           DateTime        @updatedAt @map("updated_at")
+
+  @@index([state, expireAt])
+  @@index([authorId, state, createdAt])
+  @@index([runnerId, state, createdAt])
+  @@index([type, state, createdAt])
+  @@index([createdAt])
+  @@map("errand_orders")
+}
+
+// 跑者钱包（接单收入结算 / 提现）；金额元，两位小数
+model ErrandWallet {
+  id          String   @id @default(cuid())
+  userId      String   @unique @map("user_id")
+  balance     Decimal  @default(0) @db.Decimal(12, 2)
+  totalIncome Decimal  @default(0) @map("total_income") @db.Decimal(12, 2)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("errand_wallets")
+}
+
+// 钱包流水：INCOME 接单收入（正）/ WITHDRAW 提现（负，失败可重试不重复扣款）/ REFUND 退回（正）
+model ErrandWalletLog {
+  id             String                 @id @default(cuid())
+  userId         String                 @map("user_id")
+  type           ErrandWalletLogType
+  status         ErrandWalletLogStatus  @default(SUCCESS)
+  amount         Decimal                @db.Decimal(12, 2) // 正数入账 / 负数支出
+  balanceAfter   Decimal                @map("balance_after") @db.Decimal(12, 2)
+  title          String
+  detail         String?
+  refType        String?                @map("ref_type")
+  refId          String?                @map("ref_id")
+  idempotencyKey String?                @unique @map("idempotency_key")
+  createdAt      DateTime               @default(now()) @map("created_at")
+  updatedAt      DateTime               @updatedAt @map("updated_at")
+
+  @@index([userId, createdAt])
+  @@index([userId, type])
+  @@map("errand_wallet_logs")
 }

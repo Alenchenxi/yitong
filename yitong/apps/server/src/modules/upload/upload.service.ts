@@ -5,8 +5,8 @@ import { randomUUID } from 'node:crypto';
 import { BizException } from '../../common/exceptions/biz.exception';
 import type { MulterFile } from './types';
 
-// 允许的上传类型（桶内文件夹名）：common 兜底，posts 表白墙帖，anon 树洞匿名帖，avatars 头像，merchant 商家资质，voice 语音消息，profile 个人相册（P0-26）
-export const ALLOWED_UPLOAD_TYPES = ['common', 'posts', 'anon', 'avatars', 'merchant', 'voice', 'community', 'banner', 'activity', 'profile', 'party'] as const;
+// 允许的上传类型（桶内文件夹名）：common 兜底，posts 表白墙帖，anon 树洞匿名帖，avatars 头像，merchant 商家资质，voice 语音消息，profile 个人相册（P0-26），errand 跑腿凭证/备注图（P22-04）
+export const ALLOWED_UPLOAD_TYPES = ['common', 'posts', 'anon', 'avatars', 'merchant', 'voice', 'community', 'banner', 'activity', 'profile', 'party', 'errand'] as const;
 export type UploadType = (typeof ALLOWED_UPLOAD_TYPES)[number];
 
 // MinIO 图片上传：单桶，按 type 分文件夹（type/date/uuid.ext）。

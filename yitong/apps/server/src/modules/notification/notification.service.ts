@@ -90,6 +90,15 @@ export const NotificationType = {
   ACTIVITY_PENDING_REVIEW: 'activity_pending_review', // 新报名/复审提醒管理者
   // 搜索关键词订阅命中新帖（订阅词对帖子正文包含匹配）
   SEARCH_SUBSCRIPTION: 'search_subscription',
+  // P22-04 跑腿悬赏（订单状态流转 / 支付 / 退款 / 跑者审核）
+  ERRAND_PAID: 'errand_paid',
+  ERRAND_TAKEN: 'errand_taken',
+  ERRAND_PICKED: 'errand_picked',
+  ERRAND_DELIVERED: 'errand_delivered',
+  ERRAND_COMPLETED: 'errand_completed',
+  ERRAND_CANCELLED: 'errand_cancelled',
+  ERRAND_CLOSE: 'errand_close',
+  ERRAND_RUNNER_REVIEW: 'errand_runner_review',
 } as const;
 
 @Injectable()
@@ -276,8 +285,18 @@ export class NotificationService {
       'community_rejected', // P2-26 圈子审核拒绝
       'search_subscription', // 搜索关键词订阅命中新帖
     ],
-    // order 类：E4 支付成功通知（退款通知待退款闭环接入后补）
-    order: ['payment_paid'],
+    // order 类：E4 支付成功通知 + P22-04 跑腿订单状态通知
+    order: [
+      'payment_paid',
+      'errand_paid',
+      'errand_taken',
+      'errand_picked',
+      'errand_delivered',
+      'errand_completed',
+      'errand_cancelled',
+      'errand_close',
+      'errand_runner_review',
+    ],
     interact: [
       ...NotificationService.INTERACT_GROUP_TYPES.comment,
       ...NotificationService.INTERACT_GROUP_TYPES.like,
