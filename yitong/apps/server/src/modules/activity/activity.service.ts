@@ -1,4 +1,5 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import {
   ActivityEnrollmentStatus,
   ActivityFormat,
@@ -16,6 +17,7 @@ import {
 } from '@prisma/client';
 import { BizException } from '../../common/exceptions/biz.exception';
 import { PrismaService } from '../../prisma/prisma.service';
+import { ChatGateway } from '../chat/chat.gateway';
 import { ChatService } from '../chat/chat.service';
 import { ModerationService } from '../moderation/moderation.service';
 import { NotificationService, NotificationType } from '../notification/notification.service';
@@ -85,6 +87,8 @@ const ACTIVE_LIFECYCLE: ActivityStatus[] = [ActivityStatus.PUBLISHED, ActivitySt
 
 @Injectable()
 export class ActivityService {
+  private readonly logger = new Logger(ActivityService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly notification: NotificationService,
@@ -92,6 +96,7 @@ export class ActivityService {
     private readonly chat: ChatService,
     private readonly publicationPolicy: PublicationPolicyService,
     private readonly larkSync: LarkSyncService,
+    @Optional() private readonly gateway?: ChatGateway,
   ) {}
 
   // ===== 权限 =====
@@ -397,6 +402,7 @@ export class ActivityService {
         publishedAt: publish ? new Date() : null,
       },
     });
+    if (publish) void this.notifyInterestedPublished(activity);
     return this.detail(uid, activity.id);
   }
 
@@ -435,7 +441,8 @@ export class ActivityService {
 
     const importantChanged =
       activity.status !== ActivityStatus.DRAFT
-      && (activity.startTime?.getTime() !== startTime?.getTime()
+      && (activity.title !== dto.title.trim()
+        || activity.startTime?.getTime() !== startTime?.getTime()
         || activity.endTime?.getTime() !== endTime?.getTime()
         || activity.location !== (dto.location?.trim() || null)
         || activity.joinLink !== (dto.joinLink?.trim() || null));
@@ -462,7 +469,8 @@ export class ActivityService {
     });
 
     if (importantChanged) {
-      void this.notifyParticipants(id, updated, NotificationType.ACTIVITY_INFO_CHANGED, '活动信息变更', '你报名的活动信息有更新，请查看最新详情');
+      // P23-01：关键信息变更 → 通知正式参与人 + 感兴趣用户（按变更内容指纹幂等去重）
+      void this.notifyActivityChanged(updated);
     }
     return this.detail(uid, id);
   }
@@ -473,10 +481,11 @@ export class ActivityService {
     if (activity.status !== ActivityStatus.DRAFT) {
       throw new BizException(...ERR.STATUS_INVALID('只有草稿状态的活动可以发布'));
     }
-    await this.prisma.activity.update({
+    const updated = await this.prisma.activity.update({
       where: { id },
       data: { status: ActivityStatus.PUBLISHED, publishedAt: new Date() },
     });
+    void this.notifyInterestedPublished(updated);
     return this.detail(uid, id);
   }
 
@@ -1504,6 +1513,105 @@ export class ActivityService {
     for (const target of targets) {
       await this.notifyOne(target, NotificationType.ACTIVITY_PENDING_REVIEW, title, content, activityId);
     }
+  }
+
+  // P23-01 活动订阅推送增强：感兴趣（INTERESTED）用户 + 正式参与人通知
+  // 复用 Notification 落站内通知 + ChatGateway WS 推 activity_notify 帧；按 dedupKey 幂等仅发一次。
+  private activityChangeDedupKey(activity: Activity): string {
+    const raw = [
+      activity.title,
+      activity.startTime?.toISOString() ?? '',
+      activity.endTime?.toISOString() ?? '',
+      activity.location ?? '',
+      activity.joinLink ?? '',
+    ].join('|');
+    const digest = createHash('sha1').update(raw).digest('hex').slice(0, 16);
+    return `activity_change:${activity.id}:${digest}`;
+  }
+
+  private async notifyActivityEvent(
+    activity: Activity,
+    opts: {
+      type: string;
+      title: string;
+      content: string;
+      dedupKey: string;
+      includeParticipants: boolean;
+      kind: 'published' | 'changed';
+    },
+  ): Promise<void> {
+    try {
+      const [interests, enrollments] = await Promise.all([
+        this.prisma.activityInterest.findMany({
+          where: { activityId: activity.id, state: ActivityInterestState.INTERESTED },
+          select: { userId: true },
+        }),
+        opts.includeParticipants
+          ? this.prisma.activityEnrollment.findMany({
+              where: { activityId: activity.id, status: ActivityEnrollmentStatus.APPROVED },
+              select: { userId: true },
+            })
+          : Promise.resolve<Array<{ userId: string }>>([]),
+      ]);
+      const targets = new Set<string>();
+      for (const row of [...interests, ...enrollments]) {
+        if (row.userId && row.userId !== activity.initiatorId) targets.add(row.userId);
+      }
+      for (const userId of targets) {
+        const { created, notification } = await this.notification.createOnce({
+          userId,
+          type: opts.type,
+          title: opts.title,
+          content: opts.content,
+          targetType: 'activity',
+          targetId: activity.id,
+          dedupKey: opts.dedupKey,
+          thumbUrl: activity.coverImage ?? null,
+        });
+        if (!created) continue;
+        try {
+          this.gateway?.sendToUser(userId, {
+            type: 'activity_notify',
+            kind: opts.kind,
+            activityId: activity.id,
+            activityTitle: activity.title,
+            title: opts.title,
+            content: opts.content,
+            notificationId: notification.id,
+          });
+        } catch {
+          /* 实时推送失败不影响站内通知落库 */
+        }
+      }
+    } catch (e) {
+      this.logger.warn(
+        `activity notify failed (${opts.type}, ${activity.id}): ${e instanceof Error ? e.message : String(e)}`,
+      );
+    }
+  }
+
+  /** 活动上线（创建即发布 / 草稿发布）：通知标记感兴趣的用户 */
+  private notifyInterestedPublished(activity: Activity): Promise<void> {
+    return this.notifyActivityEvent(activity, {
+      type: NotificationType.ACTIVITY_PUBLISHED,
+      title: '感兴趣的活动上线了',
+      content: `你感兴趣的活动「${activity.title}」已发布，点击查看详情`,
+      dedupKey: `activity_publish:${activity.id}`,
+      includeParticipants: false,
+      kind: 'published',
+    });
+  }
+
+  /** 关键信息变更（标题/时间/地点/参与链接）：通知正式参与人 + 感兴趣用户，按变更指纹去重 */
+  private notifyActivityChanged(activity: Activity): Promise<void> {
+    return this.notifyActivityEvent(activity, {
+      type: NotificationType.ACTIVITY_INFO_CHANGED,
+      title: '活动信息变更',
+      content: `活动「${activity.title}」信息有更新，请查看最新详情`,
+      dedupKey: this.activityChangeDedupKey(activity),
+      includeParticipants: true,
+      kind: 'changed',
+    });
   }
 
   private async notifyParticipants(

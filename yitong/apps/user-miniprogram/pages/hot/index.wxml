@@ -87,6 +87,102 @@
     </block>
   </view>
 
+  <!-- ========== 话题趋势（P23-01：热门话题 / 热门活动 / 热门圈子） ========== -->
+  <view id="hotTrend" class="section trend-section">
+    <!-- 热门话题 -->
+    <view class="trend-card">
+      <view class="trend-head">
+        <text class="trend-card-title">热门话题</text>
+        <text class="trend-more" catchtap="goTopicsPlaza">话题广场 ›</text>
+      </view>
+      <view wx:if="{{trendLoading && trendTopics.length === 0}}" class="trend-tip">加载中…</view>
+      <view wx:elif="{{trendFailed && trendTopics.length === 0}}" class="trend-retry" bindtap="loadTrends">加载失败，点击重试</view>
+      <scroll-view wx:elif="{{trendTopics.length > 0}}" class="trend-topic-scroll" scroll-x enhanced show-scrollbar="{{false}}">
+        <view class="trend-topic-row">
+          <view
+            class="trend-topic-item"
+            wx:for="{{trendTopics}}"
+            wx:key="id"
+            data-id="{{item.id}}"
+            bindtap="onTapTrendTopic"
+          >
+            <view class="trend-topic-top">
+              <text class="trend-rank-text">{{item.rankText}}</text>
+              <text wx:if="{{item.pinned}}" class="trend-pin">置顶</text>
+            </view>
+            <text class="trend-topic-name">#{{item.name}}</text>
+            <text class="trend-topic-heat">{{item.heatText}}</text>
+            <text class="trend-topic-post">{{item.postText}}</text>
+          </view>
+        </view>
+      </scroll-view>
+      <view wx:else class="trend-tip">暂无热门话题</view>
+    </view>
+
+    <!-- 热门活动 -->
+    <view class="trend-card">
+      <view class="trend-head">
+        <text class="trend-card-title">热门活动</text>
+        <text class="trend-more" catchtap="goActivityPlaza">全部活动 ›</text>
+      </view>
+      <view wx:if="{{trendLoading && trendActivities.length === 0}}" class="trend-tip">加载中…</view>
+      <view wx:elif="{{trendFailed && trendActivities.length === 0}}" class="trend-retry" bindtap="loadTrends">加载失败，点击重试</view>
+      <view wx:elif="{{trendActivities.length > 0}}" class="trend-activity-list">
+        <view
+          class="trend-activity-item"
+          wx:for="{{trendActivities}}"
+          wx:key="id"
+          data-id="{{item.id}}"
+          bindtap="onTapTrendActivity"
+        >
+          <image wx:if="{{item.coverImage}}" class="trend-activity-cover" src="{{item.coverImage}}" mode="aspectFill" />
+          <view wx:else class="trend-activity-cover trend-cover-fallback">{{item.coverChar}}</view>
+          <view class="trend-activity-info">
+            <view class="trend-activity-title-row">
+              <text class="trend-rank-text">{{item.rankText}}</text>
+              <text wx:if="{{item.pinned}}" class="trend-pin">置顶</text>
+              <text class="trend-activity-title">{{item.title}}</text>
+            </view>
+            <text class="trend-activity-meta">{{item.metaText}}</text>
+            <text class="trend-activity-sub">{{item.communityTag}} · {{item.timeText}}</text>
+          </view>
+        </view>
+      </view>
+      <view wx:else class="trend-tip">暂无热门活动</view>
+    </view>
+
+    <!-- 热门圈子 -->
+    <view class="trend-card">
+      <view class="trend-head">
+        <text class="trend-card-title">热门圈子</text>
+        <text class="trend-more" catchtap="goCommunityPlaza">更多圈子 ›</text>
+      </view>
+      <view wx:if="{{trendLoading && trendCommunities.length === 0}}" class="trend-tip">加载中…</view>
+      <view wx:elif="{{trendFailed && trendCommunities.length === 0}}" class="trend-retry" bindtap="loadTrends">加载失败，点击重试</view>
+      <view wx:elif="{{trendCommunities.length > 0}}" class="trend-community-list">
+        <view
+          class="trend-community-item"
+          wx:for="{{trendCommunities}}"
+          wx:key="id"
+          data-id="{{item.id}}"
+          bindtap="onTapTrendCommunity"
+        >
+          <image wx:if="{{item.logo}}" class="trend-community-logo" src="{{item.logo}}" mode="aspectFill" />
+          <view wx:else class="trend-community-logo trend-logo-fallback">{{item.logoChar}}</view>
+          <view class="trend-community-info">
+            <view class="trend-community-name-row">
+              <text class="trend-rank-text">{{item.rankText}}</text>
+              <text wx:if="{{item.pinned}}" class="trend-pin">置顶</text>
+              <text class="trend-community-name">{{item.name}}</text>
+            </view>
+            <text class="trend-community-meta">{{item.metaText}} · {{item.activityText}}</text>
+          </view>
+        </view>
+      </view>
+      <view wx:else class="trend-tip">暂无热门圈子</view>
+    </view>
+  </view>
+
   <!-- ========== 热门版块 ========== -->
   <view id="hotTopic" class="section">
     <block wx:if="{{boardsLoading && boardsList.length === 0}}">

@@ -88,8 +88,8 @@ const checks = [
   // ===== 后端模块/路由 =====
   ['app.module：注册 HotModule', appModuleTs.includes("import { HotModule } from './modules/hot/hot.module'") && appModuleTs.includes('HotModule,')],
   ['hot.module：HotController + HotService', hotModuleTs.includes('controllers: [HotController]') && hotModuleTs.includes('providers: [HotService]')],
-  ['hot.controller：@Controller(\'hot\') + 三路由（ten/boards/history）', hotControllerTs.includes("@Controller('hot')") && hotControllerTs.includes("@Get('ten')") && hotControllerTs.includes("@Get('boards')") && hotControllerTs.includes("@Get('history')")],
-  ['hot.controller：三接口均取 req.user!.uid（登录态，与 square/board 同策略）', (hotControllerTs.match(/req\.user!\.uid/g) ?? []).length === 3],
+  ['hot.controller：@Controller(\'hot\') + 六路由（ten/boards/history + P23-01 topics/activities/communities）', hotControllerTs.includes("@Controller('hot')") && ['ten', 'boards', 'history', 'topics', 'activities', 'communities'].every((r) => hotControllerTs.includes(`@Get('${r}')`))],
+  ['hot.controller：需用户态接口均取 req.user!.uid（ten/boards/history/topics/activities 共 5 处；communities 公开榜单不取）', (hotControllerTs.match(/req\.user!\.uid/g) ?? []).length === 5],
   ['hot.types：HotPostItemVo 必返字段齐全', ['id:', 'content:', 'cover:', 'isAnonymous:', 'authorNickname:', 'likeCount:', 'commentCount:', 'heat:', 'createdAt:', 'boardName:'].every((k) => hotTypesTs.includes(k))],
   ['hot.types：HotBoardItemVo 含版块/分区/帖子数/近24h/活跃度/最新帖', ['id:', 'name:', 'groupId:', 'groupName:', 'postCount:', 'recentPostCount:', 'recentCommentCount:', 'activityScore:', 'lastPostContent:'].every((k) => hotTypesTs.includes(k))],
   ['hot.types：历史热帖项带 everTop3At + 分页结果', hotTypesTs.includes('everTop3At: string') && hotTypesTs.includes('nextCursor: string | null') && hotTypesTs.includes('hasMore: boolean')],
@@ -122,7 +122,7 @@ const checks = [
   ['boards：启用顶级版块 + 启用子版块聚合（父含子）', hotServiceTs.includes('parentId: null') && hotServiceTs.includes('group: { status: BoardStatus.ENABLED }') && hotServiceTs.includes('parentId: { in: topIds }')],
   ['boards：计数口径 = 当前圈 communityId（与 board 模块一致）', hotServiceTs.includes('communityId: scope') && hotServiceTs.includes('BoardStatus.ENABLED')],
   ['boards：近 24h 评论按 post 关联版块统计 + 最新帖 DISTINCT ON', hotServiceTs.includes('FROM comments c') && hotServiceTs.includes('JOIN posts p ON p.id = c.post_id') && hotServiceTs.includes('SELECT DISTINCT ON (p.board_id)')],
-  ['圈子作用域：三接口均 resolveFeedCommunityId（与 square/board 对齐）', (hotServiceTs.match(/resolveFeedCommunityId\(uid, q\.communityId \?\? null\)/g) ?? []).length === 3],
+  ['圈子作用域：ten/boards/history + P23-01 topics/activities 均 resolveFeedCommunityId（与 square/board 对齐，共 5 处）', (hotServiceTs.match(/resolveFeedCommunityId\(uid, q\.communityId \?\? null\)/g) ?? []).length === 5],
   ['红线：匿名帖不泄露真实 authorId/头像', hotServiceTs.includes("authorId: isAnonymous ? '' : post.authorId") && hotServiceTs.includes('authorAvatarUrl: isAnonymous ? null : post.author.avatarUrl')],
 
   // ===== 前端：服务层 / 注册 / 入口 =====

@@ -3,9 +3,15 @@ import {
   getHotTen,
   getHotBoards,
   getHotHistory,
+  getHotTopics,
+  getHotActivities,
+  getHotCommunities,
   type HotPostItemVo,
   type HotBoardItemVo,
   type HotHistoryItemVo,
+  type HotTopicItemVo,
+  type HotActivityItemVo,
+  type HotCommunityItemVo,
 } from '../../services/hot';
 
 // P0-33 热榜页（交互对照 reverse/out/duoduo/src/pages/classify 原版实现）：
@@ -66,6 +72,65 @@ interface HistoryDisplayItem extends HotHistoryItemVo {
 interface TimeMachineOption {
   name: string;
   value: number;
+}
+
+// P23-01 趋势榜单展示项（文案/排名等全部 TS 预计算，WXML 零方法调用）
+interface TrendTopicDisplayItem extends HotTopicItemVo {
+  rankText: string;
+  heatText: string;
+  postText: string;
+}
+
+interface TrendActivityDisplayItem extends HotActivityItemVo {
+  rankText: string;
+  metaText: string;
+  timeText: string;
+  communityTag: string;
+  coverChar: string;
+}
+
+interface TrendCommunityDisplayItem extends HotCommunityItemVo {
+  rankText: string;
+  logoChar: string;
+  metaText: string;
+  activityText: string;
+}
+
+function formatStartText(iso: string | null): string {
+  if (!iso) return '长期活动';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '时间待定';
+  return `${d.getMonth() + 1}月${d.getDate()}日 开始`;
+}
+
+function buildTrendTopicItems(list: HotTopicItemVo[]): TrendTopicDisplayItem[] {
+  return list.map((topic, index) => ({
+    ...topic,
+    rankText: rankLabel(index),
+    heatText: `热度 ${topic.heat}`,
+    postText: `近7天 ${topic.recentPostCount} 帖 · 共 ${topic.postCount} 帖`,
+  }));
+}
+
+function buildTrendActivityItems(list: HotActivityItemVo[]): TrendActivityDisplayItem[] {
+  return list.map((activity, index) => ({
+    ...activity,
+    rankText: rankLabel(index),
+    metaText: `${activity.interestCount} 人感兴趣 · ${activity.approvedCount} 人报名`,
+    timeText: formatStartText(activity.startTime),
+    communityTag: activity.communityName || '平台活动',
+    coverChar: (activity.title || '活').slice(0, 1),
+  }));
+}
+
+function buildTrendCommunityItems(list: HotCommunityItemVo[]): TrendCommunityDisplayItem[] {
+  return list.map((community, index) => ({
+    ...community,
+    rankText: rankLabel(index),
+    logoChar: (community.name || '圈').slice(0, 1),
+    metaText: `成员 ${community.memberCount} · 近7天 ${community.recentPostCount} 帖`,
+    activityText: `活跃度 ${community.activityScore}`,
+  }));
 }
 
 function pad2(n: number): string {
@@ -164,9 +229,10 @@ Page({
     theme: 'light' as Theme,
     themeColorName: 'yellow',
     themeColor: '#F9C801',
-    // 顶部吸顶三段锚点（原版 areaList：图标+名称，选中态下划线/加粗；图标用简单字符代替原版网络图）
+    // 顶部吸顶四段锚点（原版 areaList：图标+名称，选中态下划线/加粗；图标用简单字符代替原版网络图）
     areaList: [
       { id: 'hotTen', icon: '★', name: '校内十大' },
+      { id: 'hotTrend', icon: '↗', name: '话题趋势' },
       { id: 'hotTopic', icon: '▦', name: '热门版块' },
       { id: 'hotHistory', icon: '◷', name: '历史热帖' },
     ],
@@ -179,6 +245,13 @@ Page({
     tenList: [] as TenDisplayItem[],
     tenLoading: true,
     tenFailed: false,
+
+    // P23-01 趋势榜单（话题 / 活动 / 圈子）
+    trendTopics: [] as TrendTopicDisplayItem[],
+    trendActivities: [] as TrendActivityDisplayItem[],
+    trendCommunities: [] as TrendCommunityDisplayItem[],
+    trendLoading: true,
+    trendFailed: false,
 
     // 热门版块
     boardsList: [] as BoardDisplayItem[],
@@ -208,6 +281,7 @@ Page({
   _tenSeq: 0,
   _boardsSeq: 0,
   _historySeq: 0,
+  _trendSeq: 0,
   _timeMachineTimestamp: undefined as number | undefined,
   _dayList: [] as TimeMachineOption[][],
 
@@ -238,6 +312,7 @@ Page({
     this.buildTimeMachineRange();
 
     void this.loadTen();
+    void this.loadTrends();
     void this.loadBoards();
     void this.reloadHistory();
   },
@@ -257,7 +332,7 @@ Page({
   },
 
   onPullDownRefresh() {
-    void Promise.all([this.loadTen(), this.loadBoards(), this.reloadHistory()])
+    void Promise.all([this.loadTen(), this.loadTrends(), this.loadBoards(), this.reloadHistory()])
       .finally(() => wx.stopPullDownRefresh());
   },
 
@@ -309,13 +384,14 @@ Page({
   measureSections() {
     const q = wx.createSelectorQuery();
     q.select('#hotTen').boundingClientRect();
+    q.select('#hotTrend').boundingClientRect();
     q.select('#hotTopic').boundingClientRect();
     q.select('#hotHistory').boundingClientRect();
     q.selectViewport().scrollOffset();
     q.exec((res) => {
-      const offset = res[3] as { scrollTop?: number } | null;
+      const offset = res[4] as { scrollTop?: number } | null;
       const scrollTop = offset?.scrollTop ?? 0;
-      const ids = ['hotTen', 'hotTopic', 'hotHistory'];
+      const ids = ['hotTen', 'hotTrend', 'hotTopic', 'hotHistory'];
       this._sectionOffsets = ids.map((id, idx) => {
         const rect = res[idx] as { top?: number } | null;
         return { id, top: rect && typeof rect.top === 'number' ? rect.top + scrollTop : 0 };
@@ -397,6 +473,62 @@ Page({
       if (current && !current.read) this.setData({ [`tenList[${idx}].read`]: true });
     }
     wx.navigateTo({ url: `/pages/post-detail/index?id=${encodeURIComponent(id)}` });
+  },
+
+  // ===== P23-01 趋势榜单（话题 / 活动 / 圈子）=====
+  async loadTrends() {
+    const seq = ++this._trendSeq;
+    this.setData({ trendLoading: true, trendFailed: false });
+    try {
+      const [topics, activities, communities] = await Promise.all([
+        getHotTopics(6, this.currentCommunityId()),
+        getHotActivities(5, this.currentCommunityId()),
+        getHotCommunities(5),
+      ]);
+      if (seq !== this._trendSeq) return;
+      this.setData(
+        {
+          trendTopics: buildTrendTopicItems(topics.list),
+          trendActivities: buildTrendActivityItems(activities.list),
+          trendCommunities: buildTrendCommunityItems(communities.list),
+          trendLoading: false,
+        },
+        () => this.measureSections(),
+      );
+    } catch {
+      if (seq !== this._trendSeq) return;
+      this.setData({ trendLoading: false, trendFailed: true });
+    }
+  },
+
+  goTopicsPlaza() {
+    wx.navigateTo({ url: '/pages/hot/topics/index' });
+  },
+
+  goActivityPlaza() {
+    wx.navigateTo({ url: '/pages/activity/index' });
+  },
+
+  goCommunityPlaza() {
+    wx.navigateTo({ url: '/pages/community/plaza/index' });
+  },
+
+  onTapTrendTopic(e: WechatMiniprogram.TouchEvent) {
+    const id = e.currentTarget.dataset.id as string | undefined;
+    if (!id) return;
+    wx.navigateTo({ url: `/pages/hot/topic/index?kind=topic&id=${encodeURIComponent(id)}` });
+  },
+
+  onTapTrendActivity(e: WechatMiniprogram.TouchEvent) {
+    const id = e.currentTarget.dataset.id as string | undefined;
+    if (!id) return;
+    wx.navigateTo({ url: `/pages/activity/detail/index?id=${encodeURIComponent(id)}` });
+  },
+
+  onTapTrendCommunity(e: WechatMiniprogram.TouchEvent) {
+    const id = e.currentTarget.dataset.id as string | undefined;
+    if (!id) return;
+    wx.navigateTo({ url: `/pages/community/list/index?id=${encodeURIComponent(id)}` });
   },
 
   // ===== 热门版块 =====

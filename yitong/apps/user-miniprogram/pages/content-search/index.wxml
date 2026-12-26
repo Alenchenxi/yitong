@@ -37,8 +37,16 @@
     </view>
   </view>
 
-  <!-- 无搜索：热搜（胶囊流式，前 3 高亮）+ 历史（支持单条删除，清空需确认） -->
+  <!-- 无搜索：话题广场入口 + 热搜（胶囊流式，前 3 高亮）+ 历史（支持单条删除，清空需确认） -->
   <block wx:if="{{!hasSearched}}">
+    <!-- P23-01 话题聚合入口（校园话题 / 活动专题） -->
+    <view class="topic-entry" bindtap="goTopics">
+      <view class="topic-entry-main">
+        <text class="topic-entry-title">话题广场</text>
+        <text class="topic-entry-desc">发现校园热门话题与活动专题</text>
+      </view>
+      <text class="topic-entry-arrow">›</text>
+    </view>
     <view class="section" wx:if="{{hotWords.length}}">
       <view class="section-head">
         <text class="section-title">热搜</text>

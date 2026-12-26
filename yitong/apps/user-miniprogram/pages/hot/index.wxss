@@ -542,3 +542,195 @@
   color: var(--color-text-link);
   font-size: 26rpx;
 }
+/* ===== P23-01 话题趋势（热门话题 / 热门活动 / 热门圈子）===== */
+.trend-section {
+  padding: 12rpx 30rpx 0;
+}
+.trend-card {
+  margin-bottom: 20rpx;
+  padding: 24rpx;
+  border-radius: 20rpx;
+  background: var(--color-bg-1);
+  border: 1rpx solid var(--color-border);
+  box-sizing: border-box;
+}
+.trend-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16rpx;
+}
+.trend-card-title {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: var(--color-text-base);
+}
+.trend-more {
+  font-size: 24rpx;
+  color: var(--color-text-desc);
+}
+.trend-tip {
+  padding: 20rpx 0;
+  text-align: center;
+  font-size: 24rpx;
+  color: var(--color-text-desc);
+}
+.trend-retry {
+  padding: 20rpx 0;
+  text-align: center;
+  font-size: 24rpx;
+  color: var(--color-text-link);
+}
+.trend-rank-text {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40rpx;
+  height: 30rpx;
+  padding: 0 8rpx;
+  margin-right: 10rpx;
+  border-radius: 6rpx;
+  background: var(--color-bg-2);
+  color: var(--color-text-desc);
+  font-size: 20rpx;
+  font-weight: 700;
+  box-sizing: border-box;
+}
+.trend-pin {
+  margin-right: 8rpx;
+  padding: 2rpx 10rpx;
+  border-radius: 999rpx;
+  background: var(--yt-primary-light);
+  color: var(--yt-primary-dark);
+  font-size: 20rpx;
+  line-height: 30rpx;
+}
+.theme-dark .trend-pin {
+  background: var(--color-bg-2);
+  color: var(--yt-text-main);
+}
+.trend-topic-scroll {
+  width: 100%;
+  white-space: nowrap;
+}
+.trend-topic-row {
+  display: inline-flex;
+  gap: 16rpx;
+}
+.trend-topic-item {
+  display: inline-flex;
+  flex-direction: column;
+  width: 240rpx;
+  padding: 18rpx;
+  border-radius: 16rpx;
+  background: var(--color-bg-2);
+  box-sizing: border-box;
+  vertical-align: top;
+}
+.trend-topic-top {
+  display: flex;
+  align-items: center;
+  margin-bottom: 8rpx;
+}
+.trend-topic-name {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--color-text-base);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trend-topic-heat {
+  margin-top: 8rpx;
+  font-size: 22rpx;
+  color: var(--color-text-warning);
+  font-weight: 600;
+}
+.trend-topic-post {
+  margin-top: 4rpx;
+  font-size: 20rpx;
+  color: var(--color-text-desc);
+  white-space: normal;
+}
+.trend-activity-list,
+.trend-community-list {
+  display: flex;
+  flex-direction: column;
+}
+.trend-activity-item,
+.trend-community-item {
+  display: flex;
+  align-items: center;
+  padding: 16rpx 0;
+  border-bottom: 1rpx solid var(--color-border);
+}
+.trend-activity-item:last-child,
+.trend-community-item:last-child {
+  border-bottom: none;
+}
+.trend-activity-cover {
+  width: 108rpx;
+  height: 108rpx;
+  border-radius: 16rpx;
+  flex-shrink: 0;
+  margin-right: 18rpx;
+}
+.trend-cover-fallback,
+.trend-logo-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--yt-primary-light);
+  color: var(--yt-primary-dark);
+  font-size: 40rpx;
+  font-weight: 700;
+}
+.theme-dark .trend-cover-fallback,
+.theme-dark .trend-logo-fallback {
+  background: var(--color-bg-2);
+  color: var(--yt-text-main);
+}
+.trend-activity-info,
+.trend-community-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.trend-activity-title-row,
+.trend-community-name-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 6rpx;
+}
+.trend-activity-title,
+.trend-community-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--color-text-base);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trend-activity-meta {
+  font-size: 22rpx;
+  color: var(--color-text-desc);
+}
+.trend-activity-sub {
+  margin-top: 4rpx;
+  font-size: 22rpx;
+  color: var(--color-text-desc);
+}
+.trend-community-logo {
+  width: 80rpx;
+  height: 80rpx;
+  border-radius: 20rpx;
+  flex-shrink: 0;
+  margin-right: 18rpx;
+}
+.trend-community-meta {
+  font-size: 22rpx;
+  color: var(--color-text-desc);
+}

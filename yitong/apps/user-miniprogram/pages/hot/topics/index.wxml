@@ -1,0 +1,59 @@
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <view class="tab-bar">
+    <view
+      wx:for="{{tabs}}"
+      wx:key="key"
+      class="tab-item {{activeTab === item.key ? 'active' : ''}}"
+      data-key="{{item.key}}"
+      bindtap="switchTab"
+    >
+      <text class="tab-label">{{item.label}}</text>
+      <view wx:if="{{activeTab === item.key}}" class="tab-line"></view>
+    </view>
+  </view>
+
+  <view wx:if="{{loading && topicList.length === 0 && activityList.length === 0}}" class="state-tip">加载中…</view>
+  <view wx:elif="{{failed && topicList.length === 0 && activityList.length === 0}}" class="state-retry" bindtap="retry">加载失败，点击重试</view>
+
+  <block wx:elif="{{activeTab === 'topic'}}">
+    <view wx:if="{{topicList.length > 0}}" class="card-list">
+      <view
+        class="topic-card"
+        wx:for="{{topicList}}"
+        wx:key="id"
+        data-id="{{item.id}}"
+        bindtap="onTapTopic"
+      >
+        <image wx:if="{{item.coverUrl}}" class="topic-cover" src="{{item.coverUrl}}" mode="aspectFill" />
+        <view wx:else class="topic-cover topic-cover-fallback">{{item.coverChar}}</view>
+        <view class="topic-info">
+          <text class="topic-title">#{{item.title}}</text>
+          <text wx:if="{{item.desc}}" class="topic-desc">{{item.desc}}</text>
+          <text class="topic-count">{{item.countText}}</text>
+        </view>
+      </view>
+    </view>
+    <view wx:else class="state-tip">暂无校园话题</view>
+  </block>
+
+  <block wx:else>
+    <view wx:if="{{activityList.length > 0}}" class="card-list">
+      <view
+        class="topic-card"
+        wx:for="{{activityList}}"
+        wx:key="id"
+        data-id="{{item.id}}"
+        bindtap="onTapActivityTopic"
+      >
+        <image wx:if="{{item.coverUrl}}" class="topic-cover" src="{{item.coverUrl}}" mode="aspectFill" />
+        <view wx:else class="topic-cover topic-cover-fallback">{{item.coverChar}}</view>
+        <view class="topic-info">
+          <text class="topic-title">{{item.title}}</text>
+          <text wx:if="{{item.desc}}" class="topic-desc">{{item.desc}}</text>
+          <text wx:if="{{item.createdText}}" class="topic-count">{{item.createdText}}</text>
+        </view>
+      </view>
+    </view>
+    <view wx:else class="state-tip">暂无活动专题</view>
+  </block>
+</view>

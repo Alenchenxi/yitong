@@ -1,0 +1,108 @@
+/* P23-01 话题广场：校园话题 / 活动专题列表；仅用主题 token，支持暗色，无新增图片 */
+.page {
+  min-height: 100vh;
+  box-sizing: border-box;
+  background: var(--color-bg);
+  color: var(--color-text-base);
+  padding-bottom: 40rpx;
+}
+.tab-bar {
+  display: flex;
+  background: var(--color-bg-1);
+  border-bottom: 1rpx solid var(--color-border);
+}
+.tab-item {
+  position: relative;
+  flex: 1;
+  height: 88rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28rpx;
+  color: var(--color-text-desc);
+}
+.tab-item.active {
+  color: var(--color-text-base);
+  font-weight: 700;
+}
+.tab-line {
+  position: absolute;
+  left: 80rpx;
+  right: 80rpx;
+  bottom: 0;
+  height: 6rpx;
+  border-radius: 6rpx;
+  background: var(--color-theme);
+}
+.card-list {
+  padding: 20rpx 24rpx 0;
+}
+.topic-card {
+  display: flex;
+  align-items: center;
+  padding: 20rpx;
+  margin-bottom: 16rpx;
+  border-radius: 20rpx;
+  background: var(--color-bg-1);
+  border: 1rpx solid var(--color-border);
+  box-sizing: border-box;
+}
+.topic-cover {
+  width: 112rpx;
+  height: 112rpx;
+  border-radius: 16rpx;
+  flex-shrink: 0;
+  margin-right: 20rpx;
+}
+.topic-cover-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--yt-primary-light);
+  color: var(--yt-primary-dark);
+  font-size: 44rpx;
+  font-weight: 700;
+}
+.theme-dark .topic-cover-fallback {
+  background: var(--color-bg-2);
+  color: var(--yt-text-main);
+}
+.topic-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.topic-title {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: var(--color-text-base);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.topic-desc {
+  margin-top: 8rpx;
+  font-size: 24rpx;
+  line-height: 34rpx;
+  color: var(--color-text-desc);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.topic-count {
+  margin-top: 8rpx;
+  font-size: 22rpx;
+  color: var(--color-text-desc);
+}
+.state-tip,
+.state-retry {
+  padding: 80rpx 30rpx;
+  text-align: center;
+  font-size: 26rpx;
+  color: var(--color-text-desc);
+}
+.state-retry {
+  color: var(--color-text-link);
+}

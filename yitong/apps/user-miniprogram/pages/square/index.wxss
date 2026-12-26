@@ -640,3 +640,121 @@
 
 /* 暗色下 primary-dark 文字改浅色，保证可读 */
 .page.theme-dark { --yt-primary-dark: var(--yt-text-main); }
+
+/* ===== P23-01 校园趋势（热门话题 / 热门活动 / 热门圈子）===== */
+.trend-section {
+  margin-top: 20rpx;
+  padding: 20rpx 24rpx;
+  border-radius: 20rpx;
+  background: var(--color-bg-1);
+  box-sizing: border-box;
+}
+.trend-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14rpx;
+}
+.trend-title {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: var(--color-text-base);
+}
+.trend-more {
+  font-size: 22rpx;
+  color: var(--color-text-desc);
+}
+.trend-topic-scroll,
+.trend-community-scroll {
+  width: 100%;
+  white-space: nowrap;
+}
+.trend-topic-row,
+.trend-community-row {
+  display: inline-flex;
+  gap: 14rpx;
+}
+.trend-topic-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 12rpx 18rpx;
+  border-radius: 999rpx;
+  background: var(--yt-primary-light);
+  box-sizing: border-box;
+}
+.theme-dark .trend-topic-chip {
+  background: var(--color-bg-2);
+}
+.trend-topic-rank {
+  margin-right: 8rpx;
+  font-size: 20rpx;
+  font-weight: 700;
+  color: var(--yt-primary-dark);
+}
+.theme-dark .trend-topic-rank {
+  color: var(--yt-text-main);
+}
+.trend-topic-name {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--color-text-base);
+  max-width: 240rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trend-topic-heat {
+  margin-left: 10rpx;
+  font-size: 20rpx;
+  color: var(--color-text-desc);
+}
+.trend-activity-row {
+  display: flex;
+  gap: 14rpx;
+  margin-top: 14rpx;
+}
+.trend-activity-card {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 14rpx 16rpx;
+  border-radius: 14rpx;
+  background: var(--color-bg-2);
+  box-sizing: border-box;
+}
+.trend-activity-title {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--color-text-base);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trend-activity-meta {
+  margin-top: 6rpx;
+  font-size: 20rpx;
+  color: var(--color-text-desc);
+}
+.trend-community-chip {
+  display: inline-flex;
+  flex-direction: column;
+  padding: 12rpx 18rpx;
+  border-radius: 14rpx;
+  background: var(--color-bg-2);
+  box-sizing: border-box;
+}
+.trend-community-name {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--color-text-base);
+  max-width: 220rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trend-community-meta {
+  margin-top: 4rpx;
+  font-size: 20rpx;
+  color: var(--color-text-desc);
+}

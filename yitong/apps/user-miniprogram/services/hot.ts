@@ -61,6 +61,63 @@ export interface HotHistoryResult {
   hasMore: boolean;
 }
 
+// ===== P23-01 趋势榜单（话题 / 活动 / 圈子）=====
+export interface HotTopicItemVo {
+  id: string;
+  name: string;
+  description: string | null;
+  coverUrl: string | null;
+  postCount: number;
+  recentPostCount: number;
+  heat: number;
+  pinned: boolean;
+}
+
+export interface HotTopicsResult {
+  list: HotTopicItemVo[];
+}
+
+export interface HotActivityItemVo {
+  id: string;
+  title: string;
+  coverImage: string | null;
+  summary: string;
+  format: string;
+  status: string;
+  scope: string;
+  communityId: string | null;
+  communityName: string | null;
+  startTime: string | null;
+  endTime: string | null;
+  location: string | null;
+  interestCount: number;
+  approvedCount: number;
+  heat: number;
+  publishedAt: string | null;
+  pinned: boolean;
+}
+
+export interface HotActivitiesResult {
+  list: HotActivityItemVo[];
+}
+
+export interface HotCommunityItemVo {
+  id: string;
+  name: string;
+  logo: string | null;
+  category: string;
+  description: string | null;
+  memberCount: number;
+  postCount: number;
+  recentPostCount: number;
+  activityScore: number;
+  pinned: boolean;
+}
+
+export interface HotCommunitiesResult {
+  list: HotCommunityItemVo[];
+}
+
 /** 校内十大：近 7 天热度 Top 10（服务端计算热度并把进入前三的帖子打标进历史热帖） */
 export function getHotTen(communityId?: string): Promise<HotTenResult> {
   const qs = communityId ? `?communityId=${encodeURIComponent(communityId)}` : '';
@@ -89,4 +146,21 @@ export function getHotHistory(
   if (timestamp !== undefined) qs += `&timestamp=${timestamp}`;
   if (communityId) qs += `&communityId=${encodeURIComponent(communityId)}`;
   return request<HotHistoryResult>({ url: `/hot/history${qs}` });
+}
+
+/** P23-01 热门话题：近 7 天帖子热度聚合 Top N（仅当前圈可见公开帖） */
+export function getHotTopics(limit = 10, communityId?: string): Promise<HotTopicsResult> {
+  const qs = `?limit=${limit}${communityId ? `&communityId=${encodeURIComponent(communityId)}` : ''}`;
+  return request<HotTopicsResult>({ url: `/hot/topics${qs}` });
+}
+
+/** P23-01 热门活动：感兴趣 + 报名 + 近期发布加权 Top N（当前圈可见公开有效活动） */
+export function getHotActivities(limit = 10, communityId?: string): Promise<HotActivitiesResult> {
+  const qs = `?limit=${limit}${communityId ? `&communityId=${encodeURIComponent(communityId)}` : ''}`;
+  return request<HotActivitiesResult>({ url: `/hot/activities${qs}` });
+}
+
+/** P23-01 热门圈子：公开圈子成员 / 近 7 天活跃 Top N */
+export function getHotCommunities(limit = 10): Promise<HotCommunitiesResult> {
+  return request<HotCommunitiesResult>({ url: `/hot/communities?limit=${limit}` });
 }

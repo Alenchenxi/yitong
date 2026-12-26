@@ -13,6 +13,14 @@ import {
 import { hotKeywords, toggleLike, type PostVo } from '../../services/confession';
 import { formatTime } from '../../utils/auth';
 import { getHotTen, type HotPostItemVo } from '../../services/hot';
+import {
+  getHotTopics,
+  getHotActivities,
+  getHotCommunities,
+  type HotTopicItemVo,
+  type HotActivityItemVo,
+  type HotCommunityItemVo,
+} from '../../services/hot';
 import { listBoardPosts } from '../../services/board';
 import {
   toggleAnonPostLike,
@@ -94,6 +102,51 @@ interface ActiveTagFilter {
   boardId?: string;
 }
 
+// P23-01 广场「校园趋势」展示模型（文案/排名 TS 预计算，WXML 零方法调用）
+interface TrendTopicDisplayItem {
+  id: string;
+  rankText: string;
+  name: string;
+  heatText: string;
+}
+
+interface TrendActivityDisplayItem {
+  id: string;
+  title: string;
+  metaText: string;
+}
+
+interface TrendCommunityDisplayItem {
+  id: string;
+  name: string;
+  metaText: string;
+}
+
+function buildTrendTopicItems(list: HotTopicItemVo[]): TrendTopicDisplayItem[] {
+  return list.map((topic, index) => ({
+    id: topic.id,
+    rankText: index < 9 ? `0${index + 1}` : `${index + 1}`,
+    name: topic.name,
+    heatText: `热度 ${topic.heat}`,
+  }));
+}
+
+function buildTrendActivityItems(list: HotActivityItemVo[]): TrendActivityDisplayItem[] {
+  return list.map((activity) => ({
+    id: activity.id,
+    title: activity.title,
+    metaText: `${activity.interestCount} 人感兴趣 · ${activity.approvedCount} 人报名`,
+  }));
+}
+
+function buildTrendCommunityItems(list: HotCommunityItemVo[]): TrendCommunityDisplayItem[] {
+  return list.map((community) => ({
+    id: community.id,
+    name: community.name,
+    metaText: `成员 ${community.memberCount} · 近7天 ${community.recentPostCount} 帖`,
+  }));
+}
+
 function withFeedKey<T extends { kind: string; data: { id: string } }>(item: T): WithFeedKey<T> {
   return { ...item, feedKey: `${item.kind}:${item.data.id}` };
 }
@@ -161,6 +214,9 @@ interface PageData extends ThemePageData {
   cursorResetAttempted: boolean;
   topHotWords: Array<{ text: string; business: boolean }>;
   hotTen: HotTenDisplayItem[];
+  trendTopics: TrendTopicDisplayItem[];
+  trendActivities: TrendActivityDisplayItem[];
+  trendCommunities: TrendCommunityDisplayItem[];
   tagClassifyList: SquareTagClassifyVo[];
   subTagList: SquareTagSubVo[];
   selectTagMain: number;
@@ -195,6 +251,9 @@ Page({
     cursorResetAttempted: false,
     topHotWords: [],
     hotTen: [],
+    trendTopics: [],
+    trendActivities: [],
+    trendCommunities: [],
     tagClassifyList: DEFAULT_TAG_CLASSIFY,
     subTagList: DEFAULT_TAG_CLASSIFY[0]!.classList,
     selectTagMain: 0,
@@ -528,11 +587,11 @@ Page({
     return firstBoard ? { boardId: firstBoard.id } : {};
   },
 
-  // 广告轮播 + 今日上头 + 十大：随圈子刷新
+  // 广告轮播 + 今日上头 + 十大 + 校园趋势：随圈子刷新
   async refreshOps() {
     const communityId = this.data.community?.id;
     if (!communityId) return;
-    const [hit, banners, hotTen] = await Promise.all([
+    const [hit, banners, hotTen, hotTopics, hotActivities, hotCommunities] = await Promise.all([
       squareTodayHit(communityId, 10)
         .then((result) => ({
           list: this.data.anonymousContentEnabled
@@ -543,6 +602,10 @@ Page({
         .catch(() => ({ list: [] as TodayHitItem[] })),
       listBanners(communityId).catch(() => [] as BannerVo[]),
       getHotTen(communityId).catch(() => ({ list: [] as HotPostItemVo[] })),
+      // P23-01 校园趋势：失败静默降级为空（区块隐藏，不影响首页其他内容）
+      getHotTopics(6, communityId).catch(() => ({ list: [] as HotTopicItemVo[] })),
+      getHotActivities(4, communityId).catch(() => ({ list: [] as HotActivityItemVo[] })),
+      getHotCommunities(5).catch(() => ({ list: [] as HotCommunityItemVo[] })),
     ]);
     // 匿名内容开关关闭：十大同口径过滤匿名帖（与 todayHit 一致），避免点击匿名帖跳详情
     const tenList = this.data.anonymousContentEnabled
@@ -553,6 +616,9 @@ Page({
       banners,
       bannerCards: buildBannerCards(banners),
       hotTen: buildHotTenItems(tenList),
+      trendTopics: buildTrendTopicItems(hotTopics.list),
+      trendActivities: buildTrendActivityItems(hotActivities.list),
+      trendCommunities: buildTrendCommunityItems(hotCommunities.list),
     });
   },
 
@@ -789,6 +855,29 @@ Page({
   // 关键词订阅页入口
   goSubscribe() {
     wx.navigateTo({ url: '/pages/search/subscribe/index' });
+  },
+
+  // P23-01 校园趋势入口：话题广场 / 话题详情 / 活动详情 / 圈子预览
+  goTopicsPlaza() {
+    wx.navigateTo({ url: '/pages/hot/topics/index' });
+  },
+
+  goTrendTopic(e: WechatMiniprogram.TouchEvent) {
+    const id = e.currentTarget.dataset.id as string | undefined;
+    if (!id) return;
+    wx.navigateTo({ url: `/pages/hot/topic/index?kind=topic&id=${encodeURIComponent(id)}` });
+  },
+
+  goTrendActivity(e: WechatMiniprogram.TouchEvent) {
+    const id = e.currentTarget.dataset.id as string | undefined;
+    if (!id) return;
+    wx.navigateTo({ url: `/pages/activity/detail/index?id=${encodeURIComponent(id)}` });
+  },
+
+  goTrendCommunity(e: WechatMiniprogram.TouchEvent) {
+    const id = e.currentTarget.dataset.id as string | undefined;
+    if (!id) return;
+    wx.navigateTo({ url: `/pages/community/list/index?id=${encodeURIComponent(id)}` });
   },
 
   // 关键词订阅 WS 幂等接入（已连接/连接中跳过，失败静默）

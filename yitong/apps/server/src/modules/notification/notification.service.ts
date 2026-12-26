@@ -88,6 +88,7 @@ export const NotificationType = {
   ACTIVITY_CANCELLED: 'activity_cancelled',
   ACTIVITY_REMINDER: 'activity_reminder', // 自动 + 手动提醒（微信订阅消息模板 activityRemind）
   ACTIVITY_PENDING_REVIEW: 'activity_pending_review', // 新报名/复审提醒管理者
+  ACTIVITY_PUBLISHED: 'activity_published', // P23-01 感兴趣的活动上线（发布）通知
   // 搜索关键词订阅命中新帖（订阅词对帖子正文包含匹配）
   SEARCH_SUBSCRIPTION: 'search_subscription',
   // P22-04 跑腿悬赏（订单状态流转 / 支付 / 退款 / 跑者审核）
@@ -100,6 +101,25 @@ export const NotificationType = {
   ERRAND_CLOSE: 'errand_close',
   ERRAND_RUNNER_REVIEW: 'errand_runner_review',
 } as const;
+
+export interface CreateNotificationParams {
+  userId: string;
+  type: string;
+  title: string;
+  content: string;
+  targetType?: string;
+  targetId?: string;
+  extraId?: string;
+  // P21-06 发送者/目标缩略图快照（匿名来源只传匿名昵称，头像/真实 uid 一律不写）
+  actorNickname?: string | null;
+  actorAvatarUrl?: string | null;
+  actorAnonymous?: boolean;
+  thumbUrl?: string | null;
+  // 仅订阅消息使用（模板字段），不落库
+  activity?: SubscribeNotificationPayload['activity'];
+  job?: SubscribeNotificationPayload['job'];
+  search?: SubscribeNotificationPayload['search'];
+}
 
 @Injectable()
 export class NotificationService {
@@ -147,24 +167,7 @@ export class NotificationService {
   }
 
   // 内部调用：创建通知（供其他 service 注入使用）
-  async create(params: {
-    userId: string;
-    type: string;
-    title: string;
-    content: string;
-    targetType?: string;
-    targetId?: string;
-    extraId?: string;
-    // P21-06 发送者/目标缩略图快照（匿名来源只传匿名昵称，头像/真实 uid 一律不写）
-    actorNickname?: string | null;
-    actorAvatarUrl?: string | null;
-    actorAnonymous?: boolean;
-    thumbUrl?: string | null;
-    // 仅订阅消息使用（模板字段），不落库
-    activity?: SubscribeNotificationPayload['activity'];
-    job?: SubscribeNotificationPayload['job'];
-    search?: SubscribeNotificationPayload['search'];
-  }) {
+  async create(params: CreateNotificationParams) {
     const notification = await this.prisma.notification.create({
       data: this.buildCreateData(params),
     });
@@ -177,6 +180,34 @@ export class NotificationService {
       this.logger.warn(`subscribe message skipped: ${e instanceof Error ? e.message : String(e)}`);
     });
     return notification;
+  }
+
+  /**
+   * P23-01 幂等创建通知：传 dedupKey 时以 (userId, type, targetType, targetId, extraId=dedupKey) 查重，
+   * 已存在返回 created=false 且不再落库/发订阅消息；未传则退化为普通 create。
+   */
+  async createOnce(
+    params: CreateNotificationParams & { dedupKey?: string },
+  ): Promise<{ created: boolean; notification: { id: string } }> {
+    const { dedupKey, ...rest } = params;
+    if (dedupKey) {
+      const existed = await this.prisma.notification.findFirst({
+        where: {
+          userId: params.userId,
+          type: params.type,
+          targetType: params.targetType ?? null,
+          targetId: params.targetId ?? null,
+          extraId: dedupKey,
+        },
+        select: { id: true },
+      });
+      if (existed) return { created: false, notification: existed };
+    }
+    const notification = await this.create({
+      ...rest,
+      extraId: dedupKey ?? rest.extraId,
+    });
+    return { created: true, notification };
   }
 
   /** 创建通知并**等待**订阅消息发送结果：活动提醒需要真实结果落 activity_reminders.result（2026-11-24 用户口径） */
@@ -273,6 +304,15 @@ export class NotificationService {
       'job_reject',
       'job_review_from_merchant',
       'job_apply_reminder', // M4-02 报名处理提醒
+      // P23-01 活动报名/审核/候补/资格类通知（「报名」分类）
+      'activity_enroll_success',
+      'activity_review_pass',
+      'activity_review_reject',
+      'activity_waitlisted',
+      'activity_waitlist_promoted',
+      'activity_rereview_rejected',
+      'activity_revoked',
+      'activity_pending_review',
     ],
     system: [
       'post_follow',
@@ -284,6 +324,11 @@ export class NotificationService {
       'community_approved', // P2-26 圈子审核通过
       'community_rejected', // P2-26 圈子审核拒绝
       'search_subscription', // 搜索关键词订阅命中新帖
+      // P23-01 活动变更/取消/提醒/上线类通知（「系统」分类）
+      'activity_info_changed',
+      'activity_cancelled',
+      'activity_reminder',
+      'activity_published',
     ],
     // order 类：E4 支付成功通知 + P22-04 跑腿订单状态通知
     order: [

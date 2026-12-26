@@ -482,3 +482,34 @@
   font-size: 24rpx;
   line-height: 34rpx;
 }
+
+/* ===== P23-01 话题广场入口 ===== */
+.topic-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 16rpx 24rpx 8rpx;
+  padding: 20rpx 24rpx;
+  border-radius: 20rpx;
+  background: var(--color-bg-1);
+  border: 1rpx solid var(--color-border);
+  box-sizing: border-box;
+}
+.topic-entry-main {
+  display: flex;
+  flex-direction: column;
+}
+.topic-entry-title {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: var(--color-text-base);
+}
+.topic-entry-desc {
+  margin-top: 6rpx;
+  font-size: 24rpx;
+  color: var(--color-text-desc);
+}
+.topic-entry-arrow {
+  font-size: 36rpx;
+  color: var(--color-text-desc);
+}

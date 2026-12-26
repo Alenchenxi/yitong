@@ -1,0 +1,106 @@
+/* P23-01 话题 / 活动专题聚合详情：仅用主题 token，支持暗色，不新增图片 */
+.page {
+  min-height: 100vh;
+  box-sizing: border-box;
+  background: var(--color-bg);
+  color: var(--color-text-base);
+  padding-bottom: 40rpx;
+}
+.topic-header {
+  display: flex;
+  align-items: center;
+  margin: 24rpx 24rpx 16rpx;
+  padding: 24rpx;
+  border-radius: 20rpx;
+  background: var(--color-bg-1);
+  border: 1rpx solid var(--color-border);
+  box-sizing: border-box;
+}
+.topic-cover {
+  width: 120rpx;
+  height: 120rpx;
+  border-radius: 18rpx;
+  flex-shrink: 0;
+  margin-right: 20rpx;
+}
+.topic-cover-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--yt-primary-light);
+  color: var(--yt-primary-dark);
+  font-size: 48rpx;
+  font-weight: 700;
+}
+.theme-dark .topic-cover-fallback {
+  background: var(--color-bg-2);
+  color: var(--yt-text-main);
+}
+.topic-header-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.topic-title {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: var(--color-text-base);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.topic-desc {
+  margin-top: 8rpx;
+  font-size: 24rpx;
+  line-height: 34rpx;
+  color: var(--color-text-desc);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.topic-count {
+  margin-top: 8rpx;
+  font-size: 22rpx;
+  color: var(--color-text-desc);
+}
+.post-list {
+  padding: 8rpx 24rpx 0;
+}
+.placeholder-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32rpx 24rpx;
+}
+.placeholder-line {
+  flex: 1;
+  height: 1rpx;
+  background: var(--color-border);
+}
+.placeholder-text {
+  margin: 0 18rpx;
+  font-size: 24rpx;
+  color: var(--color-text-desc);
+  white-space: nowrap;
+}
+.state-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 160rpx;
+}
+.state-text {
+  font-size: 28rpx;
+  color: var(--color-text-desc);
+}
+.retry-btn {
+  margin-top: 24rpx;
+  padding: 14rpx 40rpx;
+  border-radius: 999rpx;
+  background: var(--color-theme);
+  color: var(--yt-text-main);
+  font-size: 26rpx;
+  font-weight: 600;
+}

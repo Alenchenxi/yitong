@@ -212,7 +212,11 @@
     },
     {
       "root": "pages/hot",
-      "pages": ["index"]
+      "pages": [
+        "index",
+        "topics/index",
+        "topic/index"
+      ]
     },
     {
       "root": "pages/favorites",

@@ -40,3 +40,31 @@ export class HotHistoryQueryDto extends HotQueryDto {
   @Max(50)
   limit?: number = 20;
 }
+
+// P23-01 趋势榜单：话题/活动/圈子（limit 1~20，默认 10）
+export class HotTopicsQueryDto extends HotQueryDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(20)
+  limit?: number = 10;
+}
+
+export class HotActivitiesQueryDto extends HotQueryDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(20)
+  limit?: number = 10;
+}
+
+export class HotCommunitiesQueryDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(20)
+  limit?: number = 10;
+}

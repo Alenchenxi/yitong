@@ -60,7 +60,7 @@ const registeredSet = new Set(registered);
 assert.equal(registeredSet.size, registered.length, 'app.json 存在重复注册路由');
 assert.equal(mainPages.length, 9, '主包保持 9 页');
 assert.equal(subpackages.length, 38, '分包数 38（原 37 + 跑腿 1）');
-assert.equal(registered.length, 111, '总路由数 111（原 104 + 跑腿 7）');
+assert.equal(registered.length, 113, '总路由数 113（原 104 + 跑腿 7 + P23-01 话题广场/话题详情 2）');
 for (const page of expectedErrandPages) {
   assert.ok(registeredSet.has(`pages/errand/${page}`), `缺少路由 pages/errand/${page}`);
 }

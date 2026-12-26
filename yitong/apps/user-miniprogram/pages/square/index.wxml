@@ -161,6 +161,58 @@
           </view>
         </scroll-view>
       </view>
+
+      <!-- P23-01 校园趋势（热门话题 / 热门活动 / 热门圈子） -->
+      <view
+        class="trend-section"
+        wx:if="{{trendTopics.length > 0 || trendActivities.length > 0 || trendCommunities.length > 0}}"
+      >
+        <view class="trend-head">
+          <text class="trend-title">校园趋势</text>
+          <text class="trend-more" catchtap="goTopicsPlaza">话题广场 ›</text>
+        </view>
+        <scroll-view wx:if="{{trendTopics.length > 0}}" class="trend-topic-scroll" scroll-x enhanced show-scrollbar="{{false}}">
+          <view class="trend-topic-row">
+            <view
+              class="trend-topic-chip"
+              wx:for="{{trendTopics}}"
+              wx:key="id"
+              data-id="{{item.id}}"
+              bindtap="goTrendTopic"
+            >
+              <text class="trend-topic-rank">{{item.rankText}}</text>
+              <text class="trend-topic-name">#{{item.name}}</text>
+              <text class="trend-topic-heat">{{item.heatText}}</text>
+            </view>
+          </view>
+        </scroll-view>
+        <view wx:if="{{trendActivities.length > 0}}" class="trend-activity-row">
+          <view
+            class="trend-activity-card"
+            wx:for="{{trendActivities}}"
+            wx:key="id"
+            data-id="{{item.id}}"
+            bindtap="goTrendActivity"
+          >
+            <text class="trend-activity-title">{{item.title}}</text>
+            <text class="trend-activity-meta">{{item.metaText}}</text>
+          </view>
+        </view>
+        <scroll-view wx:if="{{trendCommunities.length > 0}}" class="trend-community-scroll" scroll-x enhanced show-scrollbar="{{false}}">
+          <view class="trend-community-row">
+            <view
+              class="trend-community-chip"
+              wx:for="{{trendCommunities}}"
+              wx:key="id"
+              data-id="{{item.id}}"
+              bindtap="goTrendCommunity"
+            >
+              <text class="trend-community-name">{{item.name}}</text>
+              <text class="trend-community-meta">{{item.metaText}}</text>
+            </view>
+          </view>
+        </scroll-view>
+      </view>
     </view>
   </view>
 

@@ -75,3 +75,73 @@ export interface HotHistoryResult {
   nextCursor: string | null;
   hasMore: boolean;
 }
+
+// ===== P23-01 内容运营深化：趋势榜单（话题 / 活动 / 圈子）=====
+
+/** 热门话题项（校园话题近 7 天帖子热度聚合，仅统计当前圈可见公开已审核帖） */
+export interface HotTopicItemVo {
+  id: string;
+  name: string;
+  description: string | null;
+  coverUrl: string | null;
+  /** 当前圈可见公开已审核帖总数（全时段） */
+  postCount: number;
+  /** 近 7 天新增可见公开帖数 */
+  recentPostCount: number;
+  /** 近 7 天帖子统一热度分之和（computeHeat，保留 1 位小数） */
+  heat: number;
+  /** 运营置顶（AppConfig hot.trend_pinned.topics 顺序优先） */
+  pinned: boolean;
+}
+
+export interface HotTopicsResult {
+  list: HotTopicItemVo[];
+}
+
+/** 热门活动项（感兴趣 + 报名 + 近期发布加权，仅当前圈可见的公开有效活动） */
+export interface HotActivityItemVo {
+  id: string;
+  title: string;
+  coverImage: string | null;
+  summary: string;
+  format: string;
+  status: string;
+  scope: string;
+  communityId: string | null;
+  communityName: string | null;
+  startTime: string | null;
+  endTime: string | null;
+  location: string | null;
+  /** 标记感兴趣（INTERESTED）人数 */
+  interestCount: number;
+  /** 正式报名（APPROVED）人数 */
+  approvedCount: number;
+  /** 活动热度 = 感兴趣×3 + 报名×2 + 近 7 天发布 5 */
+  heat: number;
+  publishedAt: string | null;
+  pinned: boolean;
+}
+
+export interface HotActivitiesResult {
+  list: HotActivityItemVo[];
+}
+
+/** 热门圈子项（仅 ACTIVE 且未删除的公开圈子） */
+export interface HotCommunityItemVo {
+  id: string;
+  name: string;
+  logo: string | null;
+  category: string;
+  description: string | null;
+  memberCount: number;
+  postCount: number;
+  /** 近 7 天新增可见公开帖数 */
+  recentPostCount: number;
+  /** 圈子活跃度 = 近 7 天新帖×3 + 成员数×0.1（保留 1 位小数） */
+  activityScore: number;
+  pinned: boolean;
+}
+
+export interface HotCommunitiesResult {
+  list: HotCommunityItemVo[];
+}

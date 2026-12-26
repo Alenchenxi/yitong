@@ -1,0 +1,33 @@
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <view wx:if="{{failed}}" class="state-box">
+    <text class="state-text">{{errorText}}</text>
+    <view class="retry-btn" bindtap="retry">重新加载</view>
+  </view>
+
+  <block wx:else>
+    <view wx:if="{{header}}" class="topic-header">
+      <image wx:if="{{header.coverUrl}}" class="topic-cover" src="{{header.coverUrl}}" mode="aspectFill" />
+      <view wx:else class="topic-cover topic-cover-fallback">{{header.coverChar}}</view>
+      <view class="topic-header-info">
+        <text class="topic-title">{{header.title}}</text>
+        <text wx:if="{{header.desc}}" class="topic-desc">{{header.desc}}</text>
+        <text class="topic-count">{{header.countText}}</text>
+      </view>
+    </view>
+
+    <view wx:if="{{posts.length > 0}}" class="post-list">
+      <post-card
+        wx:for="{{posts}}"
+        wx:key="id"
+        post="{{item}}"
+        bind:like="onLike"
+      ></post-card>
+    </view>
+
+    <view wx:if="{{placeholderText}}" class="placeholder-box">
+      <view class="placeholder-line"></view>
+      <text class="placeholder-text">{{placeholderText}}</text>
+      <view class="placeholder-line"></view>
+    </view>
+  </block>
+</view>

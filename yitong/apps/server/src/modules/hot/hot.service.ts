@@ -1,23 +1,42 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import {
+  ActivityEnrollmentStatus,
+  ActivityInterestState,
+  ActivityScope,
+  ActivityStatus,
   BoardStatus,
+  CommunityStatus,
   PostStatus,
   PostVisibility,
   Prisma,
+  TopicStatus,
 } from '@prisma/client';
 import { BizException } from '../../common/exceptions/biz.exception';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CommunityService } from '../community/community.service';
 import { PublicationPolicyService } from '../publication/publication-policy.service';
 import type {
+  HotActivitiesResult,
+  HotActivityItemVo,
   HotBoardItemVo,
   HotBoardsResult,
+  HotCommunitiesResult,
+  HotCommunityItemVo,
   HotHistoryItemVo,
   HotHistoryResult,
   HotPostItemVo,
   HotTenResult,
+  HotTopicItemVo,
+  HotTopicsResult,
 } from './types';
-import type { HotBoardsQueryDto, HotHistoryQueryDto, HotQueryDto } from './dto';
+import type {
+  HotActivitiesQueryDto,
+  HotBoardsQueryDto,
+  HotCommunitiesQueryDto,
+  HotHistoryQueryDto,
+  HotQueryDto,
+  HotTopicsQueryDto,
+} from './dto';
 
 // P0-33 热榜（交互对照 reverse/out/duoduo/src/pages/classify 原版实现）：
 // 1) 校内十大：近 7 天表白墙公开帖按统一热度分取 Top 10；计算时把进入前三的帖子打标
@@ -46,6 +65,12 @@ export class HotService {
   // 热门版块活跃度统计窗口：近 24 小时
   private static readonly BOARD_ACTIVITY_WINDOW_MS = 24 * 60 * 60 * 1000;
   private static readonly TEN_LIMIT = 10;
+  // P23-01 趋势榜单统计窗口：近 7 天
+  private static readonly TREND_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+  // P23-01 趋势榜单运营置顶配置（AppConfig KV，JSON：{ topics: [], activities: [], communities: [] }）
+  private static readonly TREND_PINNED_KEY = 'hot.trend_pinned';
+  // 活动列表最多取 200 条候选参与排序（圈内活动规模有限）
+  private static readonly ACTIVITY_CANDIDATE_LIMIT = 200;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -316,6 +341,328 @@ export class HotService {
       everTop3At: (p.everTop3At ?? p.createdAt).toISOString(),
     }));
     return { list, nextCursor, hasMore };
+  }
+
+  // ===== P23-01 内容运营深化：趋势榜单（话题 / 活动 / 圈子）=====
+
+  /**
+   * 热门话题：已发布校园话题，按近 7 天帖子统一热度分（computeHeat 之和）降序。
+   * 统计口径与 ten 一致：仅当前圈可见（postVisibilityFilter）+ APPROVED + PUBLIC + 未删除。
+   * 同分按近 7 天帖数、总帖数、sortOrder、id 兜底；仅返回当前圈有可见帖的话题。
+   */
+  async topics(uid: string, q: HotTopicsQueryDto): Promise<HotTopicsResult> {
+    const communityId = await this.community.resolveFeedCommunityId(uid, q.communityId ?? null);
+    const limit = q.limit ?? 10;
+    const since = Date.now() - HotService.TREND_WINDOW_MS;
+    const topics = await this.prisma.topic.findMany({
+      where: { status: TopicStatus.PUBLISHED },
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        coverUrl: true,
+        sortOrder: true,
+      },
+    });
+    if (topics.length === 0) return { list: [] };
+
+    const rows = await this.prisma.post.findMany({
+      where: {
+        topicId: { in: topics.map((t) => t.id) },
+        status: PostStatus.APPROVED,
+        visibility: PostVisibility.PUBLIC,
+        deletedAt: null,
+        AND: [this.publication.postVisibilityFilter(communityId)],
+      },
+      select: {
+        id: true,
+        topicId: true,
+        createdAt: true,
+        likeCount: true,
+        viewCount: true,
+        rewardCount: true,
+        featured: true,
+        pinned: true,
+        _count: { select: { comments: true } },
+      },
+    });
+
+    const totalByTopic = new Map<string, number>();
+    const recentCountByTopic = new Map<string, number>();
+    const heatByTopic = new Map<string, number>();
+    for (const p of rows) {
+      if (!p.topicId) continue;
+      totalByTopic.set(p.topicId, (totalByTopic.get(p.topicId) ?? 0) + 1);
+      if (p.createdAt.getTime() < since) continue;
+      recentCountByTopic.set(p.topicId, (recentCountByTopic.get(p.topicId) ?? 0) + 1);
+      const heat = this.computeHeat({
+        likeCount: p.likeCount,
+        commentCount: p._count.comments,
+        viewCount: p.viewCount,
+        rewardCount: p.rewardCount,
+        featured: p.featured,
+        pinned: p.pinned,
+      });
+      heatByTopic.set(p.topicId, (heatByTopic.get(p.topicId) ?? 0) + heat);
+    }
+
+    const base: Array<Omit<HotTopicItemVo, 'pinned'> & { sortOrder: number }> = [];
+    for (const t of topics) {
+      const postCount = totalByTopic.get(t.id) ?? 0;
+      if (postCount === 0) continue;
+      base.push({
+        id: t.id,
+        name: t.name,
+        description: t.description,
+        coverUrl: t.coverUrl,
+        postCount,
+        recentPostCount: recentCountByTopic.get(t.id) ?? 0,
+        heat: Math.round((heatByTopic.get(t.id) ?? 0) * 10) / 10,
+        sortOrder: t.sortOrder,
+      });
+    }
+    base.sort((a, b) => {
+      if (b.heat !== a.heat) return b.heat - a.heat;
+      if (b.recentPostCount !== a.recentPostCount) return b.recentPostCount - a.recentPostCount;
+      if (b.postCount !== a.postCount) return b.postCount - a.postCount;
+      if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
+      return a.id.localeCompare(b.id);
+    });
+
+    const pinnedIds = await this.readTrendPinned('topics');
+    const sorted: HotTopicItemVo[] = base.map(({ sortOrder: _sortOrder, ...item }) => ({
+      ...item,
+      pinned: false,
+    }));
+    return { list: this.applyPinned(sorted, pinnedIds).slice(0, limit) };
+  }
+
+  /**
+   * 热门活动：当前圈可见（平台活动全圈 / 圈子活动仅本圈）的公开有效活动
+   * （PUBLISHED/UPCOMING/ONGOING），按热度排序：
+   *   heat = 感兴趣(INTERESTED)×3 + 正式报名(APPROVED)×2 + 近 7 天发布 5
+   * 同分按感兴趣数、报名数、发布时间倒序、id 倒序兜底。
+   */
+  async activities(uid: string, q: HotActivitiesQueryDto): Promise<HotActivitiesResult> {
+    const communityId = await this.community.resolveFeedCommunityId(uid, q.communityId ?? null);
+    const limit = q.limit ?? 10;
+    const since = Date.now() - HotService.TREND_WINDOW_MS;
+    const rows = await this.prisma.activity.findMany({
+      where: {
+        status: { in: [ActivityStatus.PUBLISHED, ActivityStatus.UPCOMING, ActivityStatus.ONGOING] },
+        OR: [
+          { scope: ActivityScope.PLATFORM },
+          { scope: ActivityScope.COMMUNITY, communityId },
+        ],
+      },
+      orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
+      take: HotService.ACTIVITY_CANDIDATE_LIMIT,
+      select: {
+        id: true,
+        title: true,
+        coverImage: true,
+        description: true,
+        format: true,
+        status: true,
+        scope: true,
+        communityId: true,
+        location: true,
+        startTime: true,
+        endTime: true,
+        publishedAt: true,
+        createdAt: true,
+      },
+    });
+    if (rows.length === 0) return { list: [] };
+
+    const ids = rows.map((r) => r.id);
+    const [interestRows, enrollRows, communities] = await Promise.all([
+      this.prisma.activityInterest.groupBy({
+        by: ['activityId'],
+        where: { activityId: { in: ids }, state: ActivityInterestState.INTERESTED },
+        _count: { _all: true },
+      }),
+      this.prisma.activityEnrollment.groupBy({
+        by: ['activityId'],
+        where: { activityId: { in: ids }, status: ActivityEnrollmentStatus.APPROVED },
+        _count: { _all: true },
+      }),
+      (() => {
+        const communityIds = [...new Set(rows.map((r) => r.communityId).filter((c): c is string => !!c))];
+        if (communityIds.length === 0) return Promise.resolve([] as Array<{ id: string; name: string }>);
+        return this.prisma.community.findMany({
+          where: { id: { in: communityIds } },
+          select: { id: true, name: true },
+        });
+      })(),
+    ]);
+    const interestByActivity = new Map<string, number>();
+    for (const row of interestRows) interestByActivity.set(row.activityId, row._count._all);
+    const enrollByActivity = new Map<string, number>();
+    for (const row of enrollRows) enrollByActivity.set(row.activityId, row._count._all);
+    const communityNameById = new Map(communities.map((c) => [c.id, c.name]));
+
+    const base: Array<Omit<HotActivityItemVo, 'pinned'> & { createdAt: Date }> = rows.map((a) => {
+      const interestCount = interestByActivity.get(a.id) ?? 0;
+      const approvedCount = enrollByActivity.get(a.id) ?? 0;
+      const publishedAt = a.publishedAt ?? a.createdAt;
+      const recentBoost = publishedAt.getTime() >= since ? 5 : 0;
+      const heat = Math.round((interestCount * 3 + approvedCount * 2 + recentBoost) * 10) / 10;
+      return {
+        id: a.id,
+        title: a.title,
+        coverImage: a.coverImage,
+        summary: a.description.replace(/\s+/g, ' ').slice(0, 60),
+        format: a.format,
+        status: a.status,
+        scope: a.scope,
+        communityId: a.communityId,
+        communityName: a.communityId ? (communityNameById.get(a.communityId) ?? null) : null,
+        startTime: a.startTime?.toISOString() ?? null,
+        endTime: a.endTime?.toISOString() ?? null,
+        location: a.location,
+        interestCount,
+        approvedCount,
+        heat,
+        publishedAt: a.publishedAt?.toISOString() ?? null,
+        createdAt: a.createdAt,
+      };
+    });
+    base.sort((a, b) => {
+      if (b.heat !== a.heat) return b.heat - a.heat;
+      if (b.interestCount !== a.interestCount) return b.interestCount - a.interestCount;
+      if (b.approvedCount !== a.approvedCount) return b.approvedCount - a.approvedCount;
+      const bTime = (b.publishedAt ?? b.createdAt.toISOString());
+      const aTime = (a.publishedAt ?? a.createdAt.toISOString());
+      const byTime = bTime.localeCompare(aTime);
+      return byTime !== 0 ? byTime : b.id.localeCompare(a.id);
+    });
+
+    const pinnedIds = await this.readTrendPinned('activities');
+    const sorted: HotActivityItemVo[] = base.map(({ createdAt: _createdAt, ...item }) => ({
+      ...item,
+      pinned: false,
+    }));
+    return { list: this.applyPinned(sorted, pinnedIds).slice(0, limit) };
+  }
+
+  /**
+   * 热门圈子：仅 ACTIVE 且未删除的公开圈子；按活跃度排序：
+   *   activityScore = 近 7 天新帖×3 + 成员数×0.1（保留 1 位小数）
+   * 同分按近 7 天新帖数、成员数、创建时间升序、id 升序兜底。
+   */
+  async communities(q: HotCommunitiesQueryDto): Promise<HotCommunitiesResult> {
+    const limit = q.limit ?? 10;
+    const since = new Date(Date.now() - HotService.TREND_WINDOW_MS);
+    const rows = await this.prisma.community.findMany({
+      where: { status: CommunityStatus.ACTIVE, deletedAt: null },
+      orderBy: [{ memberCount: 'desc' }, { createdAt: 'asc' }],
+      select: {
+        id: true,
+        name: true,
+        logo: true,
+        category: true,
+        description: true,
+        memberCount: true,
+        postCount: true,
+        createdAt: true,
+      },
+    });
+    if (rows.length === 0) return { list: [] };
+
+    const recentRows = await this.prisma.post.groupBy({
+      by: ['communityId'],
+      where: {
+        communityId: { in: rows.map((r) => r.id) },
+        status: PostStatus.APPROVED,
+        visibility: PostVisibility.PUBLIC,
+        deletedAt: null,
+        createdAt: { gte: since },
+      },
+      _count: { _all: true },
+    });
+    const recentByCommunity = new Map<string, number>();
+    for (const row of recentRows) {
+      if (row.communityId) recentByCommunity.set(row.communityId, row._count._all);
+    }
+
+    const base: Array<Omit<HotCommunityItemVo, 'pinned'> & { createdAt: Date }> = rows.map((c) => {
+      const recentPostCount = recentByCommunity.get(c.id) ?? 0;
+      return {
+        id: c.id,
+        name: c.name,
+        logo: c.logo,
+        category: c.category,
+        description: c.description,
+        memberCount: c.memberCount,
+        postCount: c.postCount,
+        recentPostCount,
+        activityScore: Math.round((recentPostCount * 3 + c.memberCount * 0.1) * 10) / 10,
+        createdAt: c.createdAt,
+      };
+    });
+    base.sort((a, b) => {
+      if (b.activityScore !== a.activityScore) return b.activityScore - a.activityScore;
+      if (b.recentPostCount !== a.recentPostCount) return b.recentPostCount - a.recentPostCount;
+      if (b.memberCount !== a.memberCount) return b.memberCount - a.memberCount;
+      const byTime = a.createdAt.getTime() - b.createdAt.getTime();
+      return byTime !== 0 ? byTime : a.id.localeCompare(b.id);
+    });
+
+    const pinnedIds = await this.readTrendPinned('communities');
+    const sorted: HotCommunityItemVo[] = base.map(({ createdAt: _createdAt, ...item }) => ({
+      ...item,
+      pinned: false,
+    }));
+    return { list: this.applyPinned(sorted, pinnedIds).slice(0, limit) };
+  }
+
+  // ===== 趋势榜单运营置顶（AppConfig KV，缺失/脏值降级为空，不影响榜单可用性） =====
+  private async readTrendPinned(kind: 'topics' | 'activities' | 'communities'): Promise<string[]> {
+    try {
+      const row = await this.prisma.appConfig.findUnique({
+        where: { key: HotService.TREND_PINNED_KEY },
+        select: { value: true },
+      });
+      let value: unknown = row?.value;
+      if (typeof value === 'string') {
+        try {
+          value = JSON.parse(value);
+        } catch {
+          return [];
+        }
+      }
+      if (!value || typeof value !== 'object') return [];
+      const raw = (value as Record<string, unknown>)[kind];
+      if (!Array.isArray(raw)) return [];
+      return raw
+        .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+        .map((item) => item.trim());
+    } catch {
+      return [];
+    }
+  }
+
+  /** 置顶项按配置顺序排前，其余保持原排序；返回带 pinned 标记的新数组 */
+  private applyPinned<T extends { id: string }>(
+    items: Array<T & { pinned: boolean }>,
+    pinnedIds: string[],
+  ): Array<T & { pinned: boolean }> {
+    if (pinnedIds.length === 0) return items;
+    const byId = new Map(items.map((item) => [item.id, item]));
+    const used = new Set<string>();
+    const result: Array<T & { pinned: boolean }> = [];
+    for (const id of pinnedIds) {
+      const item = byId.get(id);
+      if (!item || used.has(id)) continue;
+      used.add(id);
+      result.push({ ...item, pinned: true });
+    }
+    for (const item of items) {
+      if (!used.has(item.id)) result.push(item);
+    }
+    return result;
   }
 
   // ===== 查询字段 & VO 映射 =====

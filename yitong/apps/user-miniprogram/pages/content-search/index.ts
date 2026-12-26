@@ -352,6 +352,11 @@ Page({
     void this.loadHot();
   },
 
+  // P23-01 话题广场入口（校园话题 / 活动专题聚合页）
+  goTopics() {
+    wx.navigateTo({ url: '/pages/hot/topics/index' });
+  },
+
   async loadHot() {
     try {
       const r = await hotKeywords();
