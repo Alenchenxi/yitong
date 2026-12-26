@@ -49,6 +49,7 @@ Page({
     latitude: null as number | null,
     longitude: null as number | null,
     formDefault: false,
+    editingDefault: false,
     genderOptions: GENDER_OPTIONS,
     saving: false,
   },
@@ -96,6 +97,7 @@ Page({
       latitude: null,
       longitude: null,
       formDefault: false,
+      editingDefault: false,
     });
   },
 
@@ -124,6 +126,7 @@ Page({
       latitude: item.latitude,
       longitude: item.longitude,
       formDefault: item.isDefault,
+      editingDefault: item.isDefault,
     });
     wx.pageScrollTo({ scrollTop: 0, duration: 200 });
   },
@@ -143,6 +146,10 @@ Page({
   },
 
   toggleDefault() {
+    if (this.data.editingDefault && this.data.formDefault) {
+      wx.showToast({ title: '默认地址不可取消，请将其他地址设为默认', icon: 'none' });
+      return;
+    }
     this.setData({ formDefault: !this.data.formDefault });
   },
 
@@ -187,7 +194,7 @@ Page({
       addressName,
       address,
       detail,
-      isDefault: this.data.formDefault,
+      isDefault: this.data.editingDefault ? true : this.data.formDefault,
     };
     if (typeof this.data.latitude === 'number' && typeof this.data.longitude === 'number') {
       payload.latitude = this.data.latitude;

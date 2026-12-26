@@ -131,6 +131,16 @@ check('确认完成事务内结算跑者钱包', errandService.includes('wallet.
 check('取消/超时/下架/关单触发退款', errandService.includes('refundErrandOrder') && errandAdminService.includes('refundErrandOrder'));
 check('列表恒脱敏（serializeAddress(full=false) 隐藏手机号/详细地址）', errandService.includes('serializeAddress(order.startPoint, false)') && /serializeAddress\(raw: unknown, full: boolean\)/.test(errandService));
 check('详情按关系脱敏（privateInfo/凭证图/联系电话）', errandService.includes('privateInfo: isRelated ?') && errandService.includes('pickUpImage: isRelated ?') && errandService.includes('contactAvailable'));
+const summaryPartsBlock = errandService.match(/const summaryParts = \[[\s\S]*?\]\.filter/)?.[0] ?? '';
+const hallKeywordBlock = errandService.match(/if \(query\.keyword\?\.trim\(\)\) \{[\s\S]*?\n    \}/)?.[0] ?? '';
+check(
+  '隐私收敛：remark 非相关人置空 + 摘要不拼 remark + 大厅关键词不搜 remark',
+  errandService.includes('remark: isRelated ? order.remark : null')
+    && summaryPartsBlock.length > 0
+    && !summaryPartsBlock.includes('remark')
+    && hallKeywordBlock.includes('summary:')
+    && !hallKeywordBlock.includes('{ remark:'),
+);
 check('联系对方：接单后才可查看（runnerId 必填）', errandService.includes('getContact(') && errandService.includes('ERRAND_ERR.CONTACT_UNAVAILABLE'));
 check('超时未接单惰性 + 定时任务', errandService.includes('safeLazyExpire') && scheduler.includes('@Cron') && scheduler.includes('expireOverdueOrders'));
 void serviceFile;
@@ -153,6 +163,7 @@ void addressService;
 
 console.log('== 7. 地址簿 / 跑者入驻 ==');
 check('地址簿 CRUD + 默认地址唯一 + 上限', ['list(', 'create(', 'update(', 'remove(', 'setDefault('].every((m) => addressService.includes(m)) && addressService.includes('ERRAND_MAX_ADDRESSES') && addressService.includes('updateMany({ where: { userId, isDefault: true'));
+check('地址簿默认地址不可直接取消（至少保留一个默认地址）', addressService.includes('默认地址不可取消') && /dto\.isDefault === false && existing\.isDefault/.test(addressService));
 check('跑者入驻：协议版本校验 + 开关 + 文本审核传 openid', runnerService.includes('AGREEMENT_OUTDATED') && runnerService.includes('toggle(') && runnerService.includes('checkText(dto.realName.trim(), user?.openid)'));
 
 console.log('== 8. 路由契约 ==');
@@ -177,11 +188,13 @@ check('管理端控制器挂 AdminGuard + errand.manage', errandAdminController.
 check('下架/关单/跑者审核/改价均写管理员审计', ['errand.order.takedown', 'errand.order.close_review', 'errand.runner.review', 'errand.pricing.update'].every((a) => errandAdminService.includes(a) && errandAdminService.includes('this.access.audit(')));
 check('通知类型 errand_* 归入 order 分类', notificationService.includes("ERRAND_PAID: 'errand_paid'") && notificationService.includes("ERRAND_COMPLETED: 'errand_completed'") && /order: \[[\s\S]*'errand_completed'/.test(notificationService));
 check('上传类型新增 errand', uploadService.includes("'errand'"));
+check('管理端订单列表支持类型筛选（ERRAND/HELP）', errandAdminService.includes("if (query.type) where.type = query.type === 'HELP' ? ErrandType.HELP : ErrandType.ERRAND"));
+check('.env.example 补齐圈子审核订阅模板占位', envExample.includes('WX_SUBSCRIBE_COMMUNITY_AUDIT_TEMPLATE_ID'));
 check('错误码 73xxx 段', constants.includes('ORDER_NOT_FOUND: 73001') && constants.includes('WITHDRAW_LOG_INVALID: 73012'));
 check('协议版本与文案', constants.includes('ERRAND_AGREEMENT_VERSION') && constants.includes('校园跑腿代办服务协议'));
 
 console.log('== 10. 单测文件 ==');
-check('单测文件存在（计价/订单/钱包/管理端/支付）', [specPricing, specOrder, specWallet, specAdmin, specPayment].every(Boolean));
+check('单测文件存在（计价/订单/钱包/管理端/支付/地址）', [specPricing, specOrder, specWallet, specAdmin, specPayment].every(Boolean) && await exists('apps/server/test/errand/errand-address.spec.ts'));
 
 console.log('== 11. W2 真实微信商家转账（提现打款）==');
 const wxModuleFile = await read('apps/server/src/common/wx/wx.module.ts');

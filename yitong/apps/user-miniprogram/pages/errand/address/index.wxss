@@ -170,6 +170,13 @@
   color: var(--color-text-base);
 }
 
+.default-tip {
+  margin-top: 10rpx;
+  padding-left: 50rpx;
+  font-size: 22rpx;
+  color: var(--color-text-desc);
+}
+
 .form-actions {
   display: flex;
   gap: 16rpx;

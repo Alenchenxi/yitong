@@ -65,6 +65,18 @@ for (const action of [
   assert.ok(adminService.includes(`'${action}'`), `errand-admin 缺少审计动作：${action}`);
 }
 assert.match(readServer('src/modules/admin/admin-permissions.ts'), /ERRAND_MANAGE:\s*'errand\.manage'/);
+// B3：订单类型筛选（后端 DTO 白名单 + 服务 where.type + 前端 type 参数）
+const errandDto = readServer('src/modules/errand/errand.dto.ts');
+assert.match(
+  errandDto,
+  /class ListAdminErrandOrdersDto[\s\S]*?@IsIn\(\['ERRAND', 'HELP'\]\)[\s\S]*?type\?: 'ERRAND' \| 'HELP'/,
+  'ListAdminErrandOrdersDto 需支持 type 白名单筛选',
+);
+assert.match(
+  adminService,
+  /if \(query\.type\) where\.type = query\.type === 'HELP' \? ErrandType\.HELP : ErrandType\.ERRAND/,
+  'errand-admin listOrders 需按 type 过滤',
+);
 
 // 2. services/admin.ts 封装与类型
 const adminServiceTs = read('services/admin.ts');
@@ -160,6 +172,12 @@ assert.match(
 );
 assert.match(panelTs, /detached\(\)[\s\S]*?this\.triggerEvent\('lockscroll', \{ locked: false \}\)/, 'detached 必须解锁滚动');
 assert.match(panelTs, /permissions\.includes\('errand\.manage'\)/, 'panel 必须校验 errand.manage 权限');
+// B3：管理端订单类型筛选 UI + 分页重置
+assert.match(panelTs, /ORDER_TYPE_OPTIONS[\s\S]*?label: '全部类型'[\s\S]*?label: '跑腿'[\s\S]*?label: '代办'/, 'panel 需提供类型筛选选项（全部类型/跑腿/代办）');
+assert.match(panelTs, /switchOrderType\(e:[\s\S]*?setData\(\{ orderType: type \}\)[\s\S]*?loadOrders\(true\)/, '切换订单类型需重置分页重新加载');
+assert.match(panelTs, /listErrandOrdersAdmin\(\{[\s\S]*?type: this\.data\.orderType \|\| undefined/, 'loadOrders 需透传 type');
+assert.match(panelWxml, /wx:for="\{\{orderTypeOptions\}\}"[\s\S]*?bindtap="switchOrderType"/, 'panel WXML 需渲染类型筛选');
+assert.match(read('services/admin.ts'), /if \(query\.type\) params\.push\(`type=\$\{encodeURIComponent\(query\.type\)\}`\)/, 'services/admin.ts 需透传 type 查询参数');
 for (const fn of [
   'listErrandOrdersAdmin',
   'getErrandOrderAdmin',

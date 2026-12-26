@@ -260,4 +260,21 @@ describe('P22-04 跑腿管理端：权限 / 下架 / 关单审核 / 跑者资格
     expect(detail.privateInfo).toEqual({ content: '隐私' });
     expect(detail.paymentOrderId).toBe('pay1');
   });
+
+  it('管理端订单列表支持按类型筛选（ERRAND / HELP / 不传=全部）', async () => {
+    const { service, prisma } = makeAdmin();
+    await service.listOrders({ type: 'HELP', page: 1, pageSize: 20 });
+    const helpWhere = prisma.errandOrder.findMany.mock.calls[0][0].where;
+    expect(helpWhere.type).toBe('HELP');
+    expect(helpWhere).not.toHaveProperty('state');
+
+    prisma.errandOrder.findMany.mockClear();
+    await service.listOrders({ type: 'ERRAND', state: 'WAITING_TAKE', page: 1, pageSize: 20 });
+    const errandWhere = prisma.errandOrder.findMany.mock.calls[0][0].where;
+    expect(errandWhere).toMatchObject({ type: 'ERRAND', state: 'WAITING_TAKE' });
+
+    prisma.errandOrder.findMany.mockClear();
+    await service.listOrders({ page: 1, pageSize: 20 });
+    expect(prisma.errandOrder.findMany.mock.calls[0][0].where).not.toHaveProperty('type');
+  });
 });

@@ -1,5 +1,5 @@
 import { request } from './request';
-import { handleResponseAuth } from './auth-error';
+import { uploadImage } from './upload';
 
 // P22-04 校园跑腿 API（对齐后端 /api/v1/errand 与逆向 packagesPao）
 export type ErrandType = 'ERRAND' | 'HELP';
@@ -574,44 +574,10 @@ export function refreshWithdrawErrand(logId: string): Promise<ErrandWithdrawRefr
   });
 }
 
-// ===== 图片上传（type=errand；与 services/upload.ts 同契约，避免改动未授权文件） =====
+// ===== 图片上传（复用 services/upload.ts 公共上传，type=errand） =====
 
 export function uploadErrandImage(localPath: string): Promise<string> {
-  const app = getApp<{ globalData: { apiBase: string; token: string } }>();
-  const requestToken = app.globalData.token;
-  return new Promise((resolve, reject) => {
-    wx.uploadFile({
-      url: `${app.globalData.apiBase}/uploads?type=errand`,
-      filePath: localPath,
-      name: 'file',
-      header: {
-        Authorization: requestToken ? `Bearer ${requestToken}` : '',
-      },
-      success: (res) => {
-        try {
-          const body = JSON.parse(res.data) as {
-            code: number;
-            data?: { url: string };
-            message?: string;
-          };
-          if (body.code === 0 && body.data?.url) {
-            resolve(body.data.url);
-          } else {
-            wx.showToast({ title: body.message ?? '上传失败', icon: 'none' });
-            handleResponseAuth(body, requestToken);
-            reject(body);
-          }
-        } catch {
-          wx.showToast({ title: '上传失败', icon: 'none' });
-          reject(new Error('parse error'));
-        }
-      },
-      fail: () => {
-        wx.showToast({ title: '上传失败，请重试', icon: 'none' });
-        reject(new Error('network error'));
-      },
-    });
-  });
+  return uploadImage(localPath, 'errand');
 }
 
 // ===== 展示辅助 =====

@@ -264,6 +264,55 @@ describe('CommunityService 圈子图片内容安全', () => {
     expect(moderation.checkImage).toHaveBeenCalledWith(dto.backgroundImage);
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
+
+  it('管理员手动禁用（无 rejectReason）的圈子不可由创建者重新提交', async () => {
+    const prisma = {
+      user: { findUnique: jest.fn() },
+      community: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'community_a',
+          ownerId: 'user_a',
+          status: CommunityStatus.DISABLED,
+          rejectReason: null,
+        }),
+      },
+      $transaction: jest.fn(),
+    };
+    const moderation = { checkText: jest.fn(), checkImage: jest.fn() };
+    const service = new CommunityService(prisma as never, moderation as never);
+
+    let caught: unknown;
+    try {
+      await service.resubmit('community_a', 'user_a');
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(BizException);
+    expect((caught as BizException).bizCode).toBe(40004);
+    expect((caught as BizException).getStatus()).toBe(HttpStatus.BAD_REQUEST);
+    expect(moderation.checkText).not.toHaveBeenCalled();
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('非 DISABLED 或仅空白 rejectReason 的圈子不可重新提交', async () => {
+    const makeService = (row: Record<string, unknown>) => new CommunityService(
+      {
+        user: { findUnique: jest.fn() },
+        community: { findUnique: jest.fn().mockResolvedValue(row) },
+        $transaction: jest.fn(),
+      } as never,
+      { checkText: jest.fn(), checkImage: jest.fn() } as never,
+    );
+
+    await expect(
+      makeService({ id: 'c', ownerId: 'user_a', status: CommunityStatus.ACTIVE, rejectReason: '旧理由' })
+        .resubmit('c', 'user_a'),
+    ).rejects.toMatchObject({ bizCode: 40004 });
+    await expect(
+      makeService({ id: 'c', ownerId: 'user_a', status: CommunityStatus.DISABLED, rejectReason: '   ' })
+        .resubmit('c', 'user_a'),
+    ).rejects.toMatchObject({ bizCode: 40004 });
+  });
 });
 
 describe('CommunityService 平台管理员建圈审核', () => {

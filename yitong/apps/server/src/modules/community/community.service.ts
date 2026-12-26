@@ -362,7 +362,8 @@ export class CommunityService {
   /**
    * P2-26 重新提交：仅 creator 可把「被拒态 DISABLED + rejectReason 非空」的圈子重提回审核队列
    * - 验 ownerId（否则 10003）
-   * - 验 status === DISABLED（否则 40004，非被拒态不可重提）
+   * - 验 status === DISABLED 且 rejectReason 非空（否则 40004）
+   *   「带拒绝理由的禁用」才视为审核拒绝；管理员手动禁用（无拒绝理由）不可自行重提
    * - 重跑 moderation 内容审核（防历史脏词）
    * - status → PENDING + 清 reviewedBy/At/rejectReason
    * - 留 ModerationRecord（reason='重新提交'）
@@ -374,8 +375,9 @@ export class CommunityService {
     if (c.ownerId !== uid) {
       throw new BizException(ERR_RESUBMIT_FORBIDDEN, '仅创建者可重提', HttpStatus.FORBIDDEN);
     }
-    if (c.status !== CommunityStatus.DISABLED) {
-      throw new BizException(ERR_RESUBMIT_BAD_STATE, '仅被拒圈子可重新提交', HttpStatus.BAD_REQUEST);
+    const rejected = c.status === CommunityStatus.DISABLED && !!c.rejectReason?.trim();
+    if (!rejected) {
+      throw new BizException(ERR_RESUBMIT_BAD_STATE, '仅被拒绝的圈子可重新提交', HttpStatus.BAD_REQUEST);
     }
     // 重跑内容审核（防历史脏词 + 防 admin 上次拒后才发违规内容仍残留）
     // msgSecCheck v2 必传 openid（缺失被微信 40003 拒绝 → 生产 fail-closed 90003）

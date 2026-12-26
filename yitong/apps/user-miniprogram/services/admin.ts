@@ -1006,6 +1006,7 @@ export interface AdminErrandOrderPageVo {
 
 export interface AdminErrandOrderListQuery {
   state?: string;
+  type?: AdminErrandType;
   keyword?: string;
   page?: number;
   pageSize?: number;
@@ -1014,6 +1015,7 @@ export interface AdminErrandOrderListQuery {
 export function listErrandOrdersAdmin(query: AdminErrandOrderListQuery = {}): Promise<AdminErrandOrderPageVo> {
   const params: string[] = [];
   if (query.state) params.push(`state=${encodeURIComponent(query.state)}`);
+  if (query.type) params.push(`type=${encodeURIComponent(query.type)}`);
   if (query.keyword) params.push(`keyword=${encodeURIComponent(query.keyword)}`);
   if (query.page !== undefined) params.push(`page=${query.page}`);
   if (query.pageSize !== undefined) params.push(`pageSize=${query.pageSize}`);

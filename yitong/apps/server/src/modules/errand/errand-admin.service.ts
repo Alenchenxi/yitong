@@ -1,5 +1,5 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
-import { ErrandState, Prisma, type ErrandOrder, type ErrandRunner } from '@prisma/client';
+import { ErrandState, ErrandType, Prisma, type ErrandOrder, type ErrandRunner } from '@prisma/client';
 import { BizException } from '../../common/exceptions/biz.exception';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AdminAccessService, type AdminAccessContext } from '../admin/admin-access.service';
@@ -41,6 +41,7 @@ export class ErrandAdminService {
     const pageSize = Math.min(100, Math.max(1, query.pageSize ?? 20));
     const where: Prisma.ErrandOrderWhereInput = {};
     if (query.state) where.state = query.state as ErrandState;
+    if (query.type) where.type = query.type === 'HELP' ? ErrandType.HELP : ErrandType.ERRAND;
     if (query.keyword?.trim()) {
       const kw = query.keyword.trim();
       where.OR = [

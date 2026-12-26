@@ -9,6 +9,7 @@ export interface SubscribeTemplateConfig {
   jobStatus: string | null;
   activityRemind: string | null; // 活动模块：开始前提醒（specs/features/活动模块.md §4.7）
   searchSubscription: string | null; // 关键词订阅命中新帖提醒
+  communityAudit: string | null; // P2-26 圈子创建审核结果（通过/拒绝）
   tmplIds: string[];
 }
 
@@ -93,11 +94,13 @@ export class WxSubscribeMessageService {
     const jobStatus = this.config.get<string>('WX_SUBSCRIBE_JOB_STATUS_TEMPLATE_ID') || null;
     const activityRemind = this.config.get<string>('WX_SUBSCRIBE_ACTIVITY_REMIND_TEMPLATE_ID') || null;
     const searchSubscription = this.config.get<string>('WX_SUBSCRIBE_SEARCH_TEMPLATE_ID') || null;
+    const communityAudit = this.config.get<string>('WX_SUBSCRIBE_COMMUNITY_AUDIT_TEMPLATE_ID') || null;
     return {
       jobApply,
       jobStatus,
       activityRemind,
       searchSubscription,
+      communityAudit,
       tmplIds: [jobApply, jobStatus, activityRemind, searchSubscription].filter(
         (id): id is string => !!id,
       ),
@@ -155,6 +158,7 @@ export class WxSubscribeMessageService {
     if (type === 'job_accept' || type === 'job_complete' || type === 'job_reject') return templates.jobStatus;
     if (type === 'activity_reminder') return templates.activityRemind;
     if (type === 'search_subscription') return templates.searchSubscription;
+    if (type === 'community_approved' || type === 'community_rejected') return templates.communityAudit;
     return null;
   }
 
@@ -175,6 +179,10 @@ export class WxSubscribeMessageService {
     }
     if (payload.targetType === 'activity' && payload.targetId) {
       return `pages/activity/detail/index?id=${encodeURIComponent(payload.targetId)}`;
+    }
+    if (payload.targetType === 'community') {
+      const tab = payload.type === 'community_rejected' ? 'rejected' : 'joined';
+      return `pages/community/mine/index?tab=${tab}`;
     }
     return 'pages/notifications/index';
   }
@@ -208,6 +216,15 @@ export class WxSubscribeMessageService {
         thing5: { value: truncate(payload.search?.snippet ?? payload.content, 20) }, // 帖子内容
         time7: { value: time }, // 发帖时间
         thing3: { value: truncate(keyword ? `关键词：${keyword}` : '点击查看详情', 20) }, // 备注
+      };
+    }
+    if (payload.type === 'community_approved' || payload.type === 'community_rejected') {
+      // 模板「圈子审核结果通知」：thing1=圈子/事项、thing2=审核结果、thing3=说明、time5=审核时间
+      return {
+        thing1: { value: truncate(payload.title, 20) }, // 圈子/事项
+        thing2: { value: payload.type === 'community_approved' ? '已通过' : '未通过' }, // 审核结果
+        thing3: { value: truncate(payload.content || payload.title, 20) }, // 说明
+        time5: { value: time }, // 审核时间
       };
     }
     // 模板「报名状态通知」：thing5=工作名称、thing3=报名状态、thing7=温馨提示、time2=报名时间

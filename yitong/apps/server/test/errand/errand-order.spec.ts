@@ -207,6 +207,7 @@ describe('P22-04 跑腿订单：计价 / 发布 / 状态机 / 权限 / 隐私脱
     expect(Number(createArg.amount)).toBe(15);
     expect(createArg.state).toBe('PENDING_PAY');
     expect(createArg.type).toBe('HELP');
+    expect(createArg.summary).not.toContain('帮取一下资料'); // 摘要不拼 remark（隐私收敛）
     expect(payment.createErrandPaymentOrder).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 'author', errandOrderId: expect.any(String) }),
     );
@@ -245,6 +246,8 @@ describe('P22-04 跑腿订单：计价 / 发布 / 状态机 / 权限 / 隐私脱
     });
     const texts = moderation.checkText.mock.calls.map((c: unknown[]) => c[0]);
     expect(texts).toEqual(expect.arrayContaining(['小心轻放', '门禁密码 1234', '帮送一把伞']));
+    const errandCreate = prisma.errandOrder.create.mock.calls[0][0].data;
+    expect(errandCreate.summary).not.toContain('小心轻放'); // 摘要不拼 remark（隐私收敛）
     for (const call of moderation.checkText.mock.calls) {
       expect(call[1]).toBe('openid_author');
     }
@@ -414,15 +417,23 @@ describe('P22-04 跑腿订单：计价 / 发布 / 状态机 / 权限 / 隐私脱
     expect(detail.state).toBe('CLOSE_AUDIT');
   });
 
-  it('详情脱敏：非相关人看不到手机号/详细地址/隐私备注/凭证图；相关人员可见', async () => {
+  it('详情脱敏：非相关人看不到手机号/详细地址/隐私备注/备注/凭证图；相关人员可见', async () => {
     const { service, prisma } = makeService();
-    prisma.errandOrder.findUnique.mockResolvedValue(orderRow({ state: 'WAITING_TAKE', runnerId: null }));
+    prisma.errandOrder.findUnique.mockResolvedValue(
+      orderRow({
+        state: 'WAITING_TAKE',
+        runnerId: null,
+        deliveryRequirement: { gender: 0, upstairs: 1, elevator: 0, floors: '3楼' },
+      }),
+    );
     const stranger = await service.getDetail('stranger', 'o1');
     expect(stranger.isRelated).toBe(false);
     expect(stranger.startPoint).toMatchObject({ addressName: '菜鸟驿站', phone: '', detail: '', username: '', address: '' });
     expect(stranger.endPoint).toMatchObject({ phone: '', detail: '', latitude: null });
     expect(stranger.privateInfo).toBeNull();
-    expect(stranger.remark).toBe('放门口即可');
+    expect(stranger.remark).toBeNull(); // 非相关人不返回备注
+    // 地址名与楼层需求属于公开信息，可展示
+    expect(stranger.deliveryRequirement).toMatchObject({ floors: '3楼' });
     expect(stranger.canTake).toBe(true);
 
     prisma.errandOrder.findUnique.mockResolvedValue(
@@ -430,11 +441,16 @@ describe('P22-04 跑腿订单：计价 / 发布 / 状态机 / 权限 / 隐私脱
     );
     const runner = await service.getDetail('runner', 'o1');
     expect(runner.isRelated).toBe(true);
+    expect(runner.remark).toBe('放门口即可');
     expect(runner.startPoint).toMatchObject({ phone: '13800000001', detail: '1号楼101', username: '张三' });
     expect(runner.privateInfo).toEqual({ content: '隐私备注', images: ['https://img.example/private.png'] });
     expect(runner.pickUpImage).toBe('https://img.example/pick.png');
     expect(runner.contactAvailable).toBe(true);
     expect(runner.canPickUp).toBe(true);
+
+    const author = await service.getDetail('author', 'o1');
+    expect(author.isRelated).toBe(true);
+    expect(author.remark).toBe('放门口即可');
   });
 
   it('待支付订单非发单人不可见（73018）', async () => {
@@ -461,6 +477,13 @@ describe('P22-04 跑腿订单：计价 / 发布 / 状态机 / 权限 / 隐私脱
     const card = res.list[0]!;
     expect(card.startPoint).toMatchObject({ phone: '', detail: '', addressName: '菜鸟驿站' });
     expect(card).not.toHaveProperty('privateInfo');
+    expect(card).not.toHaveProperty('remark');
+    // 大厅关键词仅搜 summary/orderNo，不搜 remark（防探测）
+    const orClause = (call.where as { OR?: Array<Record<string, unknown>> }).OR ?? [];
+    expect(orClause).toEqual([
+      { summary: { contains: '快递', mode: 'insensitive' } },
+      { orderNo: { contains: '快递', mode: 'insensitive' } },
+    ]);
     expect(res.hasMore).toBe(false);
   });
 

@@ -76,7 +76,11 @@ export class ErrandAddressService {
   }
 
   async update(userId: string, id: string, dto: UpdateErrandAddressDto): Promise<ErrandAddressVo> {
-    await this.findOwned(userId, id);
+    const existing = await this.findOwned(userId, id);
+    // 地址簿恒需至少一个默认地址：默认地址不可直接取消，请先将其它地址设为默认
+    if (dto.isDefault === false && existing.isDefault) {
+      throw new BizException(ERRAND_ERR.INVALID_INPUT, '默认地址不可取消，请将其他地址设为默认', HttpStatus.BAD_REQUEST);
+    }
     const data: Prisma.ErrandAddressUpdateInput = {};
     if (dto.username !== undefined) data.username = dto.username.trim();
     if (dto.gender !== undefined) data.gender = dto.gender;
@@ -91,8 +95,6 @@ export class ErrandAddressService {
       if (makeDefault) {
         await tx.errandAddress.updateMany({ where: { userId, isDefault: true, id: { not: id } }, data: { isDefault: false } });
         data.isDefault = true;
-      } else if (dto.isDefault === false) {
-        data.isDefault = false;
       }
       return tx.errandAddress.update({ where: { id }, data });
     });

@@ -33,7 +33,7 @@
     <input
       class="search-input"
       value="{{keyword}}"
-      placeholder="搜索物品、备注、订单号"
+      placeholder="搜索物品、地址、订单号"
       confirm-type="search"
       bindinput="onKeywordInput"
       bindconfirm="onSearch"

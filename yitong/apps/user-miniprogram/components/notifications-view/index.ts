@@ -545,7 +545,7 @@ Component({
         setNotificationUnreadTotal(sumUnreadCounts(unreadCounts));
       }
       if (item?.targetType && item.targetId) {
-        this.goTarget(item.targetType, item.targetId, item.extraId);
+        this.goTarget(item.targetType, item.targetId, item.extraId, item.type);
       }
     },
 
@@ -562,7 +562,7 @@ Component({
       return 'system';
     },
 
-    goTarget(targetType: string, targetId: string, extraId?: string | null) {
+    goTarget(targetType: string, targetId: string, extraId?: string | null, notificationType?: string) {
       if (targetType === 'post') {
         const anchor = extraId ? `&commentId=${extraId}` : '';
         wx.navigateTo({ url: `/pages/post-detail/index?id=${targetId}${anchor}` });
@@ -584,6 +584,10 @@ Component({
         this.triggerEvent('opencandidates');
       } else if (targetType === 'activity') {
         wx.navigateTo({ url: `/pages/activity/detail/index?id=${targetId}` });
+      } else if (targetType === 'community') {
+        // P2-26 圈子审核结果（community_approved / community_rejected）：进「我的圈子」对应 tab
+        const tab = notificationType === 'community_rejected' ? 'rejected' : 'joined';
+        wx.navigateTo({ url: `/pages/community/mine/index?tab=${tab}` });
       } else if (targetType === 'party' || targetType === 'party_message') {
         // P9 预留攒局消息跳转（P10 攒局详情页接入）
         wx.navigateTo({ url: `/pages/party/detail/index?id=${targetId}` });

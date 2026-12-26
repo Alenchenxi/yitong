@@ -92,6 +92,7 @@
       <view class="checkbox {{formDefault ? 'checkbox-on' : ''}}">{{formDefault ? '✓' : ''}}</view>
       <text class="default-text">设为默认地址</text>
     </view>
+    <view wx:if="{{editingDefault}}" class="default-tip">默认地址不可取消，如需更换请返回列表将其他地址设为默认</view>
 
     <view class="form-actions">
       <view class="btn-ghost" bindtap="closeForm">取消</view>

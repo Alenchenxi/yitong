@@ -549,6 +549,10 @@ export class ListAdminErrandOrdersDto {
   state?: string;
 
   @IsOptional()
+  @IsIn(['ERRAND', 'HELP'])
+  type?: 'ERRAND' | 'HELP';
+
+  @IsOptional()
   @IsString()
   @MaxLength(50)
   keyword?: string;

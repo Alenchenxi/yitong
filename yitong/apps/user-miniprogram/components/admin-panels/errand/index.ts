@@ -14,6 +14,7 @@ import {
   type AdminErrandRunnerVo,
   type AdminErrandPricingRules,
   type AdminErrandState,
+  type AdminErrandType,
   type AdminErrandRunnerAction,
   type AdminErrandAddressSnapshot,
 } from '../../../services/admin';
@@ -40,6 +41,12 @@ const ORDER_STATE_OPTIONS: Array<{ value: string; label: string }> = [
   { value: 'CLOSE_AUDIT', label: '关单审核' },
   { value: 'COMPLETED', label: '已完成' },
   { value: 'CANCELLED', label: '已取消' },
+];
+
+const ORDER_TYPE_OPTIONS: Array<{ value: AdminErrandType | ''; label: string }> = [
+  { value: '', label: '全部类型' },
+  { value: 'ERRAND', label: '跑腿' },
+  { value: 'HELP', label: '代办' },
 ];
 
 const ORDER_STATE_TEXT: Record<string, string> = {
@@ -513,6 +520,8 @@ Component({
     // 订单
     orderStateOptions: ORDER_STATE_OPTIONS,
     orderState: '',
+    orderTypeOptions: ORDER_TYPE_OPTIONS,
+    orderType: '' as AdminErrandType | '',
     orderKeyword: '',
     orders: [] as OrderListItem[],
     orderPage: 0,
@@ -621,6 +630,13 @@ Component({
       void this.loadOrders(true);
     },
 
+    switchOrderType(e: WechatMiniprogram.TouchEvent) {
+      const type = e.currentTarget.dataset.type as AdminErrandType | '';
+      if (type === this.data.orderType) return;
+      this.setData({ orderType: type });
+      void this.loadOrders(true);
+    },
+
     searchOrders() {
       void this.loadOrders(true);
     },
@@ -639,6 +655,7 @@ Component({
       try {
         const res = await listErrandOrdersAdmin({
           state: this.data.orderState || undefined,
+          type: this.data.orderType || undefined,
           keyword: this.data.orderKeyword.trim() || undefined,
           page,
           pageSize,

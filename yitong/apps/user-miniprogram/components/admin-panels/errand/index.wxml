@@ -13,6 +13,15 @@
   <block wx:if="{{sub === 'orders'}}">
     <view class="adm-filter">
       <view
+        wx:for="{{orderTypeOptions}}"
+        wx:key="value"
+        class="adm-filter-btn {{orderType === item.value ? 'on' : ''}}"
+        data-type="{{item.value}}"
+        bindtap="switchOrderType"
+      >{{item.label}}</view>
+    </view>
+    <view class="adm-filter">
+      <view
         wx:for="{{orderStateOptions}}"
         wx:key="value"
         class="adm-filter-btn {{orderState === item.value ? 'on' : ''}}"
@@ -58,7 +67,7 @@
     </view>
     <view class="adm-loadmore" wx:if="{{orderHasMore}}" bindtap="loadMoreOrders">{{loadingMore ? '加载中…' : '加载更多'}}</view>
     <view class="adm-empty" wx:if="{{loadError}}" bindtap="retryLoad">{{loadError}}</view>
-    <view class="adm-empty" wx:elif="{{!loading && orders.length === 0}}">{{orderState || orderKeyword ? '当前筛选下暂无订单' : '暂无跑腿订单'}}</view>
+    <view class="adm-empty" wx:elif="{{!loading && orders.length === 0}}">{{orderState || orderType || orderKeyword ? '当前筛选下暂无订单' : '暂无跑腿订单'}}</view>
   </block>
 
   <!-- 跑者 -->

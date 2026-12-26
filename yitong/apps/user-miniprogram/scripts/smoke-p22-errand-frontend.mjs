@@ -162,11 +162,15 @@ for (const token of [
   '/errand/wallet/withdraw',
   '/retry',
   '/refresh',
-  '/uploads?type=errand',
 ]) {
   assert.ok(service.includes(token), `services/errand.ts 缺少接口对接：${token}`);
 }
 assert.ok(!/朵朵/.test(service), 'services/errand.ts 不得出现「朵朵」品牌');
+// B1：跑腿图片上传复用公共 upload（UploadType 增加 errand）
+const uploadService = read('services/upload.ts');
+assert.match(uploadService, /\|\s*'errand'/, 'services/upload.ts UploadType 需包含 errand');
+assert.match(service, /uploadImage\(localPath, 'errand'\)/, 'uploadErrandImage 需复用公共 uploadImage(..., \'errand\')');
+assert.ok(!/wx\.uploadFile/.test(service), 'services/errand.ts 不应再自带 wx.uploadFile 实现');
 
 // 7. 各页对接关键接口
 assert.match(read('pages/errand/publish/index.ts'), /quoteErrandPrice|createErrandOrder/, '发布页需对接计价与下单');
@@ -181,6 +185,14 @@ assert.match(read('pages/errand/detail/index.ts'), /getErrandContact/, '详情�
 assert.match(read('pages/errand/runner/index.ts'), /applyErrandRunner/, '跑者页需支持入驻申请');
 assert.match(read('pages/errand/runner/index.ts'), /toggleErrandRunner/, '跑者页需支持接单开关');
 assert.match(read('pages/errand/address/index.ts'), /selectAddress/, '地址页需支持 publish 选择回传');
+// B2：默认地址不可直接取消（前端提示 + 表单锁默认）
+const addressTs = read('pages/errand/address/index.ts');
+const addressWxml = read('pages/errand/address/index.wxml');
+assert.match(addressTs, /editingDefault/, '地址页需跟踪编辑中的默认地址状态');
+assert.match(addressTs, /默认地址不可取消/, '地址页取消默认地址时需提示不可取消');
+assert.match(addressWxml, /wx:if="\{\{editingDefault\}\}"[\s\S]*?default-tip/, '地址页编辑默认地址需展示提示');
+// B4：详情页对空 remark 正常渲染（wx:if 守卫）
+assert.match(read('pages/errand/detail/index.wxml'), /wx:if="\{\{order\.remark\}\}"/, '详情页需对空 remark 做条件渲染');
 assert.match(read('pages/errand/wallet/index.ts'), /retryWithdrawErrand/, '钱包页需支持提现失败重试');
 assert.match(read('pages/errand/wallet/index.ts'), /requestMerchantTransfer/, '钱包页需支持商家转账待确认收款（wx.requestMerchantTransfer）');
 assert.match(read('pages/errand/wallet/index.ts'), /refreshWithdrawErrand/, '钱包页需支持待处理提现进度刷新');

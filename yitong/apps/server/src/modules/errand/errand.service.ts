@@ -354,10 +354,10 @@ export class ErrandService {
     const runnerIncomeDec = new Prisma.Decimal(computed.runnerIncomeFen).div(100);
     const bountyDec = new Prisma.Decimal(bountyFen).div(100);
 
+    // 隐私收敛：summary 对未接单用户公开展示，不拼 remark（备注/任务描述仅在相关人员详情可见）
     const summaryParts = [
       ERRAND_TYPE_TEXT[type],
       cargo ? cargoSummary(cargo) : '',
-      remark,
       startSnapshot?.addressName ?? '',
       endSnapshot?.addressName ?? '',
     ].filter(Boolean);
@@ -439,9 +439,9 @@ export class ErrandService {
     }
     if (query.keyword?.trim()) {
       const kw = query.keyword.trim();
+      // 隐私收敛：大厅关键词不搜 remark，避免通过搜索探测未接单订单备注
       where.OR = [
         { summary: { contains: kw, mode: 'insensitive' } },
-        { remark: { contains: kw, mode: 'insensitive' } },
         { orderNo: { contains: kw, mode: 'insensitive' } },
       ];
     }
@@ -929,7 +929,8 @@ export class ErrandService {
       deliveryRequirement: order.deliveryRequirement ?? null,
       startPoint: this.serializeAddress(order.startPoint, isRelated),
       endPoint: this.serializeAddress(order.endPoint, isRelated),
-      remark: order.remark,
+      // 隐私收敛：remark 仅发单人与接单员可见，非相关人置空
+      remark: isRelated ? order.remark : null,
       privateInfo: isRelated ? (order.privateInfo ?? null) : null,
       pricing: order.pricing ?? null,
       amount: formatMoney(order.amount),
