@@ -182,7 +182,7 @@ assert.match(enrollWxml, /bindtap="onAddImage"/, '保留图片添加');
 assert.match(enrollWxml, /catchtap="onRemoveImage"/, '保留图片删除');
 assert.match(enrollWxml, /bindtap="onSubmit"/, '保留提交按钮绑定');
 assert.match(enrollWxml, /footer-main \{\{submitting \? 'footer-disabled' : ''\}\}/, '保留提交中禁用态');
-assert.match(enrollWxml, /<view wx:if="\{\{detail\}\}" class="page">/, '保留 detail 未加载空态');
+assert.match(enrollWxml, /<view class="page page-theme-root theme-\{\{theme\}\} theme-color-\{\{themeColorName\}\}">[\s\S]*<block wx:if="\{\{detail\}\}">/, '保留 detail 未加载空态（外层常驻主题根 + block wx:if）');
 assert.match(enrollTs, /async onAddImage/, 'activity/enroll 保留 onAddImage 逻辑');
 assert.match(enrollTs, /onRemoveImage/, 'activity/enroll 保留 onRemoveImage 逻辑');
 assert.match(enrollTs, /async onSubmit/, 'activity/enroll 保留 onSubmit 逻辑');

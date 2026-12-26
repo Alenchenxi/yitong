@@ -38,7 +38,7 @@ const groupARoots = [
   ['hot', 'pages/hot/index.wxml', /<view class="page theme-\{\{theme\}\} theme-color-\{\{themeColorName\}\}">/],
   ['post-create/select-topic', 'pages/post-create/select-topic/index.wxml', /<view class="page theme-\{\{theme\}\} theme-color-\{\{themeColorName\}\}">/],
   ['search/subscribe', 'pages/search/subscribe/index.wxml', /<view class="page theme-\{\{theme\}\} theme-color-\{\{themeColorName\}\}">/],
-  ['treehole/chat', 'pages/treehole/chat/index.wxml', /<view class="page theme-\{\{theme\}\} theme-color-\{\{themeColorName\}\} skin-\{\{chatSkin\}\}">/],
+  ['treehole/chat', 'pages/treehole/chat/index.wxml', /<view class="page page-theme-root theme-\{\{theme\}\} theme-color-\{\{themeColorName\}\} skin-\{\{chatSkin\}\}">/],
 ];
 for (const [name, rel, re] of groupARoots) {
   const wxml = read(rel);
@@ -73,7 +73,7 @@ const treeholeSubs = [
 for (const [wxmlRel, tsRel] of treeholeSubs) {
   const wxml = read(wxmlRel);
   const ts = read(tsRel);
-  assert.match(wxml, /<view class="page theme-\{\{theme\}\} theme-color-\{\{themeColorName\}\}/, `${wxmlRel} 根类必须补 theme-color-{{themeColorName}}`);
+  assert.match(wxml, /<view class="page (?:page-theme-root )?theme-\{\{theme\}\} theme-color-\{\{themeColorName\}\}/, `${wxmlRel} 根类必须补 theme-color-{{themeColorName}}`);
   assertWxmlClean(wxmlRel, wxml);
   assertBalancedWxml(wxmlRel, wxml);
   assert.match(ts, /themeColorName:\s*'yellow'/, `${tsRel} data 必须补 themeColorName`);
