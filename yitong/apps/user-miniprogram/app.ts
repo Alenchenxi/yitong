@@ -520,6 +520,7 @@ App({
   // 管理端保存节日主题设置后调用：立即同步本地配置（version +1 使在途请求结果失效）
   setFestivalThemeConfig(config: FestivalThemeConfig) {
     this._festivalThemeConfigRefreshVersion += 1;
+    this._festivalThemeConfigRefreshPromise = null;
     this.applyFestivalThemeConfig(config);
   },
 

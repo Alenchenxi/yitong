@@ -4,7 +4,8 @@
   <view wx:if="{{festivalActive}}" class="festival-banner">
     <view class="festival-banner-row">
       <view class="festival-banner-tag">{{festivalForced ? '运营指定' : '节日限定'}}</view>
-      <view class="festival-banner-title">{{festivalName}}{{festivalForced ? '运营指定生效中' : '限时生效中'}}</view>
+      <view wx:if="{{festivalForced}}" class="festival-banner-title">运营指定主题生效中</view>
+      <view wx:else class="festival-banner-title">{{festivalName}}限时生效中</view>
     </view>
     <view wx:if="{{festivalForced}}" class="festival-banner-desc">当前为运营指定的{{festivalName}}主题，恢复时间以管理端设置为准</view>
     <view wx:else class="festival-banner-desc">{{festivalEndText}}结束，届时自动恢复原主题「{{userThemeColorText}}」</view>
