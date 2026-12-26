@@ -1,3 +1,4 @@
+<view class="page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
 <tab-page-header title="秘密校园" back="{{true}}" />
 
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
@@ -101,6 +102,8 @@
   <view wx:if="{{activeTab !== 'nearby' && !singlePage}}" class="fab" bindtap="goPost">
     <text class="fab-plus">＋</text>
   </view>
+</view>
+
 </view>
 
 <!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->

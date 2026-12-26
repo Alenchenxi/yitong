@@ -292,3 +292,6 @@
   color: var(--yt-text-sub, #86909c);
   padding: 48rpx 0;
 }
+
+/* 暗色下 primary-dark 文字改浅色，保证可读 */
+.page.theme-dark { --yt-primary-dark: var(--yt-text-main); }

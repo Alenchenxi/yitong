@@ -485,3 +485,6 @@
   border: 1rpx solid rgba(255, 255, 255, 0.28);
 }
 .theme-dark .countdown, .theme-dark .msg-voice.playing .voice-icon { color: var(--yt-text-main); }
+
+/* 暗色下 primary-dark 文字改浅色，保证可读 */
+.page.theme-dark { --yt-primary-dark: var(--yt-text-main); }

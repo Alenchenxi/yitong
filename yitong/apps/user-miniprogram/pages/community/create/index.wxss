@@ -124,3 +124,9 @@
   line-height: 88rpx;
 }
 .submit-btn[disabled] { opacity: 0.6; }
+
+/* 暗色下 primary-dark 文字改浅色，保证可读 */
+.page.theme-dark { --yt-primary-dark: var(--yt-text-main); }
+
+/* 暗色输入文字可读 */
+.input, .textarea, .salary-input, .loc-input { color: var(--yt-text-main); }

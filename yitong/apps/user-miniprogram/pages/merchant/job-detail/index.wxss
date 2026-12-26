@@ -273,3 +273,6 @@
   border: 1rpx solid var(--yt-danger);
   flex: 0 0 30%;
 }
+
+/* 暗色下 primary-dark 文字改浅色，保证可读 */
+.page.theme-dark { --yt-primary-dark: var(--yt-text-main); }

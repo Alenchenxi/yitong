@@ -5,7 +5,7 @@
 .loading { text-align: center; color: var(--yt-text-sub); padding: 80rpx 0; }
 .empty { text-align: center; color: var(--yt-text-sub); padding: 80rpx 0; }
 
-.hero { background: linear-gradient(135deg, var(--yt-primary), var(--yt-primary-dark)); border-radius: 16rpx; padding: 36rpx; text-align: center; margin-bottom: 24rpx; }
+.hero { background: linear-gradient(135deg, var(--yt-primary-light), var(--yt-primary-lighter)); border-radius: 16rpx; padding: 36rpx; text-align: center; margin-bottom: 24rpx; }
 .hero-num { font-size: 64rpx; font-weight: 700; color: var(--yt-text-main); line-height: 1.2; }
 .hero-label { font-size: 24rpx; color: var(--yt-text-main); margin-top: 8rpx; }
 
@@ -21,3 +21,5 @@
 .status-completed { color: var(--yt-success); }
 .status-rejected { color: var(--yt-danger); }
 .status-cancelled { color: var(--yt-text-sub); }
+/* 暗色下 primary-dark 文字改浅色，保证可读 */
+.page.theme-dark { --yt-primary-dark: var(--yt-text-main); }

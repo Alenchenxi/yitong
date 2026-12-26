@@ -65,3 +65,6 @@
 .result-tip { font-size: 24rpx; color: var(--yt-text-sub); margin-bottom: 60rpx; }
 .result-actions { display: flex; gap: 16rpx; padding: 0 40rpx; }
 .theme-dark .result-tag { color: var(--yt-text-main); }
+
+/* 暗色下 primary-dark 文字改浅色，保证可读 */
+.page.theme-dark { --yt-primary-dark: var(--yt-text-main); }

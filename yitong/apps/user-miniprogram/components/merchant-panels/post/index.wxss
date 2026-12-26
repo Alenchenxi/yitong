@@ -43,7 +43,7 @@
 .add-btn { background: var(--yt-primary); color: var(--yt-text-main); font-size: 26rpx; font-weight: 600; padding: 14rpx 28rpx; border-radius: 12rpx; }
 .submit {
   margin-top: 32rpx;
-  background: linear-gradient(135deg, var(--yt-primary), var(--yt-primary-dark)) !important;
+  background: linear-gradient(135deg, var(--yt-primary-light), var(--yt-primary-lighter)) !important;
   color: var(--yt-text-main) !important;
   border-radius: 48rpx !important;
   font-size: 30rpx !important;
