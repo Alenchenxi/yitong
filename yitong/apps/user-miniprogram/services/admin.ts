@@ -158,6 +158,44 @@ export function updateReportReasonsAdmin(reasons: string[]): Promise<{ reasons: 
   });
 }
 
+// P21-05 管理员操作记录（cursor 分页 + 筛选）
+export interface AdminAuditLogVo {
+  id: string;
+  actorAdminId: string | null;
+  actorOpenid: string | null;
+  action: string;
+  targetType: string;
+  targetId: string | null;
+  details: unknown;
+  createdAt: string;
+  actor: { username: string } | null;
+}
+export interface AdminAuditLogsPageVo {
+  list: AdminAuditLogVo[];
+  nextCursor: string | null;
+  hasMore: boolean;
+}
+export interface AdminAuditLogsQuery {
+  limit?: number;
+  cursor?: string;
+  action?: string;
+  targetType?: string;
+  actorAdminId?: string;
+  keyword?: string;
+}
+export function getAuditLogsAdmin(query: AdminAuditLogsQuery = {}): Promise<AdminAuditLogsPageVo> {
+  const params: string[] = [];
+  if (query.limit !== undefined) params.push(`limit=${encodeURIComponent(String(query.limit))}`);
+  if (query.cursor) params.push(`cursor=${encodeURIComponent(query.cursor)}`);
+  if (query.action) params.push(`action=${encodeURIComponent(query.action)}`);
+  if (query.targetType) params.push(`targetType=${encodeURIComponent(query.targetType)}`);
+  if (query.actorAdminId) params.push(`actorAdminId=${encodeURIComponent(query.actorAdminId)}`);
+  if (query.keyword) params.push(`keyword=${encodeURIComponent(query.keyword)}`);
+  return request<AdminAuditLogsPageVo>({
+    url: `/admin/audit-logs${params.length ? `?${params.join('&')}` : ''}`,
+  });
+}
+
 // ===== P2-05 置顶/加精 + P2-15 兼职精品 =====
 export function pinPost(id: string, pinned: boolean) {
   return request({ url: `/admin/posts/${id}/pin`, method: 'POST', data: { pinned } });

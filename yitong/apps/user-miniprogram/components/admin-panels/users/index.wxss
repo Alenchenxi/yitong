@@ -1,5 +1,34 @@
 @import "../admin-common.wxss";
 
+/* P21-05 审计列表 */
+.adm-audit-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+.adm-audit-action {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--yt-text-main);
+  min-width: 0;
+}
+.adm-audit-time {
+  flex-shrink: 0;
+  font-size: 22rpx;
+  color: var(--yt-text-sub);
+}
+.adm-audit-summary {
+  white-space: normal;
+  word-break: break-all;
+}
+.adm-audit-footer {
+  padding: 16rpx 0;
+  text-align: center;
+  font-size: 22rpx;
+  color: var(--yt-text-weak);
+}
+
 .adm-user-scope {
   margin-bottom: 20rpx;
   padding: 20rpx;

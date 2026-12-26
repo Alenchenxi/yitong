@@ -10,6 +10,8 @@ import { FavoriteService } from '../../src/modules/favorite/favorite.service';
 import { NotificationService } from '../../src/modules/notification/notification.service';
 
 describe('匿名内容展示配置', () => {
+  const platformAccess = { adminId: 'admin-1', openid: 'admin-openid', isPlatform: true } as never;
+  const accessService = { assertPlatform: () => undefined, audit: async () => undefined };
   function buildAppConfig(value?: unknown) {
     const prisma = {
       appConfig: {
@@ -69,9 +71,9 @@ describe('匿名内容展示配置', () => {
         upsert: jest.fn().mockImplementation(async (args) => args.create),
       },
     };
-    const admin = new AdminService(prisma as never, {} as never, {} as never, {} as never, {} as never);
+    const admin = new AdminService(prisma as never, {} as never, {} as never, {} as never, accessService as never);
 
-    await admin.updateSetting(ANONYMOUS_CONTENT_ENABLED_KEY, value, 'admin-openid');
+    await admin.updateSetting(ANONYMOUS_CONTENT_ENABLED_KEY, value, 'admin-openid', platformAccess);
 
     expect(prisma.appConfig.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -91,9 +93,9 @@ describe('匿名内容展示配置', () => {
         findMany: jest.fn().mockResolvedValue([]),
       },
     };
-    const admin = new AdminService(prisma as never, {} as never, {} as never, {} as never, {} as never);
+    const admin = new AdminService(prisma as never, {} as never, {} as never, {} as never, accessService as never);
 
-    await expect(admin.getSettings()).resolves.toEqual(
+    await expect(admin.getSettings(platformAccess)).resolves.toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           key: ANONYMOUS_CONTENT_ENABLED_KEY,
@@ -109,10 +111,10 @@ describe('匿名内容展示配置', () => {
         upsert: jest.fn(),
       },
     };
-    const admin = new AdminService(prisma as never, {} as never, {} as never, {} as never, {} as never);
+    const admin = new AdminService(prisma as never, {} as never, {} as never, {} as never, accessService as never);
 
     await expect(
-      admin.updateSetting(ANONYMOUS_CONTENT_ENABLED_KEY, value, 'admin-openid'),
+      admin.updateSetting(ANONYMOUS_CONTENT_ENABLED_KEY, value, 'admin-openid', platformAccess),
     ).rejects.toMatchObject({ bizCode: 40003, status: 400 });
     expect(prisma.appConfig.upsert).not.toHaveBeenCalled();
   });

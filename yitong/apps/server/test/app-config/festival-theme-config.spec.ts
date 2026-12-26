@@ -13,6 +13,8 @@ import { AdminService } from '../../src/modules/admin/admin.service';
 import { IS_PUBLIC_KEY } from '../../src/modules/auth/public.decorator';
 
 describe('节日主题远程配置', () => {
+  const platformAccess = { adminId: 'admin-1', openid: 'admin-openid', isPlatform: true } as never;
+  const accessService = { assertPlatform: () => undefined, audit: async () => undefined };
   function buildAppConfig(rows: Array<{ key: string; value: unknown }> = []) {
     const prisma = {
       appConfig: {
@@ -24,7 +26,7 @@ describe('节日主题远程配置', () => {
   }
 
   function buildAdmin(prisma: Record<string, unknown>) {
-    return new AdminService(prisma as never, {} as never, {} as never, {} as never, {} as never);
+    return new AdminService(prisma as never, {} as never, {} as never, {} as never, accessService as never);
   }
 
   it('白名单固定为与小程序 FESTIVAL_RULES 对齐的 10 个节日 key', () => {
@@ -110,7 +112,7 @@ describe('节日主题远程配置', () => {
     };
     const admin = buildAdmin(prisma);
 
-    await expect(admin.getSettings()).resolves.toEqual(
+    await expect(admin.getSettings(platformAccess)).resolves.toEqual(
       expect.arrayContaining([
         expect.objectContaining({ key: FESTIVAL_THEME_ENABLED_KEY, value: true }),
         expect.objectContaining({ key: FESTIVAL_THEME_FORCED_KEY, value: '' }),
@@ -129,7 +131,7 @@ describe('节日主题远程配置', () => {
     };
     const admin = buildAdmin(prisma);
 
-    const settings = await admin.getSettings();
+    const settings = await admin.getSettings(platformAccess);
     expect(settings).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ key: FESTIVAL_THEME_ENABLED_KEY, value: false }),
@@ -146,7 +148,7 @@ describe('节日主题远程配置', () => {
       },
     };
     const dirtyAdmin = buildAdmin(dirtyPrisma);
-    await expect(dirtyAdmin.getSettings()).resolves.toEqual(
+    await expect(dirtyAdmin.getSettings(platformAccess)).resolves.toEqual(
       expect.arrayContaining([
         expect.objectContaining({ key: FESTIVAL_THEME_ENABLED_KEY, value: true }),
         expect.objectContaining({ key: FESTIVAL_THEME_FORCED_KEY, value: '' }),
@@ -162,7 +164,7 @@ describe('节日主题远程配置', () => {
     };
     const admin = buildAdmin(prisma);
 
-    await admin.updateSetting(FESTIVAL_THEME_ENABLED_KEY, value, 'admin-openid');
+    await admin.updateSetting(FESTIVAL_THEME_ENABLED_KEY, value, 'admin-openid', platformAccess);
 
     expect(prisma.appConfig.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -181,7 +183,7 @@ describe('节日主题远程配置', () => {
     const admin = buildAdmin(prisma);
 
     await expect(
-      admin.updateSetting(FESTIVAL_THEME_ENABLED_KEY, value, 'admin-openid'),
+      admin.updateSetting(FESTIVAL_THEME_ENABLED_KEY, value, 'admin-openid', platformAccess),
     ).rejects.toMatchObject({ bizCode: 40003, status: 400, message: '节日主题开关必须为布尔值' });
     expect(prisma.appConfig.upsert).not.toHaveBeenCalled();
   });
@@ -194,7 +196,7 @@ describe('节日主题远程配置', () => {
     };
     const admin = buildAdmin(prisma);
 
-    await admin.updateSetting(FESTIVAL_THEME_FORCED_KEY, '  spring-festival  ', 'admin-openid');
+    await admin.updateSetting(FESTIVAL_THEME_FORCED_KEY, '  spring-festival  ', 'admin-openid', platformAccess);
     expect(prisma.appConfig.upsert).toHaveBeenLastCalledWith(
       expect.objectContaining({
         where: { key: FESTIVAL_THEME_FORCED_KEY },
@@ -202,7 +204,7 @@ describe('节日主题远程配置', () => {
       }),
     );
 
-    await admin.updateSetting(FESTIVAL_THEME_FORCED_KEY, '', 'admin-openid');
+    await admin.updateSetting(FESTIVAL_THEME_FORCED_KEY, '', 'admin-openid', platformAccess);
     expect(prisma.appConfig.upsert).toHaveBeenLastCalledWith(
       expect.objectContaining({
         where: { key: FESTIVAL_THEME_FORCED_KEY },
@@ -218,7 +220,7 @@ describe('节日主题远程配置', () => {
       const admin = buildAdmin(prisma);
 
       await expect(
-        admin.updateSetting(FESTIVAL_THEME_FORCED_KEY, value, 'admin-openid'),
+        admin.updateSetting(FESTIVAL_THEME_FORCED_KEY, value, 'admin-openid', platformAccess),
       ).rejects.toMatchObject({ bizCode: 40003, status: 400, message: '节日主题指定值无效' });
       expect(prisma.appConfig.upsert).not.toHaveBeenCalled();
     },
@@ -228,7 +230,7 @@ describe('节日主题远程配置', () => {
     const prisma = { appConfig: { upsert: jest.fn() } };
     const admin = buildAdmin(prisma);
 
-    await expect(admin.updateSetting('theme.unknown', true, 'admin-openid')).rejects.toMatchObject({
+    await expect(admin.updateSetting('theme.unknown', true, 'admin-openid', platformAccess)).rejects.toMatchObject({
       bizCode: 40004,
       status: 400,
     });

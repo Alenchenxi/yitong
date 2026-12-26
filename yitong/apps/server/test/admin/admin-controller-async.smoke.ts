@@ -57,8 +57,32 @@ function assertDataIsReal(
   }
 }
 
-function fakeReq(openid: string): { user: { openid: string; uid: string; role: string } } {
-  return { user: { openid, uid: `uid-${openid}`, role: 'ADMIN' } };
+function fakeReq(openid: string): {
+  user: { openid: string; uid: string; role: string };
+  adminAccess: {
+    adminId: string;
+    openid: string;
+    adminTypeId: string;
+    adminTypeName: string;
+    isPlatform: boolean;
+    allCommunities: boolean;
+    communityIds: string[];
+    permissions: string[];
+  };
+} {
+  return {
+    user: { openid, uid: `uid-${openid}`, role: 'ADMIN' },
+    adminAccess: {
+      adminId: 'admin-1',
+      openid,
+      adminTypeId: 'type-platform',
+      adminTypeName: '平台管理员',
+      isPlatform: true,
+      allCommunities: true,
+      communityIds: [],
+      permissions: [],
+    },
+  };
 }
 
 // 控制每个 service 方法返回什么、是否抛异常
@@ -147,7 +171,7 @@ function makeFakeAdminService(behavior: AdminServiceBehavior): AdminService {
 function controllerWith(behavior: AdminServiceBehavior): AdminController {
   const fakeService = makeFakeAdminService(behavior);
   const fakeDashboard = {} as DashboardService;
-  return new AdminController(fakeService, fakeDashboard);
+  return new AdminController(fakeService, fakeDashboard, {} as never);
 }
 
 async function main(): Promise<void> {
@@ -161,7 +185,7 @@ async function main(): Promise<void> {
       createAdmin: 'ok',
       deleteAdmin: 'ok',
     });
-    const result = controller.getSettings();
+    const result = controller.getSettings(fakeReq('openid-self') as never);
     assert(result instanceof Promise, 'getSettings 返回值是 Promise（async 修复证明）');
     const resolved = await result;
     assertDataIsReal(resolved, 'array', 'getSettings');
@@ -209,7 +233,7 @@ async function main(): Promise<void> {
       createAdmin: 'ok',
       deleteAdmin: 'ok',
     });
-    const result = controller.createAdmin({ userId: 'u-1' } as never);
+    const result = controller.createAdmin({ userId: 'u-1' } as never, fakeReq('openid-self') as never);
     assert(result instanceof Promise, 'createAdmin 返回值是 Promise');
     const resolved = await result;
     assertDataIsReal(resolved, 'object', 'createAdmin');
@@ -243,7 +267,7 @@ async function main(): Promise<void> {
     }> = [
       {
         label: 'getSettings throw',
-        invoke: (c) => c.getSettings(),
+        invoke: (c) => c.getSettings(fakeReq('openid-self') as never),
         flip: {
           getSettings: 'throw',
           listAdmins: 'ok',
@@ -276,7 +300,7 @@ async function main(): Promise<void> {
       },
       {
         label: 'createAdmin throw',
-        invoke: (c) => c.createAdmin({ userId: 'u-1' } as never),
+        invoke: (c) => c.createAdmin({ userId: 'u-1' } as never, fakeReq('openid-self') as never),
         flip: {
           getSettings: 'ok',
           listAdmins: 'ok',

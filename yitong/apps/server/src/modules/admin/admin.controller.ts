@@ -136,7 +136,7 @@ export class AdminController {
   async approveMerchant(@Param('id') id: string, @Req() req: Request) {
     const uid = (req as AuthenticatedRequest).user!.uid;
     const reason = (req.body as { reason?: string })?.reason;
-    return ok(await this.admin.approveMerchant(id, uid, reason));
+    return ok(await this.admin.approveMerchant(id, uid, reason, (req as AuthenticatedRequest).adminAccess!));
   }
 
   @Post('merchants/:id/reject')
@@ -144,14 +144,22 @@ export class AdminController {
   async rejectMerchant(@Param('id') id: string, @Req() req: Request) {
     const uid = (req as AuthenticatedRequest).user!.uid;
     const reason = (req.body as { reason?: string })?.reason;
-    return ok(await this.admin.rejectMerchant(id, uid, reason));
+    return ok(await this.admin.rejectMerchant(id, uid, reason, (req as AuthenticatedRequest).adminAccess!));
   }
 
   @Post('merchants/batch')
   @RequireAdminPermission(ADMIN_PERMISSIONS.MERCHANT_REVIEW)
   async batchMerchants(@Body() dto: BatchMerchantDto, @Req() req: Request) {
     const uid = (req as AuthenticatedRequest).user!.uid;
-    return ok(await this.admin.batchMerchants(dto.ids, dto.action, uid, dto.reason));
+    return ok(
+      await this.admin.batchMerchants(
+        dto.ids,
+        dto.action,
+        uid,
+        dto.reason,
+        (req as AuthenticatedRequest).adminAccess!,
+      ),
+    );
   }
 
   @Post('posts/:id/takedown')
@@ -238,14 +246,22 @@ export class AdminController {
     @Req() req: Request,
   ) {
     const uid = (req as AuthenticatedRequest).user!.uid;
-    return ok(await this.admin.replyTicket(id, uid, body.reply ?? '', body.close !== false));
+    return ok(
+      await this.admin.replyTicket(
+        id,
+        uid,
+        body.reply ?? '',
+        body.close !== false,
+        (req as AuthenticatedRequest).adminAccess!,
+      ),
+    );
   }
 
   @Post('tickets/:id/reopen')
   @RequireAdminPermission(ADMIN_PERMISSIONS.TICKET_MANAGE)
   async reopenTicket(@Param('id') id: string, @Req() req: Request) {
     const uid = (req as AuthenticatedRequest).user!.uid;
-    return ok(await this.admin.reopenTicket(id, uid));
+    return ok(await this.admin.reopenTicket(id, uid, (req as AuthenticatedRequest).adminAccess!));
   }
 
   // ===== 用户管理 =====
@@ -395,8 +411,8 @@ export class AdminController {
 
   @Put('pricing')
   @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
-  async updatePricing(@Body() dto: UpdatePricingDto) {
-    return ok(await this.admin.updatePricing(dto));
+  async updatePricing(@Body() dto: UpdatePricingDto, @Req() req: Request) {
+    return ok(await this.admin.updatePricing(dto, (req as AuthenticatedRequest).adminAccess!));
   }
 
   // 内容推广档位：列表 + 改价（后台「推广价」配置）
@@ -408,8 +424,12 @@ export class AdminController {
 
   @Put('boost-plans/:code')
   @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
-  async updateBoostPlanPrice(@Param('code') code: string, @Body() dto: UpdateBoostPlanPriceDto) {
-    return ok(await this.admin.updateBoostPlanPrice(code, dto));
+  async updateBoostPlanPrice(
+    @Param('code') code: string,
+    @Body() dto: UpdateBoostPlanPriceDto,
+    @Req() req: Request,
+  ) {
+    return ok(await this.admin.updateBoostPlanPrice(code, dto, (req as AuthenticatedRequest).adminAccess!));
   }
 
   // P0-32 帖子赞赏档位：列表 + 改价/启停（改价只影响新订单；V3 实付无道具同步延迟）
@@ -421,8 +441,12 @@ export class AdminController {
 
   @Put('reward-plans/:code')
   @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
-  async updateRewardPlan(@Param('code') code: string, @Body() dto: UpdateRewardPlanDto) {
-    return ok(await this.admin.updateRewardPlan(code, dto));
+  async updateRewardPlan(
+    @Param('code') code: string,
+    @Body() dto: UpdateRewardPlanDto,
+    @Req() req: Request,
+  ) {
+    return ok(await this.admin.updateRewardPlan(code, dto, (req as AuthenticatedRequest).adminAccess!));
   }
 
   @Post('users/:id/ban')
@@ -442,8 +466,8 @@ export class AdminController {
   // P1-12 禁言（body { days?: number }；不传或 0 = 解除）
   @Post('users/:id/mute')
   @RequireAdminPermission(ADMIN_PERMISSIONS.USER_MANAGE)
-  async muteUser(@Param('id') id: string, @Body() body: { days?: number }) {
-    return ok(await this.admin.muteUser(id, body?.days));
+  async muteUser(@Param('id') id: string, @Body() body: { days?: number }, @Req() req: Request) {
+    return ok(await this.admin.muteUser(id, body?.days, (req as AuthenticatedRequest).adminAccess!));
   }
 
   // ===== P1-13 树洞标签库管理 =====
@@ -455,20 +479,20 @@ export class AdminController {
 
   @Post('anon-tags')
   @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
-  async createAnonTag(@Body() dto: CreateAnonTagDto) {
-    return ok(await this.admin.createAnonTag(dto));
+  async createAnonTag(@Body() dto: CreateAnonTagDto, @Req() req: Request) {
+    return ok(await this.admin.createAnonTag(dto, (req as AuthenticatedRequest).adminAccess!));
   }
 
   @Put('anon-tags/:id')
   @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
-  async updateAnonTag(@Param('id') id: string, @Body() dto: UpdateAnonTagDto) {
-    return ok(await this.admin.updateAnonTag(id, dto));
+  async updateAnonTag(@Param('id') id: string, @Body() dto: UpdateAnonTagDto, @Req() req: Request) {
+    return ok(await this.admin.updateAnonTag(id, dto, (req as AuthenticatedRequest).adminAccess!));
   }
 
   @Delete('anon-tags/:id')
   @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
-  async deleteAnonTag(@Param('id') id: string) {
-    return ok(await this.admin.deleteAnonTag(id));
+  async deleteAnonTag(@Param('id') id: string, @Req() req: Request) {
+    return ok(await this.admin.deleteAnonTag(id, (req as AuthenticatedRequest).adminAccess!));
   }
 
   // ===== P2-03 活动专题管理 =====
@@ -479,28 +503,50 @@ export class AdminController {
   }
   @Post('activity-topics')
   @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
-  async createActivityTopic(@Body() body: { title: string; coverUrl?: string; description?: string; status?: string; sortOrder?: number }) {
-    return ok(await this.admin.createActivityTopic(body));
+  async createActivityTopic(
+    @Body() body: { title: string; coverUrl?: string; description?: string; status?: string; sortOrder?: number },
+    @Req() req: Request,
+  ) {
+    return ok(await this.admin.createActivityTopic(body, (req as AuthenticatedRequest).adminAccess!));
   }
   @Put('activity-topics/:id')
   @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
-  async updateActivityTopic(@Param('id') id: string, @Body() body: Partial<{ title: string; coverUrl: string | null; description: string | null; status: string; sortOrder: number }>) {
-    return ok(await this.admin.updateActivityTopic(id, body));
+  async updateActivityTopic(
+    @Param('id') id: string,
+    @Body() body: Partial<{ title: string; coverUrl: string | null; description: string | null; status: string; sortOrder: number }>,
+    @Req() req: Request,
+  ) {
+    return ok(await this.admin.updateActivityTopic(id, body, (req as AuthenticatedRequest).adminAccess!));
   }
   @Delete('activity-topics/:id')
   @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
-  async deleteActivityTopic(@Param('id') id: string) {
-    return ok(await this.admin.deleteActivityTopic(id));
+  async deleteActivityTopic(@Param('id') id: string, @Req() req: Request) {
+    return ok(await this.admin.deleteActivityTopic(id, (req as AuthenticatedRequest).adminAccess!));
   }
   @Post('activity-topics/:id/posts')
   @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
-  async addTopicPost(@Param('id') id: string, @Body() body: { postId: string; sortOrder?: number }) {
-    return ok(await this.admin.addTopicPost(id, body.postId, body.sortOrder ?? 0));
+  async addTopicPost(
+    @Param('id') id: string,
+    @Body() body: { postId: string; sortOrder?: number },
+    @Req() req: Request,
+  ) {
+    return ok(
+      await this.admin.addTopicPost(
+        id,
+        body.postId,
+        body.sortOrder ?? 0,
+        (req as AuthenticatedRequest).adminAccess!,
+      ),
+    );
   }
   @Delete('activity-topics/:id/posts/:postId')
   @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
-  async removeTopicPost(@Param('id') id: string, @Param('postId') postId: string) {
-    return ok(await this.admin.removeTopicPost(id, postId));
+  async removeTopicPost(
+    @Param('id') id: string,
+    @Param('postId') postId: string,
+    @Req() req: Request,
+  ) {
+    return ok(await this.admin.removeTopicPost(id, postId, (req as AuthenticatedRequest).adminAccess!));
   }
 
   // ===== P2-04 话题管理 =====
@@ -511,23 +557,36 @@ export class AdminController {
   }
   @Post('topics')
   @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
-  async createTopic(@Body() body: { name: string; description?: string; coverUrl?: string; status?: string; sortOrder?: number }) {
-    return ok(await this.admin.createTopic(body));
+  async createTopic(
+    @Body() body: { name: string; description?: string; coverUrl?: string; status?: string; sortOrder?: number },
+    @Req() req: Request,
+  ) {
+    return ok(await this.admin.createTopic(body, (req as AuthenticatedRequest).adminAccess!));
   }
   @Put('topics/:id')
   @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
-  async updateTopic(@Param('id') id: string, @Body() body: Partial<{ name: string; description: string | null; coverUrl: string | null; status: string; sortOrder: number }>) {
-    return ok(await this.admin.updateTopic(id, body));
+  async updateTopic(
+    @Param('id') id: string,
+    @Body() body: Partial<{ name: string; description: string | null; coverUrl: string | null; status: string; sortOrder: number }>,
+    @Req() req: Request,
+  ) {
+    return ok(await this.admin.updateTopic(id, body, (req as AuthenticatedRequest).adminAccess!));
   }
   @Delete('topics/:id')
   @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
-  async deleteTopic(@Param('id') id: string) {
-    return ok(await this.admin.deleteTopic(id));
+  async deleteTopic(@Param('id') id: string, @Req() req: Request) {
+    return ok(await this.admin.deleteTopic(id, (req as AuthenticatedRequest).adminAccess!));
   }
   @Post('posts/:id/topic')
   @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
-  async setPostTopic(@Param('id') id: string, @Body() body: { topicId?: string | null }) {
-    return ok(await this.admin.setPostTopic(id, body.topicId ?? null));
+  async setPostTopic(
+    @Param('id') id: string,
+    @Body() body: { topicId?: string | null },
+    @Req() req: Request,
+  ) {
+    return ok(
+      await this.admin.setPostTopic(id, body.topicId ?? null, (req as AuthenticatedRequest).adminAccess!),
+    );
   }
 
   // ===== Banner 广告位管理 =====
@@ -659,8 +718,8 @@ export class AdminController {
   // 与同文件 updateSetting 一致：必须 async + await。
   @Get('settings')
   @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
-  async getSettings() {
-    return ok(await this.admin.getSettings());
+  async getSettings(@Req() req: Request) {
+    return ok(await this.admin.getSettings((req as AuthenticatedRequest).adminAccess!));
   }
   @Put('settings/:key')
   @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
@@ -669,7 +728,8 @@ export class AdminController {
   // 即便不 throw，ok(<Promise>) 同步返回 Promise 对象，response data 也会变 {}
   async updateSetting(@Param('key') key: string, @Body() dto: UpdateAppConfigDto, @Req() req: Request) {
     const openid = (req as AuthenticatedRequest).user!.openid;
-    return ok(await this.admin.updateSetting(key, dto.value, openid));
+    const access = (req as AuthenticatedRequest).adminAccess!;
+    return ok(await this.admin.updateSetting(key, dto.value, openid, access));
   }
 
   // ===== P2-30 管理员自助管理（AdminUser CRUD）=====
@@ -741,7 +801,24 @@ export class AdminController {
 
   @Get('audit-logs')
   @RequireAdminPermission(ADMIN_PERMISSIONS.AUDIT_VIEW)
-  async listAuditLogs(@Req() req: Request, @Query('limit') limit?: string) {
-    return ok(await this.admin.listAuditLogs((req as AuthenticatedRequest).adminAccess!, Number(limit) || 50));
+  async listAuditLogs(
+    @Req() req: Request,
+    @Query('limit') limit?: string,
+    @Query('cursor') cursor?: string,
+    @Query('action') action?: string,
+    @Query('targetType') targetType?: string,
+    @Query('actorAdminId') actorAdminId?: string,
+    @Query('keyword') keyword?: string,
+  ) {
+    return ok(
+      await this.admin.listAuditLogs((req as AuthenticatedRequest).adminAccess!, {
+        limit: Number(limit) || 50,
+        cursor,
+        action,
+        targetType,
+        actorAdminId,
+        keyword,
+      }),
+    );
   }
 }

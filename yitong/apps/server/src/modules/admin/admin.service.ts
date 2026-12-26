@@ -600,6 +600,7 @@ export class AdminService {
         reviewerId,
       },
     });
+    await this.auditIfAccess(access, 'comment.pin', 'comment', id, { pinned });
     return { id, pinned };
   }
 
@@ -1104,6 +1105,12 @@ export class AdminService {
           this.logger.warn(`notify report result failed: ${e instanceof Error ? e.message : String(e)}`),
         );
     }
+    await this.auditIfAccess(access, 'report.resolve', 'moderation_record', id, {
+      targetType: record.targetType,
+      targetId: record.targetId,
+      action: dto.action,
+      takedown: didTakedown,
+    });
     return { id, status: resolvedStatus };
   }
 
@@ -1178,7 +1185,7 @@ export class AdminService {
 
 
   // 商家审核通过：置 APPROVED + 加 MERCHANT 角色 + 留痕 ModerationRecord
-  async approveMerchant(id: string, reviewerId: string, reason?: string) {
+  async approveMerchant(id: string, reviewerId: string, reason?: string, access?: AdminAccessContext) {
     const m = await this.prisma.merchant.findUnique({ where: { id } });
     if (!m) throw new BizException(60002, '商家不存在', HttpStatus.NOT_FOUND);
     await this.prisma.merchant.update({ where: { id }, data: { status: MerchantStatus.APPROVED } });
@@ -1190,11 +1197,12 @@ export class AdminService {
     await this.prisma.moderationRecord.create({
       data: { targetType: 'merchant', targetId: id, reason: reason ?? '审核通过', status: 'APPROVED', reviewerId },
     });
+    await this.auditIfAccess(access, 'merchant.approve', 'merchant', id, { reason: reason ?? null });
     return { id, status: MerchantStatus.APPROVED };
   }
 
   // 商家审核拒绝：置 REJECTED + 移除 MERCHANT 角色 + 留痕
-  async rejectMerchant(id: string, reviewerId: string, reason?: string) {
+  async rejectMerchant(id: string, reviewerId: string, reason?: string, access?: AdminAccessContext) {
     const m = await this.prisma.merchant.findUnique({ where: { id } });
     if (!m) throw new BizException(60002, '商家不存在', HttpStatus.NOT_FOUND);
     await this.prisma.merchant.update({ where: { id }, data: { status: MerchantStatus.REJECTED } });
@@ -1204,6 +1212,7 @@ export class AdminService {
     await this.prisma.moderationRecord.create({
       data: { targetType: 'merchant', targetId: id, reason: reason ?? '审核拒绝', status: 'REJECTED', reviewerId },
     });
+    await this.auditIfAccess(access, 'merchant.reject', 'merchant', id, { reason: reason ?? null });
     return { id, status: MerchantStatus.REJECTED };
   }
 
@@ -1249,6 +1258,7 @@ export class AdminService {
           this.logger.warn(`notify takedown failed: ${e instanceof Error ? e.message : String(e)}`),
         );
     }
+    await this.auditIfAccess(access, 'post.takedown', 'post', id, { reason: reason ?? null });
     return { id, status: PostStatus.REJECTED };
   }
 
@@ -1273,6 +1283,7 @@ export class AdminService {
         data: { targetType: 'anon-post', targetId: id, reason: reason ?? '管理员下架', status: 'REJECTED', reviewerId },
       });
     });
+    await this.auditIfAccess(access, 'anon_post.takedown', 'anon_post', id, { reason: reason ?? null });
     return { id, status: PostStatus.REJECTED };
   }
 
@@ -1322,6 +1333,7 @@ export class AdminService {
           this.logger.warn(`notify job takedown failed: ${e instanceof Error ? e.message : String(e)}`),
         );
     }
+    await this.auditIfAccess(access, 'job_post.takedown', 'job_post', id, { reason: reason ?? null });
     return { id, status: JobPostStatus.TAKEN_DOWN };
   }
 
@@ -1346,6 +1358,7 @@ export class AdminService {
       });
     });
     this.confession.invalidateFeedCache();
+    await this.auditIfAccess(access, 'post.restore', 'post', id);
     return { id, status: PostStatus.APPROVED, moderationVersion: expectedVersion + 1 };
   }
 
@@ -1369,6 +1382,7 @@ export class AdminService {
         data: { targetType: 'anon-post', targetId: id, reason: '管理员恢复内容', status: 'APPROVED', reviewerId },
       });
     });
+    await this.auditIfAccess(access, 'anon_post.restore', 'anon_post', id);
     return { id, status: PostStatus.APPROVED, moderationVersion: expectedVersion + 1 };
   }
 
@@ -1417,7 +1431,19 @@ export class AdminService {
         data: { targetType: 'job_post', targetId: id, reason: '管理员恢复岗位', status: 'APPROVED', reviewerId },
       });
     });
+    await this.auditIfAccess(access, 'job_post.restore', 'job_post', id);
     return { id, status: JobPostStatus.PUBLISHED, moderationVersion: expectedVersion + 1 };
+  }
+
+  private async auditIfAccess(
+    access: AdminAccessContext | undefined,
+    action: string,
+    targetType: string,
+    targetId?: string,
+    details?: Prisma.InputJsonValue,
+  ): Promise<void> {
+    if (!access) return;
+    await this.accessService.audit(access, action, targetType, targetId, details);
   }
 
   private assertNoAuthorityDowngrade(
@@ -1457,6 +1483,7 @@ export class AdminService {
         reviewerId,
       },
     });
+    await this.auditIfAccess(access, 'post.pin', 'post', id, { pinned, reason: reason ?? null });
     return { id, pinned };
   }
 
@@ -1476,6 +1503,7 @@ export class AdminService {
         reviewerId,
       },
     });
+    await this.auditIfAccess(access, 'post.feature', 'post', id, { featured, reason: reason ?? null });
     return { id, featured };
   }
 
@@ -1501,6 +1529,7 @@ export class AdminService {
         reviewerId,
       },
     });
+    await this.auditIfAccess(access, 'job_post.feature', 'job_post', id, { featured });
     return { id, featured };
   }
 
@@ -1532,7 +1561,7 @@ export class AdminService {
     }));
   }
 
-  async replyTicket(id: string, reviewerId: string, reply: string, close: boolean) {
+  async replyTicket(id: string, reviewerId: string, reply: string, close: boolean, access?: AdminAccessContext) {
     const t = await this.prisma.supportTicket.findUnique({ where: { id } });
     if (!t) throw new BizException(20003, '工单不存在', HttpStatus.NOT_FOUND);
     const r = reply?.trim();
@@ -1559,11 +1588,12 @@ export class AdminService {
       .catch((e: unknown) =>
         this.logger.warn(`notify ticket reply failed: ${e instanceof Error ? e.message : String(e)}`),
       );
+    await this.auditIfAccess(access, 'ticket.reply', 'support_ticket', id, { close });
     return updated;
   }
 
   // D 工单 reopen：CLOSED 重开为 IN_PROGRESS 并清回复（重新回复）
-  async reopenTicket(id: string, reviewerId: string) {
+  async reopenTicket(id: string, reviewerId: string, access?: AdminAccessContext) {
     const t = await this.prisma.supportTicket.findUnique({ where: { id } });
     if (!t) throw new BizException(20003, '工单不存在', HttpStatus.NOT_FOUND);
     if (t.status !== 'CLOSED') throw new BizException(40004, '只能重开已关闭工单', HttpStatus.CONFLICT);
@@ -1572,6 +1602,7 @@ export class AdminService {
       where: { id },
       data: { status: 'IN_PROGRESS', reply: null, repliedBy: null, repliedAt: null },
     });
+    await this.auditIfAccess(access, 'ticket.reopen', 'support_ticket', id);
     return { id, status: 'IN_PROGRESS' as const };
   }
 
@@ -1684,14 +1715,20 @@ export class AdminService {
   }
 
   // 批量审核商家
-  async batchMerchants(ids: string[], action: 'approve' | 'reject', reviewerId: string, reason?: string) {
+  async batchMerchants(
+    ids: string[],
+    action: 'approve' | 'reject',
+    reviewerId: string,
+    reason?: string,
+    access?: AdminAccessContext,
+  ) {
     let processed = 0;
     for (const id of ids) {
       try {
         if (action === 'approve') {
-          await this.approveMerchant(id, reviewerId, reason);
+          await this.approveMerchant(id, reviewerId, reason, access);
         } else {
-          await this.rejectMerchant(id, reviewerId, reason);
+          await this.rejectMerchant(id, reviewerId, reason, access);
         }
         processed += 1;
       } catch {
@@ -1714,7 +1751,7 @@ export class AdminService {
     }));
   }
 
-  async updatePricing(dto: UpdatePricingDto) {
+  async updatePricing(dto: UpdatePricingDto, access?: AdminAccessContext) {
     if (dto.price <= 0) throw new BizException(60004, '单价必须大于 0');
     const saved = await this.prisma.pricingConfig.upsert({
       where: { duration: dto.duration },
@@ -1729,6 +1766,9 @@ export class AdminService {
         // 同步服务内部已落 FAILED/留 SYNCING，这里不向管理端抛错
       }
     }
+    await this.auditIfAccess(access, 'pricing.update', 'pricing_config', dto.duration, {
+      price: dto.price,
+    });
     return { duration: dto.duration, price: dto.price.toString() };
   }
 
@@ -1748,7 +1788,7 @@ export class AdminService {
     }));
   }
 
-  async updateBoostPlanPrice(code: string, dto: UpdateBoostPlanPriceDto) {
+  async updateBoostPlanPrice(code: string, dto: UpdateBoostPlanPriceDto, access?: AdminAccessContext) {
     const plan = await this.prisma.boostPlan.findUnique({ where: { code } });
     if (!plan) throw new BizException(50006, '推广档位不存在', HttpStatus.NOT_FOUND);
     // 拒绝非正数：<=0 无法生成可支付道具，与 updatePricing 对齐
@@ -1762,6 +1802,7 @@ export class AdminService {
         // 同步服务内部已落 FAILED/留 SYNCING，这里不向管理端抛错
       }
     }
+    await this.auditIfAccess(access, 'boost_plan.update', 'boost_plan', code, { price: dto.price });
     return { code, price: dto.price.toString() };
   }
 
@@ -1777,7 +1818,7 @@ export class AdminService {
     }));
   }
 
-  async updateRewardPlan(code: string, dto: UpdateRewardPlanDto) {
+  async updateRewardPlan(code: string, dto: UpdateRewardPlanDto, access?: AdminAccessContext) {
     const plan = await this.prisma.rewardPlan.findUnique({ where: { code } });
     if (!plan) throw new BizException(50009, '赞赏档位不存在', HttpStatus.NOT_FOUND);
     if (dto.price === undefined && dto.enabled === undefined) {
@@ -1791,6 +1832,10 @@ export class AdminService {
         ...(dto.price !== undefined ? { price: dto.price } : {}),
         ...(dto.enabled !== undefined ? { enabled: dto.enabled } : {}),
       },
+    });
+    await this.auditIfAccess(access, 'reward_plan.update', 'reward_plan', code, {
+      ...(dto.price !== undefined ? { price: dto.price } : {}),
+      ...(dto.enabled !== undefined ? { enabled: dto.enabled } : {}),
     });
     return { code: saved.code, price: saved.price.toString(), enabled: saved.enabled };
   }
@@ -1884,6 +1929,11 @@ export class AdminService {
         }
       });
     }
+    await this.auditIfAccess(access, 'user.ban', 'user', id, {
+      scope: resolvedScope,
+      communityId: resolvedScope === 'COMMUNITY' ? (communityId ?? null) : null,
+      reason: reason?.trim() || null,
+    });
     return { id, scope: resolvedScope, communityId: resolvedScope === 'COMMUNITY' ? communityId : null, banned: true };
   }
 
@@ -1929,11 +1979,15 @@ export class AdminService {
         }
       }
     }
+    await this.auditIfAccess(access, 'user.unban', 'user', id, {
+      scope: resolvedScope,
+      communityId: resolvedScope === 'COMMUNITY' ? (communityId ?? null) : null,
+    });
     return { id, scope: resolvedScope, communityId: resolvedScope === 'COMMUNITY' ? communityId : null, banned: false };
   }
 
   // P1-12 禁言（参数 days；0 或 undefined = 解除；1-365 天）
-  async muteUser(id: string, days?: number) {
+  async muteUser(id: string, days?: number, access?: AdminAccessContext) {
     const u = await this.prisma.user.findUnique({ where: { id } });
     if (!u) throw new BizException(10001, '用户不存在', HttpStatus.NOT_FOUND);
     let mutedUntil: Date | null = null;
@@ -1958,6 +2012,10 @@ export class AdminService {
       .catch((e: unknown) =>
         this.logger.warn(`notify mute failed: ${e instanceof Error ? e.message : String(e)}`),
       );
+    await this.auditIfAccess(access, days ? 'user.mute' : 'user.unmute', 'user', id, {
+      days: days ?? 0,
+      mutedUntil: mutedUntil?.toISOString() ?? null,
+    });
     return { id, mutedUntil };
   }
 
@@ -1969,7 +2027,10 @@ export class AdminService {
     });
   }
 
-  async createAnonTag(dto: { name: string; category: string; sortOrder?: number; active?: boolean }) {
+  async createAnonTag(
+    dto: { name: string; category: string; sortOrder?: number; active?: boolean },
+    access?: AdminAccessContext,
+  ) {
     const validCats = ['personality', 'interest', 'mood'];
     if (!validCats.includes(dto.category)) {
       throw new BizException(30004, '标签分类不合法（personality/interest/mood）');
@@ -1979,7 +2040,7 @@ export class AdminService {
       throw new BizException(30004, '标签名长度需在 1-12 字符之间');
     }
     try {
-      return await this.prisma.anonTag.create({
+      const created = await this.prisma.anonTag.create({
         data: {
           name,
           category: dto.category,
@@ -1987,6 +2048,11 @@ export class AdminService {
           active: dto.active ?? true,
         },
       });
+      await this.auditIfAccess(access, 'anon_tag.create', 'anon_tag', created.id, {
+        name,
+        category: dto.category,
+      });
+      return created;
     } catch (e: unknown) {
       if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
         throw new BizException(30005, '标签已存在');
@@ -1995,7 +2061,11 @@ export class AdminService {
     }
   }
 
-  async updateAnonTag(id: string, dto: { name?: string; sortOrder?: number; active?: boolean }) {
+  async updateAnonTag(
+    id: string,
+    dto: { name?: string; sortOrder?: number; active?: boolean },
+    access?: AdminAccessContext,
+  ) {
     const existing = await this.prisma.anonTag.findUnique({ where: { id } });
     if (!existing) throw new BizException(30006, '标签不存在', HttpStatus.NOT_FOUND);
     let name = dto.name;
@@ -2006,7 +2076,7 @@ export class AdminService {
       }
     }
     try {
-      return await this.prisma.anonTag.update({
+      const updated = await this.prisma.anonTag.update({
         where: { id },
         data: {
           ...(name !== undefined ? { name } : {}),
@@ -2014,6 +2084,10 @@ export class AdminService {
           ...(dto.active !== undefined ? { active: dto.active } : {}),
         },
       });
+      await this.auditIfAccess(access, 'anon_tag.update', 'anon_tag', id, {
+        fields: Object.keys(dto),
+      });
+      return updated;
     } catch (e: unknown) {
       if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
         throw new BizException(30005, '标签名冲突');
@@ -2022,13 +2096,14 @@ export class AdminService {
     }
   }
 
-  async deleteAnonTag(id: string) {
+  async deleteAnonTag(id: string, access?: AdminAccessContext) {
     const existing = await this.prisma.anonTag.findUnique({ where: { id } });
     if (!existing) throw new BizException(30006, '标签不存在', HttpStatus.NOT_FOUND);
     // 软删：置 active=false（复用 active 字段，零 schema 改动）
     // 树洞前端 listTags 只返 active=true，停用后自动从用户画像消失；
     // AnonymousProfile 中的历史标签字符串保留但不再被认为是有效标签，新发内容不能再选
     await this.prisma.anonTag.update({ where: { id }, data: { active: false } });
+    await this.auditIfAccess(access, 'anon_tag.delete', 'anon_tag', id);
     return { id, deleted: true };
   }
 
@@ -2036,8 +2111,11 @@ export class AdminService {
   async listActivityTopicsAll() {
     return this.prisma.activityTopic.findMany({ orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }] });
   }
-  async createActivityTopic(dto: { title: string; coverUrl?: string; description?: string; status?: string; sortOrder?: number }) {
-    return this.prisma.activityTopic.create({
+  async createActivityTopic(
+    dto: { title: string; coverUrl?: string; description?: string; status?: string; sortOrder?: number },
+    access?: AdminAccessContext,
+  ) {
+    const created = await this.prisma.activityTopic.create({
       data: {
         title: dto.title,
         coverUrl: dto.coverUrl ?? null,
@@ -2046,8 +2124,16 @@ export class AdminService {
         sortOrder: dto.sortOrder ?? 0,
       },
     });
+    await this.auditIfAccess(access, 'activity_topic.create', 'activity_topic', created.id, {
+      title: created.title,
+    });
+    return created;
   }
-  async updateActivityTopic(id: string, dto: Partial<{ title: string; coverUrl: string | null; description: string | null; status: string; sortOrder: number }>) {
+  async updateActivityTopic(
+    id: string,
+    dto: Partial<{ title: string; coverUrl: string | null; description: string | null; status: string; sortOrder: number }>,
+    access?: AdminAccessContext,
+  ) {
     const existing = await this.prisma.activityTopic.findUnique({ where: { id } });
     if (!existing) throw new BizException(20001, '活动专题不存在', HttpStatus.NOT_FOUND);
     const data: Prisma.ActivityTopicUpdateInput = {};
@@ -2056,24 +2142,31 @@ export class AdminService {
     if (dto.description !== undefined) data.description = dto.description;
     if (dto.status !== undefined) data.status = dto.status === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT';
     if (dto.sortOrder !== undefined) data.sortOrder = dto.sortOrder;
-    return this.prisma.activityTopic.update({ where: { id }, data });
+    const updated = await this.prisma.activityTopic.update({ where: { id }, data });
+    await this.auditIfAccess(access, 'activity_topic.update', 'activity_topic', id, {
+      fields: Object.keys(dto),
+    });
+    return updated;
   }
-  async deleteActivityTopic(id: string) {
+  async deleteActivityTopic(id: string, access?: AdminAccessContext) {
     const existing = await this.prisma.activityTopic.findUnique({ where: { id } });
     if (!existing) throw new BizException(20001, '活动专题不存在', HttpStatus.NOT_FOUND);
     await this.prisma.activityTopic.delete({ where: { id } }); // 级联删关联
+    await this.auditIfAccess(access, 'activity_topic.delete', 'activity_topic', id);
     return { id, deleted: true };
   }
   // 活动专题加帖
-  async addTopicPost(id: string, postId: string, sortOrder = 0) {
+  async addTopicPost(id: string, postId: string, sortOrder = 0, access?: AdminAccessContext) {
     const topic = await this.prisma.activityTopic.findUnique({ where: { id } });
     if (!topic) throw new BizException(20001, '活动专题不存在', HttpStatus.NOT_FOUND);
     const post = await this.prisma.post.findUnique({ where: { id: postId } });
     if (!post) throw new BizException(40001, '帖子不存在', HttpStatus.NOT_FOUND);
     try {
-      return await this.prisma.activityTopicPost.create({
+      const created = await this.prisma.activityTopicPost.create({
         data: { topicId: id, postId, sortOrder },
       });
+      await this.auditIfAccess(access, 'activity_topic.add_post', 'activity_topic', id, { postId });
+      return created;
     } catch (e) {
       if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
         throw new BizException(20002, '该帖子已在专题中', HttpStatus.CONFLICT);
@@ -2081,8 +2174,9 @@ export class AdminService {
       throw e;
     }
   }
-  async removeTopicPost(id: string, postId: string) {
+  async removeTopicPost(id: string, postId: string, access?: AdminAccessContext) {
     await this.prisma.activityTopicPost.deleteMany({ where: { topicId: id, postId } });
+    await this.auditIfAccess(access, 'activity_topic.remove_post', 'activity_topic', id, { postId });
     return { topicId: id, postId, removed: true };
   }
 
@@ -2090,9 +2184,12 @@ export class AdminService {
   async listTopicsAll() {
     return this.prisma.topic.findMany({ orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }] });
   }
-  async createTopic(dto: { name: string; description?: string; coverUrl?: string; status?: string; sortOrder?: number }) {
+  async createTopic(
+    dto: { name: string; description?: string; coverUrl?: string; status?: string; sortOrder?: number },
+    access?: AdminAccessContext,
+  ) {
     try {
-      return await this.prisma.topic.create({
+      const created = await this.prisma.topic.create({
         data: {
           name: dto.name,
           description: dto.description ?? null,
@@ -2101,6 +2198,8 @@ export class AdminService {
           sortOrder: dto.sortOrder ?? 0,
         },
       });
+      await this.auditIfAccess(access, 'topic.create', 'topic', created.id, { name: created.name });
+      return created;
     } catch (e) {
       if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
         throw new BizException(20002, '话题名已存在', HttpStatus.CONFLICT);
@@ -2108,7 +2207,11 @@ export class AdminService {
       throw e;
     }
   }
-  async updateTopic(id: string, dto: Partial<{ name: string; description: string | null; coverUrl: string | null; status: string; sortOrder: number }>) {
+  async updateTopic(
+    id: string,
+    dto: Partial<{ name: string; description: string | null; coverUrl: string | null; status: string; sortOrder: number }>,
+    access?: AdminAccessContext,
+  ) {
     const existing = await this.prisma.topic.findUnique({ where: { id } });
     if (!existing) throw new BizException(20001, '话题不存在', HttpStatus.NOT_FOUND);
     const data: Prisma.TopicUpdateInput = {};
@@ -2118,7 +2221,9 @@ export class AdminService {
     if (dto.status !== undefined) data.status = dto.status === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT';
     if (dto.sortOrder !== undefined) data.sortOrder = dto.sortOrder;
     try {
-      return await this.prisma.topic.update({ where: { id }, data });
+      const updated = await this.prisma.topic.update({ where: { id }, data });
+      await this.auditIfAccess(access, 'topic.update', 'topic', id, { fields: Object.keys(dto) });
+      return updated;
     } catch (e) {
       if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
         throw new BizException(20002, '话题名已存在', HttpStatus.CONFLICT);
@@ -2126,14 +2231,15 @@ export class AdminService {
       throw e;
     }
   }
-  async deleteTopic(id: string) {
+  async deleteTopic(id: string, access?: AdminAccessContext) {
     const existing = await this.prisma.topic.findUnique({ where: { id } });
     if (!existing) throw new BizException(20001, '话题不存在', HttpStatus.NOT_FOUND);
     await this.prisma.topic.delete({ where: { id } }); // posts.topicId ON DELETE SET NULL
+    await this.auditIfAccess(access, 'topic.delete', 'topic', id);
     return { id, deleted: true };
   }
   // 帖子归入话题（批量/单个）
-  async setPostTopic(postId: string, topicId: string | null) {
+  async setPostTopic(postId: string, topicId: string | null, access?: AdminAccessContext) {
     const post = await this.prisma.post.findUnique({ where: { id: postId } });
     if (!post) throw new BizException(40001, '帖子不存在', HttpStatus.NOT_FOUND);
     if (topicId) {
@@ -2142,6 +2248,7 @@ export class AdminService {
     }
     await this.prisma.post.update({ where: { id: postId }, data: { topicId } });
     this.confession.invalidateFeedCache();
+    await this.auditIfAccess(access, 'topic.set_post', 'post', postId, { topicId });
     return { postId, topicId };
   }
 
@@ -2532,13 +2639,58 @@ export class AdminService {
     return permissions.map((permission) => permission.id);
   }
 
-  async listAuditLogs(access: AdminAccessContext, limit = 50) {
-    return this.prisma.adminAuditLog.findMany({
-      where: access.isPlatform ? {} : { actorAdminId: access.adminId },
-      orderBy: { createdAt: 'desc' },
-      take: Math.min(100, Math.max(1, limit)),
+  async listAuditLogs(
+    access: AdminAccessContext,
+    options:
+      | number
+      | {
+          limit?: number;
+          cursor?: string;
+          action?: string;
+          targetType?: string;
+          actorAdminId?: string;
+          keyword?: string;
+        } = {},
+  ) {
+    const opts = typeof options === 'number' ? { limit: options } : options;
+    const limit = Math.min(100, Math.max(1, Number(opts.limit) || 50));
+    const and: Prisma.AdminAuditLogWhereInput[] = [];
+    if (!access.isPlatform) {
+      and.push({ actorAdminId: access.adminId });
+    } else if (opts.actorAdminId?.trim()) {
+      and.push({ actorAdminId: opts.actorAdminId.trim() });
+    }
+    if (opts.action?.trim()) and.push({ action: opts.action.trim() });
+    if (opts.targetType?.trim()) and.push({ targetType: opts.targetType.trim() });
+    const keyword = opts.keyword?.trim();
+    if (keyword) {
+      and.push({
+        OR: [
+          { action: { contains: keyword, mode: 'insensitive' } },
+          { targetType: { contains: keyword, mode: 'insensitive' } },
+          { targetId: { contains: keyword, mode: 'insensitive' } },
+          { actorOpenid: { contains: keyword, mode: 'insensitive' } },
+          { actor: { is: { username: { contains: keyword, mode: 'insensitive' } } } },
+        ],
+      });
+    }
+    const where: Prisma.AdminAuditLogWhereInput = and.length ? { AND: and } : {};
+    const cursor = opts.cursor?.trim();
+    const rows = await this.prisma.adminAuditLog.findMany({
+      where,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       include: { actor: { select: { username: true } } },
     });
+    const hasMore = rows.length > limit;
+    const list = hasMore ? rows.slice(0, limit) : rows;
+    const last = list[list.length - 1];
+    return {
+      list,
+      nextCursor: hasMore && last ? last.id : null,
+      hasMore,
+    };
   }
 
   // 搜索候选 User（用于添加弹窗）：keyword 必填（DTO MinLength(1) + service 双保险）
@@ -3013,7 +3165,8 @@ export class AdminService {
     [PARTY_CONFIG_KEYS.LEAVE_FREE_HOURS]: { value: PARTY_CONFIG_DEFAULTS.leaveFreeHours, min: 1, max: 168, label: '攒局退局免责时长（小时）' },
   };
 
-  async getSettings() {
+  async getSettings(access: AdminAccessContext) {
+    this.accessService.assertPlatform(access);
     const rows = await this.prisma.appConfig.findMany({ orderBy: { key: 'asc' } });
     const rowByKey = new Map(rows.map((r) => [r.key, r]));
     return AdminService.APP_CONFIG_KEYS.map((key) => {
@@ -3096,7 +3249,8 @@ export class AdminService {
     return { reasons: normalized };
   }
 
-  async updateSetting(key: string, value: unknown, updatedBy: string) {
+  async updateSetting(key: string, value: unknown, updatedBy: string, access: AdminAccessContext) {
+    this.accessService.assertPlatform(access);
     if (!(AdminService.APP_CONFIG_KEYS as readonly string[]).includes(key)) {
       throw new BizException(40004, `不支持的配置项: ${key}`, HttpStatus.BAD_REQUEST);
     }
@@ -3201,10 +3355,14 @@ export class AdminService {
       }
       normalizedValue = batchSize;
     }
-    return this.prisma.appConfig.upsert({
+    const saved = await this.prisma.appConfig.upsert({
       where: { key },
       update: { value: normalizedValue, updatedBy },
       create: { key, value: normalizedValue, updatedBy },
     });
+    await this.accessService.audit(access, 'setting.update', 'app_config', key, {
+      value: normalizedValue,
+    });
+    return saved;
   }
 }

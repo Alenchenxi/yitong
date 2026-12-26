@@ -609,6 +609,8 @@ describe('TutorSyncService 双重开关', () => {
 });
 
 describe('AdminService 系统同步配置', () => {
+  const platformAccess = { adminId: 'admin-1', openid: 'admin-openid', isPlatform: true } as never;
+  const accessService = { assertPlatform: () => undefined, audit: async () => undefined };
   function buildAdmin(
     rows: Array<{
       key: string;
@@ -624,14 +626,14 @@ describe('AdminService 系统同步配置', () => {
       },
     };
     return {
-      service: new AdminService(prisma as never, {} as never, {} as never, {} as never, {} as never),
+      service: new AdminService(prisma as never, {} as never, {} as never, {} as never, accessService as never),
       prisma,
     };
   }
 
   it('读取接口补齐默认关闭和默认100且不返回任何部署秘密', async () => {
     const { service } = buildAdmin();
-    const settings = await service.getSettings();
+    const settings = await service.getSettings(platformAccess);
     expect(settings).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -658,7 +660,7 @@ describe('AdminService 系统同步配置', () => {
         updatedBy: 'legacy-admin',
       },
     ]);
-    await expect(service.getSettings()).resolves.toEqual(
+    await expect(service.getSettings(platformAccess)).resolves.toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           key: TUTOR_SYNC_BATCH_SIZE_KEY,
@@ -670,7 +672,7 @@ describe('AdminService 系统同步配置', () => {
 
   it.each([1, 100, TUTOR_SYNC_MAX_BATCH_SIZE])('允许管理员写入范围内整数 %i', async (value) => {
     const { service, prisma } = buildAdmin();
-    await service.updateSetting(TUTOR_SYNC_BATCH_SIZE_KEY, value, 'admin-openid');
+    await service.updateSetting(TUTOR_SYNC_BATCH_SIZE_KEY, value, 'admin-openid', platformAccess);
     expect(prisma.appConfig.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         create: expect.objectContaining({ value, updatedBy: 'admin-openid' }),
@@ -680,7 +682,7 @@ describe('AdminService 系统同步配置', () => {
 
   it.each([true, false])('允许管理员将运行开关写为 %p', async (value) => {
     const { service, prisma } = buildAdmin();
-    await service.updateSetting(TUTOR_SYNC_ENABLED_KEY, value, 'admin-openid');
+    await service.updateSetting(TUTOR_SYNC_ENABLED_KEY, value, 'admin-openid', platformAccess);
     expect(prisma.appConfig.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         create: expect.objectContaining({ value, updatedBy: 'admin-openid' }),
@@ -691,7 +693,7 @@ describe('AdminService 系统同步配置', () => {
   it.each(['true', 1, null, undefined])('拒绝非法运行开关 %p', async (value) => {
     const { service, prisma } = buildAdmin();
     await expect(
-      service.updateSetting(TUTOR_SYNC_ENABLED_KEY, value, 'admin-openid'),
+      service.updateSetting(TUTOR_SYNC_ENABLED_KEY, value, 'admin-openid', platformAccess),
     ).rejects.toMatchObject({ bizCode: 40003, status: 400 });
     expect(prisma.appConfig.upsert).not.toHaveBeenCalled();
   });
@@ -699,7 +701,7 @@ describe('AdminService 系统同步配置', () => {
   it.each([0, 201, 1.5, '100', null])('拒绝非法批次大小 %p', async (value) => {
     const { service, prisma } = buildAdmin();
     await expect(
-      service.updateSetting(TUTOR_SYNC_BATCH_SIZE_KEY, value, 'admin-openid'),
+      service.updateSetting(TUTOR_SYNC_BATCH_SIZE_KEY, value, 'admin-openid', platformAccess),
     ).rejects.toMatchObject({ bizCode: 40003, status: 400 });
     expect(prisma.appConfig.upsert).not.toHaveBeenCalled();
   });

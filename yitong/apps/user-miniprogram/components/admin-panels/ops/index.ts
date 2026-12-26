@@ -159,6 +159,7 @@ Component({
     subLabels: SUB_LABELS,
     canCommunityEdit: false,
     canCommunityReview: false,
+    settingsDenied: false,
     // 公告
     announcements: [] as AdminAnnouncementVo[],
     annTitle: '',
@@ -301,14 +302,26 @@ Component({
         if (sub === 'community') {
           return can('community.view') || can('community.edit') || can('community.review');
         }
+        // 系统设置包含平台级开关与发布说明，仅平台管理员可见（后端 getSettings/updateSetting 同步 assertPlatform）
+        if (sub === 'settings') return access.isPlatform && can('operations.global');
         // 版块为全局数据（P0-28）：与公告/专题等全局运营配置同权限 operations.global
         return can('operations.global');
       });
+      if (this.data.sub === 'settings' && !access.isPlatform) {
+        this.setData({
+          allowedSubs,
+          settingsDenied: true,
+          loading: false,
+          loadRequestId: this.data.loadRequestId + 1,
+        });
+        return;
+      }
       const sub = allowedSubs.includes(this.data.sub) ? this.data.sub : allowedSubs[0];
       if (!sub) return;
       this.setData({
         allowedSubs,
         sub,
+        settingsDenied: false,
         canCommunityEdit: can('community.edit'),
         canCommunityReview: can('community.review'),
       });
@@ -334,6 +347,7 @@ Component({
 
     async load() {
       const sub = this.data.sub;
+      if (sub === 'settings' && this.data.settingsDenied) return;
       if (
         sub === 'settings'
         && (

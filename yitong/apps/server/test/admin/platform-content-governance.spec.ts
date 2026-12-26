@@ -40,7 +40,7 @@ function createService(prisma: Record<string, unknown>, accessService: Record<st
     { invalidateFeedCache: jest.fn() } as never,
     { create: jest.fn().mockResolvedValue(undefined) } as never,
     {} as never,
-    accessService as never,
+    { audit: jest.fn(async () => undefined), ...accessService } as never,
   );
 }
 

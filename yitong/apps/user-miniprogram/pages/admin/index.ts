@@ -36,7 +36,7 @@ function visibleTabs(access: AdminAccessVo) {
         'community.review',
       );
     }
-    return can(access, 'user.manage', 'ticket.manage')
+    return can(access, 'user.manage', 'ticket.manage', 'audit.view')
       || (access.isPlatform && can(access, 'admin.manage', 'admin_type.manage'));
   });
 }

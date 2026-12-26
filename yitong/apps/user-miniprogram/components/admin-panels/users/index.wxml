@@ -129,6 +129,27 @@
     </view>
   </block>
 
+  <!-- 审计（操作记录，audit.view） -->
+  <block wx:if="{{sub === 'audit'}}">
+    <view class="adm-empty" wx:if="{{auditDenied}}">无权限查看操作记录</view>
+    <block wx:else>
+      <view class="adm-item adm-audit-item" wx:for="{{auditLogs}}" wx:key="id">
+        <view class="adm-item-main">
+          <view class="adm-audit-head">
+            <text class="adm-audit-action">{{item.actionText}}</text>
+            <text class="adm-audit-time">{{fmt.dateTime(item.createdAt)}}</text>
+          </view>
+          <text class="adm-item-sub">操作人：{{item.operatorText}}</text>
+          <text class="adm-item-sub">对象：{{item.targetText}}</text>
+          <text class="adm-item-sub adm-audit-summary" wx:if="{{item.summaryText}}">摘要：{{item.summaryText}}</text>
+        </view>
+      </view>
+      <view class="adm-empty" wx:if="{{auditLogs.length === 0 && !loading}}">暂无操作记录</view>
+      <view class="adm-audit-footer" wx:if="{{auditLoadingMore}}">加载中…</view>
+      <view class="adm-audit-footer" wx:elif="{{!auditHasMore && auditLogs.length > 0}}">已加载全部</view>
+    </block>
+  </block>
+
   <!-- 添加管理员弹窗 -->
   <view wx:if="{{showAddDialog}}" class="adm-dialog">
     <view class="adm-dialog-mask" catchtouchmove="noop" bindtap="closeAddDialog" />

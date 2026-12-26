@@ -48,6 +48,8 @@ function buildMerchantService(initialStatus: MerchantStatus | null, needReview: 
 }
 
 describe('商家入驻审核平台开关', () => {
+  const platformAccess = { adminId: 'admin-1', openid: 'admin-openid', isPlatform: true } as never;
+  const accessService = { assertPlatform: () => undefined, audit: async () => undefined };
   it('旧数据库没有配置时默认需要审核', async () => {
     const prisma = { appConfig: { findUnique: jest.fn().mockResolvedValue(null) } };
     const service = new AppConfigService(prisma as never);
@@ -69,14 +71,14 @@ describe('商家入驻审核平台开关', () => {
         upsert: jest.fn().mockImplementation(async ({ create }) => create),
       },
     };
-    const admin = new AdminService(prisma as never, {} as never, {} as never, {} as never, {} as never);
+    const admin = new AdminService(prisma as never, {} as never, {} as never, {} as never, accessService as never);
 
-    await expect(admin.getSettings()).resolves.toEqual(
+    await expect(admin.getSettings(platformAccess)).resolves.toEqual(
       expect.arrayContaining([
         expect.objectContaining({ key: MERCHANT_REVIEW_ENABLED_KEY, value: true }),
       ]),
     );
-    await admin.updateSetting(MERCHANT_REVIEW_ENABLED_KEY, false, 'admin-openid');
+    await admin.updateSetting(MERCHANT_REVIEW_ENABLED_KEY, false, 'admin-openid', platformAccess);
     expect(prisma.appConfig.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { key: MERCHANT_REVIEW_ENABLED_KEY },

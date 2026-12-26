@@ -9,6 +9,8 @@ import { PATH_METADATA } from '@nestjs/common/constants';
 import { IS_PUBLIC_KEY } from '../../src/modules/auth/public.decorator';
 
 describe('小程序版本更新说明配置', () => {
+  const platformAccess = { adminId: 'admin-1', openid: 'admin-openid', isPlatform: true } as never;
+  const accessService = { assertPlatform: () => undefined, audit: async () => undefined };
   function buildAppConfig(value?: unknown) {
     const prisma = {
       appConfig: {
@@ -22,7 +24,7 @@ describe('小程序版本更新说明配置', () => {
   }
 
   function buildAdmin(prisma: Record<string, unknown>) {
-    return new AdminService(prisma as never, {} as never, {} as never, {} as never, {} as never);
+    return new AdminService(prisma as never, {} as never, {} as never, {} as never, accessService as never);
   }
 
   it('未配置时公开接口默认返回空说明', async () => {
@@ -74,7 +76,7 @@ describe('小程序版本更新说明配置', () => {
     };
     const admin = buildAdmin(prisma);
 
-    await admin.updateSetting(MP_RELEASE_NOTES_KEY, '  修复登录闪退  ', 'admin-openid');
+    await admin.updateSetting(MP_RELEASE_NOTES_KEY, '  修复登录闪退  ', 'admin-openid', platformAccess);
 
     expect(prisma.appConfig.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -96,7 +98,7 @@ describe('小程序版本更新说明配置', () => {
     };
     const admin = buildAdmin(prisma);
 
-    await admin.updateSetting(MP_RELEASE_NOTES_KEY, '   ', 'admin-openid');
+    await admin.updateSetting(MP_RELEASE_NOTES_KEY, '   ', 'admin-openid', platformAccess);
 
     expect(prisma.appConfig.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -114,7 +116,7 @@ describe('小程序版本更新说明配置', () => {
     };
     const admin = buildAdmin(prisma);
 
-    await expect(admin.getSettings()).resolves.toEqual(
+    await expect(admin.getSettings(platformAccess)).resolves.toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           key: MP_RELEASE_NOTES_KEY,
@@ -133,7 +135,7 @@ describe('小程序版本更新说明配置', () => {
     const admin = buildAdmin(prisma);
 
     await expect(
-      admin.updateSetting(MP_RELEASE_NOTES_KEY, value, 'admin-openid'),
+      admin.updateSetting(MP_RELEASE_NOTES_KEY, value, 'admin-openid', platformAccess),
     ).rejects.toMatchObject({ bizCode: 40003, status: 400 });
     expect(prisma.appConfig.upsert).not.toHaveBeenCalled();
   });
@@ -147,7 +149,7 @@ describe('小程序版本更新说明配置', () => {
     const admin = buildAdmin(prisma);
 
     await expect(
-      admin.updateSetting(MP_RELEASE_NOTES_KEY, '长'.repeat(MP_RELEASE_NOTES_MAX_LENGTH + 1), 'admin-openid'),
+      admin.updateSetting(MP_RELEASE_NOTES_KEY, '长'.repeat(MP_RELEASE_NOTES_MAX_LENGTH + 1), 'admin-openid', platformAccess),
     ).rejects.toMatchObject({ bizCode: 40003, status: 400 });
     expect(prisma.appConfig.upsert).not.toHaveBeenCalled();
   });

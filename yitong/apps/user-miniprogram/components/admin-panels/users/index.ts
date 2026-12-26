@@ -1,5 +1,5 @@
 // 管理 shell「用户」panel（迁移自 pages/admin/users/index，Page -> Component）
-// 3 个 sub-tab：用户 / 工单 / 管理员。sub-tab 切换 + 用户封禁/禁言 + 工单回复/重开 + 管理员 CRUD 逻辑全保留。
+// 4 个 sub-tab：用户 / 工单 / 管理员 / 管理员类型 + 审计（audit.view）。sub-tab 切换 + 用户封禁/禁言 + 工单回复/重开 + 管理员 CRUD 逻辑全保留。
 // onPanelShow requireAuth 后按当前 sub 加载；本 panel 无同端 tab 跳转，不发 switchtab 事件。
 import type { AppInstance } from '../../../app';
 import { bindThemePage, themePageInitData } from '../../../stores/theme';
@@ -23,6 +23,7 @@ import {
   updateAdminType,
   deleteAdminType,
   listCommunitiesAdmin,
+  getAuditLogsAdmin,
   type AdminUserVo,
   type AdminTicketVo,
   type ManagerVo,
@@ -32,16 +33,145 @@ import {
   type AdminCommunityVo,
   type AdminModerationScope,
   type ModerationContextsVo,
+  type AdminAuditLogVo,
 } from '../../../services/admin';
 
-type Sub = 'users' | 'tickets' | 'admins' | 'adminTypes';
-const SUBS: Sub[] = ['users', 'tickets', 'admins', 'adminTypes'];
+type Sub = 'users' | 'tickets' | 'admins' | 'adminTypes' | 'audit';
+const SUBS: Sub[] = ['users', 'tickets', 'admins', 'adminTypes', 'audit'];
 const SUB_LABELS: Record<Sub, string> = {
   users: '用户封禁',
   tickets: '工单处理',
   admins: '管理员',
   adminTypes: '管理员类型',
+  audit: '审计',
 };
+const AUDIT_ACTION_LABELS: Record<string, string> = {
+  'setting.update': '更新系统设置',
+  'report_reasons.update': '更新举报原因',
+  'post.takedown': '下架帖子',
+  'post.restore': '恢复帖子',
+  'post.pin': '置顶帖子',
+  'post.feature': '加精帖子',
+  'anon_post.takedown': '下架秘密校园帖',
+  'anon_post.restore': '恢复秘密校园帖',
+  'job_post.takedown': '下架岗位',
+  'job_post.restore': '恢复岗位',
+  'job_post.feature': '设置精品岗位',
+  'comment.pin': '置顶评论',
+  'report.resolve': '处理举报',
+  'merchant.approve': '通过商家审核',
+  'merchant.reject': '拒绝商家审核',
+  'ticket.reply': '回复工单',
+  'ticket.reopen': '重开工单',
+  'pricing.update': '更新岗位单价',
+  'boost_plan.update': '更新推广价',
+  'reward_plan.update': '更新赞赏档位',
+  'user.ban': '封禁用户',
+  'user.unban': '解除封禁',
+  'user.mute': '禁言用户',
+  'user.unmute': '解除禁言',
+  'anon_tag.create': '新增秘密校园标签',
+  'anon_tag.update': '修改秘密校园标签',
+  'anon_tag.delete': '停用秘密校园标签',
+  'activity_topic.create': '新增活动专题',
+  'activity_topic.update': '修改活动专题',
+  'activity_topic.delete': '删除活动专题',
+  'activity_topic.add_post': '专题加帖',
+  'activity_topic.remove_post': '专题移除帖子',
+  'topic.create': '新增话题',
+  'topic.update': '修改话题',
+  'topic.delete': '删除话题',
+  'topic.set_post': '帖子归入话题',
+  'admin.create': '新增管理员',
+  'admin.update': '调整管理员',
+  'admin.delete': '删除管理员',
+  'admin_type.create': '新增管理员类型',
+  'admin_type.update': '修改管理员类型',
+  'admin_type.delete': '删除管理员类型',
+  'banner.create': '新增广告位',
+  'banner.update': '修改广告位',
+  'banner.delete': '删除广告位',
+  'banner.toggle': '启停广告位',
+  'community.create': '新增圈子',
+  'community.update': '修改圈子',
+  'community.disable': '停用圈子',
+  'community.enable': '启用圈子',
+  'community.delete': '删除圈子',
+  'community.approve': '通过圈子审核',
+  'community.reject': '拒绝圈子审核',
+  'board_group.create': '新增版块分区',
+  'board_group.update': '修改版块分区',
+  'board_group.toggle': '启停版块分区',
+  'board.create': '新增版块',
+  'board.update': '修改版块',
+  'board.toggle': '启停版块',
+};
+const AUDIT_TARGET_LABELS: Record<string, string> = {
+  post: '帖子',
+  anon_post: '秘密校园帖',
+  job_post: '兼职岗位',
+  comment: '评论',
+  user: '用户',
+  moderation_record: '举报记录',
+  merchant: '商家',
+  support_ticket: '工单',
+  pricing_config: '岗位单价',
+  boost_plan: '推广档位',
+  reward_plan: '赞赏档位',
+  anon_tag: '秘密校园标签',
+  activity_topic: '活动专题',
+  topic: '话题',
+  app_config: '系统配置',
+  board: '版块',
+  board_group: '版块分区',
+  banner: '广告位',
+  community: '圈子',
+  admin_user: '管理员',
+  admin_type: '管理员类型',
+};
+type AuditLogItem = AdminAuditLogVo & {
+  actionText: string;
+  targetText: string;
+  operatorText: string;
+  summaryText: string;
+};
+
+function formatAuditSummary(details: unknown): string {
+  if (details === null || details === undefined) return '';
+  if (typeof details === 'string' || typeof details === 'number' || typeof details === 'boolean') {
+    return String(details);
+  }
+  if (typeof details !== 'object') return '';
+  const obj = details as Record<string, unknown>;
+  const parts: string[] = [];
+  for (const key of ['name', 'title', 'reason', 'pinned', 'featured', 'enabled', 'price', 'scope', 'days', 'value', 'fields', 'topicId', 'postId']) {
+    const value = obj[key];
+    if (value === undefined || value === null || value === '') continue;
+    const text = Array.isArray(value)
+      ? value.join(',')
+      : typeof value === 'object'
+        ? JSON.stringify(value)
+        : String(value);
+    parts.push(`${key}: ${text}`);
+  }
+  if (parts.length) return parts.join(' · ');
+  try {
+    return JSON.stringify(obj);
+  } catch {
+    return '';
+  }
+}
+
+function toAuditLogItem(log: AdminAuditLogVo): AuditLogItem {
+  return {
+    ...log,
+    actionText: AUDIT_ACTION_LABELS[log.action] || log.action,
+    targetText: `${AUDIT_TARGET_LABELS[log.targetType] || log.targetType}${log.targetId ? ` · ${log.targetId}` : ''}`,
+    operatorText: log.actor?.username || log.actorOpenid || log.actorAdminId || '系统',
+    summaryText: formatAuditSummary(log.details),
+  };
+}
+
 let nextAddingFlowToken = 0;
 const themeUnsubscribers = new WeakMap<object, () => void>();
 
@@ -109,6 +239,11 @@ Component({
     typeCode: '',
     typeDescription: '',
     typePermissionCodes: [] as string[],
+    auditLogs: [] as AuditLogItem[],
+    auditNextCursor: '',
+    auditHasMore: false,
+    auditLoadingMore: false,
+    auditDenied: false,
     loading: false,
     requestVersion: 0,
   },
@@ -136,10 +271,21 @@ Component({
         || (sub === 'tickets' && can('ticket.manage'))
         || (sub === 'admins' && access.isPlatform && can('admin.manage'))
         || (sub === 'adminTypes' && access.isPlatform && can('admin_type.manage'))
+        || (sub === 'audit' && can('audit.view'))
       ));
+      if (this.data.sub === 'audit' && !can('audit.view')) {
+        this.setData({
+          subs,
+          isPlatformAdmin: access.isPlatform,
+          auditDenied: true,
+          loading: false,
+          requestVersion: this.data.requestVersion + 1,
+        });
+        return;
+      }
       const sub = subs.includes(this.data.sub) ? this.data.sub : subs[0];
       if (!sub) return;
-      this.setData({ subs, sub, isPlatformAdmin: access.isPlatform });
+      this.setData({ subs, sub, isPlatformAdmin: access.isPlatform, auditDenied: false });
       if (sub === 'users') {
         void this.ensureUserContexts().then(() => this.load());
       } else {
@@ -188,9 +334,11 @@ Component({
       void this.load();
     },
 
-    /** 用户/工单列表一次性返回，无分页加载更多 */
+    /** 用户/工单列表一次性返回；审计列表支持触底加载更多 */
     onPanelReachBottom() {
-      // no-op
+      if (this.data.sub === 'audit' && this.data.auditHasMore && !this.data.auditLoadingMore) {
+        void this.loadMoreAudit();
+      }
     },
 
     /** 下拉刷新：重载当前 sub-tab（shell onPullDownRefresh 兜底 stopPullDownRefresh） */
@@ -201,15 +349,19 @@ Component({
 
     switchSub(e: WechatMiniprogram.TouchEvent) {
       const s = e.currentTarget.dataset.sub as Sub;
-      if (SUBS.includes(s)) {
-        this.setData({ sub: s });
-        void this.load();
-      }
+      if (!SUBS.includes(s)) return;
+      if (s === 'audit' && !this.data.subs.includes('audit')) return;
+      this.setData({ sub: s, auditDenied: false });
+      void this.load();
     },
 
     async load() {
       const requestVersion = this.data.requestVersion + 1;
       const sub = this.data.sub;
+      if (sub === 'audit' && this.data.auditDenied) {
+        this.setData({ loading: false, requestVersion });
+        return;
+      }
       const userKeyword = this.data.userKeyword || undefined;
       const userQuery = this.userQuery();
       const ticketStatus = this.data.ticketStatus;
@@ -228,6 +380,15 @@ Component({
           const admins = await listAdmins(adminKeyword);
           if (this.data.requestVersion !== requestVersion) return;
           this.setData({ admins });
+        } else if (sub === 'audit') {
+          const page = await getAuditLogsAdmin({ limit: 20 });
+          if (this.data.requestVersion !== requestVersion) return;
+          this.setData({
+            auditLogs: page.list.map(toAuditLogItem),
+            auditNextCursor: page.nextCursor ?? '',
+            auditHasMore: page.hasMore,
+            auditLoadingMore: false,
+          });
         } else {
           const [adminTypes, permissions] = await Promise.all([
             listAdminTypes(),
@@ -248,6 +409,31 @@ Component({
       } finally {
         if (this.data.requestVersion === requestVersion) {
           this.setData({ loading: false });
+        }
+      }
+    },
+
+    async loadMoreAudit() {
+      if (this.data.auditLoadingMore || !this.data.auditHasMore) return;
+      const requestVersion = this.data.requestVersion;
+      const cursor = this.data.auditNextCursor;
+      this.setData({ auditLoadingMore: true });
+      try {
+        const page = await getAuditLogsAdmin({
+          limit: 20,
+          cursor: cursor || undefined,
+        });
+        if (this.data.requestVersion !== requestVersion) return;
+        this.setData({
+          auditLogs: [...this.data.auditLogs, ...page.list.map(toAuditLogItem)],
+          auditNextCursor: page.nextCursor ?? '',
+          auditHasMore: page.hasMore,
+        });
+      } catch {
+        /* toast */
+      } finally {
+        if (this.data.requestVersion === requestVersion) {
+          this.setData({ auditLoadingMore: false });
         }
       }
     },
