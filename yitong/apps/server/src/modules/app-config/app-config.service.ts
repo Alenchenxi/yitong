@@ -6,6 +6,7 @@ import {
   REPORT_REASONS_KEY,
   resolveReportReasonInput,
 } from './report-reasons';
+import { isFestivalThemeKey } from './festival-theme';
 
 export const ANONYMOUS_CONTENT_ENABLED_KEY = 'content.anonymous_enabled';
 export const JOB_MODULE_ENABLED_KEY = 'job.enabled';
@@ -15,6 +16,9 @@ export const MP_RELEASE_NOTES_MAX_LENGTH = 300;
 // P5 关键词订阅模板 ID：AppConfig 覆盖项（优先于 env WX_SUBSCRIBE_SEARCH_TEMPLATE_ID，改后免重启即可生效）
 export const SEARCH_SUBSCRIBE_TEMPLATE_KEY = 'search.subscribe_template_id';
 export const SEARCH_SUBSCRIBE_TEMPLATE_MAX_LENGTH = 128;
+// 节日主题远程配置：开关（缺省开启，仅显式 false 关闭）+ 强制指定节日 key（缺省空串=跟随日期）
+export const FESTIVAL_THEME_ENABLED_KEY = 'theme.festival_enabled';
+export const FESTIVAL_THEME_FORCED_KEY = 'theme.festival_forced_key';
 
 export interface AnonymousContentVisibility {
   anonymousContentEnabled: boolean;
@@ -26,6 +30,11 @@ export interface JobModuleVisibility {
 
 export interface MpReleaseNotes {
   notes: string;
+}
+
+export interface FestivalThemeConfig {
+  festivalThemeEnabled: boolean;
+  forcedFestivalKey: string;
 }
 
 @Injectable()
@@ -76,6 +85,28 @@ export class AppConfigService {
       select: { value: true },
     });
     return { notes: typeof config?.value === 'string' ? config.value : '' };
+  }
+
+  /**
+   * 节日主题远程配置：读取宽松（缺省 enabled=true / forced=''，脏值回落默认）。
+   * enabled 只把显式 false 视为关闭；forced 非白名单字符串按空串（跟随日期）处理。
+   */
+  async getFestivalThemeConfig(): Promise<FestivalThemeConfig> {
+    const rows = await this.prisma.appConfig.findMany({
+      where: { key: { in: [FESTIVAL_THEME_ENABLED_KEY, FESTIVAL_THEME_FORCED_KEY] } },
+      select: { key: true, value: true },
+    });
+    let enabledValue: unknown;
+    let forcedValue: unknown;
+    for (const row of rows) {
+      if (row.key === FESTIVAL_THEME_ENABLED_KEY) enabledValue = row.value;
+      else if (row.key === FESTIVAL_THEME_FORCED_KEY) forcedValue = row.value;
+    }
+    const forcedRaw = typeof forcedValue === 'string' ? forcedValue.trim() : '';
+    return {
+      festivalThemeEnabled: enabledValue !== false,
+      forcedFestivalKey: isFestivalThemeKey(forcedRaw) ? forcedRaw : '',
+    };
   }
 
   /** P13 用户端举报原因列表（后台可配置，缺省内置 6 项 + 固定「其他」） */

@@ -178,6 +178,7 @@ Page({
     festivalActive: false,
     festivalName: '',
     festivalEndText: '',
+    festivalForced: false,
     userThemeColorText: '',
   },
 
@@ -222,6 +223,7 @@ Page({
       festivalActive: state.festivalActive,
       festivalName: state.festivalName,
       festivalEndText: state.festivalEndText,
+      festivalForced: state.festivalForced === true,
       userThemeColorText: state.userThemeColorText,
     };
     if (this.data.detailVisible && this.data.detailName) {
@@ -288,9 +290,13 @@ Page({
   },
 
   // 节日主题生效期间拦截色块/每日随机/个性主题使用（外观模式、切换方式、预览不受影响）
+  // 强制指定（运营/调试强制）不按日期自动恢复，提示文案区分
   showFestivalLockedToast() {
     const name = this.data.festivalName || '节日主题';
-    wx.showToast({ title: `${name}生效中，节日结束后自动恢复原主题`, icon: 'none' });
+    const title = this.data.festivalForced
+      ? `当前为运营指定的${name}主题，恢复时间以管理端设置为准`
+      : `${name}生效中，节日结束后自动恢复原主题`;
+    wx.showToast({ title, icon: 'none' });
   },
 
   // 纯色主题：点选即切换（同时关闭每日随机）

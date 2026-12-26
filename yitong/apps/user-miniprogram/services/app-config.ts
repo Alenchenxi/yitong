@@ -71,3 +71,47 @@ export function fetchMpReleaseNotes(timeoutMs?: number): Promise<string> {
     timeout: timeoutMs,
   }).then((response) => (typeof response.notes === 'string' ? response.notes : ''));
 }
+
+// 节日主题远程配置：管理端「系统设置 → 节日主题」下发，缺省开启 + 跟随日期自动
+const FESTIVAL_THEME_CONFIG_CACHE_KEY = 'yitong_festival_theme_config';
+
+export interface FestivalThemeConfig {
+  festivalThemeEnabled: boolean;
+  forcedFestivalKey: string;
+}
+
+export const DEFAULT_FESTIVAL_THEME_CONFIG: FestivalThemeConfig = {
+  festivalThemeEnabled: true,
+  forcedFestivalKey: '',
+};
+
+// 宽松归一化：enabled 仅显式 false 关闭；forced 非字符串回落空串；未知 key 由解析层回落日期表
+export function normalizeFestivalThemeConfig(raw: unknown): FestivalThemeConfig {
+  if (!raw || typeof raw !== 'object') return { ...DEFAULT_FESTIVAL_THEME_CONFIG };
+  const record = raw as Record<string, unknown>;
+  return {
+    festivalThemeEnabled: record.festivalThemeEnabled !== false,
+    forcedFestivalKey: typeof record.forcedFestivalKey === 'string' ? record.forcedFestivalKey.trim() : '',
+  };
+}
+
+export function readFestivalThemeConfigCache(): FestivalThemeConfig {
+  try {
+    return normalizeFestivalThemeConfig(wx.getStorageSync(FESTIVAL_THEME_CONFIG_CACHE_KEY));
+  } catch {
+    return { ...DEFAULT_FESTIVAL_THEME_CONFIG };
+  }
+}
+
+export function persistFestivalThemeConfig(config: FestivalThemeConfig): void {
+  wx.setStorageSync(FESTIVAL_THEME_CONFIG_CACHE_KEY, normalizeFestivalThemeConfig(config));
+}
+
+export function fetchFestivalThemeConfig(): Promise<FestivalThemeConfig> {
+  return request<Partial<FestivalThemeConfig>>({
+    url: '/app-config/festival-theme',
+    data: { cacheBust: Date.now() },
+    header: { 'Cache-Control': 'no-cache' },
+    silent: true,
+  }).then((response) => normalizeFestivalThemeConfig(response));
+}

@@ -76,6 +76,14 @@ export interface FestivalThemeResolution {
   endText: string;
   lightColor: string;
   darkColor: string;
+  // true=强制指定（调试键或管理端强制指定），不按日期自动到期，主题页提示文案区分
+  forced: boolean;
+}
+
+// 管理端远程配置（services/app-config 下发）：enabled=false 关闭全部节日覆盖；forcedFestivalKey 非空强制该节日
+export interface FestivalRemoteConfig {
+  festivalThemeEnabled?: boolean;
+  forcedFestivalKey?: string;
 }
 
 function startOfDay(date: Date): Date {
@@ -148,14 +156,37 @@ function buildForcedOccurrence(rule: FestivalRule, date: Date): FestivalOccurren
   return { rule, start, end };
 }
 
-// debugValue：'off' 关闭节日覆盖；等于某节日 key 时强制该节日；其他值忽略按日期解析。
-export function resolveFestivalTheme(date: Date = new Date(), debugValue?: string): FestivalThemeResolution | null {
+// 优先级：本地调试键 > 管理端远程配置 > 默认日期表。
+// debugValue：'off' 关闭节日覆盖；等于某节日 key 时强制该节日；其他值忽略继续看远程/日期。
+// remoteConfig.enabled=false：不应用任何节日覆盖；forcedFestivalKey 命中白名单时强制该节日（未知 key 回落日期表）。
+export function resolveFestivalTheme(
+  date: Date = new Date(),
+  debugValue?: string,
+  remoteConfig?: FestivalRemoteConfig | null,
+): FestivalThemeResolution | null {
   const debug = typeof debugValue === 'string' ? debugValue.trim() : '';
   if (debug === 'off') return null;
   let occurrence: FestivalOccurrence | null = null;
+  let forced = false;
   if (debug) {
-    const forced = FESTIVAL_RULES.find((rule) => rule.key === debug);
-    if (forced) occurrence = buildForcedOccurrence(forced, date);
+    const forcedRule = FESTIVAL_RULES.find((rule) => rule.key === debug);
+    if (forcedRule) {
+      occurrence = buildForcedOccurrence(forcedRule, date);
+      forced = true;
+    }
+  }
+  if (!occurrence && remoteConfig) {
+    if (remoteConfig.festivalThemeEnabled === false) return null;
+    const remoteKey = typeof remoteConfig.forcedFestivalKey === 'string'
+      ? remoteConfig.forcedFestivalKey.trim()
+      : '';
+    if (remoteKey) {
+      const remoteRule = FESTIVAL_RULES.find((rule) => rule.key === remoteKey);
+      if (remoteRule) {
+        occurrence = buildForcedOccurrence(remoteRule, date);
+        forced = true;
+      }
+    }
   }
   if (!occurrence) occurrence = selectActiveFestival(date);
   if (!occurrence) return null;
@@ -171,5 +202,6 @@ export function resolveFestivalTheme(date: Date = new Date(), debugValue?: strin
     endText: formatMonthDayText(end),
     lightColor: colors.light.color,
     darkColor: colors.dark.color,
+    forced,
   };
 }

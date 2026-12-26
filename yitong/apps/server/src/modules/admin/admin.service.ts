@@ -29,6 +29,8 @@ import type { UpdateRewardPlanDto } from './dto/update-reward-plan.dto';
 import type { UpdatePricingDto } from './dto/update-pricing.dto';
 import {
   ANONYMOUS_CONTENT_ENABLED_KEY,
+  FESTIVAL_THEME_ENABLED_KEY,
+  FESTIVAL_THEME_FORCED_KEY,
   JOB_MODULE_ENABLED_KEY,
   MERCHANT_REVIEW_ENABLED_KEY,
   MP_RELEASE_NOTES_KEY,
@@ -36,6 +38,7 @@ import {
   SEARCH_SUBSCRIBE_TEMPLATE_KEY,
   SEARCH_SUBSCRIBE_TEMPLATE_MAX_LENGTH,
 } from '../app-config/app-config.service';
+import { isFestivalThemeKey } from '../app-config/festival-theme';
 import {
   normalizeReportReasons,
   REPORT_REASONS_KEY,
@@ -2991,6 +2994,8 @@ export class AdminService {
     TUTOR_SYNC_BATCH_SIZE_KEY,
     MP_RELEASE_NOTES_KEY,
     SEARCH_SUBSCRIBE_TEMPLATE_KEY,
+    FESTIVAL_THEME_ENABLED_KEY,
+    FESTIVAL_THEME_FORCED_KEY,
     PARTY_CONFIG_KEYS.PUBLISH_COST,
     PARTY_CONFIG_KEYS.EXTRA_COST,
     PARTY_CONFIG_KEYS.REFRESH_COST,
@@ -3030,7 +3035,11 @@ export class AdminService {
                     ? PARTY_CONFIG_DEFAULTS.bannerTitle
                     : key === MERCHANT_REVIEW_ENABLED_KEY
                       ? true
-                      : false;
+                      : key === FESTIVAL_THEME_ENABLED_KEY
+                        ? true
+                        : key === FESTIVAL_THEME_FORCED_KEY
+                          ? ''
+                          : false;
       const value = partyNumeric
         ? (typeof row?.value === 'number' && Number.isInteger(row.value) && row.value >= partyNumeric.min
             ? row.value
@@ -3047,7 +3056,13 @@ export class AdminService {
                   ? (typeof row?.value === 'string' ? row.value : '')
                   : key === MERCHANT_REVIEW_ENABLED_KEY
                     ? row?.value !== false
-                    : row?.value === true;
+                    : key === FESTIVAL_THEME_ENABLED_KEY
+                      ? row?.value !== false
+                      : key === FESTIVAL_THEME_FORCED_KEY
+                        ? (typeof row?.value === 'string' && isFestivalThemeKey(row.value.trim())
+                            ? row.value.trim()
+                            : '')
+                        : row?.value === true;
       return {
         key,
         value,
@@ -3115,6 +3130,22 @@ export class AdminService {
           `订阅消息模板 ID 最多 ${SEARCH_SUBSCRIBE_TEMPLATE_MAX_LENGTH} 字`,
           HttpStatus.BAD_REQUEST,
         );
+      }
+      normalizedValue = trimmed;
+    } else if (key === FESTIVAL_THEME_ENABLED_KEY) {
+      // 节日主题总开关：布尔值（缺省 true，仅显式 false 关闭）
+      if (typeof value !== 'boolean') {
+        throw new BizException(40003, '节日主题开关必须为布尔值', HttpStatus.BAD_REQUEST);
+      }
+      normalizedValue = value;
+    } else if (key === FESTIVAL_THEME_FORCED_KEY) {
+      // 强制指定节日：空串=跟随日期自动；非空必须为白名单节日 key（trim 后校验）
+      if (typeof value !== 'string') {
+        throw new BizException(40003, '节日主题指定值无效', HttpStatus.BAD_REQUEST);
+      }
+      const trimmed = value.trim();
+      if (trimmed !== '' && !isFestivalThemeKey(trimmed)) {
+        throw new BizException(40003, '节日主题指定值无效', HttpStatus.BAD_REQUEST);
       }
       normalizedValue = trimmed;
     } else if (key === PARTY_CONFIG_KEYS.BANNER_URL || key === PARTY_CONFIG_KEYS.BANNER_TITLE) {

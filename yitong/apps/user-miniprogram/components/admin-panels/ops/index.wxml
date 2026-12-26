@@ -434,6 +434,25 @@
         <switch checked="{{merchantReviewEnabled}}" color="#F9C801" disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes}}" bindchange="toggleMerchantReview" />
       </view>
     </view>
+    <view class="adm-section-title">节日主题</view>
+    <view class="adm-item">
+      <view class="adm-item-main">
+        <text class="adm-item-title">自动应用节日主题</text>
+        <text class="adm-item-sub">开启后用户端在节日期间自动应用节日主题；关闭后不应用任何节日覆盖</text>
+      </view>
+      <view class="adm-item-actions">
+        <switch checked="{{festivalThemeEnabled}}" color="#F9C801" disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes || togglingFestivalTheme || savingFestivalForced}}" bindchange="toggleFestivalTheme" />
+      </view>
+    </view>
+    <view class="adm-form">
+      <view class="adm-item-main">
+        <text class="adm-item-title">强制指定节日</text>
+        <text class="adm-item-sub">选择后用户端强制应用该节日主题，不会在节后自动恢复，需改回「跟随日期自动」</text>
+      </view>
+      <picker mode="selector" range="{{festivalForcedOptions}}" range-key="name" value="{{festivalForcedIndex}}" disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes || togglingFestivalTheme || savingFestivalForced}}" bindchange="onFestivalForcedChange">
+        <view class="adm-input">强制指定节日：{{festivalForcedLabel}} ›</view>
+      </picker>
+    </view>
     <view class="adm-section-title">系统同步配置</view>
     <view class="adm-item">
       <view class="adm-item-main">

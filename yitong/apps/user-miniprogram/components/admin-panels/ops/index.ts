@@ -107,6 +107,21 @@ const BANNER_TARGET_TYPE_OPTIONS: Array<{ value: BannerTargetTypeValue; label: s
   { value: 'H5', label: '网页链接' },
 ];
 
+// 管理端「系统设置 → 节日主题」强制指定节日 picker 选项（TS 预计算；key 与服务端白名单/小程序 FESTIVAL_RULES 一致）
+const FESTIVAL_FORCED_OPTIONS: Array<{ key: string; name: string }> = [
+  { key: '', name: '跟随日期自动' },
+  { key: 'new-year', name: '跨年/元旦' },
+  { key: 'spring-festival', name: '春节' },
+  { key: 'valentine', name: '情人节' },
+  { key: 'lantern-festival', name: '元宵节' },
+  { key: 'labor-day', name: '劳动节' },
+  { key: 'dragon-boat', name: '端午节' },
+  { key: 'qixi', name: '七夕节' },
+  { key: 'mid-autumn', name: '中秋节' },
+  { key: 'national-day', name: '国庆节' },
+  { key: 'christmas', name: '圣诞节' },
+];
+
 Component({
   options: {
     addGlobalClass: true,
@@ -239,6 +254,14 @@ Component({
     mpReleaseNotes: '',
     mpReleaseNotesConfirmed: '',
     savingMpReleaseNotes: false,
+    // 节日主题：开关（缺省开启）+ 强制指定节日（缺省跟随日期自动）
+    festivalThemeEnabled: true,
+    togglingFestivalTheme: false,
+    festivalForcedKey: '',
+    festivalForcedIndex: 0,
+    festivalForcedLabel: '跟随日期自动',
+    festivalForcedOptions: FESTIVAL_FORCED_OPTIONS,
+    savingFestivalForced: false,
     loadRequestId: 0,
     loading: false,
   },
@@ -304,6 +327,7 @@ Component({
           || this.data.togglingJobModule
           || this.data.togglingTutorSync
           || this.data.savingTutorSync || this.data.savingMpReleaseNotes
+          || this.data.togglingFestivalTheme || this.data.savingFestivalForced
         )
       ) {
         return;
@@ -391,6 +415,14 @@ Component({
           const mpReleaseNotesSetting = cfgList.find((item) => item.key === 'mp.release_notes');
           const normalizedNotes =
             typeof mpReleaseNotesSetting?.value === 'string' ? mpReleaseNotesSetting.value : '';
+          const festivalEnabledSetting = cfgList.find((item) => item.key === 'theme.festival_enabled');
+          const festivalForcedSetting = cfgList.find((item) => item.key === 'theme.festival_forced_key');
+          const normalizedFestivalEnabled = festivalEnabledSetting?.value !== false;
+          const festivalForcedRaw =
+            typeof festivalForcedSetting?.value === 'string' ? festivalForcedSetting.value.trim() : '';
+          const forcedOptionIndex = FESTIVAL_FORCED_OPTIONS.findIndex((item) => item.key === festivalForcedRaw);
+          const normalizedForcedIndex = forcedOptionIndex < 0 ? 0 : forcedOptionIndex;
+          const normalizedForcedOption = FESTIVAL_FORCED_OPTIONS[normalizedForcedIndex] ?? FESTIVAL_FORCED_OPTIONS[0]!;
           commit({
             anonymousContentEnabled: anonymousContent?.value === true,
             jobModuleEnabled: jobModule?.value === true,
@@ -401,6 +433,10 @@ Component({
             tutorSyncConfirmedBatchSize: normalizedBatchSize,
             mpReleaseNotes: normalizedNotes,
             mpReleaseNotesConfirmed: normalizedNotes,
+            festivalThemeEnabled: normalizedFestivalEnabled,
+            festivalForcedKey: normalizedForcedOption.key,
+            festivalForcedIndex: normalizedForcedIndex,
+            festivalForcedLabel: normalizedForcedOption.name,
             appSettingsLoaded: true,
           });
         }
@@ -1324,6 +1360,118 @@ Component({
         this.setData({ mpReleaseNotes: previous });
       } finally {
         this.setData({ savingMpReleaseNotes: false });
+      }
+    },
+    // ===== 节日主题（系统设置 → 节日主题）=====
+    // 与其他设置项共用互斥守卫，避免加载/保存竞态覆盖乐观更新
+    isFestivalSettingBusy() {
+      return Boolean(
+        this.data.loading
+        || !this.data.appSettingsLoaded
+        || this.data.togglingAnonymousContent
+        || this.data.togglingNeedReview
+        || this.data.togglingMerchantReview
+        || this.data.togglingJobModule
+        || this.data.togglingTutorSync
+        || this.data.savingTutorSync
+        || this.data.savingMpReleaseNotes
+        || this.data.togglingFestivalTheme
+        || this.data.savingFestivalForced,
+      );
+    },
+    // 开关「自动应用节日主题」：乐观更新 + 失败回滚，保存后同步小程序本地配置
+    async toggleFestivalTheme(e: WechatMiniprogram.SwitchChange) {
+      if (this.isFestivalSettingBusy()) return;
+      const previous = this.data.festivalThemeEnabled;
+      const next = e.detail.value;
+      this.setData({ festivalThemeEnabled: next, togglingFestivalTheme: true });
+      try {
+        await updateAppSetting('theme.festival_enabled', next);
+        getApp<AppInstance>().setFestivalThemeConfig({
+          festivalThemeEnabled: next,
+          forcedFestivalKey: this.data.festivalForcedKey,
+        });
+        wx.showToast({ title: next ? '节日主题已开启' : '节日主题已关闭', icon: 'success' });
+      } catch {
+        this.setData({ festivalThemeEnabled: previous });
+      } finally {
+        this.setData({ togglingFestivalTheme: false });
+      }
+    },
+    // 强制指定节日：picker 变更先弹确认（说明强制不会节后自动恢复）；取消回滚 picker 显示
+    onFestivalForcedChange(e: WechatMiniprogram.PickerChange) {
+      if (this.isFestivalSettingBusy()) {
+        this.setData({
+          festivalForcedIndex: this.data.festivalForcedIndex,
+          festivalForcedLabel: this.data.festivalForcedLabel,
+        });
+        return;
+      }
+      const index = Number(e.detail.value);
+      if (!Number.isInteger(index) || index < 0 || index >= FESTIVAL_FORCED_OPTIONS.length) return;
+      const next = FESTIVAL_FORCED_OPTIONS[index];
+      if (!next) return;
+      if (next.key === this.data.festivalForcedKey) {
+        this.setData({
+          festivalForcedIndex: this.data.festivalForcedIndex,
+          festivalForcedLabel: this.data.festivalForcedLabel,
+        });
+        return;
+      }
+      const previousKey = this.data.festivalForcedKey;
+      const previousIndex = this.data.festivalForcedIndex;
+      const previousLabel = this.data.festivalForcedLabel;
+      this.setData({ festivalForcedIndex: index, festivalForcedLabel: next.name });
+      wx.showModal({
+        title: next.key ? '强制指定节日主题' : '跟随日期自动',
+        content: next.key
+          ? `将强制所有用户端应用「${next.name}」主题，不会在节后自动恢复，需手动改回「跟随日期自动」。确定切换？`
+          : '将改为跟随日期自动应用节日主题，确定切换？',
+        confirmText: '确定',
+        cancelText: '取消',
+        success: (res) => {
+          if (!res.confirm) {
+            this.setData({
+              festivalForcedIndex: previousIndex,
+              festivalForcedLabel: previousLabel,
+            });
+            return;
+          }
+          void this.saveFestivalForced(next.key, next.name, previousKey, previousIndex, previousLabel);
+        },
+      });
+    },
+    async saveFestivalForced(
+      nextKey: string,
+      nextName: string,
+      previousKey: string,
+      previousIndex: number,
+      previousLabel: string,
+    ) {
+      if (this.isFestivalSettingBusy()) {
+        this.setData({
+          festivalForcedKey: previousKey,
+          festivalForcedIndex: previousIndex,
+          festivalForcedLabel: previousLabel,
+        });
+        return;
+      }
+      this.setData({ festivalForcedKey: nextKey, savingFestivalForced: true });
+      try {
+        await updateAppSetting('theme.festival_forced_key', nextKey);
+        getApp<AppInstance>().setFestivalThemeConfig({
+          festivalThemeEnabled: this.data.festivalThemeEnabled,
+          forcedFestivalKey: nextKey,
+        });
+        wx.showToast({ title: nextKey ? `已强制指定${nextName}` : '已跟随日期自动', icon: 'success' });
+      } catch {
+        this.setData({
+          festivalForcedKey: previousKey,
+          festivalForcedIndex: previousIndex,
+          festivalForcedLabel: previousLabel,
+        });
+      } finally {
+        this.setData({ savingFestivalForced: false });
       }
     },
   },

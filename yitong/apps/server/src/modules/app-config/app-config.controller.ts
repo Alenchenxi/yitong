@@ -32,4 +32,11 @@ export class AppConfigController {
   async getReportReasons() {
     return ok(await this.appConfig.getReportReasons());
   }
+
+  // 节日主题远程配置（用户端启动/回前台拉取；@Public 无需登录）
+  @Get('festival-theme')
+  @Public()
+  async getFestivalThemeConfig() {
+    return ok(await this.appConfig.getFestivalThemeConfig());
+  }
 }

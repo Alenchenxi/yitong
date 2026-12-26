@@ -18,6 +18,10 @@ import {
   readJobModuleVisibilityCache,
   fetchMpReleaseNotes,
   persistMpReleaseNotes,
+  fetchFestivalThemeConfig,
+  persistFestivalThemeConfig,
+  readFestivalThemeConfigCache,
+  type FestivalThemeConfig,
 } from './services/app-config';
 import { getAdminAccess, type AdminAccessVo } from './services/admin';
 import { onSubscriptionWord } from './services/im';
@@ -31,6 +35,7 @@ import {
   getThemeOption,
   isVipUser,
   readThemePrefs,
+  resolveFestivalSignature,
   resolveSystemTheme,
   startRandomTheme,
   writeThemePrefs,
@@ -58,7 +63,44 @@ const cachedAdminAccess = wx.getStorageSync(ADMIN_ACCESS_STORAGE_KEY) as AdminAc
 const ROLE_SELECT_PATH = '/pages/role-select/index';
 // 主题系统（duoduo 对齐）：9 纯色（每日随机）+ 个性/VIP + 亮/暗（手动/跟随微信），
 // 状态与持久化见 stores/theme.ts；这里维护 globalData 缓存与订阅广播。
-const initialThemeState = buildThemeState(readThemePrefs(), resolveSystemTheme(), null);
+const DEFAULT_FESTIVAL_THEME_CONFIG: FestivalThemeConfig = {
+  festivalThemeEnabled: true,
+  forcedFestivalKey: '',
+};
+
+function normalizeLocalFestivalConfig(config: unknown): FestivalThemeConfig {
+  if (!config || typeof config !== 'object') return { ...DEFAULT_FESTIVAL_THEME_CONFIG };
+  const record = config as { festivalThemeEnabled?: unknown; forcedFestivalKey?: unknown };
+  return {
+    festivalThemeEnabled: record.festivalThemeEnabled !== false,
+    forcedFestivalKey: typeof record.forcedFestivalKey === 'string' ? record.forcedFestivalKey.trim() : '',
+  };
+}
+
+function readFestivalConfigCacheSafe(): FestivalThemeConfig {
+  try {
+    return normalizeLocalFestivalConfig(readFestivalThemeConfigCache());
+  } catch {
+    return { ...DEFAULT_FESTIVAL_THEME_CONFIG };
+  }
+}
+
+function festivalResolutionSignature(config: FestivalThemeConfig): string {
+  try {
+    return resolveFestivalSignature(config, new Date());
+  } catch {
+    return `raw:${config.festivalThemeEnabled ? '1' : '0'}:${config.forcedFestivalKey}`;
+  }
+}
+
+const cachedFestivalThemeConfig = readFestivalConfigCacheSafe();
+const initialThemeState = buildThemeState(
+  readThemePrefs(),
+  resolveSystemTheme(),
+  null,
+  new Date(),
+  cachedFestivalThemeConfig,
+);
 // 关键词订阅命中弹窗：已读游标 + 已弹 postId 去重（本地 Storage，避免重复弹窗/多订阅词命中同一帖弹多次）
 const SUBSCRIBE_LAST_READ_KEY = 'subscribe_last_read_sns_id';
 const SUBSCRIBE_NOTIFIED_KEY = 'subscribe_notified_post_ids';
@@ -120,6 +162,8 @@ App({
     festivalKey: initialThemeState.festivalKey,
     festivalName: initialThemeState.festivalName,
     festivalEndText: initialThemeState.festivalEndText,
+    festivalForced: initialThemeState.festivalForced === true, // 强制指定节日（不自动到期）
+    festivalThemeConfig: cachedFestivalThemeConfig, // 管理端下发的节日主题远程配置
     userThemeColorName: initialThemeState.userThemeColorName, // 用户原主题色（节日覆盖前，节后恢复）
     userThemeColorText: initialThemeState.userThemeColorText,
     pendingReferralCode: '', // 分享落地携带的邀请码，自动登录时使用（仅新用户首次注册生效）
@@ -178,6 +222,7 @@ App({
     void this.refreshAnonymousContentVisibility();
     void this.refreshJobModuleVisibility();
     void this.refreshMpReleaseNotes();
+    void this.refreshFestivalThemeConfig();
     // 跨天回到小程序时推进「每日随机」主题
     this.refreshThemeState(true);
     if (this.globalData.currentRole === 'admin' && this.globalData.token) {
@@ -427,6 +472,57 @@ App({
     };
   },
 
+  // 节日主题远程配置：onShow 拉取（并发去重 + version 防旧响应回写）；成功且生效结果变化才重算主题；
+  // 失败保留缓存/默认配置，不阻塞启动与页面。
+  refreshFestivalThemeConfig(): Promise<FestivalThemeConfig> {
+    if (this._festivalThemeConfigRefreshPromise) {
+      return this._festivalThemeConfigRefreshPromise;
+    }
+    const refreshVersion = this._festivalThemeConfigRefreshVersion + 1;
+    this._festivalThemeConfigRefreshVersion = refreshVersion;
+    const refreshPromise = (async () => {
+      try {
+        const config = normalizeLocalFestivalConfig(await fetchFestivalThemeConfig());
+        return this.applyFestivalThemeConfigRefresh(refreshVersion, config);
+      } catch {
+        return this.globalData.festivalThemeConfig;
+      }
+    })().finally(() => {
+      if (this._festivalThemeConfigRefreshPromise === refreshPromise) {
+        this._festivalThemeConfigRefreshPromise = null;
+      }
+    });
+    this._festivalThemeConfigRefreshPromise = refreshPromise;
+    return refreshPromise;
+  },
+
+  applyFestivalThemeConfigRefresh(refreshVersion: number, config: FestivalThemeConfig): FestivalThemeConfig {
+    if (refreshVersion !== this._festivalThemeConfigRefreshVersion) {
+      return this.globalData.festivalThemeConfig;
+    }
+    return this.applyFestivalThemeConfig(config);
+  },
+
+  applyFestivalThemeConfig(config: FestivalThemeConfig): FestivalThemeConfig {
+    const normalized = normalizeLocalFestivalConfig(config);
+    const previous = this.globalData.festivalThemeConfig;
+    const changed = festivalResolutionSignature(previous) !== festivalResolutionSignature(normalized);
+    this.globalData.festivalThemeConfig = normalized;
+    try {
+      persistFestivalThemeConfig(normalized);
+    } catch {
+      // 容错：Storage 写入失败不阻断
+    }
+    if (changed) this.refreshThemeState();
+    return normalized;
+  },
+
+  // 管理端保存节日主题设置后调用：立即同步本地配置（version +1 使在途请求结果失效）
+  setFestivalThemeConfig(config: FestivalThemeConfig) {
+    this._festivalThemeConfigRefreshVersion += 1;
+    this.applyFestivalThemeConfig(config);
+  },
+
   refreshAdminAccess(): Promise<AdminAccessVo | null> {
     if (this._adminAccessRefreshPromise) return this._adminAccessRefreshPromise;
     const promise = getAdminAccess()
@@ -508,6 +604,7 @@ App({
       festivalKey: this.globalData.festivalKey,
       festivalName: this.globalData.festivalName,
       festivalEndText: this.globalData.festivalEndText,
+      festivalForced: this.globalData.festivalForced === true,
       userThemeColorName: this.globalData.userThemeColorName,
       userThemeColorText: this.globalData.userThemeColorText,
     };
@@ -522,7 +619,13 @@ App({
       const picked = advanceDailyRandomIfNeeded();
       if (picked && getThemeOption(picked)) colorName = picked;
     }
-    const state = buildThemeState({ ...prefs, colorName }, resolveSystemTheme(), this.globalData.user);
+    const state = buildThemeState(
+      { ...prefs, colorName },
+      resolveSystemTheme(),
+      this.globalData.user,
+      new Date(),
+      this.globalData.festivalThemeConfig,
+    );
     // 持久化只写用户原选择 / 每日随机算出的 colorName；VIP 皮肤回退仅影响运行时，不落盘覆盖用户选择
     writeThemePrefs({
       settingType: prefs.settingType,
@@ -537,7 +640,13 @@ App({
   // 跟随系统模式下仅按系统明暗重算（不重跑每日随机）
   applyResolvedSystemTheme(systemTheme: ThemeMode) {
     const prefs = readThemePrefs();
-    const state = buildThemeState(prefs, systemTheme, this.globalData.user);
+    const state = buildThemeState(
+      prefs,
+      systemTheme,
+      this.globalData.user,
+      new Date(),
+      this.globalData.festivalThemeConfig,
+    );
     this.applyThemeState(state);
   },
 
@@ -555,6 +664,7 @@ App({
     this.globalData.festivalKey = state.festivalKey || '';
     this.globalData.festivalName = state.festivalName || '';
     this.globalData.festivalEndText = state.festivalEndText || '';
+    this.globalData.festivalForced = state.festivalForced === true;
     this.globalData.userThemeColorName = state.userThemeColorName || state.themeColorName;
     this.globalData.userThemeColorText = state.userThemeColorText || state.themeColorText || '';
     try {
@@ -652,6 +762,8 @@ App({
   _jobModuleRefreshPromise: null as Promise<boolean> | null,
   _jobModuleRefreshVersion: 0,
   _jobModuleListeners: [] as Array<(enabled: boolean) => void>,
+  _festivalThemeConfigRefreshPromise: null as Promise<FestivalThemeConfig> | null,
+  _festivalThemeConfigRefreshVersion: 0,
   _adminAccessRefreshPromise: null as Promise<AdminAccessVo | null> | null,
   _themeListeners: [] as Array<(theme: 'light' | 'dark') => void>,
   _themeStateListeners: [] as Array<(state: ThemeState) => void>,
@@ -688,6 +800,8 @@ export type AppInstance = WechatMiniprogram.App.Instance<{
     festivalKey: string;
     festivalName: string;
     festivalEndText: string;
+    festivalForced: boolean;
+    festivalThemeConfig: FestivalThemeConfig;
     userThemeColorName: string;
     userThemeColorText: string;
     pendingReferralCode: string;
@@ -717,5 +831,7 @@ export type AppInstance = WechatMiniprogram.App.Instance<{
   refreshJobModuleVisibility: () => Promise<boolean>;
   getJobModuleVisibility: () => Promise<boolean>;
   subscribeJobModuleVisibility: (listener: (enabled: boolean) => void) => () => void;
+  refreshFestivalThemeConfig: () => Promise<FestivalThemeConfig>;
+  setFestivalThemeConfig: (config: FestivalThemeConfig) => void;
   refreshAdminAccess: () => Promise<AdminAccessVo | null>;
 }>;

@@ -19,6 +19,13 @@ function compile(file) {
   }).outputText;
 }
 
+// vm 沙箱内对象与宿主对象原型不同，逐字段比较节日主题配置
+function assertFestivalConfig(actual, expected, label) {
+  assert.ok(actual && typeof actual === 'object', `${label}：缺少配置对象`);
+  assert.equal(actual.festivalThemeEnabled, expected.festivalThemeEnabled, `${label}：festivalThemeEnabled`);
+  assert.equal(actual.forcedFestivalKey, expected.forcedFestivalKey, `${label}：forcedFestivalKey`);
+}
+
 function assertBalancedWxml(name, src) {
   const noComments = src.replace(/<!--[\s\S]*?-->/g, '');
   const stack = [];
@@ -152,20 +159,98 @@ for (const palette of palettes) {
   assert.match(dm[1], /--yt-primary-lighter:\s*rgba\([^)]*0\.08\)/, `festival-${palette} 暗色 primary-lighter 用 rgba .08`);
 }
 
+// ===== 1.1 管理端节日主题远程配置静态契约 =====
+const appConfigServiceSource = read('services/app-config.ts');
+assert.match(appConfigServiceSource, /FESTIVAL_THEME_CONFIG_CACHE_KEY = 'yitong_festival_theme_config'/, '节日主题缓存键固定');
+assert.match(appConfigServiceSource, /url: '\/app-config\/festival-theme'/, '公开拉取接口路径');
+assert.match(appConfigServiceSource, /data: \{ cacheBust: Date\.now\(\) \}/, '节日主题请求带 cacheBust');
+assert.match(appConfigServiceSource, /'Cache-Control': 'no-cache'/, '节日主题请求禁缓存');
+
+// 主题页强制模式文案（非强制保留原自动恢复文案）
+assert.match(themeWxml, /festivalForced \? '运营指定' : '节日限定'/, '主题页提示条区分运营指定/节日限定');
+assert.match(themeWxml, /当前为运营指定的\{\{festivalName\}\}主题，恢复时间以管理端设置为准/, '强制模式提示以管理端设置为准');
+assert.match(themeWxml, /wx:if="\{\{festivalForced\}\}"/, '强制模式提示分支受 festivalForced 控制');
+assert.match(themeTs, /festivalForced:\s*state\.festivalForced/, '主题页同步 festivalForced');
+assert.match(themeTs, /当前为运营指定的\$\{name\}主题，恢复时间以管理端设置为准/, '强制模式拦截 toast 区分文案');
+
+// app.ts：远程配置初始化 / 三处 buildThemeState 传参 / onShow 拉取 / 本地同步方法
+assert.match(appTs, /festivalForced: initialThemeState\.festivalForced === true/, 'globalData 初始化 festivalForced');
+assert.match(appTs, /festivalThemeConfig: cachedFestivalThemeConfig/, 'globalData 初始化 festivalThemeConfig');
+assert.match(appTs, /festivalForced: this\.globalData\.festivalForced === true/, 'getThemeState 透传 festivalForced');
+assert.match(appTs, /this\.globalData\.festivalForced = state\.festivalForced === true/, 'applyThemeState 回写 festivalForced');
+assert.match(appTs, /onShow\(options\)[\s\S]*?this\.refreshFestivalThemeConfig\(\)/, 'onShow 拉取节日主题远程配置');
+assert.equal((appTs.match(/fetchFestivalThemeConfig\(\)/g) ?? []).length, 1, '节日主题配置接口只能由统一刷新方法调用');
+assert.match(appTs, /setFestivalThemeConfig\(config: FestivalThemeConfig\)/, '提供管理端保存后本地同步方法');
+assert.equal((appTs.match(/buildThemeState\(/g) ?? []).length, 3, 'app.ts 三处 buildThemeState 调用');
+assert.match(appTs, /buildThemeState\(\s*readThemePrefs\(\)[\s\S]*?cachedFestivalThemeConfig/, '冷启动 buildThemeState 传缓存配置');
+assert.match(appTs, /buildThemeState\(\s*\{ \.\.\.prefs, colorName \}[\s\S]*?this\.globalData\.festivalThemeConfig/, 'refreshThemeState 传入远程配置');
+assert.match(appTs, /buildThemeState\(\s*prefs,\s*systemTheme[\s\S]*?this\.globalData\.festivalThemeConfig/, 'applyResolvedSystemTheme 传入远程配置');
+
+// 管理端 ops 系统设置：节日主题分区
+const opsTs = read('components/admin-panels/ops/index.ts');
+const opsWxml = read('components/admin-panels/ops/index.wxml');
+assertBalancedWxml('components/admin-panels/ops/index.wxml', opsWxml);
+assertWxmlClean('components/admin-panels/ops/index.wxml', opsWxml);
+assert.match(opsWxml, /<view class="adm-section-title">节日主题<\/view>/, 'ops 设置新增节日主题分区');
+assert.match(opsWxml, /bindchange="toggleFestivalTheme"/, 'ops 设置提供自动应用开关');
+assert.match(opsWxml, /bindchange="onFestivalForcedChange"/, 'ops 设置提供强制指定节日 picker');
+assert.match(opsWxml, /range="\{\{festivalForcedOptions\}\}"/, 'picker 选项由 TS 预计算');
+assert.match(opsWxml, /\{\{festivalForcedLabel\}\}/, 'picker 显示文案 TS 预计算');
+assert.match(opsWxml, /disabled="\{\{[^"]*togglingFestivalTheme \|\| savingFestivalForced\}\}"/, '新控件受 busy 守卫禁用');
+assert.match(opsTs, /'theme\.festival_enabled'/, '开关写 theme.festival_enabled');
+assert.match(opsTs, /'theme\.festival_forced_key'/, 'picker 写 theme.festival_forced_key');
+assert.match(opsTs, /setFestivalThemeConfig\(/, '保存后同步小程序本地配置');
+assert.match(opsTs, /不会在节后自动恢复/, '强制指定变更确认文案说明不自动恢复');
+assert.match(opsTs, /toggleFestivalTheme\(e: WechatMiniprogram\.SwitchChange\)/, '开关方法');
+assert.match(opsTs, /onFestivalForcedChange\(e: WechatMiniprogram\.PickerChange\)/, 'picker 变更方法');
+assert.match(opsTs, /festivalThemeEnabled:\s*true/, '开关默认开启');
+assert.match(opsTs, /festivalForcedLabel:\s*'跟随日期自动'/, 'picker 默认跟随日期自动');
+assert.match(opsTs, /theme\.festival_enabled'[\s\S]*?theme\.festival_forced_key'|item\.key === 'theme\.festival_enabled'[\s\S]*?item\.key === 'theme\.festival_forced_key'/, '回显两 key');
+
+// 白名单交叉校验：服务端白名单 = 小程序 FESTIVAL_RULES = 管理端 picker 选项
+const serverRoot = path.resolve(root, '../server');
+const serverRead = (rel) => fs.readFileSync(path.join(serverRoot, rel), 'utf8');
+const serverFestivalTheme = serverRead('src/modules/app-config/festival-theme.ts');
+const serverService = serverRead('src/modules/app-config/app-config.service.ts');
+const serverController = serverRead('src/modules/app-config/app-config.controller.ts');
+const serverAdmin = serverRead('src/modules/admin/admin.service.ts');
+const serverKeyBlock = serverFestivalTheme.match(/FESTIVAL_THEME_KEYS\s*=\s*\[([\s\S]*?)\]/);
+assert.ok(serverKeyBlock, '服务端导出 FESTIVAL_THEME_KEYS');
+const serverKeys = [...serverKeyBlock[1].matchAll(/'([a-z-]+)'/g)].map((m) => m[1]);
+const miniRulesBlock = festivalSource().match(/export const FESTIVAL_RULES[^=]*=\s*\[([\s\S]*?)\];/);
+assert.ok(miniRulesBlock, '小程序导出 FESTIVAL_RULES');
+const miniKeys = [...miniRulesBlock[1].matchAll(/key:\s*'([a-z-]+)'/g)].map((m) => m[1]);
+const opsOptionBlock = opsTs.match(/const FESTIVAL_FORCED_OPTIONS[^=]*=\s*\[([\s\S]*?)\];/);
+assert.ok(opsOptionBlock, '管理端预计算 FESTIVAL_FORCED_OPTIONS');
+const opsKeys = [...opsOptionBlock[1].matchAll(/key:\s*'([a-z-]*)'/g)]
+  .map((m) => m[1])
+  .filter((key) => key !== '');
+assert.deepEqual(serverKeys, miniKeys, '服务端节日白名单必须与小程序 FESTIVAL_RULES key 一致');
+assert.deepEqual(serverKeys, opsKeys, '管理端 picker 节日 key 必须与服务端白名单一致');
+assert.equal(serverKeys.length, 10, '白名单固定 10 个节日');
+assert.match(serverService, /FESTIVAL_THEME_ENABLED_KEY = 'theme\.festival_enabled'/, '服务端开关 key');
+assert.match(serverService, /FESTIVAL_THEME_FORCED_KEY = 'theme\.festival_forced_key'/, '服务端强制节日 key');
+assert.match(serverController, /@Get\('festival-theme'\)[\s\S]*?@Public\(\)[\s\S]*?getFestivalThemeConfig/, '公开 GET /app-config/festival-theme');
+assert.match(serverAdmin, /节日主题开关必须为布尔值/, '服务端开关校验文案');
+assert.match(serverAdmin, /节日主题指定值无效/, '服务端强制节日校验文案');
+function festivalSource() {
+  return read('stores/festival-theme.ts');
+}
+
 // ===== 2. 运行时：日期表解析（注入日期） =====
 const storage = new Map();
 const storageWrites = [];
 const navCalls = [];
 const bgCalls = [];
-function makeWx() {
+function makeWx(store = storage, writes = storageWrites) {
   return {
-    getStorageSync: (key) => (storage.has(key) ? storage.get(key) : ''),
+    getStorageSync: (key) => (store.has(key) ? store.get(key) : ''),
     setStorageSync: (key, value) => {
-      storage.set(key, value);
-      storageWrites.push([key, value]);
+      store.set(key, value);
+      writes.push([key, value]);
     },
     removeStorageSync: (key) => {
-      storage.delete(key);
+      store.delete(key);
     },
     getSystemInfoSync: () => ({ theme: 'light' }),
     getAccountInfoSync: () => ({ miniProgram: { envVersion: 'release' } }),
@@ -276,6 +361,84 @@ assert.equal(forced && forced.key, 'spring-festival', '调试键可强制节日'
 assert.equal(forced.endText, '2月12日');
 assert.equal(festival.resolveFestivalTheme(d(2026, 12, 26), 'not-a-festival'), null, '未知调试值按日期解析');
 assert.equal(festival.resolveFestivalTheme(d(2026, 12, 24), 'not-a-festival').key, 'christmas', '未知调试值回落日期解析');
+
+// 远程配置：默认开启/关闭/强制/未知回落/调试键优先
+const remoteEnabled = { festivalThemeEnabled: true, forcedFestivalKey: '' };
+const remoteDisabled = { festivalThemeEnabled: false, forcedFestivalKey: '' };
+const remoteForced = { festivalThemeEnabled: true, forcedFestivalKey: 'spring-festival' };
+assert.equal(festival.resolveFestivalTheme(d(2026, 12, 24), undefined, remoteEnabled).key, 'christmas', '远程默认跟随日期表');
+assert.equal(festival.resolveFestivalTheme(d(2026, 12, 24), undefined, remoteEnabled).forced, false, '日期命中非强制');
+assert.equal(festival.resolveFestivalTheme(d(2026, 12, 24), undefined, remoteDisabled), null, '远程关闭不应用任何节日覆盖');
+assert.equal(festival.resolveFestivalTheme(d(2026, 12, 24), undefined, { festivalThemeEnabled: false, forcedFestivalKey: 'christmas' }), null, '关闭优先于强制');
+const remoteForcedRes = festival.resolveFestivalTheme(d(2026, 12, 26), undefined, remoteForced);
+assert.equal(remoteForcedRes.key, 'spring-festival', '远程强制指定节日（不受日期限制）');
+assert.equal(remoteForcedRes.forced, true, '远程强制标记 forced');
+assert.equal(remoteForcedRes.endText, '2月12日');
+assert.equal(festival.resolveFestivalTheme(d(2026, 12, 24), undefined, { festivalThemeEnabled: true, forcedFestivalKey: 'unknown' }).key, 'christmas', '远程未知 key 回落日期表');
+assert.equal(festival.resolveFestivalTheme(d(2026, 12, 26), undefined, { festivalThemeEnabled: true, forcedFestivalKey: 'unknown' }), null, '远程未知 key 无日期命中则不生效');
+// 调试键 > 远程配置
+assert.equal(festival.resolveFestivalTheme(d(2026, 12, 26), 'off', remoteForced), null, '调试键 off 优先于远程强制');
+const debugForcedRes = festival.resolveFestivalTheme(d(2026, 12, 26), 'valentine', remoteForced);
+assert.equal(debugForcedRes.key, 'valentine', '调试键优先于远程强制');
+assert.equal(debugForcedRes.forced, true, '调试强制也标记 forced');
+assert.equal(festival.resolveFestivalTheme(d(2026, 12, 26), 'valentine', remoteDisabled).key, 'valentine', '调试键优先于远程关闭');
+assert.equal(festival.resolveFestivalTheme(d(2026, 12, 26), 'not-a-festival', remoteForced).key, 'spring-festival', '未知调试值回落远程强制');
+assert.equal(festival.resolveFestivalTheme(d(2026, 12, 26), 'not-a-festival', remoteDisabled), null, '未知调试值回落远程关闭');
+
+// ===== 2.1 运行时：services/app-config 节日主题缓存/请求归一化 =====
+const appConfigStorage = new Map();
+const appConfigWrites = [];
+const requestCalls = [];
+let requestResponse = { festivalThemeEnabled: true, forcedFestivalKey: '' };
+const appConfigModule = { exports: {} };
+vm.runInNewContext(compile('services/app-config.ts'), {
+  module: appConfigModule,
+  exports: appConfigModule.exports,
+  console,
+  Date,
+  wx: {
+    getStorageSync: (key) => (appConfigStorage.has(key) ? appConfigStorage.get(key) : ''),
+    setStorageSync: (key, value) => {
+      appConfigStorage.set(key, value);
+      appConfigWrites.push([key, value]);
+    },
+  },
+  require(id) {
+    if (id === './request') {
+      return {
+        request: async (opts) => {
+          requestCalls.push(opts);
+          return requestResponse;
+        },
+      };
+    }
+    throw new Error(`Unexpected app-config module: ${id}`);
+  },
+}, { filename: 'services/app-config.ts' });
+const appConfigSvc = appConfigModule.exports;
+assertFestivalConfig(appConfigSvc.readFestivalThemeConfigCache(), { festivalThemeEnabled: true, forcedFestivalKey: '' }, '无缓存默认开启+跟随日期');
+appConfigSvc.persistFestivalThemeConfig({ festivalThemeEnabled: false, forcedFestivalKey: '  christmas  ' });
+const persistedEntry = appConfigWrites.at(-1);
+assert.equal(persistedEntry[0], 'yitong_festival_theme_config', '缓存键固定');
+assertFestivalConfig(persistedEntry[1], { festivalThemeEnabled: false, forcedFestivalKey: 'christmas' }, '缓存写入归一化');
+assertFestivalConfig(appConfigSvc.readFestivalThemeConfigCache(), { festivalThemeEnabled: false, forcedFestivalKey: 'christmas' }, '读回缓存');
+appConfigStorage.set('yitong_festival_theme_config', { festivalThemeEnabled: 'false', forcedFestivalKey: 123 });
+assertFestivalConfig(appConfigSvc.readFestivalThemeConfigCache(), { festivalThemeEnabled: true, forcedFestivalKey: '' }, '脏缓存宽松回落');
+appConfigStorage.set('yitong_festival_theme_config', 'not-an-object');
+assertFestivalConfig(appConfigSvc.readFestivalThemeConfigCache(), { festivalThemeEnabled: true, forcedFestivalKey: '' }, '非对象缓存回落默认');
+requestResponse = { festivalThemeEnabled: false, forcedFestivalKey: 'spring-festival' };
+assertFestivalConfig(await appConfigSvc.fetchFestivalThemeConfig(), { festivalThemeEnabled: false, forcedFestivalKey: 'spring-festival' }, '拉取归一化');
+const festivalReq = requestCalls.at(-1);
+assert.equal(festivalReq.url, '/app-config/festival-theme');
+assert.equal(festivalReq.silent, true);
+assert.equal(festivalReq.header['Cache-Control'], 'no-cache');
+assert.equal(typeof festivalReq.data.cacheBust, 'number');
+requestResponse = { festivalThemeEnabled: 'no', forcedFestivalKey: 1 };
+assertFestivalConfig(
+  await appConfigSvc.fetchFestivalThemeConfig(),
+  { festivalThemeEnabled: true, forcedFestivalKey: '' },
+  '响应脏值回落默认',
+);
 
 // 对比度：浅色主色 vs #1D2129 >= 4.5；暗色变体 vs #E8E8F0 >= 4.5；并与 app.wxss 数值一致
 for (const palette of palettes) {
@@ -393,21 +556,71 @@ assert.equal(forcedState.festivalEndText, '2月12日');
 storage.delete('yt_theme_festival_debug');
 storageWrites.length = 0;
 
+// 远程配置（buildThemeState 第 5 参）：强制/关闭/未知回落/调试键优先
+const remoteForcedConfig = { festivalThemeEnabled: true, forcedFestivalKey: 'spring-festival' };
+const remoteDisabledConfig = { festivalThemeEnabled: false, forcedFestivalKey: '' };
+const autoConfig = { festivalThemeEnabled: true, forcedFestivalKey: '' };
+const autoState = themeStore.buildThemeState(lightPrefs, 'light', null, d(2026, 12, 24), autoConfig);
+assert.equal(autoState.festivalActive, true);
+assert.equal(autoState.festivalForced, false, '日期自动模式非强制');
+const remoteForcedState = themeStore.buildThemeState(lightPrefs, 'light', null, d(2026, 12, 26), remoteForcedConfig);
+assert.equal(remoteForcedState.festivalActive, true, '远程强制生效');
+assert.equal(remoteForcedState.festivalForced, true, '远程强制标记 festivalForced');
+assert.equal(remoteForcedState.festivalKey, 'spring-festival');
+assert.equal(remoteForcedState.festivalName, '春节');
+assert.equal(remoteForcedState.festivalEndText, '2月12日');
+assert.equal(remoteForcedState.themeColorName, 'festival-red-gold');
+assert.equal(remoteForcedState.themeColor, '#EE5B54');
+assert.equal(remoteForcedState.userThemeColorName, 'blue', '强制覆盖不写回用户原主题');
+const remoteDisabledState = themeStore.buildThemeState(lightPrefs, 'light', null, d(2026, 12, 24), remoteDisabledConfig);
+assert.equal(remoteDisabledState.festivalActive, false, '远程关闭不应用节日覆盖');
+assert.equal(remoteDisabledState.festivalForced, false);
+assert.equal(remoteDisabledState.themeColorName, 'blue');
+assert.equal(remoteDisabledState.themeColor, '#5D81D0');
+const remoteUnknownState = themeStore.buildThemeState(
+  lightPrefs,
+  'light',
+  null,
+  d(2026, 12, 24),
+  { festivalThemeEnabled: true, forcedFestivalKey: 'unknown-key' },
+);
+assert.equal(remoteUnknownState.festivalActive, true, '远程未知 key 回落日期表');
+assert.equal(remoteUnknownState.festivalKey, 'christmas');
+assert.equal(remoteUnknownState.festivalForced, false);
+const remoteUnknownPlain = themeStore.buildThemeState(
+  lightPrefs,
+  'light',
+  null,
+  d(2026, 12, 26),
+  { festivalThemeEnabled: true, forcedFestivalKey: 'unknown-key' },
+);
+assert.equal(remoteUnknownPlain.festivalActive, false);
+
+// 调试键 > 远程配置
+storage.set('yt_theme_festival_debug', 'off');
+const debugOffRemoteState = themeStore.buildThemeState(lightPrefs, 'light', null, d(2026, 12, 26), remoteForcedConfig);
+assert.equal(debugOffRemoteState.festivalActive, false, '调试键 off 优先于远程强制');
+storage.set('yt_theme_festival_debug', 'valentine');
+const debugWinState = themeStore.buildThemeState(lightPrefs, 'light', null, d(2026, 12, 26), remoteForcedConfig);
+assert.equal(debugWinState.festivalKey, 'valentine', '调试键优先于远程强制');
+assert.equal(debugWinState.festivalForced, true);
+storage.delete('yt_theme_festival_debug');
+
+// 解析签名（app 判断远端变化是否影响生效结果）
+assert.equal(typeof themeStore.resolveFestivalSignature, 'function', '导出 resolveFestivalSignature');
+assert.equal(themeStore.resolveFestivalSignature(remoteForcedConfig, d(2026, 12, 26)), 'spring-festival:forced');
+assert.equal(themeStore.resolveFestivalSignature(remoteDisabledConfig, d(2026, 12, 24)), '');
+assert.equal(themeStore.resolveFestivalSignature(autoConfig, d(2026, 12, 24)), 'christmas:auto');
+assert.deepEqual(storageWrites, [], '远程配置 buildThemeState 同样不写 Storage');
+
 // ===== 4. 运行时：app.ts 透传 + 跨天刷新 + 导航/窗口背景同步 =====
-let appConfig;
-const appSandbox = {
-  App(config) {
-    appConfig = config;
-  },
-  getCurrentPages: () => [{}],
-  module: { exports: {} },
-  exports: {},
-  console,
-  Promise,
-  setTimeout,
-  clearTimeout,
-  wx: makeWx(),
-  require(id) {
+let festivalRemoteConfig = { festivalThemeEnabled: true, forcedFestivalKey: '' };
+let festivalFetchCalls = 0;
+let festivalFetchMode = 'ok';
+let heldFestivalFetchResolve = null;
+
+function createAppRequire(store, writes) {
+  return function requireApp(id) {
     if (id === './utils/auth') {
       return {
         loginWithRole: async () => {},
@@ -430,6 +643,28 @@ const appSandbox = {
         readJobModuleVisibilityCache: () => false,
         fetchMpReleaseNotes: async () => [],
         persistMpReleaseNotes: () => {},
+        readFestivalThemeConfigCache: () => {
+          const raw = store.get('yitong_festival_theme_config');
+          if (!raw || typeof raw !== 'object') return { festivalThemeEnabled: true, forcedFestivalKey: '' };
+          return {
+            festivalThemeEnabled: raw.festivalThemeEnabled !== false,
+            forcedFestivalKey: typeof raw.forcedFestivalKey === 'string' ? raw.forcedFestivalKey : '',
+          };
+        },
+        persistFestivalThemeConfig: (config) => {
+          store.set('yitong_festival_theme_config', config);
+          writes.push(['yitong_festival_theme_config', config]);
+        },
+        fetchFestivalThemeConfig: async () => {
+          festivalFetchCalls += 1;
+          if (festivalFetchMode === 'fail') throw new Error('network error');
+          if (festivalFetchMode === 'hold') {
+            return new Promise((resolve) => {
+              heldFestivalFetchResolve = resolve;
+            });
+          }
+          return festivalRemoteConfig;
+        },
       };
     }
     if (id === './services/admin') return { getAdminAccess: async () => null };
@@ -438,9 +673,29 @@ const appSandbox = {
     if (id === './utils/single-page') return { isSinglePageMode: () => false };
     if (id === './stores/theme') return themeStore;
     throw new Error(`Unexpected app module: ${id}`);
-  },
-};
-vm.runInNewContext(compile('app.ts'), appSandbox, { filename: 'app.ts' });
+  };
+}
+
+function runAppWithStorage(store, writes) {
+  let cfg = null;
+  vm.runInNewContext(compile('app.ts'), {
+    App(config) {
+      cfg = config;
+    },
+    getCurrentPages: () => [{}],
+    module: { exports: {} },
+    exports: {},
+    console,
+    Promise,
+    setTimeout,
+    clearTimeout,
+    wx: makeWx(store, writes),
+    require: createAppRequire(store, writes),
+  }, { filename: 'app.ts' });
+  return cfg;
+}
+
+const appConfig = runAppWithStorage(storage, storageWrites);
 assert.ok(appConfig, 'app.ts 注册应用');
 
 storage.clear();
@@ -496,5 +751,153 @@ assert.equal(appConfig.globalData.themeColorText, '呆呆蓝');
 assert.equal(appConfig.getThemeState().festivalActive, false);
 assert.equal(navCalls[navCalls.length - 1].backgroundColor, '#5D81D0', '导航栏恢复用户原主题色');
 assert.equal(storage.get('yt_theme_color_name'), 'blue', '刷新后 yt_theme_color_name 仍为用户原选择');
+
+// ===== 5. 远程配置：管理端关闭/强制、失败保缓存、并发去重、version 防回写 =====
+storage.delete('yt_theme_festival_debug');
+navCalls.length = 0;
+bgCalls.length = 0;
+
+// 管理端关闭：setFestivalThemeConfig 同步本地并立即生效
+appConfig.setFestivalThemeConfig({ festivalThemeEnabled: false, forcedFestivalKey: '' });
+assertFestivalConfig(
+  appConfig.globalData.festivalThemeConfig,
+  { festivalThemeEnabled: false, forcedFestivalKey: '' },
+  'setFestivalThemeConfig 更新 globalData',
+);
+assertFestivalConfig(
+  storage.get('yitong_festival_theme_config'),
+  { festivalThemeEnabled: false, forcedFestivalKey: '' },
+  'setFestivalThemeConfig 持久化到缓存键',
+);
+assert.equal(appConfig.globalData.festivalActive, false, '管理端关闭后不应用节日主题');
+assert.equal(appConfig.globalData.festivalForced, false);
+assert.equal(appConfig.globalData.themeColorName, 'blue');
+
+// 管理端强制指定：不受日期限制立即生效
+appConfig.setFestivalThemeConfig({ festivalThemeEnabled: true, forcedFestivalKey: 'spring-festival' });
+assert.equal(appConfig.globalData.festivalActive, true, '管理端强制后立即生效');
+assert.equal(appConfig.globalData.festivalForced, true, '强制标记透传');
+assert.equal(appConfig.globalData.festivalKey, 'spring-festival');
+assert.equal(appConfig.globalData.festivalName, '春节');
+assert.equal(appConfig.globalData.festivalEndText, '2月12日');
+assert.equal(appConfig.globalData.themeColorName, 'festival-red-gold');
+assert.equal(appConfig.getThemeState().festivalForced, true, 'getThemeState 透传 festivalForced');
+assert.equal(navCalls[navCalls.length - 1].backgroundColor, '#EE5B54', '强制后导航栏取节日主色');
+
+// 调试键 off 优先于本地远程配置
+storage.set('yt_theme_festival_debug', 'off');
+appConfig.refreshThemeState();
+assert.equal(appConfig.globalData.festivalActive, false, '调试键 off 优先于远程强制');
+assert.equal(appConfig.globalData.festivalForced, false);
+storage.delete('yt_theme_festival_debug');
+appConfig.refreshThemeState();
+assert.equal(appConfig.globalData.festivalActive, true, '清除调试键后恢复远程强制');
+
+// refreshFestivalThemeConfig：成功且生效结果变化才 refreshThemeState
+let refreshCount = 0;
+const originalRefreshThemeState = appConfig.refreshThemeState;
+appConfig.refreshThemeState = (...args) => {
+  refreshCount += 1;
+  return originalRefreshThemeState.apply(appConfig, args);
+};
+festivalFetchMode = 'ok';
+festivalRemoteConfig = { festivalThemeEnabled: true, forcedFestivalKey: 'spring-festival' };
+assertFestivalConfig(
+  await appConfig.refreshFestivalThemeConfig(),
+  { festivalThemeEnabled: true, forcedFestivalKey: 'spring-festival' },
+  '远端配置未变化',
+);
+assert.equal(refreshCount, 0, '远端配置与生效结果未变化时不重复 refreshThemeState');
+
+festivalRemoteConfig = { festivalThemeEnabled: true, forcedFestivalKey: 'christmas' };
+assertFestivalConfig(
+  await appConfig.refreshFestivalThemeConfig(),
+  { festivalThemeEnabled: true, forcedFestivalKey: 'christmas' },
+  '远端配置变化',
+);
+assert.equal(refreshCount, 1, '远端配置变化时 refreshThemeState 一次');
+assert.equal(appConfig.globalData.festivalName, '圣诞节');
+assert.equal(appConfig.globalData.festivalForced, true);
+assertFestivalConfig(
+  storage.get('yitong_festival_theme_config'),
+  { festivalThemeEnabled: true, forcedFestivalKey: 'christmas' },
+  '成功拉取后写入缓存',
+);
+
+// 失败保留缓存/默认，不抛错不阻塞
+refreshCount = 0;
+festivalFetchMode = 'fail';
+assertFestivalConfig(
+  await appConfig.refreshFestivalThemeConfig(),
+  { festivalThemeEnabled: true, forcedFestivalKey: 'christmas' },
+  '拉取失败保留缓存配置',
+);
+assert.equal(refreshCount, 0, '拉取失败不触发主题刷新');
+assert.equal(appConfig.globalData.festivalKey, 'christmas', '失败后主题保持缓存生效');
+assertFestivalConfig(
+  storage.get('yitong_festival_theme_config'),
+  { festivalThemeEnabled: true, forcedFestivalKey: 'christmas' },
+  '失败不覆盖缓存',
+);
+
+// 并发去重：多个 onShow 共享同一在途请求
+festivalFetchMode = 'hold';
+festivalFetchCalls = 0;
+heldFestivalFetchResolve = null;
+const pendingA = appConfig.refreshFestivalThemeConfig();
+const pendingB = appConfig.refreshFestivalThemeConfig();
+assert.equal(festivalFetchCalls, 1, '并发刷新共享一次请求');
+assert.equal(pendingA, pendingB, '返回同一 Promise');
+festivalRemoteConfig = { festivalThemeEnabled: false, forcedFestivalKey: '' };
+heldFestivalFetchResolve(festivalRemoteConfig);
+await pendingA;
+await pendingB;
+assert.equal(appConfig.globalData.festivalThemeConfig.festivalThemeEnabled, false);
+assert.equal(appConfig.globalData.festivalActive, false, '关闭配置生效');
+assert.equal(refreshCount, 1, '关闭配置导致生效结果变化刷新一次');
+
+// version 防回写：在途旧响应不得覆盖管理端刚保存的新配置
+festivalFetchMode = 'hold';
+heldFestivalFetchResolve = null;
+festivalRemoteConfig = { festivalThemeEnabled: true, forcedFestivalKey: 'valentine' };
+const stalePromise = appConfig.refreshFestivalThemeConfig();
+assert.ok(heldFestivalFetchResolve, '旧请求处于在途');
+appConfig.setFestivalThemeConfig({ festivalThemeEnabled: true, forcedFestivalKey: 'national-day' });
+assert.equal(appConfig.globalData.festivalKey, 'national-day');
+heldFestivalFetchResolve(festivalRemoteConfig);
+await stalePromise;
+assertFestivalConfig(
+  appConfig.globalData.festivalThemeConfig,
+  { festivalThemeEnabled: true, forcedFestivalKey: 'national-day' },
+  '旧响应不得回写新配置',
+);
+assert.equal(appConfig.globalData.festivalKey, 'national-day', '旧响应不得覆盖主题状态');
+assertFestivalConfig(
+  storage.get('yitong_festival_theme_config'),
+  { festivalThemeEnabled: true, forcedFestivalKey: 'national-day' },
+  '旧响应不得覆盖本地缓存',
+);
+festivalFetchMode = 'ok';
+festivalRemoteConfig = { festivalThemeEnabled: true, forcedFestivalKey: 'national-day' };
+appConfig.refreshThemeState = originalRefreshThemeState;
+
+// ===== 6. 冷启动：先用缓存配置（无需网络） =====
+storage.delete('yt_theme_festival_debug');
+const coldStorage = new Map();
+coldStorage.set('yt_theme_type', 'manual');
+coldStorage.set('yt_theme_manual_value', 'light');
+coldStorage.set('yt_theme_color_name', 'blue');
+coldStorage.set('yitong_festival_theme_config', { festivalThemeEnabled: true, forcedFestivalKey: 'spring-festival' });
+const coldWrites = [];
+const coldApp = runAppWithStorage(coldStorage, coldWrites);
+assertFestivalConfig(
+  coldApp.globalData.festivalThemeConfig,
+  { festivalThemeEnabled: true, forcedFestivalKey: 'spring-festival' },
+  '冷启动读取缓存配置',
+);
+assert.equal(coldApp.globalData.festivalActive, true, '冷启动按缓存强制节日生效');
+assert.equal(coldApp.globalData.festivalForced, true);
+assert.equal(coldApp.globalData.festivalName, '春节');
+assert.equal(coldApp.globalData.themeColorName, 'festival-red-gold');
 
 console.log('smoke-p18-festival-theme: ALL PASS');

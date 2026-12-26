@@ -1,12 +1,13 @@
 <page-meta backgroundColor="{{rootBackgroundColor}}" backgroundColorBottom="{{rootBackgroundColor}}" backgroundColorTop="{{rootBackgroundColor}}" backgroundTextStyle="{{onDark ? 'light' : 'dark'}}" rootBackgroundColor="{{rootBackgroundColor}}" />
 <view class="page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
-  <!-- 节日主题提示条：限时生效中 + 结束日 + 恢复原主题名（模板零方法） -->
+  <!-- 节日主题提示条：限时生效中 + 结束日 + 恢复原主题名；强制指定时提示以管理端设置为准（模板零方法） -->
   <view wx:if="{{festivalActive}}" class="festival-banner">
     <view class="festival-banner-row">
-      <view class="festival-banner-tag">节日限定</view>
-      <view class="festival-banner-title">{{festivalName}}限时生效中</view>
+      <view class="festival-banner-tag">{{festivalForced ? '运营指定' : '节日限定'}}</view>
+      <view class="festival-banner-title">{{festivalName}}{{festivalForced ? '运营指定生效中' : '限时生效中'}}</view>
     </view>
-    <view class="festival-banner-desc">{{festivalEndText}}结束，届时自动恢复原主题「{{userThemeColorText}}」</view>
+    <view wx:if="{{festivalForced}}" class="festival-banner-desc">当前为运营指定的{{festivalName}}主题，恢复时间以管理端设置为准</view>
+    <view wx:else class="festival-banner-desc">{{festivalEndText}}结束，届时自动恢复原主题「{{userThemeColorText}}」</view>
   </view>
 
   <!-- 亮/暗模式（对齐 duoduo generalsettings 主题段：浅色/深色 + 切换方式 手动/跟随微信） -->
