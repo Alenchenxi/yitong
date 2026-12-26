@@ -22,7 +22,6 @@
         "chat-index/index",
         "chat-setting/index",
         "chat-theme/index",
-        "party/index",
         "groups/index",
         "group-create/index",
         "group-detail/index",
@@ -88,12 +87,7 @@
     {
       "root": "pages/confession",
       "pages": [
-        "index",
-        "today-hit/index",
-        "activity/index",
-        "activity-detail/index",
-        "topic/index",
-        "topic-detail/index"
+        "index"
       ]
     },
     {

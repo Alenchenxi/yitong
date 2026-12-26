@@ -79,9 +79,6 @@ for (const [file, preserved] of FRIEND_ONLY) {
 // 4. 只补朋友圈回调（好友已有 P14 上报）
 const TIMELINE_ONLY = [
   ['pages/confession/index.ts', "title: '表白墙', query: ''"],
-  ['pages/confession/today-hit/index.ts', "title: '今日上头 · 表白墙', query: ''"],
-  ['pages/confession/topic-detail/index.ts', 'query: `id=${this.topicId}`'],
-  ['pages/confession/activity-detail/index.ts', 'query: `id=${this.topicId}`'],
 ];
 
 for (const [file, timelineQuery] of TIMELINE_ONLY) {

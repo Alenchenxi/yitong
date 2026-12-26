@@ -75,9 +75,6 @@ const retainedVisibilityConsumers = [
   'pages/square/index.ts',
   'pages/confession/index.ts',
   'pages/confession-search/index.ts',
-  'pages/confession/topic-detail/index.ts',
-  'pages/confession/today-hit/index.ts',
-  'pages/confession/activity-detail/index.ts',
   'pages/my-posts/index.ts',
   'pages/help/faq/index.ts',
   'components/notifications-view/index.ts',
@@ -93,7 +90,6 @@ const anonymousOnlyRetainedPages = [
   'pages/treehole/chat/index.ts',
   'pages/treehole/author/index.ts',
   'pages/treehole/matches/index.ts',
-  'pages/treehole/party/index.ts',
   'pages/treehole/quiz/index.ts',
   'pages/treehole/post/index.ts',
   'pages/treehole/group-create/index.ts',
@@ -109,11 +105,6 @@ for (const relativePath of anonymousOnlyRetainedPages) {
   assert.match(source, /unbindAnonymousContentVisibility\(this\)/, `${relativePath} must unsubscribe`);
 }
 
-assert.match(
-  read('pages/confession/today-hit/index.ts'),
-  /if \(changed && this\._anonymousContentVisibilityReady\) void this\.reload\(\)/,
-  'today-hit must reload when anonymous content is re-enabled from an empty filtered list',
-);
 assert.match(
   read('pages/boost/index.ts'),
   /options\.type === 'anon_post' && !await app\.getAnonymousContentVisibility\(\)/,
@@ -141,7 +132,6 @@ const guardedRoutes = [
   'pages/treehole/post/index.ts',
   'pages/treehole/detail/index.ts',
   'pages/treehole/chat/index.ts',
-  'pages/treehole/party/index.ts',
   'pages/treehole/groups/index.ts',
   'pages/treehole/group-create/index.ts',
   'pages/treehole/group-detail/index.ts',

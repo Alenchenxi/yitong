@@ -177,9 +177,6 @@ Page({
   goMatches() {
     wx.navigateTo({ url: '/pages/treehole/matches/index' });
   },
-  goParty() {
-    wx.navigateTo({ url: '/pages/treehole/party/index' });
-  },
   goGroups() {
     wx.navigateTo({ url: '/pages/treehole/groups/index' });
   },
