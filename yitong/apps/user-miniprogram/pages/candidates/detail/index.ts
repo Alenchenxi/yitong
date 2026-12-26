@@ -6,9 +6,11 @@ import {
   markCandidateFit,
   type MerchantCandidateDetailVo,
 } from '../../../services/merchant';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 
 Page({
   data: {
+    ...themePageInitData(),
     id: '' as string,
     detail: null as MerchantCandidateDetailVo | null,
     loading: false,
@@ -23,7 +25,10 @@ Page({
     } as Record<string, string>,
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
   onLoad(options: { id?: string; section?: string }) {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     if (!options?.id) {
       wx.showToast({ title: '参数错误', icon: 'none' });
       return;
@@ -35,9 +40,15 @@ Page({
   },
 
   onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
     this.reload();
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   onPullDownRefresh() {

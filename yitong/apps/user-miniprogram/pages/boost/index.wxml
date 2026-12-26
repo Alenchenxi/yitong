@@ -1,4 +1,4 @@
-<view class="page">
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
   <view class="yt-card card">
     <view class="title">提升曝光</view>
     <view class="subtitle">付费后帖子在推荐 / 最新 / 热门顶部展示，带「推广」标识，到期自动恢复</view>

@@ -1,5 +1,6 @@
 import type { AppInstance } from '../../app';
 import { createTicket, listMyTickets, type TicketVo } from '../../services/support';
+import { bindThemePage, themePageInitData } from '../../stores/theme';
 
 const STATUS_TEXT: Record<string, string> = {
   OPEN: '待处理',
@@ -9,6 +10,7 @@ const STATUS_TEXT: Record<string, string> = {
 
 Page({
   data: {
+    ...themePageInitData(),
     role: 'user' as 'user' | 'merchant',
     title: '',
     content: '',
@@ -17,12 +19,24 @@ Page({
     loading: false,
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
   onLoad() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
     const role = app.globalData.currentRole === 'MERCHANT' ? 'merchant' : 'user';
     this.setData({ role });
     this.loadTickets();
+  },
+
+  onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   onTitleInput(e: WechatMiniprogram.Input) {

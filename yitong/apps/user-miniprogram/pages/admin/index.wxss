@@ -1,2 +1,5 @@
 .shell { height: 100vh; display: flex; flex-direction: column; }
 .shell-content { flex: 1; min-height: 0; }
+
+/* 暗色下 primary-dark 文字改浅色，保证统计/批量按钮/当前角色标签可读 */
+.shell.theme-dark { --yt-primary-dark: var(--yt-text-main); }

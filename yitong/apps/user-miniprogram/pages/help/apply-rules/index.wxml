@@ -1,4 +1,4 @@
-<view class="page">
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
   <view class="faq-item" wx:for="{{items}}" wx:key="id">
     <view class="faq-q">Q{{index + 1}}：{{item.q}}</view>
     <view class="faq-a">{{item.a}}</view>

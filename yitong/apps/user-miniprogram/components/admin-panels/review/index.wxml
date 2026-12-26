@@ -178,7 +178,7 @@ module.exports = {
 
     <!-- P2-95 举报详情弹层（目标全文 + 完整举报信息；表白墙/树洞/兼职/商家/报名/群聊通用） -->
     <root-portal wx:if="{{reportDetail}}">
-    <view class="adm-dialog">
+    <view class="adm-dialog theme-{{theme}} theme-color-{{themeColorName}}">
       <view class="adm-dialog-mask" catchtouchmove="noop" bindtap="closeReportDetail" />
       <view class="adm-dialog-panel" catchtouchmove="noop">
         <view class="adm-dialog-title">举报详情 · {{reportDetail.typeText}}</view>
@@ -280,7 +280,7 @@ module.exports = {
 
   <!-- 审核内容只读详情弹层（表白墙 / 树洞 / 岗位 / 评论 / 商家通用；不写浏览数、不返回敏感标识） -->
   <root-portal wx:if="{{contentDetail}}">
-  <view class="adm-dialog">
+  <view class="adm-dialog theme-{{theme}} theme-color-{{themeColorName}}">
     <view class="adm-dialog-mask" catchtouchmove="noop" bindtap="closeContentDetail" />
     <view class="adm-dialog-panel" catchtouchmove="noop">
       <view class="adm-dialog-title">{{contentDetail.typeText}}详情</view>

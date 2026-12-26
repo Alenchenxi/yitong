@@ -1,5 +1,6 @@
 import type { AppInstance } from '../../app';
 import type { AdminAccessVo } from '../../services/admin';
+import { bindThemePage, themePageInitData } from '../../stores/theme';
 
 // 管理 shell 5 tab：看板 / 审核 / 运营 / 用户 / 我的，默认落「看板」
 const ADMIN_TABS = [
@@ -54,6 +55,7 @@ interface PanelInstance {
 
 Page({
   data: {
+    ...themePageInitData(),
     tabs: [] as AdminTab[],
     activeTab: DEFAULT_TAB,
     loaded: {} as Record<string, boolean>,
@@ -69,7 +71,10 @@ Page({
     accessReady: false,
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
   async onLoad(options: { tab?: string } & Record<string, string>) {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
     const access = await app.refreshAdminAccess();
@@ -97,6 +102,7 @@ Page({
   },
 
   onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     wx.hideHomeButton();
     const app = getApp<AppInstance>();
     void app.refreshAdminAccess().then((access) => {
@@ -111,6 +117,11 @@ Page({
         ['loaded.' + activeTab]: true,
       }, () => this.notifyPanel());
     });
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   onReady() {

@@ -3,7 +3,7 @@
 <view class="adm-page">
   <scroll-view scroll-x class="adm-subtabs" enhanced show-scrollbar="{{false}}">
     <view wx:for="{{allowedSubs}}" wx:key="*this" class="adm-subtab {{sub === item ? 'on' : ''}}" data-sub="{{item}}" bindtap="switchSub">
-      {{subLabels[item]}}<text wx:if="{{item === 'community' && cmPendingCount > 0}}" style="color:#F53F3F;font-size:20rpx;margin-left:6rpx;">·{{cmPendingCount}}</text>
+      {{subLabels[item]}}<text wx:if="{{item === 'community' && cmPendingCount > 0}}" style="color:var(--yt-danger);font-size:20rpx;margin-left:6rpx;">·{{cmPendingCount}}</text>
     </view>
   </scroll-view>
 

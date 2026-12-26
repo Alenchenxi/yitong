@@ -52,6 +52,10 @@ import {
   type JobCategory,
   type Settlement,
 } from '../../../services/job';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
+
+// root-portal 脱离页面主题根节点，弹层需自行挂主题类才能拿到当前主题变量
+const themeUnsubscribers = new WeakMap<object, () => void>();
 
 type Sub = 'merchant' | 'posts' | 'anon' | 'comments' | 'reports' | 'jobs';
 const SUBS: Sub[] = ['merchant', 'posts', 'anon', 'comments', 'reports', 'jobs'];
@@ -360,7 +364,14 @@ Component({
   options: { addGlobalClass: true },
 
   lifetimes: {
+    attached() {
+      if (!themeUnsubscribers.has(this)) {
+        themeUnsubscribers.set(this, bindThemePage(this));
+      }
+    },
     detached() {
+      themeUnsubscribers.get(this)?.();
+      themeUnsubscribers.delete(this);
       this.triggerEvent('lockscroll', { locked: false });
     },
   },
@@ -376,6 +387,7 @@ Component({
   },
 
   data: {
+    ...themePageInitData(),
     sub: 'merchant' as Sub,
     allowedSubs: [] as Sub[],
     subLabels: SUB_LABELS,

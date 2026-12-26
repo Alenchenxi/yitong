@@ -1,8 +1,10 @@
 import type { AppInstance } from '../../app';
 import { getFaqData, type FaqItem, type HelpCategory } from '../../services/faq-data';
+import { bindThemePage, themePageInitData } from '../../stores/theme';
 
 Page({
   data: {
+    ...themePageInitData(),
     keyword: '',
     categories: [] as HelpCategory[],
     faqList: [] as FaqItem[],
@@ -10,11 +12,23 @@ Page({
     searching: false,
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
   onLoad() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     // 按角色加载帮助内容：商家看商家向，用户看用户向
     const role = getApp<AppInstance>().globalData.currentRole;
     const { list, categories } = getFaqData(role);
     this.setData({ faqList: list, categories });
+  },
+
+  onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   onInput(e: WechatMiniprogram.Input) {

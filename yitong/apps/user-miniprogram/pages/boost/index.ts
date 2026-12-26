@@ -1,10 +1,12 @@
 import type { AppInstance } from '../../app';
 import { listBoostPlans, createBoostOrder, type BoostPlanVo, type BoostOrderVo } from '../../services/boost';
 import { syncOrderStatus, type VirtualPayParams } from '../../services/payment';
+import { bindThemePage, themePageInitData } from '../../stores/theme';
 
 // 内容推广（付费置顶曝光）页：选档 -> 下单 ->（dev mock 直成 / 生产 wx.requestVirtualPayment）
 Page({
   data: {
+    ...themePageInitData(),
     targetType: 'post',
     targetId: '',
     plans: [] as BoostPlanVo[],
@@ -15,7 +17,10 @@ Page({
     message: '',
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
   async onLoad(options: { type?: string; id?: string }) {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
     if (options.type === 'anon_post' && !await app.getAnonymousContentVisibility()) {
@@ -27,6 +32,15 @@ Page({
       targetId: options.id ?? '',
     });
     this.loadPlans();
+  },
+
+  onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   async loadPlans() {

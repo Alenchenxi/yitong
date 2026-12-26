@@ -53,7 +53,7 @@
 }
 .adm-badge--self {
   background-color: var(--yt-info);
-  color: #fff;
+  color: var(--color-bg-1);
 }
 
 /* 添加管理员弹窗：fixed 全屏 + mask + 居中面板（wxss 不支持 inset:0，展开四角） */

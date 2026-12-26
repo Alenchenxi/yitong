@@ -4,13 +4,18 @@ import {
   bindAnonymousContentVisibility,
   unbindAnonymousContentVisibility,
 } from '../../../utils/anonymous-content';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 
 Page({
   data: {
+    ...themePageInitData(),
     items: [] as FaqItem[],
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
   async onLoad() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     // 按角色加载常见问题（商家：岗位审核/发布/支付；用户：找兼职/投诉/账号）
     const app = getApp<AppInstance>();
     bindAnonymousContentVisibility(this, (enabled) => {
@@ -21,8 +26,14 @@ Page({
     this.updateAnonymousContentVisibility(anonymousContentEnabled);
   },
 
+  onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
+  },
+
   onUnload() {
     unbindAnonymousContentVisibility(this);
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   updateAnonymousContentVisibility(enabled: boolean) {

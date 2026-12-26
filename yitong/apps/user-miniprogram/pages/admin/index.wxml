@@ -1,4 +1,5 @@
-<view wx:if="{{accessReady}}" class="shell">
+<view class="shell page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <block wx:if="{{accessReady}}">
   <scroll-view scroll-y="{{!scrollLocked}}" class="shell-content" refresher-enabled="{{true}}" refresher-triggered="{{refreshing}}" bindscrolltolower="onScrollLower" bindrefresherrefresh="onRefresh">
     <view hidden="{{activeTab !== 'dashboard'}}">
       <dashboard-panel
@@ -44,6 +45,7 @@
   </scroll-view>
 
   <bottom-tab tabs="{{tabs}}" current="{{activeTab}}" bind:change="onTabChange" />
+  </block>
 </view>
 
 <!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->

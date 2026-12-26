@@ -1,4 +1,4 @@
-<view class="page">
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
   <view class="tabs" wx:if="{{isMerchant}}">
     <view class="tab {{active === 'service' ? 'tab-active' : ''}}" data-tab="service" bindtap="onTabTap">商家服务规则</view>
     <view class="tab {{active === 'privacy' ? 'tab-active' : ''}}" data-tab="privacy" bindtap="onTabTap">隐私说明</view>
