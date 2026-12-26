@@ -241,6 +241,7 @@ export interface ErrandWalletLogVo {
   refType: string | null;
   refId: string | null;
   canRetry: boolean;
+  needConfirm: boolean;
   createdAt: string;
 }
 
@@ -252,11 +253,27 @@ export interface ErrandLogPage {
 
 export interface ErrandWithdrawResult extends ErrandWalletVo {
   log: ErrandWalletLogVo;
+  needConfirm?: boolean;
+  packageInfo?: string | null;
+  mchId?: string | null;
+  appId?: string | null;
 }
 
 export interface ErrandRetryResult {
   log: ErrandWalletLogVo;
   alreadySucceeded: boolean;
+  needConfirm?: boolean;
+  packageInfo?: string | null;
+  mchId?: string | null;
+  appId?: string | null;
+}
+
+export interface ErrandWithdrawRefreshResult {
+  log: ErrandWalletLogVo;
+  needConfirm?: boolean;
+  packageInfo?: string | null;
+  mchId?: string | null;
+  appId?: string | null;
 }
 
 export interface ErrandActiveCountVo {
@@ -545,6 +562,15 @@ export function retryWithdrawErrand(logId: string): Promise<ErrandRetryResult> {
   return request<ErrandRetryResult>({
     url: `/errand/wallet/withdraw/${encodeURIComponent(logId)}/retry`,
     method: 'POST',
+  });
+}
+
+// 刷新待处理提现进度（真实商家转账 WAIT_USER_CONFIRM 时重新下发 packageInfo 供 wx.requestMerchantTransfer）
+export function refreshWithdrawErrand(logId: string): Promise<ErrandWithdrawRefreshResult> {
+  return request<ErrandWithdrawRefreshResult>({
+    url: `/errand/wallet/withdraw/${encodeURIComponent(logId)}/refresh`,
+    method: 'POST',
+    silent: true,
   });
 }
 

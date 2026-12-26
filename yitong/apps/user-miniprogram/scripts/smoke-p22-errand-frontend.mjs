@@ -161,6 +161,7 @@ for (const token of [
   '/errand/wallet/logs',
   '/errand/wallet/withdraw',
   '/retry',
+  '/refresh',
   '/uploads?type=errand',
 ]) {
   assert.ok(service.includes(token), `services/errand.ts 缺少接口对接：${token}`);
@@ -181,6 +182,9 @@ assert.match(read('pages/errand/runner/index.ts'), /applyErrandRunner/, '跑者�
 assert.match(read('pages/errand/runner/index.ts'), /toggleErrandRunner/, '跑者页需支持接单开关');
 assert.match(read('pages/errand/address/index.ts'), /selectAddress/, '地址页需支持 publish 选择回传');
 assert.match(read('pages/errand/wallet/index.ts'), /retryWithdrawErrand/, '钱包页需支持提现失败重试');
+assert.match(read('pages/errand/wallet/index.ts'), /requestMerchantTransfer/, '钱包页需支持商家转账待确认收款（wx.requestMerchantTransfer）');
+assert.match(read('pages/errand/wallet/index.ts'), /refreshWithdrawErrand/, '钱包页需支持待处理提现进度刷新');
+assert.match(read('pages/errand/wallet/index.wxml'), /bindtap="refreshLog"/, '钱包页明细需提供刷新/去确认入口');
 
 // 8. 个人页「校园跑腿」入口
 const profileWxml = read('pages/profile/index.wxml');

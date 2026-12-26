@@ -5,6 +5,7 @@ import {
   formatMoneyText,
   getErrandWallet,
   listErrandWalletLogs,
+  refreshWithdrawErrand,
   retryWithdrawErrand,
   withdrawErrand,
   type ErrandWalletLogVo,
@@ -28,16 +29,28 @@ interface LogItem extends ErrandWalletLogVo {
   amountText: string;
   statusText: string;
   timeText: string;
+  refreshText: string;
+  showRefresh: boolean;
+}
+
+interface ConfirmPayload {
+  needConfirm?: boolean;
+  packageInfo?: string | null;
+  mchId?: string | null;
+  appId?: string | null;
 }
 
 function decorateLog(log: ErrandWalletLogVo): LogItem {
   const abs = formatMoneyText(String(log.amount || '0').replace('-', ''));
   const sign = log.type === 'WITHDRAW' ? '-' : '+';
+  const showRefresh = log.type === 'WITHDRAW' && log.status === 'PROCESSING';
   return {
     ...log,
     amountText: `${sign}¥${abs}`,
     statusText: STATUS_TEXT[log.status] || log.status || '',
     timeText: formatErrandTime(log.createdAt),
+    showRefresh,
+    refreshText: log.needConfirm ? '去确认收款' : '刷新进度',
   };
 }
 
@@ -57,6 +70,7 @@ Page({
     logsLoaded: false,
     logsError: false,
     retryingId: '',
+    refreshingId: '',
   },
 
   themeUnsubscribe: null as (() => void) | null,
@@ -139,6 +153,35 @@ Page({
     this.setData({ amount: formatMoneyText(this.data.wallet.balance) });
   },
 
+  // 新版商家转账「待用户确认收款」：拉起微信确认页（基础库 >= 3.3.0）
+  requestMerchantConfirm(payload: ConfirmPayload): Promise<'success' | 'fail' | 'unavailable' | 'skip'> {
+    const { packageInfo, mchId, appId } = payload;
+    if (!payload.needConfirm || !packageInfo || !mchId || !appId) return Promise.resolve('skip');
+    if (typeof wx.requestMerchantTransfer !== 'function') {
+      wx.showToast({ title: '当前微信版本不支持确认收款，请升级微信后重试', icon: 'none' });
+      return Promise.resolve('unavailable');
+    }
+    return new Promise((resolve) => {
+      wx.requestMerchantTransfer({
+        mchId,
+        appId,
+        package: packageInfo,
+        success: () => resolve('success'),
+        fail: () => resolve('fail'),
+      });
+    });
+  },
+
+  // 处理待确认收款结果提示
+  async finishConfirm(payload: ConfirmPayload): Promise<void> {
+    const result = await this.requestMerchantConfirm(payload);
+    if (result === 'success') {
+      wx.showToast({ title: '确认成功，到账处理中', icon: 'none' });
+    } else if (result === 'fail') {
+      wx.showToast({ title: '未确认收款，可稍后在明细中继续确认', icon: 'none' });
+    }
+  },
+
   async submitWithdraw() {
     if (this.data.submitting) return;
     const amount = this.data.amount.trim();
@@ -169,7 +212,9 @@ Page({
         amount: '',
       });
       const status = res.log?.status;
-      if (status === 'SUCCESS') {
+      if (res.needConfirm && res.packageInfo) {
+        await this.finishConfirm(res);
+      } else if (status === 'SUCCESS') {
         wx.showToast({ title: '提现成功', icon: 'success' });
       } else if (status === 'FAILED') {
         wx.showModal({
@@ -202,8 +247,12 @@ Page({
     this.setData({ retryingId: id });
     try {
       const res = await retryWithdrawErrand(id);
-      if (res.log?.status === 'SUCCESS') {
+      if (res.needConfirm && res.packageInfo) {
+        await this.finishConfirm(res);
+      } else if (res.log?.status === 'SUCCESS') {
         wx.showToast({ title: '提现成功', icon: 'success' });
+      } else if (res.log?.status === 'PROCESSING') {
+        wx.showToast({ title: '提现处理中，请稍后查看', icon: 'none' });
       } else {
         wx.showToast({ title: '打款仍失败，请稍后再试', icon: 'none' });
       }
@@ -212,6 +261,30 @@ Page({
       /* toast 已由 request 处理 */
     } finally {
       this.setData({ retryingId: '' });
+    }
+  },
+
+  // 刷新待处理提现进度；需用户确认时重新拉起确认页
+  async refreshLog(e: WechatMiniprogram.TouchEvent) {
+    const id = e.currentTarget.dataset.id as string;
+    if (!id || this.data.refreshingId) return;
+    this.setData({ refreshingId: id });
+    try {
+      const res = await refreshWithdrawErrand(id);
+      if (res.needConfirm && res.packageInfo) {
+        await this.finishConfirm(res);
+      } else if (res.log?.status === 'SUCCESS') {
+        wx.showToast({ title: '提现已到账', icon: 'success' });
+      } else if (res.log?.status === 'FAILED') {
+        wx.showToast({ title: '打款失败，可点击重试', icon: 'none' });
+      } else {
+        wx.showToast({ title: '仍在处理中，请稍后再试', icon: 'none' });
+      }
+      await Promise.all([this.loadWallet(), this.loadLogs(true)]);
+    } catch {
+      wx.showToast({ title: '刷新失败，请稍后重试', icon: 'none' });
+    } finally {
+      this.setData({ refreshingId: '' });
     }
   },
 

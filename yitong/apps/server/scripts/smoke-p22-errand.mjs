@@ -76,6 +76,16 @@ const [
   exists('apps/server/test/errand/errand-payment.spec.ts'),
 ]);
 
+const [wxTransfer, transferController, envExample, walletPageTs, walletPageWxml, errandServiceFront, specTransfer] = await Promise.all([
+  read('apps/server/src/common/wx/wx-transfer.service.ts'),
+  read('apps/server/src/modules/errand/errand-transfer.controller.ts'),
+  read('apps/server/.env.example'),
+  read('apps/user-miniprogram/pages/errand/wallet/index.ts'),
+  read('apps/user-miniprogram/pages/errand/wallet/index.wxml'),
+  read('apps/user-miniprogram/services/errand.ts'),
+  exists('apps/server/test/errand/errand-transfer.spec.ts'),
+]);
+
 let pass = 0;
 let fail = 0;
 function check(name, cond) {
@@ -103,7 +113,7 @@ check('迁移: 建表 + errand_order_id 列 + 唯一索引', ['CREATE TABLE "err
 
 console.log('== 2. 模块注册 ==');
 check('app.module 注册 ErrandModule', appModule.includes("import { ErrandModule }") && appModule.includes('ErrandModule, // P22-04'));
-check('errand.module 导入 PaymentModule 并注册双控制器', errandModule.includes('PaymentModule') && errandModule.includes('ErrandController') && errandModule.includes('ErrandAdminController') && errandModule.includes('ErrandScheduler'));
+check('errand.module 导入 PaymentModule 并注册控制器', errandModule.includes('PaymentModule') && errandModule.includes('ErrandController') && errandModule.includes('ErrandAdminController') && errandModule.includes('ErrandTransferController') && errandModule.includes('ErrandScheduler'));
 
 console.log('== 3. 计价（服务端算价，不信前端）==');
 check('computeErrandPrice 纯函数 + 平台抽成', pricing.includes('export function computeErrandPrice') && pricing.includes('platformFeeRate') && pricing.includes('runnerIncomeFen'));
@@ -172,6 +182,20 @@ check('协议版本与文案', constants.includes('ERRAND_AGREEMENT_VERSION') &&
 
 console.log('== 10. 单测文件 ==');
 check('单测文件存在（计价/订单/钱包/管理端/支付）', [specPricing, specOrder, specWallet, specAdmin, specPayment].every(Boolean));
+
+console.log('== 11. W2 真实微信商家转账（提现打款）==');
+const wxModuleFile = await read('apps/server/src/common/wx/wx.module.ts');
+check('WxTransferService：新版商家转账 + 旧版批量转账双模式 URL', wxTransfer.includes('/v3/fund-app/mch-transfer/transfer-bills') && wxTransfer.includes('/v3/transfer/batches') && wxTransfer.includes('/v3/fund-app/mch-transfer/transfer-bills/out-bill-no/') && wxTransfer.includes('/v3/transfer/batches/out-batch-no/'));
+check('WxTransferService：V3 签名 + 状态映射 + 回调验签解密', wxTransfer.includes('WECHATPAY2-SHA256-RSA2048') && wxTransfer.includes('WAIT_USER_CONFIRM') && wxTransfer.includes('package_info') && wxTransfer.includes('verifyNotify') && wxTransfer.includes('decryptResource'));
+check('WxTransferService：env WX_TRANSFER_* 读取与就绪判定', ['WX_TRANSFER_API_MODE', 'WX_TRANSFER_NOTIFY_URL', 'WX_TRANSFER_SCENE_ID', 'WX_TRANSFER_MCH_ID', 'WX_PAY_MCH_ID', 'isReady()'].every((k) => wxTransfer.includes(k)));
+check('WxTransferService：注册 WxModule 全局导出', wxModuleFile.includes('WxTransferService'));
+check('ErrandTransferService：真实就绪替换恒 false + 查询 + packageInfo', transfer.includes('WxTransferService') && transfer.includes('this.wxTransfer.isReady()') && !transfer.includes('this.realReady = false') && transfer.includes('packageInfo') && transfer.includes('async query(') && transfer.includes('WAIT_USER_CONFIRM'));
+check('钱包：结果落库/刷新/回调/定时收敛', walletService.includes('applyTransferResult') && walletService.includes('refreshWithdraw(') && walletService.includes('handleTransferNotify(') && walletService.includes('reconcileProcessingWithdrawals') && walletService.includes('@Cron') && walletService.includes('buildRetryOutNo'));
+check('钱包：幂等并发（PROCESSING 条件更新 + 唯一 outBillNo/refId）', walletService.includes("where: { id: log.id, status: 'PROCESSING' }") && walletService.includes('refId: outBillNo') && walletService.includes("where: { id: log.id, userId, status: 'FAILED' }"));
+check('转账控制器：回调 @Public + 刷新进度路由', transferController.includes('@Public()') && transferController.includes("@Post('transfer-notify')") && transferController.includes("@Post('withdraw/:logId/refresh')"));
+check('.env.example 补齐 WX_TRANSFER_* 与回调落点说明', ['WX_TRANSFER_API_MODE', 'WX_TRANSFER_SCENE_ID', 'WX_TRANSFER_NOTIFY_URL', 'WX_TRANSFER_MCH_ID', 'WX_TRANSFER_API_V3_KEY', '/api/v1/errand/wallet/transfer-notify', 'ERRAND_MOCK_TRANSFER_FAIL'].every((k) => envExample.includes(k)));
+check('前端：钱包页支持待确认收款与进度刷新', walletPageTs.includes('requestMerchantTransfer') && walletPageTs.includes('refreshWithdrawErrand') && walletPageTs.includes('needConfirm') && walletPageWxml.includes('bindtap="refreshLog"') && errandServiceFront.includes('refreshWithdrawErrand') && errandServiceFront.includes('/refresh'));
+check('单测：errand-transfer.spec 存在', Boolean(specTransfer));
 
 console.log(`\nP22-04 跑腿后端静态 smoke：${pass} passed, ${fail} failed`);
 if (fail > 0) process.exit(1);

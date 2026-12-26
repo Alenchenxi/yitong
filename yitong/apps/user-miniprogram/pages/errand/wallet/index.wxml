@@ -70,7 +70,8 @@
       <view wx:if="{{item.detail}}" class="log-detail">{{item.detail}}</view>
       <view class="log-bottom">
         <text class="log-time">{{item.timeText}} · {{item.statusText}}</text>
-        <text wx:if="{{item.canRetry}}" class="retry-link" data-id="{{item.id}}" bindtap="retryLog">{{retryingId === item.id ? '重试中…' : '没有到账？重试'}}</text>
+        <text wx:if="{{item.showRefresh}}" class="retry-link" data-id="{{item.id}}" bindtap="refreshLog">{{refreshingId === item.id ? '刷新中…' : item.refreshText}}</text>
+        <text wx:elif="{{item.canRetry}}" class="retry-link" data-id="{{item.id}}" bindtap="retryLog">{{retryingId === item.id ? '重试中…' : '没有到账？重试'}}</text>
       </view>
       <view class="log-balance">余额 ¥{{item.balanceAfter}}</view>
     </view>

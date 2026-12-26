@@ -8,6 +8,7 @@ import { ErrandPricingService } from './errand-pricing.service';
 import { ErrandRunnerService } from './errand-runner.service';
 import { ErrandScheduler } from './errand.scheduler';
 import { ErrandService } from './errand.service';
+import { ErrandTransferController } from './errand-transfer.controller';
 import { ErrandTransferService } from './errand-transfer.service';
 import { ErrandWalletService } from './errand-wallet.service';
 
@@ -15,7 +16,7 @@ import { ErrandWalletService } from './errand-wallet.service';
 // Moderation / Notification / Chat / Prisma 均为 @Global 模块导出；AdminGuard/AdminAccessService 由 AuthModule（@Global）导出
 @Module({
   imports: [PaymentModule],
-  controllers: [ErrandController, ErrandAdminController],
+  controllers: [ErrandController, ErrandAdminController, ErrandTransferController],
   providers: [
     ErrandService,
     ErrandPricingService,
