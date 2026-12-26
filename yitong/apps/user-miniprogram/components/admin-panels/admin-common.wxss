@@ -213,4 +213,4 @@
 .adm-hover { opacity: 0.7; }
 
 /* 暗色输入文字可读 */
-input, textarea { color: var(--yt-text-main); }
+.adm-search-input, .adm-input, .adm-textarea, .adm-price-input { color: var(--yt-text-main); }
