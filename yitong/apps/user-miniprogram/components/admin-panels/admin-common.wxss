@@ -211,3 +211,6 @@
 
 /* 可点击反馈（hover-class） */
 .adm-hover { opacity: 0.7; }
+
+/* 暗色输入文字可读 */
+input, textarea { color: var(--yt-text-main); }

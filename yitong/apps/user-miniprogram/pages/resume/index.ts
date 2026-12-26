@@ -53,6 +53,7 @@ Page({
   onUnload() {
     this.themeUnsubscribe?.();
     this.themeUnsubscribe = null;
+    unbindJobModuleVisibility(this);
   },
 
   async load() {

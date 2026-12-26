@@ -135,3 +135,6 @@
   font-weight: 600;
 }
 .submit[disabled] { background: var(--yt-primary-light) !important; color: var(--yt-text-weak) !important; }
+
+/* 暗色输入文字可读 */
+input, textarea { color: var(--yt-text-main); }

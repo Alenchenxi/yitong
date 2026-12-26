@@ -16,3 +16,6 @@
 .cancel-actions { background: #fff; padding: 16rpx 24rpx calc(32rpx + env(safe-area-inset-bottom)); display: flex; gap: 16rpx; }
 .cancel-btn { flex: 1; background: #ff4d6d !important; color: #fff !important; font-size: 28rpx; border-radius: 40rpx; }
 .cancel-btn.secondary { background: #f5f5f5 !important; color: #666 !important; }
+
+/* 暗色输入文字可读 */
+input, textarea { color: var(--yt-text-main); }

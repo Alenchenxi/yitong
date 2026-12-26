@@ -8,3 +8,6 @@
 .bar { display: flex; gap: 16rpx; padding: 16rpx 24rpx; background: var(--color-bg-1); border-top: 1rpx solid var(--color-border); padding-bottom: calc(16rpx + env(safe-area-inset-bottom)); }
 .input { flex: 1; background: var(--color-bg-2); border-radius: 32rpx; padding: 14rpx 24rpx; font-size: 28rpx; }
 .send-btn { background: var(--yt-primary) !important; color: var(--yt-text-main) !important; border-radius: 32rpx !important; font-size: 26rpx !important; font-weight: 600; }
+
+/* 暗色输入文字可读 */
+input, textarea { color: var(--yt-text-main); }

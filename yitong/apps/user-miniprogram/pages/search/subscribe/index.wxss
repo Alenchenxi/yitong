@@ -209,3 +209,6 @@
 .theme-dark .chip.active,
 .theme-dark .chip.active .chip-del,
 .theme-dark .modal-btn.primary { color: var(--color-text-base); }
+
+/* 暗色 primary-dark 文字改浅色（根节点或宿主页主题根覆写，覆盖 post-card 等组件继承） */
+.page-theme-root.theme-dark { --yt-primary-dark: var(--yt-text-main); }

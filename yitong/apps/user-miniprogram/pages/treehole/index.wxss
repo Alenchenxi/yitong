@@ -148,3 +148,6 @@
 
 /* 暗色下 primary-dark 文字改浅色，保证可读 */
 .page.theme-dark { --yt-primary-dark: var(--yt-text-main); }
+
+/* 暗色 primary-dark 文字改浅色（根节点或宿主页主题根覆写，覆盖 post-card 等组件继承） */
+.page-theme-root.theme-dark { --yt-primary-dark: var(--yt-text-main); }

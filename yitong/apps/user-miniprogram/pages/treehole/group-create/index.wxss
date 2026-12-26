@@ -20,3 +20,6 @@
 .tag.on { background: var(--yt-primary); color: var(--yt-text-main); font-weight: 600; }
 .submit { width: 100%; background: var(--yt-primary) !important; color: var(--yt-text-main) !important; border-radius: 48rpx !important; font-size: 30rpx !important; font-weight: 600; margin-top: 24rpx; }
 .submit[disabled] { background: var(--yt-disabled-bg) !important; color: var(--yt-text-sub) !important; }
+
+/* 暗色输入文字可读 */
+input, textarea { color: var(--yt-text-main); }
