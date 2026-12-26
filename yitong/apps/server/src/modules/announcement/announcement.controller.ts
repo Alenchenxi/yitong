@@ -30,21 +30,24 @@ export class AnnouncementController {
   @UseGuards(AdminGuard)
   @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
   @Post()
-  async create(@Body() dto: CreateAnnouncementDto) {
-    return ok(await this.announcement.create(dto));
+  async create(@Body() dto: CreateAnnouncementDto, @Req() req: Request) {
+    const access = (req as AuthenticatedRequest).adminAccess!;
+    return ok(await this.announcement.create(dto, access));
   }
 
   @UseGuards(AdminGuard)
   @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
   @Put(':id')
-  async update(@Param('id') id: string, @Body() dto: UpdateAnnouncementDto) {
-    return ok(await this.announcement.update(id, dto));
+  async update(@Param('id') id: string, @Body() dto: UpdateAnnouncementDto, @Req() req: Request) {
+    const access = (req as AuthenticatedRequest).adminAccess!;
+    return ok(await this.announcement.update(id, dto, access));
   }
 
   @UseGuards(AdminGuard)
   @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
   @Delete(':id')
-  async delete(@Param('id') id: string) {
-    return ok(await this.announcement.delete(id));
+  async delete(@Param('id') id: string, @Req() req: Request) {
+    const access = (req as AuthenticatedRequest).adminAccess!;
+    return ok(await this.announcement.delete(id, access));
   }
 }
