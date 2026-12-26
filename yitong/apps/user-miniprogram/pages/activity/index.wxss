@@ -200,3 +200,6 @@
   white-space: nowrap;
   max-width: 200rpx;
 }
+
+/* 暗色下 primary-dark 文字改浅色，保证状态标签/选中项可读 */
+.page.theme-dark { --yt-primary-dark: var(--yt-text-main); }

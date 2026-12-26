@@ -12,23 +12,23 @@ export interface FestivalPaletteColors {
 
 export const FESTIVAL_PALETTES: Record<FestivalPaletteKey, FestivalPaletteColors> = {
   'red-gold': {
-    light: { color: '#EE5B54', dark: '#C23F39', light: '#FCECEB', lighter: '#FEF6F5' },
+    light: { color: '#EE5B54', dark: '#8F1D17', light: '#FCECEB', lighter: '#FEF6F5' },
     dark: { color: '#7A2620', dark: '#5E1C17', lightRgba: 'rgba(238, 91, 84, 0.18)', lighterRgba: 'rgba(238, 91, 84, 0.08)' },
   },
   pink: {
-    light: { color: '#F07CA0', dark: '#C85A7E', light: '#FDEBF0', lighter: '#FEF6F8' },
+    light: { color: '#F07CA0', dark: '#9C2F55', light: '#FDEBF0', lighter: '#FEF6F8' },
     dark: { color: '#7A3A56', dark: '#5C2B40', lightRgba: 'rgba(240, 124, 160, 0.18)', lighterRgba: 'rgba(240, 124, 160, 0.08)' },
   },
   'gold-orange': {
-    light: { color: '#F5A623', dark: '#C4841A', light: '#FEF1DF', lighter: '#FFF9F2' },
+    light: { color: '#F5A623', dark: '#7A4A00', light: '#FEF1DF', lighter: '#FFF9F2' },
     dark: { color: '#7A4A12', dark: '#5C370D', lightRgba: 'rgba(245, 166, 35, 0.18)', lighterRgba: 'rgba(245, 166, 35, 0.08)' },
   },
   'teal-green': {
-    light: { color: '#2BB6A3', dark: '#1E9182', light: '#E3F5F2', lighter: '#F2FAF9' },
+    light: { color: '#2BB6A3', dark: '#0E5E52', light: '#E3F5F2', lighter: '#F2FAF9' },
     dark: { color: '#14564C', dark: '#0E4039', lightRgba: 'rgba(43, 182, 163, 0.18)', lighterRgba: 'rgba(43, 182, 163, 0.08)' },
   },
   'pine-green': {
-    light: { color: '#34A873', dark: '#277F57', light: '#E4F3EC', lighter: '#F2F9F5' },
+    light: { color: '#34A873', dark: '#145C3A', light: '#E4F3EC', lighter: '#F2F9F5' },
     dark: { color: '#1B4D35', dark: '#143A28', lightRgba: 'rgba(52, 168, 115, 0.18)', lighterRgba: 'rgba(52, 168, 115, 0.08)' },
   },
 };

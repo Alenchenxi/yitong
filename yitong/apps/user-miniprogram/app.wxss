@@ -184,15 +184,15 @@ page {
 
 /* 节日主题 5 套配色（stores/festival-theme.ts FESTIVAL_PALETTES 同步；独立 class，不改现有主题规则）
  * 浅色：主色亮底配深字（vs #1D2129 >= 4.5）；暗色：深底配浅字（vs #E8E8F0 >= 4.5）。 */
-.theme-color-festival-red-gold { --color-theme: #EE5B54; --yt-primary: #EE5B54; --yt-primary-dark: #C23F39; --yt-primary-light: #FCECEB; --yt-primary-lighter: #FEF6F5; }
+.theme-color-festival-red-gold { --color-theme: #EE5B54; --yt-primary: #EE5B54; --yt-primary-dark: #8F1D17; --yt-primary-light: #FCECEB; --yt-primary-lighter: #FEF6F5; }
 .theme-dark.theme-color-festival-red-gold { --color-theme: #7A2620; --yt-primary: #7A2620; --yt-primary-dark: #5E1C17; --yt-primary-light: rgba(238, 91, 84, 0.18); --yt-primary-lighter: rgba(238, 91, 84, 0.08); }
-.theme-color-festival-pink { --color-theme: #F07CA0; --yt-primary: #F07CA0; --yt-primary-dark: #C85A7E; --yt-primary-light: #FDEBF0; --yt-primary-lighter: #FEF6F8; }
+.theme-color-festival-pink { --color-theme: #F07CA0; --yt-primary: #F07CA0; --yt-primary-dark: #9C2F55; --yt-primary-light: #FDEBF0; --yt-primary-lighter: #FEF6F8; }
 .theme-dark.theme-color-festival-pink { --color-theme: #7A3A56; --yt-primary: #7A3A56; --yt-primary-dark: #5C2B40; --yt-primary-light: rgba(240, 124, 160, 0.18); --yt-primary-lighter: rgba(240, 124, 160, 0.08); }
-.theme-color-festival-gold-orange { --color-theme: #F5A623; --yt-primary: #F5A623; --yt-primary-dark: #C4841A; --yt-primary-light: #FEF1DF; --yt-primary-lighter: #FFF9F2; }
+.theme-color-festival-gold-orange { --color-theme: #F5A623; --yt-primary: #F5A623; --yt-primary-dark: #7A4A00; --yt-primary-light: #FEF1DF; --yt-primary-lighter: #FFF9F2; }
 .theme-dark.theme-color-festival-gold-orange { --color-theme: #7A4A12; --yt-primary: #7A4A12; --yt-primary-dark: #5C370D; --yt-primary-light: rgba(245, 166, 35, 0.18); --yt-primary-lighter: rgba(245, 166, 35, 0.08); }
-.theme-color-festival-teal-green { --color-theme: #2BB6A3; --yt-primary: #2BB6A3; --yt-primary-dark: #1E9182; --yt-primary-light: #E3F5F2; --yt-primary-lighter: #F2FAF9; }
+.theme-color-festival-teal-green { --color-theme: #2BB6A3; --yt-primary: #2BB6A3; --yt-primary-dark: #0E5E52; --yt-primary-light: #E3F5F2; --yt-primary-lighter: #F2FAF9; }
 .theme-dark.theme-color-festival-teal-green { --color-theme: #14564C; --yt-primary: #14564C; --yt-primary-dark: #0E4039; --yt-primary-light: rgba(43, 182, 163, 0.18); --yt-primary-lighter: rgba(43, 182, 163, 0.08); }
-.theme-color-festival-pine-green { --color-theme: #34A873; --yt-primary: #34A873; --yt-primary-dark: #277F57; --yt-primary-light: #E4F3EC; --yt-primary-lighter: #F2F9F5; }
+.theme-color-festival-pine-green { --color-theme: #34A873; --yt-primary: #34A873; --yt-primary-dark: #145C3A; --yt-primary-light: #E4F3EC; --yt-primary-lighter: #F2F9F5; }
 .theme-dark.theme-color-festival-pine-green { --color-theme: #1B4D35; --yt-primary: #1B4D35; --yt-primary-dark: #143A28; --yt-primary-light: rgba(52, 168, 115, 0.18); --yt-primary-lighter: rgba(52, 168, 115, 0.08); }
 
 /* 主题化页面容器（页面根节点挂 theme-{{theme}} 后铺满遮盖 page 底色） */

@@ -99,3 +99,6 @@
   border-top: 1rpx solid var(--color-bg-2);
   padding-top: 16rpx;
 }
+
+/* 暗色下 primary-dark 文字改浅色，保证状态标签/选中项可读 */
+.page.theme-dark { --yt-primary-dark: var(--yt-text-main); }
