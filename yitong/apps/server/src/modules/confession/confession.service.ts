@@ -2575,14 +2575,16 @@ export class ConfessionService {
     return { list };
   }
 
-  // P1-07 热搜词：取计数前 10
+  // P1-07 热搜词：取计数前 10；P21-04 透出 isBusiness（商业词前端显示小圆点）
   async hotKeywords() {
     const rows = await this.prisma.hotSearch.findMany({
       orderBy: [{ count: 'desc' }],
       take: 10,
-      select: { keyword: true, count: true },
+      select: { keyword: true, count: true, isBusiness: true },
     });
-    return { list: rows.map((r) => ({ keyword: r.keyword, count: r.count })) };
+    return {
+      list: rows.map((r) => ({ keyword: r.keyword, count: r.count, isBusiness: r.isBusiness })),
+    };
   }
 
   // P1-07 搜索记录 + 热度统计

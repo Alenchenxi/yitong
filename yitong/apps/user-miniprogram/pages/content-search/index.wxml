@@ -44,7 +44,10 @@
         <text class="section-title">热搜</text>
       </view>
       <view class="hot-grid">
-        <text class="hot-item {{item.hot ? 'hot' : ''}}" wx:for="{{hotWords}}" wx:key="text" data-kw="{{item.text}}" catchtap="tapHot">{{item.text}}</text>
+        <view class="hot-item {{item.hot ? 'hot' : ''}}" wx:for="{{hotWords}}" wx:key="text" data-kw="{{item.text}}" catchtap="tapHot">
+          <view wx:if="{{item.business}}" class="hot-business-dot"></view>
+          <text>{{item.text}}</text>
+        </view>
       </view>
     </view>
     <view class="section" wx:if="{{history.length}}">

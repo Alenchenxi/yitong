@@ -159,7 +159,7 @@ interface PageData extends ThemePageData {
   hasMore: boolean;
   loading: boolean;
   cursorResetAttempted: boolean;
-  topHotWords: string[];
+  topHotWords: Array<{ text: string; business: boolean }>;
   hotTen: HotTenDisplayItem[];
   tagClassifyList: SquareTagClassifyVo[];
   subTagList: SquareTagSubVo[];
@@ -462,9 +462,9 @@ Page({
     try {
       const result = await hotKeywords();
       const words = result.list
-        .map((item) => item.keyword)
-        .filter((kw) => !!kw)
-        .slice(0, 5);
+        .filter((item) => !!item.keyword)
+        .slice(0, 5)
+        .map((item) => ({ text: item.keyword, business: !!item.isBusiness }));
       this.setData({ topHotWords: words });
     } catch {
       this._hotWordsLoaded = false;

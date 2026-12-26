@@ -297,6 +297,10 @@
   font-size: 44rpx;
   font-weight: 700;
 }
+.board-logo-img {
+  display: block;
+  background: var(--color-bg-2);
+}
 .board-info {
   flex: 1;
   min-width: 0;

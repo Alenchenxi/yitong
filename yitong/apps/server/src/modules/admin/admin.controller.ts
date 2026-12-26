@@ -25,6 +25,7 @@ import {
 import { UpdateCommunityDto } from './dto/update-community.dto';
 import { ListReportsQueryDto } from './dto/list-reports-query.dto';
 import { UpdateReportReasonsDto } from './dto/update-report-reasons.dto';
+import { UpdateHotSearchBusinessDto } from './dto/update-hot-search.dto';
 import {
   ModerationContextDto,
   ModerateUserDto,
@@ -495,6 +496,22 @@ export class AdminController {
     return ok(await this.admin.deleteAnonTag(id, (req as AuthenticatedRequest).adminAccess!));
   }
 
+  // ===== P21-04 热搜词商业标记（列表 + 切换 business 圆点） =====
+  @Get('hot-searches')
+  @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
+  async listHotSearches(@Query('keyword') keyword?: string) {
+    return ok(await this.admin.listHotSearches(keyword));
+  }
+  @Put('hot-searches/:id/business')
+  @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
+  async updateHotSearchBusiness(
+    @Param('id') id: string,
+    @Body() dto: UpdateHotSearchBusinessDto,
+    @Req() req: Request,
+  ) {
+    return ok(await this.admin.updateHotSearchBusiness(id, dto.isBusiness, (req as AuthenticatedRequest).adminAccess!));
+  }
+
   // ===== P2-03 活动专题管理 =====
   @Get('activity-topics')
   @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
@@ -651,7 +668,7 @@ export class AdminController {
   @Post('boards')
   @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
   async createBoard(
-    @Body() body: { groupId: string; parentId?: string | null; name: string; intro?: string | null; sortOrder?: number },
+    @Body() body: { groupId: string; parentId?: string | null; name: string; intro?: string | null; logo?: string | null; sortOrder?: number },
     @Req() req: Request,
   ) {
     return ok(await this.boardAdmin.createBoard(body, (req as AuthenticatedRequest).adminAccess!));
@@ -660,7 +677,7 @@ export class AdminController {
   @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
   async updateBoard(
     @Param('id') id: string,
-    @Body() body: { groupId?: string; parentId?: string | null; name?: string; intro?: string | null; sortOrder?: number; status?: string },
+    @Body() body: { groupId?: string; parentId?: string | null; name?: string; intro?: string | null; logo?: string | null; sortOrder?: number; status?: string },
     @Req() req: Request,
   ) {
     return ok(await this.boardAdmin.updateBoard(id, body, (req as AuthenticatedRequest).adminAccess!));

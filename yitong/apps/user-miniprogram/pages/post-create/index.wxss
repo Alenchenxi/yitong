@@ -160,6 +160,15 @@
   background: var(--yt-primary-light);
   font-weight: 600;
 }
+.hot-keyword-dot {
+  display: inline-block;
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+  background: var(--yt-primary);
+  margin-right: 8rpx;
+  vertical-align: middle;
+}
 
 /* ===== 版块块（DuoRelease topic 块：图标占位 + 版块名 + 右箭头 + chips + tip） ===== */
 .topic-block {

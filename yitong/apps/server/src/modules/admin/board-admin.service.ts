@@ -28,7 +28,7 @@ export class BoardAdminService {
       include: {
         boards: {
           orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
-          select: { id: true, name: true, intro: true, parentId: true, sortOrder: true, status: true, createdAt: true },
+          select: { id: true, name: true, intro: true, logo: true, parentId: true, sortOrder: true, status: true, createdAt: true },
         },
       },
     });
@@ -95,10 +95,11 @@ export class BoardAdminService {
   // ===== 版块（Board）管理 =====
 
   async createBoard(
-    dto: { groupId: string; parentId?: string | null; name: string; intro?: string | null; sortOrder?: number },
+    dto: { groupId: string; parentId?: string | null; name: string; intro?: string | null; logo?: string | null; sortOrder?: number },
     access: AdminAccessContext,
   ) {
     const name = this.requireName(dto.name);
+    const logo = this.normalizeLogoUrl(dto.logo);
     const group = await this.prisma.boardGroup.findUnique({ where: { id: dto.groupId } });
     if (!group) throw new BizException(40020, '分区不存在', HttpStatus.NOT_FOUND);
     let parentId: string | null = null;
@@ -111,6 +112,7 @@ export class BoardAdminService {
         parentId,
         name,
         intro: dto.intro ?? null,
+        logo,
         sortOrder: dto.sortOrder ?? 0,
         status: BoardStatus.ENABLED,
       },
@@ -125,7 +127,7 @@ export class BoardAdminService {
 
   async updateBoard(
     id: string,
-    dto: { groupId?: string; parentId?: string | null; name?: string; intro?: string | null; sortOrder?: number; status?: string },
+    dto: { groupId?: string; parentId?: string | null; name?: string; intro?: string | null; logo?: string | null; sortOrder?: number; status?: string },
     access: AdminAccessContext,
   ) {
     const existing = await this.prisma.board.findUnique({ where: { id } });
@@ -165,6 +167,7 @@ export class BoardAdminService {
     };
     if (dto.name !== undefined) data.name = this.requireName(dto.name);
     if (dto.intro !== undefined) data.intro = dto.intro;
+    if (dto.logo !== undefined) data.logo = this.normalizeLogoUrl(dto.logo);
     if (dto.sortOrder !== undefined) data.sortOrder = dto.sortOrder;
     if (dto.status !== undefined) data.status = dto.status === 'DISABLED' ? BoardStatus.DISABLED : BoardStatus.ENABLED;
     const updated = await this.prisma.board.update({ where: { id }, data });
@@ -189,6 +192,29 @@ export class BoardAdminService {
     const trimmed = (name ?? '').trim();
     if (!trimmed) throw new BizException(40024, '名称不能为空', HttpStatus.BAD_REQUEST);
     if (trimmed.length > 20) throw new BizException(40024, '名称最多 20 字', HttpStatus.BAD_REQUEST);
+    return trimmed;
+  }
+
+  /**
+   * 版块 logo URL 归一化/校验（P21-04）：空串/null → null；非空必须是合法 http(s) URL 且 ≤500 字符。
+   * 上传沿用现有 /uploads?type=community 约定（管理端 ops 面板同圈子 logo 上传）。
+   */
+  private normalizeLogoUrl(logo: string | null | undefined): string | null {
+    if (logo === undefined || logo === null) return null;
+    const trimmed = logo.trim();
+    if (!trimmed) return null;
+    if (trimmed.length > 500) {
+      throw new BizException(40024, '版块 logo 链接最多 500 字符', HttpStatus.BAD_REQUEST);
+    }
+    let parsed: URL;
+    try {
+      parsed = new URL(trimmed);
+    } catch {
+      throw new BizException(40024, '版块 logo 需为合法的 http(s) 链接', HttpStatus.BAD_REQUEST);
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      throw new BizException(40024, '版块 logo 需为合法的 http(s) 链接', HttpStatus.BAD_REQUEST);
+    }
     return trimmed;
   }
 
@@ -222,7 +248,7 @@ export class BoardAdminService {
 
   /** 管理端两级树组装（输入为同分区的全部版块平铺列表） */
   private assembleAdminTree(
-    boards: Array<{ id: string; name: string; intro: string | null; parentId: string | null; sortOrder: number; status: string; createdAt: Date }>,
+    boards: Array<{ id: string; name: string; intro: string | null; logo: string | null; parentId: string | null; sortOrder: number; status: string; createdAt: Date }>,
   ) {
     const byId = new Map(boards.map((b) => [b.id, b]));
     const childrenOf = new Map<string, Array<Record<string, unknown>>>();

@@ -7,10 +7,10 @@
         <view
           class="hot-keyword-item {{index <= 2 ? 'special' : ''}}"
           wx:for="{{hotKeywords}}"
-          wx:key="*this"
-          data-keyword="{{item}}"
+          wx:key="text"
+          data-keyword="{{item.text}}"
           bindtap="onClickHotKeyword"
-        >#{{item}}</view>
+        ><view wx:if="{{item.business}}" class="hot-keyword-dot"></view>#{{item.text}}</view>
       </view>
     </scroll-view>
   </view>

@@ -790,6 +790,7 @@ export interface AdminBoardNodeVo {
   id: string;
   name: string;
   intro: string | null;
+  logo: string | null;
   parentId: string | null;
   sortOrder: number;
   status: 'ENABLED' | 'DISABLED';
@@ -825,16 +826,37 @@ export function createBoardAdmin(data: {
   parentId?: string | null;
   name: string;
   intro?: string | null;
+  logo?: string | null;
   sortOrder?: number;
 }) {
   return request<AdminBoardNodeVo>({ url: '/admin/boards', method: 'POST', data });
 }
 export function updateBoardAdmin(
   id: string,
-  data: Partial<{ groupId: string; parentId: string | null; name: string; intro: string | null; sortOrder: number; status: string }>,
+  data: Partial<{ groupId: string; parentId: string | null; name: string; intro: string | null; logo: string | null; sortOrder: number; status: string }>,
 ) {
   return request<AdminBoardNodeVo>({ url: `/admin/boards/${id}`, method: 'PUT', data });
 }
 export function toggleBoardAdmin(id: string, enabled: boolean) {
   return request<AdminBoardNodeVo>({ url: `/admin/boards/${id}/toggle`, method: 'POST', data: { enabled } });
+}
+
+// ===== P21-04 热搜词商业标记（管理端配置 business 圆点，GLOBAL_OPERATIONS） =====
+export interface AdminHotSearchVo {
+  id: string;
+  keyword: string;
+  count: number;
+  isBusiness: boolean;
+  updatedAt: string;
+}
+export function listHotSearchesAdmin(keyword?: string) {
+  const qs = keyword ? `?keyword=${encodeURIComponent(keyword)}` : '';
+  return request<AdminHotSearchVo[]>({ url: `/admin/hot-searches${qs}` });
+}
+export function updateHotSearchBusinessAdmin(id: string, isBusiness: boolean) {
+  return request<AdminHotSearchVo>({
+    url: `/admin/hot-searches/${id}/business`,
+    method: 'PUT',
+    data: { isBusiness },
+  });
 }

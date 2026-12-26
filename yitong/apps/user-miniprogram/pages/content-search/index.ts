@@ -70,6 +70,7 @@ interface TypeView {
 interface HotWordView {
   text: string;
   hot: boolean;
+  business: boolean;
 }
 
 const SORT_OPTIONS: FilterOption[] = [
@@ -352,9 +353,14 @@ Page({
   async loadHot() {
     try {
       const r = await hotKeywords();
-      const words = r.list.map((item) => item.keyword).filter((kw) => !!kw);
       this.setData({
-        hotWords: words.map((text, index) => ({ text, hot: index < 3 })),
+        hotWords: r.list
+          .filter((item) => !!item.keyword)
+          .map((item, index) => ({
+            text: item.keyword,
+            hot: index < 3,
+            business: !!item.isBusiness,
+          })),
       });
     } catch {
       // 热搜加载失败静默，不阻塞搜索

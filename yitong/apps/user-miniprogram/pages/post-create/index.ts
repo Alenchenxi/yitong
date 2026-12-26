@@ -80,7 +80,7 @@ interface PageData {
   scheduleEnabled: boolean; // P2-06 定时发布开关
   publishAt: string; // P2-06 定时发布时间（显示用，YYYY-MM-DD HH:mm）
   allowComment: boolean; // P3 开放评论（默认 true）
-  hotKeywords: string[]; // P3 热搜词条（DuoRelease hot-keyword-box）
+  hotKeywords: Array<{ text: string; business: boolean }>; // P3 热搜词条（DuoRelease hot-keyword-box；business=P21-04 商业词标记）
   // ===== P0-30/P3 版块/话题选择 =====
   boardSections: BoardSection[]; // 分区+版块树（进入时拉取；失败容错为空数组=选择器不可用）
   boardsLoaded: boolean; // 版块数据加载完成（空态文案区分）
@@ -345,7 +345,12 @@ Page({
   async loadHotKeywords() {
     try {
       const r = await hotKeywords();
-      this.setData({ hotKeywords: r.list.map((i) => i.keyword).filter((kw) => !!kw).slice(0, 10) });
+      this.setData({
+        hotKeywords: r.list
+          .filter((i) => !!i.keyword)
+          .slice(0, 10)
+          .map((i) => ({ text: i.keyword, business: !!i.isBusiness })),
+      });
     } catch {
       // 热搜加载失败静默，不阻塞发帖
     }

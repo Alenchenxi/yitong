@@ -33,8 +33,12 @@
 }
 .search-icon { font-size: 30rpx; line-height: 1; color: var(--color-text-desc); transform: rotate(-15deg); }
 .search-hot-swiper { flex: 1; min-width: 0; height: 64rpx; }
+.search-hot-line { display: flex; align-items: center; height: 64rpx; }
+.search-hot-dot { width: 12rpx; height: 12rpx; border-radius: 50%; background: var(--color-theme); margin-right: 8rpx; flex-shrink: 0; }
 .search-hot-word {
   display: block;
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   line-height: 64rpx;
   white-space: nowrap;

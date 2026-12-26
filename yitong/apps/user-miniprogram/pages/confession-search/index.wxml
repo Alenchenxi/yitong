@@ -26,6 +26,7 @@
       </view>
       <view class="hot-list">
         <view class="hot-item" wx:for="{{hot}}" wx:key="keyword" data-kw="{{item.keyword}}" catchtap="tapHistory">
+          <view wx:if="{{item.isBusiness}}" class="hot-business-dot"></view>
           <text class="hot-keyword">{{item.keyword}}</text>
           <text class="hot-count">{{item.count}} 次</text>
         </view>

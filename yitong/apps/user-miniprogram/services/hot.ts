@@ -38,6 +38,8 @@ export interface HotTenResult {
 export interface HotBoardItemVo {
   id: string;
   name: string;
+  /** P21-04 版块 logo 图 URL；为空时用版块名首字占位 */
+  logo: string | null;
   groupId: string;
   groupName: string;
   postCount: number;

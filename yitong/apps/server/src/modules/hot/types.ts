@@ -47,6 +47,8 @@ export interface HotTenResult {
 export interface HotBoardItemVo {
   id: string;
   name: string;
+  /** P21-04 版块 logo 图 URL；为空时前端用版块名首字占位 */
+  logo: string | null;
   groupId: string;
   groupName: string;
   /** 当前圈子口径下版块（含启用子版块）的已审核公开帖子总数 */

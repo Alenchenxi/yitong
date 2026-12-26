@@ -127,6 +127,7 @@ export class HotService {
       select: {
         id: true,
         name: true,
+        logo: true,
         sortOrder: true,
         group: { select: { id: true, name: true } },
       },
@@ -231,6 +232,7 @@ export class HotService {
       return {
         id: board.id,
         name: board.name,
+        logo: board.logo ?? null,
         groupId: board.group.id,
         groupName: board.group.name,
         postCount,

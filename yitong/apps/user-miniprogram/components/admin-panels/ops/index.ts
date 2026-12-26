@@ -258,14 +258,16 @@ Component({
     editingGroupName: '',
     editingGroupIntro: '',
     editingGroupSort: '',
-    // 编辑版块（名称/介绍/排序 + 父版块切换）
+    // 编辑版块（名称/介绍/排序 + 父版块切换 + P21-04 logo）
     editingBoardId: '',
     editingBoardName: '',
     editingBoardIntro: '',
+    editingBoardLogo: '',
     editingBoardSort: '',
     editingBoardParentOptions: [] as { id: string; name: string }[],
     editingBoardParentIndex: 0,
     editingBoardParentId: '' as string, // '' = 分区直属
+    editingBoardUploading: false,
     // 圈子
     communities: [] as AdminCommunityVo[],
     cmKeyword: '',
@@ -1069,6 +1071,7 @@ Component({
         editingBoardId: board.id,
         editingBoardName: board.name,
         editingBoardIntro: board.intro ?? '',
+        editingBoardLogo: board.logo ?? '',
         editingBoardSort: String(board.sortOrder),
         editingBoardParentOptions: options,
         editingBoardParentIndex: Math.max(0, currentIndex),
@@ -1077,8 +1080,25 @@ Component({
     },
 
     onEditBoardInput(e: WechatMiniprogram.Input) {
-      const field = e.currentTarget.dataset.field as 'editingBoardName' | 'editingBoardIntro' | 'editingBoardSort';
+      const field = e.currentTarget.dataset.field as 'editingBoardName' | 'editingBoardIntro' | 'editingBoardLogo' | 'editingBoardSort';
       this.setData({ [field]: e.detail.value } as Record<string, string>);
+    },
+
+    // P21-04 版块 logo 上传（复用圈子 logo 的 community 上传约定；也可直接输入 URL）
+    chooseBoardLogo() {
+      if (this.data.editingBoardUploading) return;
+      wx.chooseMedia({
+        count: 1,
+        mediaType: ['image'],
+        success: (res) => {
+          const file = res.tempFiles[0];
+          if (!file) return;
+          this.setData({ editingBoardUploading: true });
+          uploadImage(file.tempFilePath, 'community')
+            .then((url) => this.setData({ editingBoardLogo: url }))
+            .finally(() => this.setData({ editingBoardUploading: false }));
+        },
+      });
     },
 
     onEditBoardParentChange(e: WechatMiniprogram.PickerChange) {
@@ -1092,6 +1112,7 @@ Component({
       await updateBoardAdmin(this.data.editingBoardId, {
         name: this.data.editingBoardName.trim(),
         intro: this.data.editingBoardIntro.trim() || null,
+        logo: this.data.editingBoardLogo.trim() || null,
         sortOrder: Number(this.data.editingBoardSort) || 0,
         parentId: this.data.editingBoardParentId || null,
       });
@@ -1105,6 +1126,7 @@ Component({
         editingBoardId: '',
         editingBoardName: '',
         editingBoardIntro: '',
+        editingBoardLogo: '',
         editingBoardSort: '',
         editingBoardParentOptions: [],
         editingBoardParentIndex: 0,

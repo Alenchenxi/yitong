@@ -192,7 +192,7 @@ export interface UserSearchResult { list: UserSearchItem[]; }
 export interface TagSearchItem { tag: string; postCount: number; }
 export interface TagSearchResult { list: TagSearchItem[]; }
 // P1-07 热搜词
-export interface HotKeyword { keyword: string; count: number; }
+export interface HotKeyword { keyword: string; count: number; isBusiness: boolean; }
 export interface HotKeywordsResult { list: HotKeyword[]; }
 
 // P5 搜索聚合（对齐校友圈 8 类型 / 4 排序 / 本校-全网范围）

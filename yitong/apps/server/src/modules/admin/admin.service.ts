@@ -2113,6 +2113,44 @@ export class AdminService {
     return { id, deleted: true };
   }
 
+  // ===== P21-04 热搜词商业标记管理（前端热搜胶囊小圆点） =====
+  async listHotSearches(keyword?: string) {
+    const kw = keyword?.trim();
+    const rows = await this.prisma.hotSearch.findMany({
+      where: kw ? { keyword: { contains: kw, mode: 'insensitive' } } : undefined,
+      orderBy: [{ count: 'desc' }, { updatedAt: 'desc' }],
+      take: 100,
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      keyword: r.keyword,
+      count: r.count,
+      isBusiness: r.isBusiness,
+      updatedAt: r.updatedAt.toISOString(),
+    }));
+  }
+
+  async updateHotSearchBusiness(
+    id: string,
+    isBusiness: boolean,
+    access?: AdminAccessContext,
+  ) {
+    const existing = await this.prisma.hotSearch.findUnique({ where: { id } });
+    if (!existing) throw new BizException(40001, '热搜词不存在', HttpStatus.NOT_FOUND);
+    const updated = await this.prisma.hotSearch.update({
+      where: { id },
+      data: { isBusiness },
+    });
+    await this.auditIfAccess(access, 'hot_search.update_business', 'hot_search', id, { isBusiness });
+    return {
+      id: updated.id,
+      keyword: updated.keyword,
+      count: updated.count,
+      isBusiness: updated.isBusiness,
+      updatedAt: updated.updatedAt.toISOString(),
+    };
+  }
+
   // ===== P2-03 活动专题管理 =====
   async listActivityTopicsAll() {
     return this.prisma.activityTopic.findMany({ orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }] });

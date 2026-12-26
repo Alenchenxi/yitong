@@ -5,8 +5,11 @@
       <view class="nav-search" bindtap="goSearch">
         <text class="search-icon">⌕</text>
         <swiper wx:if="{{topHotWords.length > 0}}" class="search-hot-swiper" vertical autoplay circular interval="{{3000}}">
-          <swiper-item wx:for="{{topHotWords}}" wx:key="*this">
-            <text class="search-hot-word">{{item}}</text>
+          <swiper-item wx:for="{{topHotWords}}" wx:key="text">
+            <view class="search-hot-line">
+              <view wx:if="{{item.business}}" class="search-hot-dot"></view>
+              <text class="search-hot-word">{{item.text}}</text>
+            </view>
           </swiper-item>
         </swiper>
         <text wx:else class="search-ph">搜索圈内内容</text>

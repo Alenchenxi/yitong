@@ -116,7 +116,8 @@
           <text class="top-badge-label">TOP</text>
           <text class="top-badge-num">{{item.rankText}}</text>
         </view>
-        <view class="board-logo">{{item.logoChar}}</view>
+        <image wx:if="{{item.logo}}" class="board-logo board-logo-img" src="{{item.logo}}" mode="aspectFill" />
+        <view wx:else class="board-logo">{{item.logoChar}}</view>
         <view class="board-info">
           <view class="board-head-row">
             <text class="board-name">{{item.name}}</text>

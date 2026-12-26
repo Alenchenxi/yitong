@@ -299,6 +299,7 @@ model Board {
   parentId  String?     @map("parent_id") // 父版块 id；null = 分区直属版块（第二级）
   name      String
   intro     String? // 版块介绍（介绍弹窗用）
+  logo      String? // 版块 logo 图 URL（P21-04，空则前端用版块名首字占位）
   sortOrder Int         @default(0) @map("sort_order")
   status    BoardStatus @default(ENABLED)
   createdAt DateTime    @default(now()) @map("created_at")
@@ -785,10 +786,11 @@ model SearchSubscription {
 
 // P1-07 热搜词统计（按次数，全局共享）
 model HotSearch {
-  id        String   @id @default(cuid())
-  keyword   String   @unique
-  count     Int      @default(0)
-  updatedAt DateTime @updatedAt @map("updated_at")
+  id         String   @id @default(cuid())
+  keyword    String   @unique
+  count      Int      @default(0)
+  isBusiness Boolean  @default(false) @map("is_business") // P21-04 商业词标记（前端热搜显示小圆点）
+  updatedAt  DateTime @updatedAt @map("updated_at")
 
   @@map("hot_searches")
 }

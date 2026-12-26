@@ -179,6 +179,14 @@
   color: var(--yt-primary-dark);
   font-weight: 600;
 }
+.hot-business-dot {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+  background: var(--yt-primary);
+  margin-right: 8rpx;
+  flex-shrink: 0;
+}
 
 .section { margin-top: 24rpx; }
 .section-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12rpx; }

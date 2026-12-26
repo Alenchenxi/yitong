@@ -328,6 +328,11 @@
       <view class="adm-section-title" style="margin:0">编辑版块</view>
       <input class="adm-input" placeholder="版块名" maxlength="20" value="{{editingBoardName}}" data-field="editingBoardName" bindinput="onEditBoardInput" />
       <textarea class="adm-textarea" placeholder="版块介绍（选填）" value="{{editingBoardIntro}}" data-field="editingBoardIntro" bindinput="onEditBoardInput" maxlength="200" auto-height />
+      <view class="adm-upload-row">
+        <image wx:if="{{editingBoardLogo}}" class="adm-board-logo-thumb" src="{{editingBoardLogo}}" mode="aspectFill" />
+        <button size="mini" bindtap="chooseBoardLogo">{{editingBoardLogo ? '更换 LOGO' : '上传 LOGO'}}</button>
+      </view>
+      <input class="adm-input" placeholder="版块 logo 链接（选填，热榜热门版块展示）" value="{{editingBoardLogo}}" data-field="editingBoardLogo" bindinput="onEditBoardInput" maxlength="500" />
       <input class="adm-input" placeholder="排序（数字）" type="number" value="{{editingBoardSort}}" data-field="editingBoardSort" bindinput="onEditBoardInput" />
       <picker mode="selector" range="{{editingBoardParentOptions}}" range-key="name" value="{{editingBoardParentIndex}}" bindchange="onEditBoardParentChange">
         <view class="adm-input">父版块：{{editingBoardParentOptions[editingBoardParentIndex].name || '分区直属（无父版块）'}}</view>
