@@ -103,9 +103,9 @@ for (const [name, src] of [['confession', confessionService], ['square', squareS
   assert(src.includes('toPeizhenInfoVo(post.peizhenInfo)'), `${name}.toPostVo 透出陪诊信息小卡`);
 }
 assert(
-  squareService.includes("board: { select: { id: true, name: true } }") &&
+  squareService.includes("board: { select: { id: true, name: true, groupId: true } }") &&
     boardService.includes("board: { select: { id: true, name: true, groupId: true } }"),
-  'square/board 读路径 include 版块关联（board 追加 groupId：P22 W2）',
+  'square/board 读路径 include 版块关联（square/board 均追加 groupId：P22 W2）',
 );
 // 版块计数/时间线/版块页帖流自动覆盖新帖（P0-28/29 已按 boardId 过滤，本次只验证契约仍在）
 assert(boardService.includes('boardId: { in: boardIds }'), '版块计数仍按 Post.boardId 过滤（新帖自动计入）');

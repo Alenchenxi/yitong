@@ -111,7 +111,7 @@ check('editPost 草稿/私密转公开触发命中检测', /async editPost[\s\S]
 
 console.log('== 4. 帖子搜索媒体/交易过滤 ==');
 check('DTO 布尔校验 mediaOnly/tradeOnly', /mediaOnly/.test(searchPostsDto) && /tradeOnly/.test(searchPostsDto) && /@IsBoolean\(\)/.test(searchPostsDto));
-check('service：mediaOnly（images/video）+ tradeOnly（bg_xianzhi 分区）', /mediaOnly/.test(confessionService) && /tradeOnly/.test(confessionService) && /TRADE_GROUP_ID = 'bg_xianzhi'/.test(confessionService));
+check('service：mediaOnly（images/video）+ tradeOnly（bg_xianzhi 分区）', /mediaOnly/.test(confessionService) && /tradeOnly/.test(confessionService) && /import \{ TRADE_GROUP_ID \} from '\.\/trade'/.test(confessionService) && /TRADE_GROUP_ID/.test(confessionService));
 
 console.log('== 5. 前端：搜索页 8 类型 + 4 排序 + 范围 + 单条历史 ==');
 check('services/confession 导出 searchAggregate + 8 类型/4 排序/2 范围类型', /export function searchAggregate/.test(miniConfessionService) && ['timeline', 'trade', 'party', 'media', 'job', 'society', 'file', 'ymt'].every((t) => miniConfessionService.includes(`'${t}'`)) && ['time', 'hot', 'favor', 'comment_count'].every((s) => miniConfessionService.includes(`'${s}'`)) && /SearchAggregateRange = 'local' \| 'all'/.test(miniConfessionService));
