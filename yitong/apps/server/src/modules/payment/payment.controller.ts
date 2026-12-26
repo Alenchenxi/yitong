@@ -46,6 +46,7 @@ export class PaymentController {
       timestamp: this.headerString(req, 'wechatpay-timestamp'),
       nonce: this.headerString(req, 'wechatpay-nonce'),
       signature: this.headerString(req, 'wechatpay-signature'),
+      serial: this.headerString(req, 'wechatpay-serial'),
     });
     setAckStatus(res, r.code);
     return r;
@@ -60,6 +61,7 @@ export class PaymentController {
       timestamp: this.headerString(req, 'wechatpay-timestamp'),
       nonce: this.headerString(req, 'wechatpay-nonce'),
       signature: this.headerString(req, 'wechatpay-signature'),
+      serial: this.headerString(req, 'wechatpay-serial'),
     });
     setAckStatus(res, r.code);
     return r;

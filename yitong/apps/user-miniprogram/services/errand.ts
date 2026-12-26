@@ -386,6 +386,22 @@ export function payErrandOrder(id: string): Promise<{ order: ErrandOrderVo; paym
   });
 }
 
+export interface ErrandPaymentSyncVo {
+  orderId: string;
+  status: string;
+  message?: string;
+}
+
+// 真实微信支付成功后对账（与 pages/payment 一致，调 POST /payments/:orderId/sync）
+export function syncErrandPayment(paymentOrderId: string): Promise<ErrandPaymentSyncVo> {
+  return request<ErrandPaymentSyncVo>({
+    url: `/payments/${encodeURIComponent(paymentOrderId)}/sync`,
+    method: 'POST',
+    silent: true,
+    timeout: 6000,
+  });
+}
+
 export function cancelErrandOrder(id: string, reason?: string): Promise<ErrandOrderVo> {
   return request<ErrandOrderVo>({
     url: `/errand/orders/${encodeURIComponent(id)}/cancel`,

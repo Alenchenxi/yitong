@@ -17,7 +17,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { BizException } from '../../common/exceptions/biz.exception';
 import { PrismaService } from '../../prisma/prisma.service';
-import { WxPayService, type WxPayParams } from '../../common/wx/wx-pay.service';
+import { WxPayService, type WxPayNotifyData, type WxPayParams, type WxRefundNotifyData } from '../../common/wx/wx-pay.service';
 import { WxXPayService } from '../../common/wx/wx-xpay.service';
 import { XpayPropSyncService, xpayPropIdFor } from './xpay-prop-sync.service';
 import { NotificationService, NotificationType } from '../notification/notification.service';
@@ -319,11 +319,7 @@ export class PaymentService {
       return { status: PayStatus.CLOSED, refundStatus: order.refundStatus };
     }
     if (order.status === PayStatus.PENDING) {
-      await this.prisma.paymentOrder.updateMany({
-        where: { id: order.id, status: PayStatus.PENDING },
-        data: { status: PayStatus.CLOSED, refundReason: reason },
-      });
-      return { status: PayStatus.CLOSED, refundStatus: order.refundStatus };
+      return this.closePendingErrandPayment(order, reason);
     }
     if (order.status === PayStatus.REFUNDED || order.status === PayStatus.REFUNDING) {
       return { status: order.status, refundStatus: order.refundStatus };
@@ -410,6 +406,132 @@ export class PaymentService {
       },
     });
     return { status: PayStatus.PAID, refundStatus: 'REQUIRED' };
+  }
+
+  // PENDING 支付单关闭（跑腿取消/超时/下架/关单审核）：
+  // 真实 V3 通道先调微信关单成功再本地置 CLOSED；关单失败不本地关闭，标记 refundStatus=CLOSE_REQUIRED
+  // + refundRetryAt 交给定时任务重试，避免「本地已关闭但微信侧仍可支付」造成丢钱/对账不一致。
+  private async closePendingErrandPayment(
+    order: PaymentOrder,
+    reason: string,
+  ): Promise<{ status: PayStatus; refundStatus: string | null }> {
+    if (!(this.wxPay.isReady() && order.channel === PayChannel.WXPAY_V3)) {
+      // dev mock（或非 V3 通道）：保持原本地关闭行为
+      await this.prisma.paymentOrder.updateMany({
+        where: { id: order.id, status: PayStatus.PENDING },
+        data: { status: PayStatus.CLOSED, refundReason: reason },
+      });
+      return { status: PayStatus.CLOSED, refundStatus: order.refundStatus };
+    }
+    try {
+      await this.wxPay.closeOrder(order.id);
+    } catch (e) {
+      await this.prisma.paymentOrder.updateMany({
+        where: { id: order.id, status: PayStatus.PENDING },
+        data: {
+          refundStatus: 'CLOSE_REQUIRED',
+          refundReason: reason,
+          refundRetryAt: new Date(),
+        },
+      });
+      this.logger.error(
+        `errand close payment failed order=${order.id}: ${e instanceof Error ? e.message : String(e)}`,
+      );
+      return { status: PayStatus.PENDING, refundStatus: 'CLOSE_REQUIRED' };
+    }
+    const closed = await this.prisma.paymentOrder.updateMany({
+      where: { id: order.id, status: PayStatus.PENDING },
+      data: { status: PayStatus.CLOSED, refundReason: reason },
+    });
+    if (closed.count === 1) {
+      return { status: PayStatus.CLOSED, refundStatus: order.refundStatus };
+    }
+    const current = await this.prisma.paymentOrder.findUnique({
+      where: { id: order.id },
+      select: { status: true, refundStatus: true },
+    });
+    return {
+      status: current?.status ?? PayStatus.CLOSED,
+      refundStatus: current?.refundStatus ?? null,
+    };
+  }
+
+  // 关单失败重试队列（PENDING + CLOSE_REQUIRED）：成功则本地置 CLOSED；遇到 ORDERPAID 竞态则查单补处理
+  @Cron('20 */5 * * * *')
+  async retryPendingCloseOrders(): Promise<void> {
+    if (!this.wxPay.isReady()) return;
+    const orders = await this.prisma.paymentOrder.findMany({
+      where: {
+        status: PayStatus.PENDING,
+        refundStatus: 'CLOSE_REQUIRED',
+        refundRetryAt: { lte: new Date() },
+      },
+      orderBy: [{ refundRetryAt: 'asc' }, { createdAt: 'asc' }],
+      take: 20,
+      select: { id: true },
+    });
+    for (const row of orders) {
+      try {
+        await this.retryPendingCloseOrder(row.id);
+      } catch (e) {
+        this.logger.error(
+          `pending close retry failed for ${row.id}: ${e instanceof Error ? e.message : String(e)}`,
+        );
+      }
+    }
+  }
+
+  private async retryPendingCloseOrder(orderId: string): Promise<PayStatus | null> {
+    const order = await this.prisma.paymentOrder.findUnique({ where: { id: orderId } });
+    if (!order || order.status !== PayStatus.PENDING || order.refundStatus !== 'CLOSE_REQUIRED') {
+      return null;
+    }
+    try {
+      await this.wxPay.closeOrder(order.id);
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      if (message.includes('ORDERPAID')) {
+        // 关单前用户已付款（关单竞态）：查单确认后按正常支付/履约失败自动退款链路收敛
+        const lateStatus = await this.resolveLatePaidOnPendingOrder(order);
+        if (lateStatus) return lateStatus;
+      }
+      await this.prisma.paymentOrder.updateMany({
+        where: { id: order.id, status: PayStatus.PENDING, refundStatus: 'CLOSE_REQUIRED' },
+        data: { refundRetryAt: new Date(Date.now() + 5 * 60_000) },
+      });
+      throw e;
+    }
+    const closed = await this.prisma.paymentOrder.updateMany({
+      where: { id: order.id, status: PayStatus.PENDING },
+      data: { status: PayStatus.CLOSED, refundStatus: null },
+    });
+    if (closed.count !== 1) {
+      const current = await this.prisma.paymentOrder.findUnique({
+        where: { id: order.id },
+        select: { status: true },
+      });
+      return current?.status ?? null;
+    }
+    return PayStatus.CLOSED;
+  }
+
+  private async resolveLatePaidOnPendingOrder(order: PaymentOrder): Promise<PayStatus | null> {
+    try {
+      const { transactionId, tradeState } = await this.wxPay.queryOrder(order.id);
+      if (tradeState !== 'SUCCESS') return null;
+      try {
+        await this.fulfillOrder(order.id, transactionId);
+        return PayStatus.PAID;
+      } catch (e) {
+        if (!(e instanceof BizException)) throw e;
+        return this.recordPaidFulfillmentFailure(order.id, transactionId, e);
+      }
+    } catch (e) {
+      this.logger.warn(
+        `resolve late paid order failed order=${order.id}: ${e instanceof Error ? e.message : String(e)}`,
+      );
+      return null;
+    }
   }
 
   private async createErrandJsapiParams(order: PaymentOrder, userId: string): Promise<WxPayParams> {
@@ -957,11 +1079,12 @@ export class PaymentService {
     this.confession.invalidateFeedCache();
   }
 
-  // 微信支付回调（V3 JSON 加密报文，prod）：验签 + 解密 + trade_state=SUCCESS -> fulfillOrder。
+  // 微信支付回调（V3 JSON 加密报文，prod）：验签 + 解密 + 商户/appid/金额校验 + trade_state=SUCCESS -> fulfillOrder。
   // 返回 {code,message}，由 controller 转 HTTP 200/500（V3 失败非 2xx 让微信重试）。
+  // 已关闭（CLOSED）订单收到迟到支付成功回调：落账 PAID 后走 REQUIRED 自动退款队列，防止钱货两失。
   async notify(
     rawBody: string,
-    headers: { timestamp?: string; nonce?: string; signature?: string },
+    headers: { timestamp?: string; nonce?: string; signature?: string; serial?: string },
   ): Promise<{ code: string; message: string }> {
     if (!this.wxPay.isReady()) {
       if (process.env.NODE_ENV === 'production') {
@@ -981,37 +1104,112 @@ export class PaymentService {
     }
     try {
       const dec = this.wxPay.verifyAndParseCallback(headers, rawBody);
+      const mismatch = this.callbackMerchantMismatch(dec);
+      if (mismatch) {
+        this.logger.warn(`payment notify rejected (${mismatch})`);
+        return { code: 'FAIL', message: mismatch };
+      }
       const orderId = typeof dec.out_trade_no === 'string' ? dec.out_trade_no : '';
       if (!orderId) return { code: 'FAIL', message: 'no out_trade_no' };
+      const amount = this.readCallbackAmount(dec.amount);
+      if (amount.provided && amount.total === null) {
+        this.logger.warn(`payment notify rejected (malformed amount) order=${orderId}`);
+        return { code: 'FAIL', message: '微信支付回调金额格式异常' };
+      }
+      const transactionId = typeof dec.transaction_id === 'string' ? dec.transaction_id : undefined;
+      if (amount.total !== null) {
+        const order = await this.prisma.paymentOrder.findUnique({ where: { id: orderId } });
+        if (!order) {
+          this.logger.warn(`payment notify rejected (order not found) order=${orderId}`);
+          return { code: 'FAIL', message: '订单不存在' };
+        }
+        const expectedFen = Math.round(Number(order.amount.toString()) * 100);
+        if (expectedFen !== amount.total) {
+          this.logger.warn(
+            `payment notify rejected (amount mismatch) order=${orderId} expected=${expectedFen} actual=${amount.total}`,
+          );
+          return { code: 'FAIL', message: '微信支付回调金额与订单不一致' };
+        }
+        if (dec.trade_state !== 'SUCCESS') {
+          return { code: 'SUCCESS', message: 'ignored: trade_state not SUCCESS' };
+        }
+        if (order.status === PayStatus.CLOSED) {
+          const refundStatus = await this.recordPaidFulfillmentFailure(
+            orderId,
+            transactionId,
+            new BizException(50002, '订单已关闭后收到支付成功回调，自动退款', HttpStatus.CONFLICT),
+            PayStatus.CLOSED,
+          );
+          return { code: 'SUCCESS', message: `payment refund ${refundStatus.toLowerCase()}` };
+        }
+        return this.handleSuccessfulPayment(orderId, transactionId);
+      }
       if (dec.trade_state !== 'SUCCESS') {
         return { code: 'SUCCESS', message: 'ignored: trade_state not SUCCESS' };
       }
-      const transactionId = typeof dec.transaction_id === 'string' ? dec.transaction_id : undefined;
-      const retriedRefund = await this.retryRequiredFulfillmentRefund(orderId);
-      if (retriedRefund) {
-        return { code: 'SUCCESS', message: `payment refund ${retriedRefund.toLowerCase()}` };
-      }
-      try {
-        await this.fulfillOrder(orderId, transactionId);
-      } catch (e) {
-        if (!(e instanceof BizException)) throw e;
-        const refundStatus = await this.recordPaidFulfillmentFailure(orderId, transactionId, e);
-        return { code: 'SUCCESS', message: `payment refund ${refundStatus.toLowerCase()}` };
-      }
-      return { code: 'SUCCESS', message: 'OK' };
+      return this.handleSuccessfulPayment(orderId, transactionId);
     } catch (e) {
       return { code: 'FAIL', message: (e as Error).message };
     }
+  }
+
+  private async handleSuccessfulPayment(
+    orderId: string,
+    transactionId: string | undefined,
+  ): Promise<{ code: string; message: string }> {
+    const retriedRefund = await this.retryRequiredFulfillmentRefund(orderId);
+    if (retriedRefund) {
+      return { code: 'SUCCESS', message: `payment refund ${retriedRefund.toLowerCase()}` };
+    }
+    try {
+      await this.fulfillOrder(orderId, transactionId);
+    } catch (e) {
+      if (!(e instanceof BizException)) throw e;
+      const refundStatus = await this.recordPaidFulfillmentFailure(orderId, transactionId, e);
+      return { code: 'SUCCESS', message: `payment refund ${refundStatus.toLowerCase()}` };
+    }
+    return { code: 'SUCCESS', message: 'OK' };
+  }
+
+  // 解密后商户信息防御性校验（wx-pay 已校验；此处兜底并兼容 config 缺失的测试注入）
+  private callbackMerchantMismatch(dec: WxPayNotifyData | WxRefundNotifyData): string | null {
+    const expectedMchid = this.configString('WX_PAY_MCH_ID');
+    const expectedAppid = this.configString('WX_USER_APPID');
+    if (typeof dec.mchid === 'string' && expectedMchid && dec.mchid !== expectedMchid) {
+      return '微信回调商户号与配置不一致';
+    }
+    if (typeof dec.appid === 'string' && expectedAppid && dec.appid !== expectedAppid) {
+      return '微信回调 appid 与配置不一致';
+    }
+    return null;
+  }
+
+  private configString(key: string): string {
+    const cfg = this.config as { get?: (name: string) => unknown } | undefined;
+    const value = cfg?.get?.(key);
+    return typeof value === 'string' ? value : '';
+  }
+
+  // 回调 amount 解析：消费金额为整数分；provided=false 仅出现在历史 mock/测试（真实回调由 wx-pay 保证存在）
+  private readCallbackAmount(raw: unknown): { provided: boolean; total: number | null } {
+    if (raw === undefined || raw === null) return { provided: false, total: null };
+    if (typeof raw !== 'object') return { provided: true, total: null };
+    const rawTotal = (raw as { total?: unknown }).total;
+    if (typeof rawTotal !== 'number' || !Number.isFinite(rawTotal)) {
+      return { provided: true, total: null };
+    }
+    return { provided: true, total: Math.round(rawTotal) };
   }
 
   private async recordPaidFulfillmentFailure(
     orderId: string,
     wxTransactionId: string | undefined,
     error: BizException,
+    fromStatus: PayStatus = PayStatus.PENDING,
   ): Promise<PayStatus> {
     const refundReason = `支付成功但履约失败：${error.message}`.slice(0, 500);
     const claimed = await this.prisma.paymentOrder.updateMany({
-      where: { id: orderId, status: PayStatus.PENDING },
+      where: { id: orderId, status: fromStatus },
       data: {
         status: PayStatus.PAID,
         paidAt: new Date(),
@@ -1028,7 +1226,7 @@ export class PaymentService {
         where: { id: orderId },
         select: { status: true, refundStatus: true },
       });
-      if (!current || current.status === PayStatus.PENDING) throw error;
+      if (!current || current.status === fromStatus) throw error;
       if (current.status !== PayStatus.PAID || current.refundStatus !== 'REQUIRED') {
         return current.status;
       }
@@ -1063,16 +1261,35 @@ export class PaymentService {
     }
     const { refundId, status } = refundResult;
     if (status === 'SUCCESS') {
-      const updated = await this.prisma.paymentOrder.updateMany({
-        where: { id: orderId, status: PayStatus.PAID, refundStatus: 'REQUIRED' },
-        data: {
-          status: PayStatus.REFUNDED,
-          refundedAt: new Date(),
-          refundStatus: status,
-          ...(refundId ? { wxRefundId: refundId } : {}),
-        },
-      });
-      if (updated.count === 1) return PayStatus.REFUNDED;
+      if (order.fulfillmentApplied) {
+        // 人工退款重试成功（履约已生效的订单）：需与退款回调一致地回滚副作用（下架岗位/撤销推广等）
+        const updatedCount = await this.prisma.$transaction(async (tx) => {
+          await this.lockJobPostBeforeOrderMutation(tx, order);
+          const claimed = await tx.paymentOrder.updateMany({
+            where: { id: orderId, status: PayStatus.PAID, refundStatus: 'REQUIRED' },
+            data: {
+              status: PayStatus.REFUNDED,
+              refundedAt: new Date(),
+              refundStatus: status,
+              ...(refundId ? { wxRefundId: refundId } : {}),
+            },
+          });
+          if (claimed.count === 1) await this.applyRefundSideEffects(order, tx);
+          return claimed.count;
+        });
+        if (updatedCount === 1) return PayStatus.REFUNDED;
+      } else {
+        const updated = await this.prisma.paymentOrder.updateMany({
+          where: { id: orderId, status: PayStatus.PAID, refundStatus: 'REQUIRED' },
+          data: {
+            status: PayStatus.REFUNDED,
+            refundedAt: new Date(),
+            refundStatus: status,
+            ...(refundId ? { wxRefundId: refundId } : {}),
+          },
+        });
+        if (updated.count === 1) return PayStatus.REFUNDED;
+      }
     } else if (status === 'PROCESSING') {
       const updated = await this.prisma.paymentOrder.updateMany({
         where: {
@@ -1138,10 +1355,11 @@ export class PaymentService {
     }
   }
 
-  // 微信退款回调（V3 JSON 加密报文，prod）：验签 + 解密 + refund_status=SUCCESS -> REFUNDED + 按场景回滚。
+  // 微信退款回调（V3 JSON 加密报文，prod）：验签 + 解密 + 商户/金额校验 + refund_status=SUCCESS -> REFUNDED + 按场景回滚。
+  // 人工退款 ABNORMAL/CLOSED 同样回到 PAID + REQUIRED 重试队列（新退款单号），不留在 REFUNDING 悬空。
   async refundNotify(
     rawBody: string,
-    headers: { timestamp?: string; nonce?: string; signature?: string },
+    headers: { timestamp?: string; nonce?: string; signature?: string; serial?: string },
   ): Promise<{ code: string; message: string }> {
     if (!this.wxPay.isReady()) {
       if (process.env.NODE_ENV === 'production') {
@@ -1151,12 +1369,22 @@ export class PaymentService {
     }
     try {
       const dec = this.wxPay.verifyAndParseRefundCallback(headers, rawBody);
+      const mismatch = this.callbackMerchantMismatch(dec);
+      if (mismatch) {
+        this.logger.warn(`refund notify rejected (${mismatch})`);
+        return { code: 'FAIL', message: mismatch };
+      }
       const outTradeNo = typeof dec.out_trade_no === 'string' ? dec.out_trade_no : '';
       if (!outTradeNo) return { code: 'FAIL', message: 'no out_trade_no' };
       const refundId = typeof dec.refund_id === 'string' ? dec.refund_id : undefined;
       const outRefundNo = typeof dec.out_refund_no === 'string' ? dec.out_refund_no : '';
       const order = await this.prisma.paymentOrder.findUnique({ where: { id: outTradeNo } });
       if (!order) return { code: 'SUCCESS', message: 'order not found' };
+      const amountIssue = this.refundCallbackAmountIssue(dec, order);
+      if (amountIssue) {
+        this.logger.warn(`refund notify rejected (${amountIssue}) order=${outTradeNo}`);
+        return { code: 'FAIL', message: amountIssue };
+      }
       if (dec.refund_status === 'SUCCESS') {
         await this.prisma.$transaction(async (tx) => {
           await this.lockJobPostBeforeOrderMutation(tx, order);
@@ -1200,7 +1428,31 @@ export class PaymentService {
         return { code: 'SUCCESS', message: 'OK' };
       }
 
-      // 人工退款的 ABNORMAL/CLOSED 仅记录退款子状态，保留 REFUNDING 等待人工处理。
+      if (callbackStatus === 'ABNORMAL' || callbackStatus === 'CLOSED') {
+        const expectedOutRefundNo = `${order.id}_R${Math.max(1, order.refundAttempt)}`;
+        if (outRefundNo && outRefundNo !== expectedOutRefundNo) {
+          return { code: 'SUCCESS', message: 'ignored: stale refund attempt' };
+        }
+        // 人工退款 ABNORMAL/CLOSED：回到 PAID + REQUIRED 重试队列，下一次用新退款单号（R{attempt}）
+        const nextAttempt = Math.max(2, (order.refundAttempt ?? 0) + 1);
+        const updated = await this.prisma.paymentOrder.updateMany({
+          where: { id: outTradeNo, status: PayStatus.REFUNDING, refundAttempt: order.refundAttempt },
+          data: {
+            status: PayStatus.PAID,
+            refundStatus: 'REQUIRED',
+            refundReason: `${order.refundReason ?? '申请退款'}；退款回调状态 ${callbackStatus}`.slice(0, 500),
+            refundRetryAt: new Date(),
+            refundAttempt: nextAttempt,
+            ...(refundId ? { wxRefundId: refundId } : {}),
+          },
+        });
+        if (updated.count !== 1) {
+          return { code: 'SUCCESS', message: 'ignored: refund state changed' };
+        }
+        return { code: 'SUCCESS', message: 'OK' };
+      }
+
+      // 其它非成功状态仅记录退款子状态，保留 REFUNDING 等待人工处理。
       await this.prisma.paymentOrder.updateMany({
         where: { id: outTradeNo, status: PayStatus.REFUNDING },
         data: { refundStatus: callbackStatus, ...(refundId ? { wxRefundId: refundId } : {}) },
@@ -1209,6 +1461,26 @@ export class PaymentService {
     } catch (e) {
       return { code: 'FAIL', message: (e as Error).message };
     }
+  }
+
+  // 退款回调金额校验（全额退款：amount.total / amount.refund 均应与订单金额一致；缺省时跳过以兼容历史 mock）
+  private refundCallbackAmountIssue(dec: WxRefundNotifyData, order: PaymentOrder): string | null {
+    if (dec.amount === undefined) return null;
+    const total = this.readCallbackAmount(dec.amount);
+    if (total.total === null) return '微信退款回调金额格式异常';
+    const rawRefund = typeof dec.amount === 'object' && dec.amount !== null
+      ? (dec.amount as { refund?: unknown }).refund
+      : undefined;
+    const expectedFen = Math.round(Number(order.amount?.toString?.() ?? NaN) * 100);
+    if (!Number.isFinite(expectedFen) || total.total !== expectedFen) {
+      return '微信退款回调金额与订单不一致';
+    }
+    if (rawRefund !== undefined) {
+      if (typeof rawRefund !== 'number' || !Number.isFinite(rawRefund) || Math.round(rawRefund) !== expectedFen) {
+        return '微信退款回调退款金额与订单不一致';
+      }
+    }
+    return null;
   }
 
   // dev 专用：手动模拟支付完成（测试用）
@@ -1403,13 +1675,51 @@ export class PaymentService {
           where: { id: order.id, status: PayStatus.PENDING },
           data: { status: PayStatus.CLOSED },
         });
-        return closed.count === 1
-          ? `微信订单状态 ${tradeState}，本地已置关闭`
-          : '订单状态已由其他流程更新';
+        if (closed.count !== 1) return '订单状态已由其他流程更新';
+        if (order.scene === PayScene.ERRAND) {
+          await this.cancelErrandOrderForClosedPayment(
+            order,
+            `微信支付单已关闭（${tradeState}），订单自动取消`,
+          );
+        }
+        return `微信订单状态 ${tradeState}，本地已置关闭`;
       }
       return `微信订单状态：${tradeState}，待支付`;
     }
     return 'dev 模式仅返回本地状态';
+  }
+
+  // 对账发现微信支付单已关闭：安全回写跑腿单（仅 PENDING_PAY 状态置 CANCELLED，不覆盖其他状态机终态）
+  private async cancelErrandOrderForClosedPayment(order: PaymentOrder, reason: string): Promise<void> {
+    if (!order.errandOrderId) return;
+    try {
+      const updated = await this.prisma.errandOrder.updateMany({
+        where: { id: order.errandOrderId, state: ErrandState.PENDING_PAY },
+        data: {
+          state: ErrandState.CANCELLED,
+          cancelTime: new Date(),
+          cancelReason: reason,
+          closedBy: 'system',
+        },
+      });
+      if (updated.count !== 1 || !order.userId) return;
+      void this.notification
+        .create({
+          userId: order.userId,
+          type: NotificationType.ERRAND_CANCELLED,
+          title: '跑腿 · 订单已取消',
+          content: '微信支付订单已关闭，跑腿订单已自动取消，如需下单请重新发布',
+          targetType: 'errand_order',
+          targetId: order.errandOrderId,
+        })
+        .catch((e: unknown) =>
+          this.logger.warn(`notify errand closed failed: ${e instanceof Error ? e.message : String(e)}`),
+        );
+    } catch (e) {
+      this.logger.warn(
+        `errand writeback after payment closed failed order=${order.id}: ${e instanceof Error ? e.message : String(e)}`,
+      );
+    }
   }
 
   // XPAY 通道对账（岗位发布）：query_order status 2=已支付待发货 / 3=发货中 / 4=已发货 -> 补完成；6=已关闭。

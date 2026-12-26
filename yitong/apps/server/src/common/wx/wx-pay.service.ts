@@ -60,6 +60,8 @@ interface V3NotificationHeaders {
   timestamp?: string;
   nonce?: string;
   signature?: string;
+  // 响应头 Wechatpay-Serial：平台证书序列号（证书模式）或微信支付公钥 ID（PUB_KEY_ID_... 公钥模式）
+  serial?: string;
 }
 
 @Injectable()
@@ -71,7 +73,10 @@ export class WxPayService {
   private readonly privateKey: string;
   private readonly mchSerialNo: string;
   private readonly platformPublicKey: string;
+  // 可配置的平台证书序列号 / 公钥 ID：配置后回调头 Wechatpay-Serial 必须一致；留空仅兼容校验存在性告警
+  private readonly platformSerialNo: string;
   private readonly ready: boolean;
+  private serialWarned = false;
 
   constructor(private readonly config: ConfigService) {
     this.appid = this.config.get<string>('WX_USER_APPID') ?? '';
@@ -80,6 +85,7 @@ export class WxPayService {
     this.privateKey = this.loadPem('WX_PAY_PRIVATE_KEY', 'WX_PAY_PRIVATE_KEY_PATH');
     this.mchSerialNo = this.config.get<string>('WX_PAY_MCH_SERIAL_NO') ?? '';
     this.platformPublicKey = this.loadPem('WX_PAY_PLATFORM_PUBLIC_KEY', 'WX_PAY_PLATFORM_PUBLIC_KEY_PATH');
+    this.platformSerialNo = this.config.get<string>('WX_PAY_PLATFORM_SERIAL_NO') ?? '';
     this.ready = !!(
       this.appid &&
       this.mchid &&
@@ -156,9 +162,11 @@ export class WxPayService {
     if (res.status === 204) return {} as T;
     const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
     if (!res.ok) {
+      const errCode = typeof data.code === 'string' ? data.code : '';
+      const errMessage = String(data.message ?? data.code ?? `HTTP ${res.status}`);
       throw new BizException(
         90003,
-        `微信支付接口失败：${String(data.message ?? data.code ?? `HTTP ${res.status}`)}`,
+        errCode ? `微信支付接口失败：${errCode} ${errMessage}` : `微信支付接口失败：${errMessage}`,
       );
     }
     return data as T;
@@ -198,11 +206,29 @@ export class WxPayService {
   }
 
   // V3 回调验签：Wechatpay-Timestamp/Nonce/Signature 头，用平台公钥验「timestamp\nnonce\nbody\n」
+  // Wechatpay-Serial：配置 WX_PAY_PLATFORM_SERIAL_NO 后必须存在且一致；未配置时仅首次告警兼容旧配置/测试
   private verifyNotification(headers: V3NotificationHeaders, rawBody: string): void {
     this.ensure();
-    const { timestamp, nonce, signature } = headers;
+    const { timestamp, nonce, signature, serial } = headers;
     if (!timestamp || !nonce || !signature) {
       throw new BizException(90003, '微信回调缺少验签头');
+    }
+    if (this.platformSerialNo) {
+      if (!serial) {
+        throw new BizException(90003, '微信回调缺少平台证书序列号');
+      }
+      if (serial !== this.platformSerialNo) {
+        this.logger.warn(`微信回调 Wechatpay-Serial 不匹配：expected=${this.platformSerialNo} actual=${serial}`);
+        throw new BizException(90003, '微信回调平台证书序列号不匹配');
+      }
+    } else if (!serial) {
+      if (process.env.NODE_ENV === 'production') {
+        throw new BizException(90003, '微信回调缺少平台证书序列号');
+      }
+      if (!this.serialWarned) {
+        this.serialWarned = true;
+        this.logger.warn('WX_PAY_PLATFORM_SERIAL_NO 未配置，跳过 Wechatpay-Serial 精确匹配（建议配置平台证书序列号/公钥 ID）');
+      }
     }
     // 防重放：回调时间戳与本地相差超 5 分钟拒绝
     if (Math.abs(Math.floor(Date.now() / 1000) - Number(timestamp)) > 300) {
@@ -249,20 +275,68 @@ export class WxPayService {
     }
   }
 
-  // 支付回调：验签 + 解密，返回订单字段
+  // 支付回调：验签 + 解密 + 商户/appid 校验，返回订单字段
   verifyAndParseCallback(headers: V3NotificationHeaders, rawBody: string): WxPayNotifyData {
     this.verifyNotification(headers, rawBody);
     const body = JSON.parse(rawBody) as { resource?: { ciphertext?: string; nonce?: string; associated_data?: string } };
     if (!body.resource) throw new BizException(90003, '微信回调缺少 resource');
-    return this.decryptResource(body.resource) as WxPayNotifyData;
+    const dec = this.decryptResource(body.resource) as WxPayNotifyData;
+    this.assertNotifyAppidMchid(dec, '支付');
+    return dec;
   }
 
-  // 退款回调：验签 + 解密，返回退款字段
+  // 退款回调：验签 + 解密 + 商户号校验，返回退款字段（V3 退款资源不含 appid，仅在存在时校验）
   verifyAndParseRefundCallback(headers: V3NotificationHeaders, rawBody: string): WxRefundNotifyData {
     this.verifyNotification(headers, rawBody);
     const body = JSON.parse(rawBody) as { resource?: { ciphertext?: string; nonce?: string; associated_data?: string } };
     if (!body.resource) throw new BizException(90003, '微信退款回调缺少 resource');
-    return this.decryptResource(body.resource) as WxRefundNotifyData;
+    const dec = this.decryptResource(body.resource) as WxRefundNotifyData;
+    this.assertNotifyAppidMchid(dec, '退款');
+    return dec;
+  }
+
+  // 解密后校验 appid / mchid 与当前商户配置一致；不匹配直接拒绝（记录告警，不改单）。
+  // 生产环境要求字段必须存在；dev/测试兼容历史 mock（字段缺省时仅在存在时校验）。
+  private assertNotifyAppidMchid(dec: Record<string, unknown>, scene: string): void {
+    const strict = process.env.NODE_ENV === 'production';
+    const appid = dec.appid;
+    const mchid = dec.mchid;
+    if (appid !== undefined || strict) {
+      if (typeof appid !== 'string' || appid !== this.appid) {
+        this.logger.warn(`微信${scene}回调 appid 不匹配：expected=${this.appid} actual=${String(appid)}`);
+        throw new BizException(90003, `微信${scene}回调 appid 不匹配`);
+      }
+    }
+    if (mchid !== undefined || strict) {
+      if (typeof mchid !== 'string' || mchid !== this.mchid) {
+        this.logger.warn(`微信${scene}回调商户号不匹配：expected=${this.mchid} actual=${String(mchid)}`);
+        throw new BizException(90003, `微信${scene}回调商户号不匹配`);
+      }
+    }
+    if (scene === '支付' && strict) {
+      const amount = dec.amount;
+      const total = amount && typeof amount === 'object'
+        ? (amount as { total?: unknown }).total
+        : undefined;
+      if (typeof total !== 'number' || !Number.isFinite(total)) {
+        throw new BizException(90003, '微信支付回调缺少金额');
+      }
+    }
+    if (scene === '退款' && strict) {
+      const amount = dec.amount;
+      const total = amount && typeof amount === 'object'
+        ? (amount as { total?: unknown }).total
+        : undefined;
+      const refund = amount && typeof amount === 'object'
+        ? (amount as { refund?: unknown }).refund
+        : undefined;
+      if (
+        typeof total !== 'number' || !Number.isFinite(total)
+        || typeof refund !== 'number' || !Number.isFinite(refund)
+      ) {
+        throw new BizException(90003, '微信退款回调缺少金额');
+      }
+    }
   }
 
   // 查订单状态（M6-05 兜底）：按商户单号查微信支付单状态
@@ -275,6 +349,25 @@ export class WxPayService {
       transactionId: data.transaction_id ?? '',
       tradeState: data.trade_state ?? 'UNKNOWN',
     };
+  }
+
+  // V3 关单：POST /v3/pay/transactions/out-trade-no/{outTradeNo}/close（成功 204）。
+  // 微信侧已不存在/已关闭视为关闭成功（幂等）；已支付（ORDERPAID）等其它错误抛出，由调用方决定不本地关闭/重试。
+  async closeOrder(outTradeNo: string): Promise<void> {
+    try {
+      await this.request(
+        'POST',
+        `/v3/pay/transactions/out-trade-no/${encodeURIComponent(outTradeNo)}/close`,
+        { mchid: this.mchid },
+      );
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      if (message.includes('ORDERNOTEXIST') || message.includes('ORDER_CLOSED')) {
+        this.logger.warn(`closeOrder ${outTradeNo} 微信侧已不存在/已关闭：${message}`);
+        return;
+      }
+      throw e;
+    }
   }
 
   // 申请退款（V3 退款用同一套 RSA 签名，无需 V2 的 apiclient_cert.p12）

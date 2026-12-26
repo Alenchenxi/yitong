@@ -12,6 +12,7 @@ import {
   getErrandOrder,
   payErrandOrder,
   pickUpErrandOrder,
+  syncErrandPayment,
   takeErrandOrder,
   uploadErrandImage,
   type ErrandAddressSnapshot,
@@ -202,6 +203,21 @@ Page({
     });
   },
 
+  // 真实支付成功后调 sync 对账（最多 2 次，避免弱网长时间阻塞）；返回最终支付单状态
+  async syncPaidOrder(paymentOrderId: string): Promise<string> {
+    if (!paymentOrderId) return '';
+    for (let i = 0; i < 2; i += 1) {
+      try {
+        const synced = await syncErrandPayment(paymentOrderId);
+        if (synced.status !== 'PENDING') return synced.status;
+      } catch {
+        /* 回调可能先到或网络抖动，重试一次 */
+      }
+      if (i === 0) await new Promise<void>((resolve) => setTimeout(resolve, 600));
+    }
+    return '';
+  },
+
   // ===== 操作按钮 =====
 
   async handlePay() {
@@ -213,7 +229,13 @@ Page({
       if (wxPayParams) {
         try {
           await this.requestWxPay(wxPayParams);
-          wx.showToast({ title: '支付成功', icon: 'success' });
+          const paymentOrderId = res.payment?.paymentOrderId || '';
+          const syncedStatus = await this.syncPaidOrder(paymentOrderId);
+          if (syncedStatus === 'PAID') {
+            wx.showToast({ title: '支付成功', icon: 'success' });
+          } else {
+            wx.showToast({ title: '支付成功，订单确认中', icon: 'none' });
+          }
         } catch {
           wx.showToast({ title: '支付未完成，可稍后重试', icon: 'none' });
         }
