@@ -198,11 +198,20 @@ export class WxTransferService {
     return ((this.config.get<string>(primaryKey) ?? '').trim() || (this.config.get<string>(fallbackKey) ?? '').trim());
   }
 
-  // PEM 加载：优先环境变量内容（\n 转义还原），其次文件路径
+  // PEM 加载：优先环境变量内容（PEM 或 \n 转义），也兼容内容键直接填文件路径（线上已验证配置），其次路径键
   private loadPem(contentKey: string, pathKey: string): string {
-    const content = this.config.get<string>(contentKey);
-    if (content) return content.replace(/\\n/g, '\n');
-    const filePath = this.config.get<string>(pathKey);
+    const content = (this.config.get<string>(contentKey) ?? '').trim();
+    if (content) {
+      const normalized = content.replace(/\\n/g, '\n');
+      if (normalized.includes('-----BEGIN')) return normalized;
+      try {
+        if (fs.existsSync(normalized)) return fs.readFileSync(normalized, 'utf8');
+      } catch {
+        // 交给下方验签/初始化失败处理
+      }
+      return normalized;
+    }
+    const filePath = (this.config.get<string>(pathKey) ?? '').trim();
     if (filePath) {
       try {
         return fs.readFileSync(filePath, 'utf8');
