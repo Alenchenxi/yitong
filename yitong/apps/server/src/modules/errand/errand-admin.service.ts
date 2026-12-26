@@ -128,7 +128,7 @@ export class ErrandAdminService {
         order.authorId,
         NotificationType.ERRAND_CANCELLED,
         '跑腿 · 订单被平台下架',
-        `你的跑腿单已被平台下架：${trimmed}${prevState !== ErrandState.PENDING_PAY ? '，支付金额原路退回' : ''}`,
+        `你的跑腿单已被平台下架：${trimmed}${prevState !== ErrandState.PENDING_PAY ? (refund && (refund.refundStatus === 'SUCCESS' || refund.status === 'REFUNDED' || refund.status === 'CLOSED') ? '，支付金额原路退回' : '，退款处理中，请留意到账通知') : ''}`,
         id,
       );
       if (order.runnerId) {
@@ -187,7 +187,7 @@ export class ErrandAdminService {
         order.authorId,
         NotificationType.ERRAND_CLOSE,
         '跑腿 · 关单审核结果',
-        '关闭订单申请已通过，订单已取消，支付金额原路退回',
+        `关闭订单申请已通过，订单已取消${refund && (refund.refundStatus === 'SUCCESS' || refund.status === 'REFUNDED' || refund.status === 'CLOSED') ? '，支付金额原路退回' : '，退款处理中，请留意到账通知'}`,
         id,
       );
       if (order.runnerId) {

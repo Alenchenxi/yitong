@@ -71,6 +71,14 @@ export class ErrandWalletService {
     };
   }
 
+  private async safeTransfer(params: { userId: string; openid: string | null; amountFen: number; outBatchNo: string }): Promise<{ success: boolean; error?: string }> {
+    try {
+      return await this.transfer.transfer(params);
+    } catch (e) {
+      return { success: false, error: e instanceof Error ? e.message : String(e) };
+    }
+  }
+
   async withdraw(userId: string, amountInput: string | number) {
     const { fen, dec } = this.parseWithdrawAmount(amountInput);
     if (!this.transfer.isReady() && process.env.NODE_ENV === 'production') {
@@ -108,12 +116,7 @@ export class ErrandWalletService {
       });
       return { log: created };
     });
-    const result = await this.transfer.transfer({
-      userId,
-      openid: user?.openid ?? null,
-      amountFen: fen,
-      outBatchNo: log.id,
-    });
+    const result = await this.safeTransfer({ userId, openid: user?.openid ?? null, amountFen: fen, outBatchNo: log.id });
     const updated = await this.prisma.errandWalletLog.update({
       where: { id: log.id },
       data: result.success
@@ -143,24 +146,24 @@ export class ErrandWalletService {
       select: { openid: true },
     });
     const amountFen = Math.round(Math.abs(Number(formatMoney(log.amount))) * 100);
-    const result = await this.transfer.transfer({
-      userId,
-      openid: user?.openid ?? null,
-      amountFen,
-      outBatchNo: `${log.id}_retry`,
-    });
-    // 条件更新防并发重复重试；失败保持 FAILED 并刷新原因，余额不重复扣/退
+    // 先原子占位 FAILED→PROCESSING，防止并发重试重复打款
     const claimed = await this.prisma.errandWalletLog.updateMany({
       where: { id: log.id, userId, status: 'FAILED' },
+      data: { status: 'PROCESSING' },
+    });
+    if (claimed.count !== 1) {
+      const latest = await this.prisma.errandWalletLog.findUniqueOrThrow({ where: { id: log.id } });
+      if (latest.status === 'SUCCESS') return { log: this.toLogVo(latest), alreadySucceeded: true };
+      throw new BizException(ERRAND_ERR.WITHDRAW_LOG_INVALID, '提现处理中或状态已变更，请稍后查看', HttpStatus.CONFLICT);
+    }
+    const result = await this.safeTransfer({ userId, openid: user?.openid ?? null, amountFen, outBatchNo: `${log.id}_retry` });
+    const latest = await this.prisma.errandWalletLog.update({
+      where: { id: log.id },
       data: result.success
         ? { status: 'SUCCESS', detail: '提现成功（重试），已打款至微信零钱' }
-        : { detail: `打款失败：${result.error ?? '未知原因'}，可在账户明细重试` },
+        : { status: 'FAILED', detail: `打款失败：${result.error ?? '未知原因'}，可在账户明细重试` },
     });
-    const latest = await this.prisma.errandWalletLog.findUniqueOrThrow({ where: { id: log.id } });
-    if (claimed.count !== 1 && latest.status !== 'SUCCESS') {
-      throw new BizException(ERRAND_ERR.WITHDRAW_LOG_INVALID, '提现状态已变更，请刷新后重试', HttpStatus.CONFLICT);
-    }
-    return { log: this.toLogVo(latest), alreadySucceeded: latest.status === 'SUCCESS' && claimed.count !== 1 };
+    return { log: this.toLogVo(latest), alreadySucceeded: false };
   }
 
   // 订单完成结算：必须在订单状态流转事务内调用（idempotencyKey 唯一兜底不重复入账）

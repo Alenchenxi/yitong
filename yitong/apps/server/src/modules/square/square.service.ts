@@ -5,6 +5,7 @@ import { TreeholeService } from '../treehole/treehole.service';
 import { CommunityService } from '../community/community.service';
 import { PublicationPolicyService } from '../publication/publication-policy.service';
 import { JobService } from '../job/job.service';
+import { TRADE_GROUP_ID } from '../confession/trade';
 import { toPeizhenInfoVo } from '../confession/peizhen';
 import type { PostVo } from '../confession/types';
 import type { AnonPostVo } from '../treehole/types';
@@ -446,7 +447,7 @@ export class SquareService {
       boardId: post.boardId ?? null, // P0-30
       boardName: post.board?.name ?? null, // P0-30
       tradeStatus: post.tradeStatus ?? null,
-      isTrade: post.board?.groupId === 'bg_xianzhi',
+      isTrade: post.board?.groupId === TRADE_GROUP_ID,
       peizhenInfo: toPeizhenInfoVo(post.peizhenInfo), // P0-30
       hasVote: !!post.vote, // P0-31 帖子卡投票小标识（列表仅存在性；完整数据详情接口另查）
       vote: null, // P0-31 完整投票数据仅详情接口返回

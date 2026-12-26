@@ -144,7 +144,10 @@ describe('P22-04 跑腿计价 calPrice（服务端算价）', () => {
 
   it('楼层解析与距离计算辅助', () => {
     expect(parseFloorNumber('2~3楼')).toBe(3);
-    expect(parseFloorNumber('301')).toBe(301);
+    expect(parseFloorNumber('301')).toBe(3);
+    expect(parseFloorNumber('12栋301')).toBe(3);
+    expect(parseFloorNumber('1203室')).toBe(12);
+    expect(parseFloorNumber('999楼')).toBe(60);
     expect(parseFloorNumber('无')).toBe(0);
     expect(shanghaiHour(DAYTIME)).toBe(14);
     expect(shanghaiHour(NIGHT)).toBe(23);

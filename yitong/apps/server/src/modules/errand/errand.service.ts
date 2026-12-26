@@ -771,12 +771,15 @@ export class ErrandService {
       );
     }
     const counterpart = isAuthor ? order.runnerId : order.authorId;
+    const refundSettled = refund?.refundStatus === 'SUCCESS' || refund?.status === 'REFUNDED' || refund?.status === 'CLOSED';
+    const paidBeforeCancel = order.state !== ErrandState.PENDING_PAY;
+    const refundText = !paidBeforeCancel ? '' : refundSettled ? '，已支付金额原路退回' : '，退款处理中，请留意到账通知';
     if (counterpart) {
       await this.notify({
         userId: counterpart,
         type: NotificationType.ERRAND_CANCELLED,
         title: '跑腿 · 订单已取消',
-        content: `订单已取消（${reason}）${order.state !== ErrandState.PENDING_PAY ? '，已支付金额原路退回' : ''}`,
+        content: `订单已取消（${reason}）${refundText}`,
         orderId,
       });
       this.pushOrder(counterpart, orderId, ErrandState.CANCELLED, order.orderNo);
@@ -862,8 +865,10 @@ export class ErrandService {
         });
         if (claimed.count !== 1) continue;
         handled += 1;
+        let refundSettled = false;
         try {
-          await this.payment.refundErrandOrder(row.id, '超时未接单自动退款');
+          const refundResult = await this.payment.refundErrandOrder(row.id, '超时未接单自动退款');
+          refundSettled = refundResult.refundStatus === 'SUCCESS' || refundResult.status === 'REFUNDED' || refundResult.status === 'CLOSED';
         } catch (e) {
           this.logger.error(
             `errand auto-refund failed for order=${row.id}: ${e instanceof Error ? e.message : String(e)}`,
@@ -873,7 +878,7 @@ export class ErrandService {
           userId: row.authorId,
           type: NotificationType.ERRAND_CANCELLED,
           title: '跑腿 · 订单已取消',
-          content: '你的跑腿单超时未接单，已自动取消，支付金额原路退回',
+          content: refundSettled ? '你的跑腿单超时未接单，已自动取消，支付金额原路退回' : '你的跑腿单超时未接单，已自动取消，退款处理中，请留意到账通知',
           orderId: row.id,
         });
         this.pushOrder(row.authorId, row.id, ErrandState.CANCELLED, row.orderNo);

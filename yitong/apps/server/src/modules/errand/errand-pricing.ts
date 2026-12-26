@@ -110,14 +110,27 @@ export function normalizePricingRules(raw: unknown): ErrandPricingRules {
   };
 }
 
-// 楼层解析："2~3楼" / "3楼" / "301" → 取最高楼层数字；无法解析返回 0
+// 楼层解析："2~3楼" / "3楼" / "301" / "12栋301" → 取合理楼层（上限 60）；无法解析返回 0
 export function parseFloorNumber(floors: string | undefined | null): number {
   if (!floors) return 0;
-  const matches = floors.match(/\d+/g);
-  if (!matches || matches.length === 0) return 0;
-  const nums = matches.map((n) => Number(n)).filter((n) => Number.isFinite(n));
-  if (nums.length === 0) return 0;
-  return Math.max(...nums);
+  const text = String(floors);
+  const clampFloor = (n: number) => (Number.isFinite(n) && n > 0 ? Math.min(Math.floor(n), 60) : 0);
+  const explicit: number[] = [];
+  for (const m of text.matchAll(/(\d+)\s*(?:[-~～至到]\s*(\d+)\s*)?楼/g)) {
+    if (m[1]) explicit.push(Number(m[1]));
+    if (m[2]) explicit.push(Number(m[2]));
+  }
+  if (explicit.length) return clampFloor(Math.max(...explicit));
+  const roomAfterBuilding = text.match(/(?:栋|幢|号楼|单元)\s*(\d{3,4})\b/);
+  if (roomAfterBuilding?.[1]) return clampFloor(Math.floor(Number(roomAfterBuilding[1]) / 100));
+  const nums = (text.match(/\d+/g) ?? []).map(Number).filter((n) => Number.isFinite(n));
+  if (!nums.length) return 0;
+  let maxFloor = 0;
+  for (const raw of nums) {
+    const floor = raw >= 100 ? Math.floor(raw / 100) : raw;
+    if (floor > maxFloor) maxFloor = floor;
+  }
+  return clampFloor(maxFloor);
 }
 
 // 北京时区（UTC+8）小时，用于特殊时段费判定

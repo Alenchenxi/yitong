@@ -142,6 +142,12 @@ describe('P22-04 跑者钱包：余额 / 提现 / 失败重试 / 接单收入结
     expect(prisma.errandWalletLog.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: 'log1', userId: 'runner', status: 'FAILED' },
+        data: { status: 'PROCESSING' },
+      }),
+    );
+    expect(prisma.errandWalletLog.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'log1' },
         data: expect.objectContaining({ status: 'SUCCESS' }),
       }),
     );

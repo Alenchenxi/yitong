@@ -349,7 +349,24 @@ export class PaymentService {
       this.logger.warn(`dev mode: mock refund errand order ${errandOrderId}`);
       return { status: updated.status, refundStatus: updated.refundStatus ?? 'SUCCESS' };
     }
-    const { refundId, status } = await this.startChannelRefund(order, `${order.id}_R1`, reason);
+    let channelRefund: { refundId: string; status: string };
+    try {
+      channelRefund = await this.startChannelRefund(order, `${order.id}_R1`, reason);
+    } catch (e) {
+      // 通道退款异常：保留 PAID 并进入 REQUIRED 重试队列，避免无重试/静默丢失
+      await this.prisma.paymentOrder.updateMany({
+        where: { id: order.id, status: PayStatus.PAID },
+        data: {
+          refundStatus: 'REQUIRED',
+          refundReason: reason,
+          refundRetryAt: new Date(),
+          refundAttempt: { increment: 1 },
+        },
+      });
+      this.logger.error(`errand refund channel failed order=${order.id}: ${e instanceof Error ? e.message : String(e)}`);
+      return { status: PayStatus.PAID, refundStatus: 'REQUIRED' };
+    }
+    const { refundId, status } = channelRefund;
     if (status === 'SUCCESS') {
       await this.prisma.$transaction(async (tx) => {
         await this.lockJobPostBeforeOrderMutation(tx, order);
@@ -381,11 +398,18 @@ export class PaymentService {
       });
       return { status: PayStatus.REFUNDING, refundStatus: status };
     }
+    // 通道返回非成功/处理中状态（如 ABNORMAL）：进入 REQUIRED 重试队列而非静默结束
     await this.prisma.paymentOrder.updateMany({
       where: { id: order.id, status: PayStatus.PAID },
-      data: { refundReason: reason, refundStatus: status, wxRefundId: refundId },
+      data: {
+        refundReason: reason,
+        refundStatus: 'REQUIRED',
+        refundRetryAt: new Date(),
+        refundAttempt: { increment: 1 },
+        ...(refundId ? { wxRefundId: refundId } : {}),
+      },
     });
-    return { status: PayStatus.PAID, refundStatus: status };
+    return { status: PayStatus.PAID, refundStatus: 'REQUIRED' };
   }
 
   private async createErrandJsapiParams(order: PaymentOrder, userId: string): Promise<WxPayParams> {
