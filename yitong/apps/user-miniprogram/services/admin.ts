@@ -373,8 +373,39 @@ export function listActivityTopicsAdmin() {
 export function createActivityTopic(data: { title: string; coverUrl?: string; description?: string; status?: string; sortOrder?: number }) {
   return request({ url: '/admin/activity-topics', method: 'POST', data });
 }
+export function updateActivityTopicAdmin(
+  id: string,
+  data: Partial<{ title: string; coverUrl: string | null; description: string | null; status: string; sortOrder: number }>,
+) {
+  return request<ActivityTopicVo>({ url: `/admin/activity-topics/${id}`, method: 'PUT', data });
+}
 export function deleteActivityTopic(id: string) {
   return request({ url: `/admin/activity-topics/${id}`, method: 'DELETE' });
+}
+// P23-02 活动专题关联帖子：添加/移除（管理端接口）+ 查看（复用用户端只读接口，仅 PUBLISHED 专题可读）
+export interface AdminTopicLinkedPostVo {
+  id: string;
+  content: string;
+  authorNickname?: string;
+  createdAt: string;
+}
+export function addActivityTopicPostAdmin(id: string, postId: string, sortOrder = 0) {
+  return request<{ topicId: string; postId: string; sortOrder: number }>({
+    url: `/admin/activity-topics/${id}/posts`,
+    method: 'POST',
+    data: { postId, sortOrder },
+  });
+}
+export function removeActivityTopicPostAdmin(id: string, postId: string) {
+  return request<{ topicId: string; postId: string; removed: boolean }>({
+    url: `/admin/activity-topics/${id}/posts/${postId}`,
+    method: 'DELETE',
+  });
+}
+export function listActivityTopicPostsAdmin(id: string) {
+  return request<{ topic: ActivityTopicVo; posts: AdminTopicLinkedPostVo[] }>({
+    url: `/activity-topics/${id}`,
+  });
 }
 
 // ===== P2-04 话题 =====
@@ -393,8 +424,30 @@ export function listTopicsAdmin() {
 export function createTopic(data: { name: string; description?: string; coverUrl?: string; status?: string; sortOrder?: number }) {
   return request({ url: '/admin/topics', method: 'POST', data });
 }
+export function updateTopicAdmin(
+  id: string,
+  data: Partial<{ name: string; description: string | null; coverUrl: string | null; status: string; sortOrder: number }>,
+) {
+  return request<TopicVo>({ url: `/admin/topics/${id}`, method: 'PUT', data });
+}
 export function deleteTopic(id: string) {
   return request({ url: `/admin/topics/${id}`, method: 'DELETE' });
+}
+// P23-02 话题关联帖子：帖子归入/移出话题（setPostTopic）；查看复用用户端话题详情分页接口（仅 PUBLISHED 可读）
+export function setPostTopicAdmin(postId: string, topicId: string | null) {
+  return request<{ postId: string; topicId: string | null }>({
+    url: `/admin/posts/${postId}/topic`,
+    method: 'POST',
+    data: { topicId },
+  });
+}
+export function listTopicPostsAdmin(id: string, page = 1, pageSize = 20) {
+  return request<{
+    topic: { id: string; name: string; postCount: number };
+    posts: { list: AdminTopicLinkedPostVo[]; total: number; page: number; pageSize: number };
+  }>({
+    url: `/topics/${id}?page=${page}&pageSize=${pageSize}`,
+  });
 }
 
 // ===== P2-20 工单 =====

@@ -6,10 +6,21 @@ import { bindThemePage, themePageInitData } from '../../../stores/theme';
 import {
   listActivityTopicsAdmin,
   createActivityTopic,
+  updateActivityTopicAdmin,
   deleteActivityTopic,
+  addActivityTopicPostAdmin,
+  removeActivityTopicPostAdmin,
+  listActivityTopicPostsAdmin,
   listTopicsAdmin,
   createTopic,
+  updateTopicAdmin,
   deleteTopic,
+  setPostTopicAdmin,
+  listTopicPostsAdmin,
+  listHotSearchesAdmin,
+  updateHotSearchBusinessAdmin,
+  type AdminHotSearchVo,
+  type AdminTopicLinkedPostVo,
   listAnonTagsAdmin,
   createAnonTag,
   deleteAnonTag,
@@ -72,6 +83,7 @@ type Sub =
   | 'banner'
   | 'board'
   | 'community'
+  | 'hot'
   | 'settings';
 const SUBS: Sub[] = [
   'announce',
@@ -84,6 +96,7 @@ const SUBS: Sub[] = [
   'banner',
   'board',
   'community',
+  'hot',
   'settings',
 ];
 const SUB_LABELS: Record<Sub, string> = {
@@ -97,8 +110,16 @@ const SUB_LABELS: Record<Sub, string> = {
   banner: '广告位',
   board: '版块',
   community: '圈子',
+  hot: '热搜词',
   settings: '系统设置',
 };
+
+// P23-02 活动专题/话题编辑状态选项（与后端 update 接口 PUBLISHED / DRAFT 同构）
+type TopicStatusValue = 'PUBLISHED' | 'DRAFT';
+const TOPIC_STATUS_OPTIONS: Array<{ value: TopicStatusValue; label: string }> = [
+  { value: 'PUBLISHED', label: '已发布' },
+  { value: 'DRAFT', label: '草稿' },
+];
 
 // P0-29 Banner 跳转类型（服务端 BannerTargetType 同构）：PAGE=站内路径 / MINI_PROGRAM=外部小程序 / H5=网页链接
 type BannerTargetTypeValue = 'PAGE' | 'MINI_PROGRAM' | 'H5';
@@ -193,10 +214,51 @@ Component({
     activityTopics: [] as ActivityTopicVo[],
     actTitle: '',
     actDesc: '',
+    // P23-02 活动专题编辑 / 关联帖子
+    editingActId: '',
+    editingActTitle: '',
+    editingActDesc: '',
+    editingActCover: '',
+    editingActSort: '',
+    editingActStatusIndex: 0,
+    actStatusOptions: TOPIC_STATUS_OPTIONS,
+    actUploading: false,
+    actSaving: false,
+    actLinkId: '',
+    actLinkTitle: '',
+    actLinkStatus: 'DRAFT' as TopicStatusValue,
+    actLinkPosts: [] as AdminTopicLinkedPostVo[],
+    actLinkLoading: false,
+    actNewPostId: '',
+    actNewPostSort: '',
+    actPostBusy: false,
     // 话题
     topics: [] as TopicVo[],
     topicName: '',
     topicDesc: '',
+    // P23-02 话题编辑 / 关联帖子
+    editingTopicId: '',
+    editingTopicName: '',
+    editingTopicDesc: '',
+    editingTopicCover: '',
+    editingTopicSort: '',
+    editingTopicStatusIndex: 0,
+    topicStatusOptions: TOPIC_STATUS_OPTIONS,
+    topicUploading: false,
+    topicSaving: false,
+    topicLinkId: '',
+    topicLinkName: '',
+    topicLinkStatus: 'DRAFT' as TopicStatusValue,
+    topicLinkPosts: [] as AdminTopicLinkedPostVo[],
+    topicLinkPage: 0,
+    topicLinkTotal: 0,
+    topicLinkLoading: false,
+    topicNewPostId: '',
+    topicPostBusy: false,
+    // P23-02 热搜词商业标记
+    hotSearches: [] as AdminHotSearchVo[],
+    hotKeyword: '',
+    hotTogglingId: '',
     // 树洞标签
     anonTags: [] as AnonTagVo[],
     tagName: '',
@@ -253,6 +315,9 @@ Component({
     bdName: '',
     bdIntro: '',
     bdSortOrder: '',
+    // P23-02 新建版块 logo（复用编辑版块上传/输入模式）
+    bdLogo: '',
+    bdLogoUploading: false,
     // 编辑分区
     editingGroupId: '',
     editingGroupName: '',
@@ -381,6 +446,7 @@ Component({
     async load() {
       const sub = this.data.sub;
       if (sub === 'settings' && this.data.settingsDenied) return;
+      if (sub === 'hot' && this.data.hotTogglingId) return;
       if (
         sub === 'settings'
         && (
@@ -466,6 +532,9 @@ Component({
           );
           const pendingCount = (await listCommunitiesAdmin('PENDING')).length;
           commit({ communities: list, cmPendingCount: pendingCount });
+        } else if (sub === 'hot') {
+          const keyword = this.data.hotKeyword.trim();
+          commit({ hotSearches: await listHotSearchesAdmin(keyword || undefined) });
         } else if (sub === 'settings') {
           const cfgList = await getAppSettings();
           const anonymousContent = cfgList.find((item) => item.key === 'content.anonymous_enabled');
@@ -588,11 +657,196 @@ Component({
         success: async (r) => {
           if (r.confirm) {
             await deleteActivityTopic(id);
+            if (this.data.editingActId === id) this.cancelEditAct();
+            if (this.data.actLinkId === id) this.closeActLinks();
             wx.showToast({ title: '已删除', icon: 'success' });
             this.load();
           }
         },
       });
+    },
+    /** P23-02 专题上架/下架（PUBLISHED <-> DRAFT） */
+    async toggleActStatus(e: WechatMiniprogram.TouchEvent) {
+      const { id, status } = e.currentTarget.dataset as { id: string; status: string };
+      if (!id || this.data.loading || this.data.actSaving) return;
+      const next: TopicStatusValue = status === 'PUBLISHED' ? 'DRAFT' : 'PUBLISHED';
+      try {
+        await updateActivityTopicAdmin(id, { status: next });
+        if (this.data.actLinkId === id) this.closeActLinks();
+        wx.showToast({ title: next === 'PUBLISHED' ? '已发布' : '已下架为草稿', icon: 'success' });
+        void this.load();
+      } catch {
+        /* toast */
+      }
+    },
+    startEditAct(e: WechatMiniprogram.TouchEvent) {
+      const item = e.currentTarget.dataset.item as ActivityTopicVo;
+      if (!item) return;
+      const statusIndex = Math.max(
+        0,
+        TOPIC_STATUS_OPTIONS.findIndex((o) => o.value === item.status),
+      );
+      this.setData({
+        editingActId: item.id,
+        editingActTitle: item.title,
+        editingActDesc: item.description ?? '',
+        editingActCover: item.coverUrl ?? '',
+        editingActSort: String(item.sortOrder),
+        editingActStatusIndex: statusIndex,
+      });
+    },
+    onEditActInput(e: WechatMiniprogram.Input) {
+      const field = e.currentTarget.dataset.field as 'editingActTitle' | 'editingActDesc' | 'editingActCover' | 'editingActSort';
+      this.setData({ [field]: e.detail.value } as Record<string, string>);
+    },
+    onEditActStatusChange(e: WechatMiniprogram.PickerChange) {
+      const index = Number(e.detail.value) || 0;
+      if (index < 0 || index >= TOPIC_STATUS_OPTIONS.length) return;
+      this.setData({ editingActStatusIndex: index });
+    },
+    chooseActCover() {
+      if (this.data.actUploading) return;
+      wx.chooseMedia({
+        count: 1,
+        mediaType: ['image'],
+        success: (res) => {
+          const file = res.tempFiles[0];
+          if (!file) return;
+          this.setData({ actUploading: true });
+          uploadImage(file.tempFilePath, 'activity')
+            .then((url) => this.setData({ editingActCover: url }))
+            .catch(() => {})
+            .finally(() => this.setData({ actUploading: false }));
+        },
+      });
+    },
+    cancelEditAct() {
+      this.setData({
+        editingActId: '',
+        editingActTitle: '',
+        editingActDesc: '',
+        editingActCover: '',
+        editingActSort: '',
+        editingActStatusIndex: 0,
+      });
+    },
+    async saveAct() {
+      if (!this.data.editingActId || this.data.actSaving) return;
+      const title = this.data.editingActTitle.trim();
+      if (!title) {
+        wx.showToast({ title: '请填标题', icon: 'none' });
+        return;
+      }
+      const sortText = this.data.editingActSort.trim();
+      const sortOrder = sortText ? Number(sortText) : 0;
+      if (!Number.isFinite(sortOrder)) {
+        wx.showToast({ title: '排序请输入数字', icon: 'none' });
+        return;
+      }
+      const statusOption = TOPIC_STATUS_OPTIONS[this.data.editingActStatusIndex] ?? TOPIC_STATUS_OPTIONS[0]!;
+      this.setData({ actSaving: true });
+      try {
+        await updateActivityTopicAdmin(this.data.editingActId, {
+          title,
+          description: this.data.editingActDesc.trim() || null,
+          coverUrl: this.data.editingActCover.trim() || null,
+          sortOrder,
+          status: statusOption.value,
+        });
+        wx.showToast({ title: '已保存', icon: 'success' });
+        this.cancelEditAct();
+        void this.load();
+      } catch {
+        /* toast */
+      } finally {
+        this.setData({ actSaving: false });
+      }
+    },
+    toggleActLinks(e: WechatMiniprogram.TouchEvent) {
+      const item = e.currentTarget.dataset.item as ActivityTopicVo;
+      if (!item) return;
+      if (this.data.actLinkId === item.id) {
+        this.closeActLinks();
+        return;
+      }
+      this.setData({
+        actLinkId: item.id,
+        actLinkTitle: item.title,
+        actLinkStatus: item.status === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT',
+        actLinkPosts: [],
+        actNewPostId: '',
+        actNewPostSort: '',
+      });
+      void this.loadActLinks(item);
+    },
+    closeActLinks() {
+      this.setData({
+        actLinkId: '',
+        actLinkTitle: '',
+        actLinkStatus: 'DRAFT' as TopicStatusValue,
+        actLinkPosts: [],
+        actNewPostId: '',
+        actNewPostSort: '',
+      });
+    },
+    async loadActLinks(item: ActivityTopicVo) {
+      if (item.status !== 'PUBLISHED' || this.data.actLinkLoading) return;
+      this.setData({ actLinkLoading: true });
+      try {
+        const res = await listActivityTopicPostsAdmin(item.id);
+        if (this.data.actLinkId !== item.id) return;
+        this.setData({ actLinkPosts: res.posts });
+      } catch {
+        if (this.data.actLinkId === item.id) this.setData({ actLinkPosts: [] });
+      } finally {
+        this.setData({ actLinkLoading: false });
+      }
+    },
+    onActNewPostInput(e: WechatMiniprogram.Input) {
+      const field = e.currentTarget.dataset.field as 'actNewPostId' | 'actNewPostSort';
+      this.setData({ [field]: e.detail.value } as Record<string, string>);
+    },
+    async addActLinkPost() {
+      const topicId = this.data.actLinkId;
+      if (!topicId || this.data.actPostBusy) return;
+      const postId = this.data.actNewPostId.trim();
+      if (!postId) {
+        wx.showToast({ title: '请填帖子 ID', icon: 'none' });
+        return;
+      }
+      const sortText = this.data.actNewPostSort.trim();
+      const sortOrder = sortText ? Number(sortText) : 0;
+      if (!Number.isFinite(sortOrder)) {
+        wx.showToast({ title: '排序请输入数字', icon: 'none' });
+        return;
+      }
+      this.setData({ actPostBusy: true });
+      try {
+        await addActivityTopicPostAdmin(topicId, postId, sortOrder);
+        wx.showToast({ title: '已添加关联帖子', icon: 'success' });
+        this.setData({ actNewPostId: '', actNewPostSort: '' });
+        const item = this.data.activityTopics.find((t) => t.id === topicId);
+        if (item) await this.loadActLinks(item);
+      } catch {
+        /* toast */
+      } finally {
+        this.setData({ actPostBusy: false });
+      }
+    },
+    async removeActLinkPost(e: WechatMiniprogram.TouchEvent) {
+      const topicId = this.data.actLinkId;
+      const postId = e.currentTarget.dataset.postid as string;
+      if (!topicId || !postId || this.data.actPostBusy) return;
+      this.setData({ actPostBusy: true });
+      try {
+        await removeActivityTopicPostAdmin(topicId, postId);
+        wx.showToast({ title: '已移除关联', icon: 'success' });
+        this.setData({ actLinkPosts: this.data.actLinkPosts.filter((p) => p.id !== postId) });
+      } catch {
+        /* toast */
+      } finally {
+        this.setData({ actPostBusy: false });
+      }
     },
 
     // ===== 话题 =====
@@ -622,11 +876,239 @@ Component({
         success: async (r) => {
           if (r.confirm) {
             await deleteTopic(id);
+            if (this.data.editingTopicId === id) this.cancelEditTopic();
+            if (this.data.topicLinkId === id) this.closeTopicLinks();
             wx.showToast({ title: '已删除', icon: 'success' });
             this.load();
           }
         },
       });
+    },
+    /** P23-02 话题上架/下架（PUBLISHED <-> DRAFT） */
+    async toggleTopicStatus(e: WechatMiniprogram.TouchEvent) {
+      const { id, status } = e.currentTarget.dataset as { id: string; status: string };
+      if (!id || this.data.loading || this.data.topicSaving) return;
+      const next: TopicStatusValue = status === 'PUBLISHED' ? 'DRAFT' : 'PUBLISHED';
+      try {
+        await updateTopicAdmin(id, { status: next });
+        if (this.data.topicLinkId === id) this.closeTopicLinks();
+        wx.showToast({ title: next === 'PUBLISHED' ? '已发布' : '已下架为草稿', icon: 'success' });
+        void this.load();
+      } catch {
+        /* toast */
+      }
+    },
+    startEditTopic(e: WechatMiniprogram.TouchEvent) {
+      const item = e.currentTarget.dataset.item as TopicVo;
+      if (!item) return;
+      const statusIndex = Math.max(
+        0,
+        TOPIC_STATUS_OPTIONS.findIndex((o) => o.value === item.status),
+      );
+      this.setData({
+        editingTopicId: item.id,
+        editingTopicName: item.name,
+        editingTopicDesc: item.description ?? '',
+        editingTopicCover: item.coverUrl ?? '',
+        editingTopicSort: String(item.sortOrder),
+        editingTopicStatusIndex: statusIndex,
+      });
+    },
+    onEditTopicInput(e: WechatMiniprogram.Input) {
+      const field = e.currentTarget.dataset.field as 'editingTopicName' | 'editingTopicDesc' | 'editingTopicCover' | 'editingTopicSort';
+      this.setData({ [field]: e.detail.value } as Record<string, string>);
+    },
+    onEditTopicStatusChange(e: WechatMiniprogram.PickerChange) {
+      const index = Number(e.detail.value) || 0;
+      if (index < 0 || index >= TOPIC_STATUS_OPTIONS.length) return;
+      this.setData({ editingTopicStatusIndex: index });
+    },
+    chooseTopicCover() {
+      if (this.data.topicUploading) return;
+      wx.chooseMedia({
+        count: 1,
+        mediaType: ['image'],
+        success: (res) => {
+          const file = res.tempFiles[0];
+          if (!file) return;
+          this.setData({ topicUploading: true });
+          uploadImage(file.tempFilePath, 'activity')
+            .then((url) => this.setData({ editingTopicCover: url }))
+            .catch(() => {})
+            .finally(() => this.setData({ topicUploading: false }));
+        },
+      });
+    },
+    cancelEditTopic() {
+      this.setData({
+        editingTopicId: '',
+        editingTopicName: '',
+        editingTopicDesc: '',
+        editingTopicCover: '',
+        editingTopicSort: '',
+        editingTopicStatusIndex: 0,
+      });
+    },
+    async saveTopic() {
+      if (!this.data.editingTopicId || this.data.topicSaving) return;
+      const name = this.data.editingTopicName.trim();
+      if (!name) {
+        wx.showToast({ title: '请填话题名', icon: 'none' });
+        return;
+      }
+      const sortText = this.data.editingTopicSort.trim();
+      const sortOrder = sortText ? Number(sortText) : 0;
+      if (!Number.isFinite(sortOrder)) {
+        wx.showToast({ title: '排序请输入数字', icon: 'none' });
+        return;
+      }
+      const statusOption = TOPIC_STATUS_OPTIONS[this.data.editingTopicStatusIndex] ?? TOPIC_STATUS_OPTIONS[0]!;
+      this.setData({ topicSaving: true });
+      try {
+        await updateTopicAdmin(this.data.editingTopicId, {
+          name,
+          description: this.data.editingTopicDesc.trim() || null,
+          coverUrl: this.data.editingTopicCover.trim() || null,
+          sortOrder,
+          status: statusOption.value,
+        });
+        wx.showToast({ title: '已保存', icon: 'success' });
+        this.cancelEditTopic();
+        void this.load();
+      } catch {
+        /* toast */
+      } finally {
+        this.setData({ topicSaving: false });
+      }
+    },
+    toggleTopicLinks(e: WechatMiniprogram.TouchEvent) {
+      const item = e.currentTarget.dataset.item as TopicVo;
+      if (!item) return;
+      if (this.data.topicLinkId === item.id) {
+        this.closeTopicLinks();
+        return;
+      }
+      this.setData({
+        topicLinkId: item.id,
+        topicLinkName: item.name,
+        topicLinkStatus: item.status === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT',
+        topicLinkPosts: [],
+        topicLinkPage: 0,
+        topicLinkTotal: 0,
+        topicNewPostId: '',
+      });
+      void this.loadTopicLinks(item, true);
+    },
+    closeTopicLinks() {
+      this.setData({
+        topicLinkId: '',
+        topicLinkName: '',
+        topicLinkStatus: 'DRAFT' as TopicStatusValue,
+        topicLinkPosts: [],
+        topicLinkPage: 0,
+        topicLinkTotal: 0,
+        topicNewPostId: '',
+      });
+    },
+    async loadTopicLinks(item: TopicVo, reset: boolean) {
+      if (item.status !== 'PUBLISHED' || this.data.topicLinkLoading) return;
+      const page = reset ? 1 : this.data.topicLinkPage + 1;
+      this.setData({ topicLinkLoading: true });
+      try {
+        const res = await listTopicPostsAdmin(item.id, page, 20);
+        if (this.data.topicLinkId !== item.id) return;
+        const list = res.posts.list ?? [];
+        const merged = reset ? list : [...this.data.topicLinkPosts, ...list];
+        this.setData({
+          topicLinkPosts: merged,
+          topicLinkPage: page,
+          topicLinkTotal: res.posts.total ?? merged.length,
+        });
+      } catch {
+        if (reset && this.data.topicLinkId === item.id) {
+          this.setData({ topicLinkPosts: [], topicLinkPage: 0, topicLinkTotal: 0 });
+        }
+      } finally {
+        this.setData({ topicLinkLoading: false });
+      }
+    },
+    loadMoreTopicLinks() {
+      const item = this.data.topics.find((t) => t.id === this.data.topicLinkId);
+      if (!item || this.data.topicLinkLoading) return;
+      void this.loadTopicLinks(item, false);
+    },
+    onTopicNewPostInput(e: WechatMiniprogram.Input) {
+      this.setData({ topicNewPostId: e.detail.value });
+    },
+    async addTopicLinkPost() {
+      const topicId = this.data.topicLinkId;
+      if (!topicId || this.data.topicPostBusy) return;
+      const postId = this.data.topicNewPostId.trim();
+      if (!postId) {
+        wx.showToast({ title: '请填帖子 ID', icon: 'none' });
+        return;
+      }
+      this.setData({ topicPostBusy: true });
+      try {
+        await setPostTopicAdmin(postId, topicId);
+        wx.showToast({ title: '已加入话题', icon: 'success' });
+        this.setData({ topicNewPostId: '' });
+        const item = this.data.topics.find((t) => t.id === topicId);
+        if (item) await this.loadTopicLinks(item, true);
+      } catch {
+        /* toast */
+      } finally {
+        this.setData({ topicPostBusy: false });
+      }
+    },
+    async removeTopicLinkPost(e: WechatMiniprogram.TouchEvent) {
+      const postId = e.currentTarget.dataset.postid as string;
+      if (!postId || this.data.topicPostBusy) return;
+      this.setData({ topicPostBusy: true });
+      try {
+        await setPostTopicAdmin(postId, null);
+        wx.showToast({ title: '已移出话题', icon: 'success' });
+        this.setData({
+          topicLinkPosts: this.data.topicLinkPosts.filter((p) => p.id !== postId),
+          topicLinkTotal: Math.max(0, this.data.topicLinkTotal - 1),
+        });
+      } catch {
+        /* toast */
+      } finally {
+        this.setData({ topicPostBusy: false });
+      }
+    },
+
+    // ===== P23-02 热搜词商业标记 =====
+    onHotSearchInput(e: WechatMiniprogram.Input) {
+      this.setData({ hotKeyword: e.detail.value });
+    },
+    searchHotSearches() {
+      if (this.data.hotTogglingId) return;
+      void this.load();
+    },
+    /** 商业标记开关：乐观更新 + 失败回滚 + loading/单条在途守卫 */
+    async toggleHotSearchBusiness(e: WechatMiniprogram.SwitchChange) {
+      const id = e.currentTarget.dataset.id as string;
+      if (!id || this.data.loading || this.data.hotTogglingId) return;
+      const index = this.data.hotSearches.findIndex((item) => item.id === id);
+      if (index < 0) return;
+      const current = this.data.hotSearches[index];
+      if (!current) return;
+      const previous = current.isBusiness;
+      const next = !previous;
+      this.setData({
+        hotTogglingId: id,
+        [`hotSearches[${index}].isBusiness`]: next,
+      });
+      try {
+        await updateHotSearchBusinessAdmin(id, next);
+        wx.showToast({ title: next ? '已标记为商业词' : '已取消商业标记', icon: 'success' });
+      } catch {
+        this.setData({ [`hotSearches[${index}].isBusiness`]: previous });
+      } finally {
+        this.setData({ hotTogglingId: '' });
+      }
     },
 
     // ===== 树洞标签 =====
@@ -959,8 +1441,26 @@ Component({
     },
 
     onBoardGroupInput(e: WechatMiniprogram.Input) {
-      const field = e.currentTarget.dataset.field as 'bgName' | 'bgSortOrder' | 'bdName' | 'bdIntro' | 'bdSortOrder';
+      const field = e.currentTarget.dataset.field as 'bgName' | 'bgSortOrder' | 'bdName' | 'bdIntro' | 'bdSortOrder' | 'bdLogo';
       this.setData({ [field]: e.detail.value } as Record<string, string>);
+    },
+
+    // P23-02 新建版块 logo 上传（复用编辑版块 chooseBoardLogo 的 community 上传约定）
+    chooseNewBoardLogo() {
+      if (this.data.bdLogoUploading) return;
+      wx.chooseMedia({
+        count: 1,
+        mediaType: ['image'],
+        success: (res) => {
+          const file = res.tempFiles[0];
+          if (!file) return;
+          this.setData({ bdLogoUploading: true });
+          uploadImage(file.tempFilePath, 'community')
+            .then((url) => this.setData({ bdLogo: url }))
+            .catch(() => {})
+            .finally(() => this.setData({ bdLogoUploading: false }));
+        },
+      });
     },
 
     async createBoardGroup() {
@@ -1042,10 +1542,11 @@ Component({
         parentId: parentOption && parentOption.id ? parentOption.id : null,
         name: this.data.bdName.trim(),
         intro: this.data.bdIntro.trim() || null,
+        logo: this.data.bdLogo.trim() || null,
         sortOrder: Number(this.data.bdSortOrder) || 0,
       });
       wx.showToast({ title: '已创建', icon: 'success' });
-      this.setData({ bdName: '', bdIntro: '', bdSortOrder: '', bdParentIndex: 0 });
+      this.setData({ bdName: '', bdIntro: '', bdSortOrder: '', bdLogo: '', bdParentIndex: 0 });
       this.refreshBoardParentOptions();
       this.load();
     },
