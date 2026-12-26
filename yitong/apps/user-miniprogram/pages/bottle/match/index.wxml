@@ -1,0 +1,97 @@
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <scroll-view class="page-body" scroll-y>
+    <!-- 匹配池开关 -->
+    <view class="pool-card">
+      <view class="pool-info">
+        <view class="pool-title">匹配池</view>
+        <view class="pool-sub">{{isInPool ? '已开启：匹配池里的同学可以随机遇见你' : '开启后，按资料卡随机遇见一位同学'}}</view>
+      </view>
+      <view class="pool-switch {{isInPool ? 'pool-on' : ''}}" bindtap="togglePool">
+        {{toggling ? '处理中…' : isInPool ? '退出匹配池' : '开启匹配池'}}
+      </view>
+    </view>
+
+    <!-- 我的匿名片卡 -->
+    <view class="my-card" wx:if="{{myCard}}">
+      <view class="card-avatar">{{myCard.avatarText}}</view>
+      <view class="card-info">
+        <view class="card-name">
+          <text>{{myCard.nickname}}</text>
+          <text wx:if="{{myCard.genderLabel}}" class="card-gender">{{myCard.genderLabel}}</text>
+        </view>
+        <view class="card-meta">
+          <text wx:if="{{myCard.school}}">{{myCard.school}}</text>
+          <text wx:if="{{myCard.mbti}}" class="card-mbti">{{myCard.mbti}}</text>
+        </view>
+        <view class="card-tags" wx:if="{{myCard.tags.length > 0}}">
+          <text class="card-tag" wx:for="{{myCard.tags}}" wx:for-item="tag" wx:key="*this">{{tag}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 筛选条件 -->
+    <view class="filter-card">
+      <view class="filter-title">筛选条件</view>
+      <view class="filter-row">
+        <text class="filter-label">性别</text>
+        <picker mode="selector" range="{{genderOptions}}" range-key="label" value="{{genderIndex}}" bindchange="onGenderChange">
+          <view class="filter-value">{{genderOptions[genderIndex].label}} ›</view>
+        </picker>
+      </view>
+      <view class="filter-row">
+        <text class="filter-label">学校</text>
+        <input class="filter-input" value="{{school}}" placeholder="输入学校（选填）" placeholder-class="filter-ph" bindinput="onSchoolInput" />
+      </view>
+      <view class="filter-row">
+        <text class="filter-label">MBTI</text>
+        <picker mode="selector" range="{{mbtiOptions}}" value="{{mbtiIndex}}" bindchange="onMbtiChange">
+          <view class="filter-value">{{mbtiOptions[mbtiIndex]}} ›</view>
+        </picker>
+      </view>
+      <view class="filter-tags" wx:if="{{tagOptions.length > 0}}">
+        <view
+          wx:for="{{tagOptions}}"
+          wx:key="*this"
+          class="tag-chip {{selectedTag === item ? 'tag-on' : ''}}"
+          data-tag="{{item}}"
+          bindtap="pickTag"
+        >{{item}}</view>
+      </view>
+    </view>
+
+    <view class="match-btn {{matching || !isInPool ? 'match-disabled' : ''}}" bindtap="startMatch">
+      {{matching ? '匹配中…' : '随机匹配一位同学'}}
+    </view>
+
+    <!-- 匹配卡 -->
+    <view class="matched-card" wx:if="{{matchedCard}}">
+      <view class="matched-head">
+        <text class="matched-title">匹配到一位同学</text>
+        <text class="matched-score" wx:if="{{matchScore > 0}}">契合度 {{matchScore}}%</text>
+      </view>
+      <view class="matched-body" bindtap="openCard">
+        <view class="card-avatar matched-avatar">{{matchedCard.avatarText}}</view>
+        <view class="card-info">
+          <view class="card-name">
+            <text>{{matchedCard.nickname}}</text>
+            <text wx:if="{{matchedCard.genderLabel}}" class="card-gender">{{matchedCard.genderLabel}}</text>
+          </view>
+          <view class="card-meta">
+            <text wx:if="{{matchedCard.school}}">{{matchedCard.school}}</text>
+            <text wx:if="{{matchedCard.mbti}}" class="card-mbti">{{matchedCard.mbti}}</text>
+          </view>
+          <view class="card-tags" wx:if="{{matchedCard.tags.length > 0}}">
+            <text class="card-tag" wx:for="{{matchedCard.tags}}" wx:for-item="tag" wx:key="*this">{{tag}}</text>
+          </view>
+        </view>
+      </view>
+      <view class="matched-common" wx:if="{{matchedTagText}}">共同标签：{{matchedTagText}}</view>
+      <view class="matched-actions">
+        <view class="ghost-btn" bindtap="openCard">查看资料卡</view>
+        <view class="primary-btn" bindtap="openChat">打个招呼</view>
+      </view>
+    </view>
+
+    <view class="footer-space" />
+  </scroll-view>
+</view>

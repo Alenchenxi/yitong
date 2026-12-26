@@ -38,6 +38,14 @@
       <view class="entry-icon">💬</view>
       <view class="entry-text">私聊</view>
     </view>
+    <view class="entry" bindtap="goBottle">
+      <view class="entry-icon">🍾</view>
+      <view class="entry-text">漂流瓶</view>
+    </view>
+    <view class="entry" bindtap="goBottleMatch">
+      <view class="entry-icon">🧭</view>
+      <view class="entry-text">匹配池</view>
+    </view>
   </view>
 
   <!-- tab：推荐/最新/情绪/附近的人 -->

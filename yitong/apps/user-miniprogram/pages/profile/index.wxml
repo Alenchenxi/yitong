@@ -57,6 +57,7 @@
     <view wx:if="{{anonymousContentEnabled}}" class="menu-item" bindtap="goMyTreehole"><text>我的秘密校园</text><text class="arrow">›</text></view>
     <view wx:if="{{jobModuleEnabled}}" class="menu-item" bindtap="goMyJobs"><text>我的兼职</text><text class="arrow">›</text></view>
     <view class="menu-item" bindtap="goErrand"><text>校园跑腿</text><text class="arrow">›</text></view>
+    <view wx:if="{{anonymousContentEnabled}}" class="menu-item" bindtap="goBottle"><text>校园漂流瓶</text><text class="arrow">›</text></view>
     <view class="menu-item" bindtap="goMyActivities"><text>我的活动</text><text class="arrow">›</text></view>
     <view class="menu-item" bindtap="goSociety"><text>社团</text><text class="arrow">›</text></view>
     <view class="menu-item" bindtap="goFavorites"><text>我的收藏</text><text class="arrow">›</text></view>

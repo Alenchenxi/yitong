@@ -1,0 +1,58 @@
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <view class="top-bar">
+    <view class="peer-avatar">{{peerAvatar}}</view>
+    <view class="peer-name">{{peerNickname}}</view>
+    <view class="top-actions">
+      <view class="top-btn" bindtap="openReport">举报</view>
+      <view class="top-btn" bindtap="blockPeer">屏蔽</view>
+    </view>
+  </view>
+
+  <scroll-view class="page-body" scroll-y scroll-into-view="{{scrollAnchor}}" show-scrollbar="{{false}}">
+    <view class="loading" wx:if="{{loading}}">加载中…</view>
+    <block wx:elif="{{messages.length > 0}}">
+      <view
+        wx:for="{{messages}}"
+        wx:key="id"
+        id="msg-{{index}}"
+        class="msg-row {{item.mine ? 'mine' : 'peer'}}"
+      >
+        <view class="msg-bubble {{item.type === 'image' && !item.deleted ? 'image-bubble' : ''}} {{item.deleted ? 'deleted' : ''}}">
+          <image
+            wx:if="{{item.type === 'image' && !item.deleted}}"
+            class="msg-image"
+            src="{{item.content}}"
+            mode="widthFix"
+            data-url="{{item.content}}"
+            bindtap="previewImage"
+          />
+          <text wx:elif="{{item.deleted}}" class="msg-text">[已撤回]</text>
+          <text wx:else class="msg-text">{{item.content}}</text>
+        </view>
+        <view class="msg-time">{{item.timeText}}</view>
+      </view>
+    </block>
+    <view class="empty-tip" wx:else>收下了这个瓶子，打个招呼吧</view>
+    <view class="bottom-space" />
+  </scroll-view>
+
+  <view class="footer">
+    <view class="icon-btn" bindtap="chooseImage">图片</view>
+    <input
+      class="msg-input"
+      value="{{inputValue}}"
+      confirm-type="send"
+      placeholder="说点什么…"
+      placeholder-class="msg-input-ph"
+      bindinput="onInput"
+      bindconfirm="sendText"
+    />
+    <view class="send-btn {{sending ? 'send-disabled' : ''}}" bindtap="sendText">发送</view>
+  </view>
+
+  <report-sheet
+    id="reportSheet"
+    bind:submit="onReportSheetSubmit"
+    bind:visibilitychange="onReportSheetVisibility"
+  />
+</view>

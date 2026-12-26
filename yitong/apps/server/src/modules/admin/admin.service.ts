@@ -1,5 +1,5 @@
 import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
-import { BannerStatus, BannerTargetType, CommunityStatus, JobPostStatus, MerchantStatus, ModerationAuthority, ModerationStatus, PartyState, PayScene, PayStatus, PostStatus, Prisma, PublicationScope, Role } from '@prisma/client';
+import { BannerStatus, BannerTargetType, CommunityStatus, DriftBottleStatus, JobPostStatus, MerchantStatus, ModerationAuthority, ModerationStatus, PartyState, PayScene, PayStatus, PostStatus, Prisma, PublicationScope, Role } from '@prisma/client';
 import { BizException } from '../../common/exceptions/biz.exception';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ConfessionService } from '../confession/confession.service';
@@ -647,6 +647,15 @@ export class AdminService {
       ? await this.prisma.user.findMany({ where: { id: { in: reporterIds } }, select: { id: true, nickname: true } })
       : [];
     const reporterMap = new Map(reporters.map((u) => [u.id, u.nickname]));
+    // P23-04 匿名举报人（树洞/漂流瓶 reporterId 为 anonId）：仅展示匿名昵称，不泄露真实身份
+    const anonReporterIds = reporterIds.filter((id) => id.startsWith('anon_'));
+    if (anonReporterIds.length > 0) {
+      const anonProfiles = await this.prisma.anonymousProfile.findMany({
+        where: { anonId: { in: anonReporterIds } },
+        select: { anonId: true, nickname: true },
+      });
+      for (const p of anonProfiles) reporterMap.set(p.anonId, `匿名·${p.nickname}`);
+    }
     // 目标摘要（按类型分别批量取）
     const summaries = await this.buildTargetSummaries(list);
     return {
@@ -677,7 +686,12 @@ export class AdminService {
     if (access) await this.assertReportTargetAccess(record.targetType, record.targetId, access, record);
     const { summary, content } = await this.buildReportTargetDetail(record.targetType, record.targetId);
     const reporter = record.reporterId
-      ? await this.prisma.user.findUnique({ where: { id: record.reporterId }, select: { nickname: true } })
+      ? record.reporterId.startsWith('anon_')
+        ? await this.prisma.anonymousProfile.findUnique({
+            where: { anonId: record.reporterId },
+            select: { nickname: true },
+          }).then((p) => (p ? { nickname: `匿名·${p.nickname}` } : null))
+        : await this.prisma.user.findUnique({ where: { id: record.reporterId }, select: { nickname: true } })
       : null;
     return {
       id: record.id,
@@ -753,6 +767,23 @@ export class AdminService {
           ? { summary: `匿名私聊「${p.nickname}」`, content: `匿名用户：${p.nickname}（${p.anonId}）` }
           : { summary: '', content: '' };
       }
+      // P23-04 漂流瓶举报详情（匿名红线：仅展示瓶子内容与匿名作者标识/匿名昵称，不返回真实 uid）
+      case 'drift-bottle': {
+        const b = await this.prisma.driftBottle.findUnique({
+          where: { id: targetId },
+          select: { content: true, imageUrl: true, anonId: true, channel: true, status: true },
+        });
+        if (!b) return { summary: '', content: '' };
+        const profile = await this.prisma.anonymousProfile.findUnique({
+          where: { anonId: b.anonId },
+          select: { nickname: true },
+        });
+        const author = profile ? `匿名·${profile.nickname}（${b.anonId}）` : b.anonId;
+        return {
+          summary: `漂流瓶「${b.content.slice(0, 20)}」`,
+          content: `漂流瓶内容：${b.content}${b.imageUrl ? ` · 图片：${b.imageUrl}` : ''} · 匿名作者：${author} · 频道：${b.channel}`,
+        };
+      }
       case 'party': {
         const p = await this.prisma.party.findUnique({ where: { id: targetId }, select: { content: true } });
         return p ? { summary: `攒局「${p.content.slice(0, 20)}」`, content: p.content } : { summary: '', content: '' };
@@ -821,6 +852,11 @@ export class AdminService {
       const parties = await this.prisma.party.findMany({ where: { id: { in: partyIds } }, select: { id: true, content: true } });
       for (const p of parties) map.set(`party:${p.id}`, `攒局「${p.content.slice(0, 20)}」`);
     }
+    const bottleIds = byType('drift-bottle');
+    if (bottleIds.length) {
+      const bottles = await this.prisma.driftBottle.findMany({ where: { id: { in: bottleIds } }, select: { id: true, content: true } });
+      for (const b of bottles) map.set(`drift-bottle:${b.id}`, `漂流瓶「${b.content.slice(0, 20)}」`);
+    }
     return map;
   }
 
@@ -850,6 +886,7 @@ export class AdminService {
     let contentAuthorUserId: string | null = null;
     let commentAuthorUserId: string | null = null;
     let commentPostId: string | null = null;
+    let bottleAuthorAnonId: string | null = null;
 
     if (approved && record.targetType === 'job_post' && dto.takedown === true) {
       let authority: ModerationAuthority | undefined;
@@ -1041,6 +1078,43 @@ export class AdminService {
         }
       });
       didTakedown = true;
+    } else if (approved && record.targetType === 'drift-bottle' && dto.takedown === true) {
+      // P23-04 漂流瓶举报成立下架：status → TAKEDOWN（匿名红线：仅 anonId，不落真实 uid）
+      const target = await this.prisma.driftBottle.findUnique({
+        where: { id: record.targetId },
+        select: { id: true, anonId: true, status: true },
+      });
+      if (!target) throw new BizException(40001, '漂流瓶不存在', HttpStatus.NOT_FOUND);
+      if (target.status === DriftBottleStatus.TAKEDOWN) {
+        throw new BizException(40004, '漂流瓶已下架，请刷新后重试', HttpStatus.CONFLICT);
+      }
+      await this.prisma.$transaction(async (tx) => {
+        const changed = await tx.driftBottle.updateMany({
+          where: { id: target.id, status: target.status },
+          data: { status: DriftBottleStatus.TAKEDOWN },
+        });
+        if (changed.count !== 1) {
+          throw new BizException(40004, '漂流瓶已变更，请刷新后重试', HttpStatus.CONFLICT);
+        }
+        await tx.moderationRecord.create({
+          data: {
+            targetType: 'drift-bottle',
+            targetId: target.id,
+            reason: dto.result ?? '管理员下架',
+            status: ModerationStatus.REJECTED,
+            reviewerId,
+          },
+        });
+        const resolution = await tx.moderationRecord.updateMany({
+          where: { id, status: ModerationStatus.PENDING },
+          data: resolutionData,
+        });
+        if (resolution.count !== 1) {
+          throw new BizException(40004, '举报已被其他管理员处理', HttpStatus.CONFLICT);
+        }
+      });
+      didTakedown = true;
+      bottleAuthorAnonId = target.anonId;
     } else {
       const resolution = await this.prisma.moderationRecord.updateMany({
         where: { id, status: ModerationStatus.PENDING },
@@ -1096,22 +1170,70 @@ export class AdminService {
           this.logger.warn(`notify comment takedown failed: ${e instanceof Error ? e.message : String(e)}`),
         );
     }
+    // P23-04 漂流瓶下架通知作者（anonId → AnonymousProfile.userId 仅服务端解析，匿名红线不落库）
+    if (bottleAuthorAnonId) {
+      void (async () => {
+        try {
+          const profile = await this.prisma.anonymousProfile.findUnique({
+            where: { anonId: bottleAuthorAnonId },
+            select: { userId: true },
+          });
+          if (profile && profile.userId !== reviewerId) {
+            await this.notification.create({
+              userId: profile.userId,
+              type: NotificationType.POST_TAKEDOWN,
+              title: '漂流瓶 · 内容下架',
+              content: dto.result ? `你的漂流瓶已被管理员下架：${dto.result}` : '你的漂流瓶已被管理员下架',
+              targetType: 'drift-bottle',
+              targetId: record.targetId,
+            });
+          }
+        } catch (e) {
+          this.logger.warn(`notify bottle takedown failed: ${e instanceof Error ? e.message : String(e)}`);
+        }
+      })();
+    }
     // 通知举报人处理结果
     if (record.reporterId) {
-      void this.notification
-        .create({
-          userId: record.reporterId,
-          type: NotificationType.REPORT_RESULT,
-          title: approved ? '举报 · 已受理' : '举报 · 未通过',
-          content: approved
-            ? `你的举报已核实处理${didTakedown ? '，相关内容已下架' : ''}${dto.result ? `：${dto.result}` : ''}`
-            : `你的举报经核实不成立${dto.result ? `：${dto.result}` : ''}`,
-          targetType: record.targetType,
-          targetId: record.targetId,
-        })
-        .catch((e: unknown) =>
-          this.logger.warn(`notify report result failed: ${e instanceof Error ? e.message : String(e)}`),
-        );
+      if (record.reporterId.startsWith('anon_')) {
+        // 匿名举报人（树洞/漂流瓶）：reporterId 为 anonId，经 AnonymousProfile 映射真实 userId 后投递通知
+        void (async () => {
+          try {
+            const profile = await this.prisma.anonymousProfile.findUnique({
+              where: { anonId: record.reporterId! },
+              select: { userId: true },
+            });
+            if (!profile) return;
+            await this.notification.create({
+              userId: profile.userId,
+              type: NotificationType.REPORT_RESULT,
+              title: approved ? '举报 · 已受理' : '举报 · 未通过',
+              content: approved
+                ? `你的举报已核实处理${didTakedown ? '，相关内容已下架' : ''}${dto.result ? `：${dto.result}` : ''}`
+                : `你的举报经核实不成立${dto.result ? `：${dto.result}` : ''}`,
+              targetType: record.targetType,
+              targetId: record.targetId,
+            });
+          } catch (e) {
+            this.logger.warn(`notify report result failed: ${e instanceof Error ? e.message : String(e)}`);
+          }
+        })();
+      } else {
+        void this.notification
+          .create({
+            userId: record.reporterId,
+            type: NotificationType.REPORT_RESULT,
+            title: approved ? '举报 · 已受理' : '举报 · 未通过',
+            content: approved
+              ? `你的举报已核实处理${didTakedown ? '，相关内容已下架' : ''}${dto.result ? `：${dto.result}` : ''}`
+              : `你的举报经核实不成立${dto.result ? `：${dto.result}` : ''}`,
+            targetType: record.targetType,
+            targetId: record.targetId,
+          })
+          .catch((e: unknown) =>
+            this.logger.warn(`notify report result failed: ${e instanceof Error ? e.message : String(e)}`),
+          );
+      }
     }
     await this.auditIfAccess(access, 'report.resolve', 'moderation_record', id, {
       targetType: record.targetType,

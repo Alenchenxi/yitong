@@ -88,4 +88,13 @@ for (const [rulePage, rule] of Object.entries(appConfig.preloadRule ?? {})) {
   }
 }
 
+// 7. P23-04 漂流瓶分包：精确路由集合（6 页）
+const bottleSub = subpackages.find((sub) => sub.root === 'pages/bottle');
+assert.ok(bottleSub, 'app.json 必须注册 pages/bottle 分包');
+assert.deepEqual(
+  [...bottleSub.pages].sort(),
+  ['card/index', 'chat/index', 'detail/index', 'home/index', 'match/index', 'my/index'],
+  'pages/bottle 分包页面集合必须与计划一致',
+);
+
 console.log(`smoke-subpackages 通过：主包 ${mainPages.length} 页 / 分包 ${subpackages.length} 个 / 路由 ${registered.length} 条（磁盘一致）`);

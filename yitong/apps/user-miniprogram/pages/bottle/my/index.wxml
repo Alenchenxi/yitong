@@ -1,0 +1,80 @@
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <view class="head">
+    <view class="tabs">
+      <view
+        class="tab {{activeTab === 'conversations' ? 'tab-on' : ''}}"
+        data-tab="conversations"
+        bindtap="switchTab"
+      >瓶聊会话 <text wx:if="{{unreadTotal > 0}}" class="unread-dot">{{unreadTotal}}</text></view>
+      <view
+        class="tab {{activeTab === 'bottles' ? 'tab-on' : ''}}"
+        data-tab="bottles"
+        bindtap="switchTab"
+      >我扔的瓶子</view>
+    </view>
+  </view>
+
+  <view class="content" wx:if="{{activeTab === 'conversations'}}">
+    <view class="conv-list" wx:if="{{conversations.length > 0}}">
+      <view
+        class="conv-row"
+        wx:for="{{conversations}}"
+        wx:key="peerAnonId"
+        data-peer="{{item.peerAnonId}}"
+        data-bottle-id="{{item.bottleId}}"
+        data-nickname="{{item.peerNickname}}"
+        bindtap="openChat"
+      >
+        <view class="conv-avatar">{{item.avatarText}}</view>
+        <view class="conv-info">
+          <view class="conv-head">
+            <text class="conv-nick">{{item.peerNickname}}</text>
+            <text class="conv-time">{{item.timeText}}</text>
+          </view>
+          <view class="conv-body">
+            <text class="conv-last">{{item.previewText}}</text>
+            <view class="conv-unread" wx:if="{{item.unreadCount > 0}}">{{item.unreadCount}}</view>
+          </view>
+          <view class="conv-bottle">来自漂流瓶：{{item.bottleContent}}</view>
+        </view>
+      </view>
+    </view>
+    <view class="empty" wx:elif="{{!loading}}">
+      <view class="empty-emoji">🍾</view>
+      <view class="empty-title">还未有瓶聊消息</view>
+      <view class="empty-tip">捞到喜欢的瓶子并收下，就能开启一场匿名对话</view>
+      <view class="empty-btn" bindtap="goHome">去捞一个瓶子</view>
+    </view>
+    <view class="loading" wx:else>加载中…</view>
+  </view>
+
+  <view class="content" wx:else>
+    <view class="bottle-list" wx:if="{{bottles.length > 0}}">
+      <view
+        class="bottle-row"
+        wx:for="{{bottles}}"
+        wx:key="id"
+        data-id="{{item.id}}"
+        bindtap="openDetail"
+      >
+        <view class="bottle-top">
+          <text class="bottle-channel">{{item.channelText}} · {{item.timeText}}</text>
+          <text class="bottle-status {{item.status === 'TAKEDOWN' ? 'status-off' : ''}}">{{item.statusText}}</text>
+        </view>
+        <view class="bottle-content">{{item.content}}</view>
+        <image class="bottle-image" wx:if="{{item.imageUrl}}" src="{{item.imageUrl}}" mode="aspectFill" />
+        <view class="bottle-bottom">
+          <text class="bottle-tip">{{item.channelTip}}</text>
+          <view class="bottle-delete" data-id="{{item.id}}" catchtap="deleteMine">删除</view>
+        </view>
+      </view>
+    </view>
+    <view class="empty" wx:elif="{{!loading}}">
+      <view class="empty-emoji">📮</view>
+      <view class="empty-title">还没有扔过瓶子</view>
+      <view class="empty-tip">写下心情扔进海里，等待陌生人的回应</view>
+      <view class="empty-btn" bindtap="goHome">去扔一个瓶子</view>
+    </view>
+    <view class="loading" wx:else>加载中…</view>
+  </view>
+</view>

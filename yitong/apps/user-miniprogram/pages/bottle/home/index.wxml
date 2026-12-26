@@ -1,0 +1,119 @@
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <scroll-view class="page-body" scroll-y>
+    <!-- 水面 hero：纯 CSS 动画，不新增图片 -->
+    <view class="sea">
+      <view class="sea-sky">
+        <view class="sea-title">校园漂流瓶</view>
+        <view class="sea-sub">把心事装进瓶子，扔进水里，等一个陌生人捞起</view>
+      </view>
+      <view class="sea-water">
+        <view class="wave wave-1 {{throwAni ? 'throw-ani' : ''}}"></view>
+        <view class="wave wave-2 {{getAni ? 'get-ani' : ''}}"></view>
+        <view class="wave wave-3"></view>
+        <view class="bottle-float {{throwAni ? 'throw-ani' : ''}}">🍾</view>
+      </view>
+    </view>
+
+    <!-- 频道选择 -->
+    <view class="channel-row">
+      <view
+        wx:for="{{channels}}"
+        wx:key="value"
+        class="channel-chip {{selectedChannel === item.value ? 'channel-on' : ''}}"
+        data-channel="{{item.value}}"
+        bindtap="pickChannel"
+      >
+        <text class="channel-label">{{item.label}}</text>
+      </view>
+    </view>
+    <view class="channel-tip">{{selectedChannelTip}}</view>
+
+    <!-- 主操作 -->
+    <view class="action-row">
+      <view class="action-btn action-primary" bindtap="toggleThrowForm">
+        <text class="action-emoji">✍️</text>
+        <text class="action-text">{{showThrowForm ? '收起瓶子' : '扔一个'}}</text>
+      </view>
+      <view class="action-btn action-primary" bindtap="doPick">
+        <text class="action-emoji">🎣</text>
+        <text class="action-text">{{picking ? '捞取中…' : '捞一个'}}</text>
+      </view>
+    </view>
+    <view class="secondary-row">
+      <view class="secondary-btn" bindtap="goMy">
+        <text>我的瓶子</text>
+        <text wx:if="{{unreadTotal > 0}}" class="badge">{{unreadTotal}}</text>
+      </view>
+      <view class="secondary-btn" bindtap="goMatch">
+        <text>匹配池</text>
+      </view>
+      <view class="secondary-btn" bindtap="goCard">
+        <text>我的资料卡</text>
+      </view>
+    </view>
+
+    <!-- 扔瓶子表单（普通文档流，避开原生输入层级问题） -->
+    <view class="paper-card throw-card" wx:if="{{showThrowForm}}">
+      <view class="paper-title">写一张瓶纸</view>
+      <textarea
+        class="bottle-input"
+        value="{{content}}"
+        maxlength="300"
+        placeholder="写下此刻的心情、想说的话，或一个小秘密…"
+        placeholder-class="bottle-input-ph"
+        bindinput="onContentInput"
+      />
+      <view class="input-meta">{{contentLen}}/300</view>
+      <view class="image-row" wx:if="{{imageLocal}}">
+        <image class="picked-image" src="{{imageLocal}}" mode="aspectFill" />
+        <view class="image-clear" catchtap="clearImage">移除</view>
+      </view>
+      <view class="image-add" wx:else bindtap="chooseImage">＋ 添加一张图片（可选）</view>
+      <view class="throw-btn {{throwing ? 'btn-disabled' : ''}}" bindtap="submitThrow">
+        {{throwing ? '正在扔出…' : '扔出去'}}
+      </view>
+      <view class="safe-tip">请勿包含联系方式、隐私信息；内容会经过安全审核</view>
+    </view>
+
+    <!-- 捞到的瓶纸 -->
+    <view class="paper-card picked-card" wx:if="{{picked}}">
+      <view class="paper-top">
+        <text class="paper-channel">{{picked.channelText}} · {{picked.timeText}}</text>
+        <text class="paper-report" catchtap="openReport">举报</text>
+      </view>
+      <view class="paper-content">{{picked.bottle.content}}</view>
+      <view class="paper-image-wrap" wx:if="{{picked.bottle.imageUrl}}">
+        <image class="paper-image" src="{{picked.bottle.imageUrl}}" mode="aspectFill" catchtap="previewPickedImage" />
+        <view class="paper-image-mask">收下瓶子查看图片</view>
+      </view>
+      <view class="author-card" wx:if="{{picked.authorView}}" bindtap="openAuthorCard">
+        <view class="author-avatar">{{picked.authorView.avatarText}}</view>
+        <view class="author-info">
+          <view class="author-name">
+            <text>{{picked.authorView.nickname}}</text>
+            <text wx:if="{{picked.authorView.genderLabel}}" class="author-gender">{{picked.authorView.genderLabel}}</text>
+          </view>
+          <view class="author-meta">
+            <text wx:if="{{picked.authorView.school}}">{{picked.authorView.school}}</text>
+            <text wx:if="{{picked.authorView.mbti}}" class="author-mbti">{{picked.authorView.mbti}}</text>
+          </view>
+          <view class="author-tags" wx:if="{{picked.authorView.tags.length > 0}}">
+            <text class="author-tag" wx:for="{{picked.authorView.tags}}" wx:for-item="tag" wx:key="*this">{{tag}}</text>
+          </view>
+        </view>
+      </view>
+      <view class="picked-actions">
+        <view class="ghost-btn" bindtap="returnPicked">扔回水里</view>
+        <view class="primary-btn" bindtap="keepPicked">收下回应</view>
+      </view>
+    </view>
+
+    <view class="footer-space" />
+  </scroll-view>
+
+  <report-sheet
+    id="reportSheet"
+    bind:submit="onReportSheetSubmit"
+    bind:visibilitychange="onReportSheetVisibility"
+  />
+</view>

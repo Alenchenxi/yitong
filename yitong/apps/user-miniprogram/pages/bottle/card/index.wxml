@@ -1,0 +1,57 @@
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <view class="loading" wx:if="{{loading}}">加载中…</view>
+
+  <view class="empty" wx:elif="{{!card}}">
+    <view class="empty-emoji">🌊</view>
+    <view class="empty-title">资料卡不可见</view>
+    <view class="empty-tip">匿名资料不存在或已被屏蔽</view>
+  </view>
+
+  <view class="card" wx:else>
+    <view class="card-banner">
+      <view class="banner-emoji">🌊</view>
+      <view class="banner-title">{{isSelf ? '我的匿名片卡' : '匿名片卡'}}</view>
+    </view>
+    <view class="card-body">
+      <view class="avatar-row">
+        <view class="avatar">{{card.avatarText}}</view>
+        <view class="name-block">
+          <view class="nickname">{{card.nickname}}</view>
+          <view class="sub-row">
+            <text wx:if="{{card.genderLabel}}" class="sub-tag">{{card.genderLabel}}</text>
+            <text wx:if="{{card.mbti}}" class="sub-tag sub-tag-accent">{{card.mbti}}</text>
+            <text wx:if="{{card.moodState}}" class="sub-tag">{{card.moodState}}</text>
+          </view>
+        </view>
+      </view>
+
+      <view class="info-row" wx:if="{{card.school}}">
+        <text class="info-label">学校</text>
+        <text class="info-value">{{card.school}}</text>
+      </view>
+
+      <view class="section" wx:if="{{card.tags.length > 0}}">
+        <view class="section-title">标签</view>
+        <view class="tags">
+          <text class="tag" wx:for="{{card.tags}}" wx:for-item="tag" wx:key="*this">{{tag}}</text>
+        </view>
+      </view>
+
+      <view class="section" wx:if="{{card.personalityTags.length > 0}}">
+        <view class="section-title">个性</view>
+        <view class="tags">
+          <text class="tag" wx:for="{{card.personalityTags}}" wx:for-item="tag" wx:key="*this">{{tag}}</text>
+        </view>
+      </view>
+
+      <view class="section" wx:if="{{card.interestTags.length > 0}}">
+        <view class="section-title">兴趣</view>
+        <view class="tags">
+          <text class="tag" wx:for="{{card.interestTags}}" wx:for-item="tag" wx:key="*this">{{tag}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view class="back-btn" bindtap="goBack">返回</view>
+</view>

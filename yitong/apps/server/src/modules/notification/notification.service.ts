@@ -100,6 +100,10 @@ export const NotificationType = {
   ERRAND_CANCELLED: 'errand_cancelled',
   ERRAND_CLOSE: 'errand_close',
   ERRAND_RUNNER_REVIEW: 'errand_runner_review',
+  // P23-04 校园漂流瓶（匿名来源：仅匿名昵称快照，头像恒空）
+  BOTTLE_RECEIVED: 'bottle_received',
+  BOTTLE_MESSAGE: 'bottle_message',
+  BOTTLE_MATCH: 'bottle_match',
 } as const;
 
 export interface CreateNotificationParams {
@@ -329,6 +333,9 @@ export class NotificationService {
       'activity_cancelled',
       'activity_reminder',
       'activity_published',
+      'bottle_received', // P23-04 漂流瓶被收下
+      'bottle_message', // P23-04 新瓶聊消息
+      'bottle_match', // P23-04 匹配池被选择
     ],
     // order 类：E4 支付成功通知 + P22-04 跑腿订单状态通知
     order: [

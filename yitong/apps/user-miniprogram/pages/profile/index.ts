@@ -250,6 +250,10 @@ Page({
     wx.navigateTo({ url: '/pages/errand/home/index' });
   },
 
+  goBottle() {
+    wx.navigateTo({ url: '/pages/bottle/home/index' });
+  },
+
   goMyActivities() {
     wx.navigateTo({ url: '/pages/activity/my/index' });
   },

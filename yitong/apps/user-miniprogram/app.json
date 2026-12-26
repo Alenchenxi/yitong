@@ -261,6 +261,17 @@
         "address/index",
         "wallet/index"
       ]
+    },
+    {
+      "root": "pages/bottle",
+      "pages": [
+        "home/index",
+        "my/index",
+        "detail/index",
+        "chat/index",
+        "match/index",
+        "card/index"
+      ]
     }
   ],
   "preloadRule": {

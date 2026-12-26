@@ -189,6 +189,12 @@ Page({
   goQuiz() {
     wx.navigateTo({ url: '/pages/treehole/quiz/index' });
   },
+  goBottle() {
+    wx.navigateTo({ url: '/pages/bottle/home/index' });
+  },
+  goBottleMatch() {
+    wx.navigateTo({ url: '/pages/bottle/match/index' });
+  },
   goMood() {
     wx.navigateTo({ url: '/pages/treehole/quiz/index?type=mood' });
   },

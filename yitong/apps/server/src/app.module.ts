@@ -40,6 +40,7 @@ import { PointsModule } from './modules/points/points.module';
 import { SocietyModule } from './modules/society/society.module';
 import { PartyModule } from './modules/party/party.module';
 import { ErrandModule } from './modules/errand/errand.module';
+import { DriftBottleModule } from './modules/drift-bottle/drift-bottle.module';
 
 @Module({
   imports: [
@@ -80,6 +81,7 @@ import { ErrandModule } from './modules/errand/errand.module';
     SocietyModule, // P11 社团 + 社团活动
     PartyModule, // P10 攒局全套
     ErrandModule, // P22-04 跑腿悬赏
+    DriftBottleModule, // P23-04 校园漂流瓶 + 匹配池
     LicenseModule,
   ],
   providers: [

@@ -2267,3 +2267,68 @@ model ErrandWalletLog {
   @@index([userId, type])
   @@map("errand_wallet_logs")
 }
+
+// ===== P23-04 校园漂流瓶 + 匹配池（全匿名红线：仅 anonId，0 真实 uid/uid 字段；真实身份仅 AnonymousProfile 可后台追溯）=====
+// 瓶聊复用 ChatMatch(DIRECT) / ChatSession / ChatMessage（fromId/toId 均为 anonId）
+enum DriftBottleStatus {
+  ACTIVE
+  TAKEDOWN
+  DELETED
+}
+
+// 捞瓶动作：PICKED 刚捞起 / RETURNED 扔回海里 / KEPT 收下（解锁瓶聊）/ REPORTED 举报
+enum DriftBottlePickAction {
+  PICKED
+  RETURNED
+  KEPT
+  REPORTED
+}
+
+model DriftBottle {
+  id        String            @id @default(cuid())
+  anonId    String            @map("anon_id")
+  channel   Int               @default(1) // 1=海（全平台） 2=河（同圈） 3=湖（同校）
+  content   String
+  imageUrl  String?           @map("image_url")
+  status    DriftBottleStatus @default(ACTIVE)
+  deletedAt DateTime?         @map("deleted_at")
+  createdAt DateTime          @default(now()) @map("created_at")
+  updatedAt DateTime          @updatedAt @map("updated_at")
+  picks     DriftBottlePick[]
+
+  @@index([anonId, createdAt])
+  @@index([channel, status, createdAt])
+  @@index([status, createdAt])
+  @@map("drift_bottles")
+}
+
+model DriftBottlePick {
+  id           String                 @id @default(cuid())
+  bottleId     String                 @map("bottle_id")
+  pickerAnonId String                 @map("picker_anon_id")
+  action       DriftBottlePickAction  @default(PICKED)
+  createdAt    DateTime               @default(now()) @map("created_at")
+  updatedAt    DateTime               @updatedAt @map("updated_at")
+  bottle       DriftBottle            @relation(fields: [bottleId], references: [id], onDelete: Cascade)
+
+  @@unique([bottleId, pickerAnonId])
+  @@index([pickerAnonId, createdAt])
+  @@index([action])
+  @@map("drift_bottle_picks")
+}
+
+// 匹配池（资料卡快照，仅 anonId；进池时从匿名资料 + 资料卡字段同步，不含真实 uid）
+model BottleMatchPool {
+  id        String   @id @default(cuid())
+  anonId    String   @unique @map("anon_id")
+  isInPool  Boolean  @default(false) @map("is_in_pool")
+  gender    String?
+  school    String?
+  mbti      String?
+  tags      String[] @default([])
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([isInPool, updatedAt])
+  @@map("bottle_match_pools")
+}

@@ -1,0 +1,68 @@
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <view class="loading" wx:if="{{loading}}">加载中…</view>
+
+  <view class="empty" wx:elif="{{!detail}}">
+    <view class="empty-emoji">🍾</view>
+    <view class="empty-title">漂流瓶不见了</view>
+    <view class="empty-tip">它可能已被作者删除或被平台下架</view>
+  </view>
+
+  <view class="detail" wx:else>
+    <view class="paper-card">
+      <view class="paper-head">
+        <text class="paper-channel">{{detail.channelText}} · {{detail.timeText}}</text>
+        <text class="paper-status">{{detail.statusText}}</text>
+      </view>
+      <view class="paper-content">{{detail.content}}</view>
+      <image
+        wx:if="{{detail.imageUrl}}"
+        class="paper-image"
+        src="{{detail.imageUrl}}"
+        mode="aspectFill"
+        data-url="{{detail.imageUrl}}"
+      />
+      <view class="paper-extra" wx:if="{{detail.isOwner}}">
+        <text>我的瓶子 · 已被收下 {{detail.keptCount}} 次</text>
+      </view>
+    </view>
+
+    <view class="author-card" wx:if="{{detail.authorView}}" bindtap="openAuthorCard">
+      <view class="author-avatar">{{detail.authorView.avatarText}}</view>
+      <view class="author-info">
+        <view class="author-name">
+          <text>{{detail.authorView.nickname}}</text>
+          <text wx:if="{{detail.authorView.genderLabel}}" class="author-gender">{{detail.authorView.genderLabel}}</text>
+        </view>
+        <view class="author-meta">
+          <text wx:if="{{detail.authorView.school}}">{{detail.authorView.school}}</text>
+          <text wx:if="{{detail.authorView.mbti}}" class="author-mbti">{{detail.authorView.mbti}}</text>
+        </view>
+        <view class="author-tags" wx:if="{{detail.authorView.tags.length > 0}}">
+          <text class="author-tag" wx:for="{{detail.authorView.tags}}" wx:for-item="tag" wx:key="*this">{{tag}}</text>
+        </view>
+      </view>
+      <text class="author-arrow">›</text>
+    </view>
+
+    <view class="actions" wx:if="{{detail.canAct}}">
+      <view class="ghost-btn" bindtap="doReturn">扔回水里</view>
+      <view class="primary-btn" bindtap="doKeep">收下回应</view>
+      <view class="report-btn" bindtap="openReport">举报</view>
+    </view>
+
+    <view class="actions" wx:elif="{{detail.canChat && detail.authorView}}">
+      <view class="primary-btn" bindtap="doKeep">查看瓶聊</view>
+      <view class="report-btn" bindtap="openReport">举报</view>
+    </view>
+
+    <view class="actions" wx:elif="{{detail.canDelete}}">
+      <view class="danger-btn" bindtap="doDelete">删除瓶子</view>
+    </view>
+  </view>
+
+  <report-sheet
+    id="reportSheet"
+    bind:submit="onReportSheetSubmit"
+    bind:visibilitychange="onReportSheetVisibility"
+  />
+</view>
