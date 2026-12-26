@@ -141,7 +141,7 @@ export class SquareService {
         author: { select: { id: true, nickname: true, avatarUrl: true } },
         _count: { select: { comments: true } },
         postLikes: { where: { userId: uid }, select: { id: true }, take: 1 },
-        board: { select: { id: true, name: true } },
+        board: { select: { id: true, name: true, groupId: true } },
         vote: { select: { id: true } }, // P0-31 帖子卡投票小标识
       },
     });
@@ -220,7 +220,7 @@ export class SquareService {
         author: { select: { id: true, nickname: true, avatarUrl: true } },
         _count: { select: { comments: true } },
         postLikes: { where: { userId: uid }, select: { id: true }, take: 1 },
-        board: { select: { id: true, name: true } },
+        board: { select: { id: true, name: true, groupId: true } },
         vote: { select: { id: true } }, // P0-31 帖子卡投票小标识
       },
     });
@@ -242,7 +242,7 @@ export class SquareService {
         author: { select: { id: true, nickname: true, avatarUrl: true } },
         _count: { select: { comments: true } },
         postLikes: { where: { userId: uid }, select: { id: true }, take: 1 },
-        board: { select: { id: true, name: true } },
+        board: { select: { id: true, name: true, groupId: true } },
         vote: { select: { id: true } }, // P0-31 帖子卡投票小标识
       },
     });
@@ -341,7 +341,7 @@ export class SquareService {
               author: { select: { id: true, nickname: true, avatarUrl: true } },
               _count: { select: { comments: true } },
               postLikes: { where: { userId: uid }, select: { id: true }, take: 1 },
-              board: { select: { id: true, name: true } },
+              board: { select: { id: true, name: true, groupId: true } },
               vote: { select: { id: true } }, // P0-31 帖子卡投票小标识
             },
           })
@@ -407,7 +407,8 @@ export class SquareService {
     _count: { comments: number };
     postLikes: { id: string }[];
     boardId?: string | null; // P0-30（存量调用方可能未带字段，可选入参）
-    board?: { id: string; name: string } | null;
+    board?: { id: string; name: string; groupId?: string | null } | null;
+    tradeStatus?: 'ON_SALE' | 'SOLD' | null;
     peizhenInfo?: unknown;
     vote?: { id: string } | null; // P0-31（存量调用方可能未带字段，可选入参；仅取存在性）
   }): PostVo {
@@ -444,6 +445,8 @@ export class SquareService {
       updatedAt: (post.updatedAt ?? post.createdAt).toISOString(), // CR-008 排序键透出
       boardId: post.boardId ?? null, // P0-30
       boardName: post.board?.name ?? null, // P0-30
+      tradeStatus: post.tradeStatus ?? null,
+      isTrade: post.board?.groupId === 'bg_xianzhi',
       peizhenInfo: toPeizhenInfoVo(post.peizhenInfo), // P0-30
       hasVote: !!post.vote, // P0-31 帖子卡投票小标识（列表仅存在性；完整数据详情接口另查）
       vote: null, // P0-31 完整投票数据仅详情接口返回
