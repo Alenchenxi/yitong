@@ -74,6 +74,8 @@ export interface SearchResultVo {
   // 尚未上线模块的类型（攒局 P10 / 文件 / 羊毛团）：返回空列表 + 文案提示
   pending?: boolean;
   hint?: string;
+  /** P21-04 本校内容不足：range=local 首页无结果时服务端回退全网结果并置 true */
+  localFallback?: boolean;
 }
 
 // 待上线类型提示文案（用户侧搜索空态展示）
@@ -145,22 +147,50 @@ export class SearchService {
     }
     const postFilters = POST_FILTERS[type];
     if (postFilters) {
+      const postSort = sort === 'hot' || sort === 'favor' || sort === 'comment_count' ? sort : 'time';
       const result = await this.confession.searchPostsForAggregate(uid, keyword, limit, {
         range,
-        sort:
-          sort === 'hot' || sort === 'favor' || sort === 'comment_count' ? sort : 'time',
+        sort: postSort,
         cursor: query.cursor,
         communityId: query.communityId,
         mediaOnly: postFilters.mediaOnly,
         tradeOnly: postFilters.tradeOnly,
       });
+      if (range === 'local' && !query.cursor && result.list.length === 0) {
+        const fallback = await this.confession.searchPostsForAggregate(uid, keyword, limit, {
+          range: 'all',
+          sort: postSort,
+          cursor: undefined,
+          communityId: query.communityId,
+          mediaOnly: postFilters.mediaOnly,
+          tradeOnly: postFilters.tradeOnly,
+          skipRecordSearch: true,
+        });
+        if (fallback.list.length > 0) {
+          return { ...base, ...fallback, localFallback: true };
+        }
+      }
       return { ...base, ...result };
     }
     if (type === 'job') {
-      return { ...base, ...(await this.searchJobs(uid, keyword, limit, range, query.cursor)) };
+      const result = await this.searchJobs(uid, keyword, limit, range, query.cursor);
+      if (range === 'local' && !query.cursor && result.list.length === 0) {
+        const fallback = await this.searchJobs(uid, keyword, limit, 'all', undefined, false);
+        if (fallback.list.length > 0) {
+          return { ...base, ...fallback, localFallback: true };
+        }
+      }
+      return { ...base, ...result };
     }
     if (type === 'society') {
-      return { ...base, ...(await this.searchSocieties(uid, keyword, limit, range, query.communityId)) };
+      const result = await this.searchSocieties(uid, keyword, limit, range, query.communityId);
+      if (range === 'local' && result.list.length === 0) {
+        const fallback = await this.searchSocieties(uid, keyword, limit, 'all', query.communityId);
+        if (fallback.list.length > 0) {
+          return { ...base, ...fallback, localFallback: true };
+        }
+      }
+      return { ...base, ...result };
     }
     const hint = PENDING_HINTS[type] ?? '暂无相关内容';
     return { ...base, list: [], nextCursor: null, hasMore: false, pending: true, hint };
@@ -222,6 +252,7 @@ export class SearchService {
     limit: number,
     range: SearchResultRange,
     cursor?: string,
+    recordSearch = true,
   ): Promise<{ list: SearchJobItemVo[]; nextCursor: string | null; hasMore: boolean }> {
     const now = new Date();
     const andFilters: Prisma.JobPostWhereInput[] = [];
@@ -271,7 +302,9 @@ export class SearchService {
     const slice = hasMore ? posts.slice(0, limit) : posts;
     const last = slice[slice.length - 1];
     const nextCursor = hasMore && last ? encodeJobCursor(last.updatedAt, last.id) : null;
-    void this.confession.recordSearchKeyword(uid, keyword).catch(() => undefined);
+    if (recordSearch) {
+      void this.confession.recordSearchKeyword(uid, keyword).catch(() => undefined);
+    }
     return {
       list: slice.map((p) => ({
         id: p.id,

@@ -11,6 +11,10 @@ export interface HotPostItemVo {
   content: string;
   /** 封面图：首图优先，其次视频封面；无图 null */
   cover: string | null;
+  /** P21-04 视频字段透出（列表/搜索角标用） */
+  videoUrl: string | null;
+  videoCover: string | null;
+  isVideo: boolean;
   isAnonymous: boolean;
   /** 匿名帖恒为空串，不泄露真实作者 id */
   authorId: string;

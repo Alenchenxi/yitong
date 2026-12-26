@@ -24,8 +24,8 @@ import type { HotBoardsQueryDto, HotHistoryQueryDto, HotQueryDto } from './dto';
 //    Post.everTop3At（首次进入时间，已有值不覆盖），作为历史热帖入库依据。
 // 2) 热门版块：启用顶级版块（含启用子版块聚合）按活跃度排序，活跃度 = 近 24h 新帖数 + 近 24h 评论数
 //    （原版 dailyData.total_amount = timeline_amount + comment_amount）。
-// 3) 历史热帖：everTop3At 非空的帖子按打标时间倒序游标分页；可选 timestamp（Unix 秒）做时间机器
-//    榜单快照（everTop3At <= timestamp），返回该时间点之前已进入历史榜单的帖子。
+// 3) 历史热帖：everTop3At 非空的帖子按发布时间（createdAt desc, id desc）游标分页；可选 timestamp（Unix 秒）做时间机器
+//    榜单快照（everTop3At <= timestamp），返回该时间点之前已进入历史榜单的帖子（P21-04 展示/排序口径改 createdAt）。
 //
 // 统一热度分（服务端计算、排序唯一依据）：
 //   heat = likeCount * 3 + commentCount * 2 + viewCount * 0.1
@@ -257,9 +257,9 @@ export class HotService {
   }
 
   /**
-   * 历史热帖（+ 时间机器）：everTop3At 非空帖子按打标时间倒序游标分页。
+   * 历史热帖（+ 时间机器）：everTop3At 非空帖子按发布时间（createdAt desc, id desc）游标分页。
    * - timestamp（Unix 秒）可选：榜单快照语义 everTop3At <= timestamp（该时间点之前已进入历史榜单的帖子）；
-   * - 游标 base64url JSON {t: everTop3At ISO, id}，与 square/board 游标模式同构；
+   * - 游标 base64url JSON {t: createdAt ISO, id}，与 square/board 游标模式同构；
    * - 当前可见范围仍按 APPROVED + PUBLIC + 未删除 + postVisibilityFilter 过滤。
    */
   async history(uid: string, q: HotHistoryQueryDto): Promise<HotHistoryResult> {
@@ -288,8 +288,8 @@ export class HotService {
         ...(cur
           ? [{
               OR: [
-                { everTop3At: { lt: cur.t } },
-                { everTop3At: { equals: cur.t }, id: { lt: cur.id } },
+                { createdAt: { lt: cur.t } },
+                { createdAt: { equals: cur.t }, id: { lt: cur.id } },
               ],
             }]
           : []),
@@ -298,15 +298,15 @@ export class HotService {
 
     const rows = await this.prisma.post.findMany({
       where,
-      orderBy: [{ everTop3At: 'desc' }, { id: 'desc' }],
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit + 1,
       select: HotService.postSelect(),
     });
     const hasMore = rows.length > limit;
     const slice = hasMore ? rows.slice(0, limit) : rows;
     const last = slice[slice.length - 1];
-    const nextCursor = hasMore && last?.everTop3At
-      ? this.encodeCursor(last.everTop3At, last.id)
+    const nextCursor = hasMore && last
+      ? this.encodeCursor(last.createdAt, last.id)
       : null;
 
     const list: HotHistoryItemVo[] = slice.map((p) => ({
@@ -323,6 +323,7 @@ export class HotService {
       authorId: true,
       content: true,
       images: true,
+      videoUrl: true,
       videoCover: true,
       isAnonymous: true,
       anonName: true,
@@ -345,6 +346,7 @@ export class HotService {
     authorId: string;
     content: string;
     images: string[];
+    videoUrl: string | null;
     videoCover: string | null;
     isAnonymous: boolean;
     anonName: string | null;
@@ -374,6 +376,9 @@ export class HotService {
       id: post.id,
       content: post.content,
       cover: post.images[0] ?? post.videoCover ?? null,
+      videoUrl: post.videoUrl,
+      videoCover: post.videoCover,
+      isVideo: !!(post.videoUrl && post.videoUrl.trim()),
       isAnonymous,
       // 匿名帖不泄露真实作者 id（与 PostVo 同口径）
       authorId: isAnonymous ? '' : post.authorId,

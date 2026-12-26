@@ -24,6 +24,7 @@ interface WaterfallPostView {
   id: string;
   cover: string;
   hasCover: boolean;
+  isVideo: boolean;
   content: string;
   avatarUrl: string;
   hasAvatar: boolean;
@@ -44,6 +45,7 @@ function toWaterfallView(post: PostVo): WaterfallPostView {
     id: post.id,
     cover,
     hasCover: !!cover,
+    isVideo: !!post.videoUrl,
     content: post.content || '',
     avatarUrl,
     hasAvatar: !!avatarUrl,

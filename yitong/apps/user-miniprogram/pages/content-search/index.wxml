@@ -63,6 +63,8 @@
 
   <!-- 搜索结果 -->
   <block wx:elif="{{hasSearched}}">
+    <!-- P21-04 本校内容不足回退提示 -->
+    <view wx:if="{{localFallback}}" class="local-fallback-tip">本校内容不足，以下展示全网</view>
     <!-- 待上线类型提示 -->
     <view class="empty" wx:if="{{resultKind === 'pending'}}">{{pendingHint}}</view>
 
@@ -75,6 +77,7 @@
             <view class="media-cover-wrap">
               <image wx:if="{{item.cover}}" class="media-cover" src="{{item.cover}}" mode="aspectFill" lazy-load />
               <view wx:else class="media-placeholder">{{item.avatarChar}}</view>
+              <view wx:if="{{item.isVideo}}" class="search-video-badge">▶</view>
             </view>
             <view class="media-info">
               <text wx:if="{{item.platformPublished}}" class="yt-platform-badge">平台发布</text>
@@ -91,6 +94,7 @@
             <view class="trade-cover-wrap">
               <image wx:if="{{item.cover}}" class="trade-cover" src="{{item.cover}}" mode="aspectFill" lazy-load />
               <view wx:else class="trade-placeholder">{{item.avatarChar}}</view>
+              <view wx:if="{{item.isVideo}}" class="search-video-badge">▶</view>
               <view wx:if="{{item.platformPublished}}" class="trade-badge">平台发布</view>
             </view>
             <view class="trade-body">
@@ -126,6 +130,7 @@
           <view class="post-content"><text wx:for="{{item.contentSegments}}" wx:for-item="seg" wx:key="k" class="{{seg.hit ? 'seg-hit' : ''}}">{{seg.text}}</text></view>
           <view wx:if="{{item.thumbs.length > 0}}" class="post-thumbs {{item.imgClass}}">
             <image wx:for="{{item.thumbs}}" wx:for-item="thumb" wx:key="*this" class="post-thumb" src="{{thumb}}" mode="aspectFill" lazy-load />
+            <view wx:if="{{item.isVideo}}" class="search-video-badge">▶</view>
           </view>
           <view class="post-actions">
             <view class="post-action {{item.liked ? 'liked' : ''}}" data-id="{{item.id}}" catchtap="tapPostLike">

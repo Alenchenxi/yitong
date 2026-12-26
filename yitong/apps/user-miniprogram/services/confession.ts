@@ -244,6 +244,8 @@ export interface SearchAggregateResult<T = PostVo | SearchJobItem> {
   hasMore: boolean;
   pending?: boolean;
   hint?: string;
+  /** P21-04 本校内容不足：range=local 首页结果为空时服务端回退全网结果并置 true */
+  localFallback?: boolean;
 }
 
 // P1-01 跳转定位结果

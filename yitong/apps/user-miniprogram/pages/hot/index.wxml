@@ -62,6 +62,7 @@
           <view class="item-title {{item.read ? 'hot-read' : ''}}">{{item.content}}</view>
           <view wx:if="{{item.cover}}" class="item-cover">
             <image class="item-cover-img" src="{{item.cover}}" mode="aspectFill" />
+            <view wx:if="{{item.showVideoBadge}}" class="item-video-badge">▶</view>
           </view>
         </view>
         <view class="item-footer">
@@ -188,6 +189,7 @@
             <view class="item-title {{item.read ? 'hot-read' : ''}}">{{item.content}}</view>
             <view wx:if="{{item.cover}}" class="item-cover">
               <image class="item-cover-img" src="{{item.cover}}" mode="aspectFill" />
+              <view wx:if="{{item.showVideoBadge}}" class="item-video-badge">▶</view>
             </view>
           </view>
           <view class="item-footer">

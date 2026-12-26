@@ -132,6 +132,7 @@ const checks = [
   ['版块页：版块介绍内联折叠 + 底部「＋」发帖 FAB，无页内返回/标题（透明导航）', boardWxml.includes('block-bottom-wrap') && boardWxml.includes('catch:tap="toggleIntro"') && boardWxml.includes('button-release') && boardWxml.includes('catch:tap="onPublish"') && !boardWxml.includes('goBack') && !boardWxml.includes('board-title') && !boardWxml.includes('back-btn')],
   ['版块页：帖子流走 /board/:id/posts 渲染 post-card（无旧占位区）', boardWxml.includes('post-card') && !boardWxml.includes('post-placeholder') && !boardWxml.includes('帖子列表开发中') && boardServiceFrontTs.includes('/posts') && boardServiceFrontTs.includes('listBoardPosts')],
   ['版块页：listBoardPosts 带 sort（hot|latest），childId 可选', /type BoardPostsSort = 'hot' \| 'latest'/.test(boardServiceFrontTs) && /sort = 'hot'/.test(boardServiceFrontTs) && boardServiceFrontTs.includes('&sort=${sort}') && boardServiceFrontTs.includes('childId')],
+  ['P21-04：版块瀑布流视频角标（TS isVideo 标记 + 两页 WXML 角标）', classifyTs.includes('isVideo: !!post.videoUrl') && boardTs.includes('isVideo: !!post.videoUrl') && classifyWxml.includes('waterfall-video-badge') && boardWxml.includes('waterfall-video-badge')],
   ['版块页根节点 page-theme-root + theme-{{theme}}', boardWxml.includes('class="page page-theme-root theme-{{theme}}')],
   ['前端服务：board.ts 封装三接口', boardServiceFrontTs.includes("url: '/board/groups'") && boardServiceFrontTs.includes('/board/groups/') && boardServiceFrontTs.includes("url: `/board/${")],
   ['广场：快捷宫格「版块」入口', squareWxml.includes('pages/board/classify/index') && squareWxml.includes('quick-icon-board')],

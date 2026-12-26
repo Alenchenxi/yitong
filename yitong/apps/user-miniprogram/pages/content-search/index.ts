@@ -159,6 +159,7 @@ interface PostResultView {
   cover: string;
   boardName: string;
   platformPublished: boolean;
+  isVideo: boolean;
   likeCount: number;
   liked: boolean;
   commentCount: number;
@@ -220,6 +221,7 @@ function toPostResultView(post: PostVo, keyword: string): PostResultView {
     cover,
     boardName: post.boardName || '',
     platformPublished: !!post.platformPublished,
+    isVideo: !!post.videoUrl,
     likeCount: post.likeCount ?? 0,
     liked: !!post.liked,
     commentCount: post.commentCount ?? 0,
@@ -250,6 +252,7 @@ Page({
     hasMore: false,
     loadingMore: false,
     pendingHint: '',
+    localFallback: false,
     postResults: [] as PostResultView[],
     jobResults: [] as Array<SearchJobItem & { titleSegments: HighlightSeg[]; descSegments: HighlightSeg[] }>,
     societyResults: [] as Array<SearchSocietyItem & { nameSegments: HighlightSeg[]; sloganSegments: HighlightSeg[] }>,
@@ -365,6 +368,7 @@ Page({
   // P18-10 清除图标：清空输入并聚焦（同时回到热搜/历史首页，丢弃在途请求）
   onClearInput() {
     this._searchSeq += 1;
+    this._fallbackToAll = false;
     this.setData(
       {
         q: '',
@@ -374,6 +378,7 @@ Page({
         loadingMore: false,
         filterVisible: false,
         pendingHint: '',
+        localFallback: false,
         postResults: [],
         jobResults: [],
         societyResults: [],
@@ -515,6 +520,7 @@ Page({
       return;
     }
     const seq = ++this._searchSeq;
+    this._fallbackToAll = false;
     const config = this.findTypeConfig(this.data.type);
     const app = getApp<AppInstance>();
     const activeCommunityId = app.globalData.activeCommunityId || undefined;
@@ -528,6 +534,7 @@ Page({
       societyResults: [],
       treeholeResults: [],
       pendingHint: '',
+      localFallback: false,
       nextCursor: null,
       hasMore: false,
       loadingMore: false,
@@ -538,7 +545,7 @@ Page({
       if (config.kind === 'treehole') {
         if (!hasAnonToken()) await getAnonymousToken().catch(() => {});
         const range = this.currentRange(config.key);
-        const r = await listTreeholePosts(
+        let r = await listTreeholePosts(
           undefined,
           'latest',
           undefined,
@@ -546,7 +553,18 @@ Page({
           q,
         );
         if (seq !== this._searchSeq) return;
+        let localFallback = false;
+        if (range === 'local' && r.list.length === 0) {
+          const fallback = await listTreeholePosts(undefined, 'latest', undefined, undefined, q);
+          if (seq !== this._searchSeq) return;
+          if (fallback.list.length > 0) {
+            r = fallback;
+            localFallback = true;
+          }
+        }
+        this._fallbackToAll = localFallback;
         this.setData({
+          localFallback,
           treeholeResults: r.list.map((post) => ({
             ...post,
             timeText: formatTime(post.createdAt),
@@ -562,7 +580,10 @@ Page({
         }
         const r = await searchAggregate<SearchJobItem>(q, { type: 'job', limit: 20 });
         if (seq !== this._searchSeq) return;
+        const jobFallback = !!r.localFallback;
+        this._fallbackToAll = jobFallback;
         this.setData({
+          localFallback: jobFallback,
           jobResults: r.list.map((item) => ({
             ...item,
             titleSegments: splitHighlight(item.title, q),
@@ -584,6 +605,7 @@ Page({
         });
         if (seq !== this._searchSeq) return;
         this.setData({
+          localFallback: !!r.localFallback,
           societyResults: r.list.map((item) => ({
             ...item,
             nameSegments: splitHighlight(item.name, q),
@@ -602,7 +624,7 @@ Page({
           communityId: this.currentRange(config.key) === 'local' ? activeCommunityId : undefined,
         });
         if (seq !== this._searchSeq) return;
-        this.setData({ pendingHint: r.hint || config.pendingHint || '暂无相关内容' });
+        this.setData({ localFallback: false, pendingHint: r.hint || config.pendingHint || '暂无相关内容' });
         return;
       }
       const range = this.currentRange(config.key);
@@ -617,7 +639,10 @@ Page({
       const visiblePosts = this.data.anonymousContentEnabled
         ? r.list
         : r.list.filter((post) => !post.isAnonymous);
+      const postFallback = !!r.localFallback;
+      this._fallbackToAll = postFallback;
       this.setData({
+        localFallback: postFallback,
         postResults: visiblePosts.map((p) => toPostResultView(p, q)),
         nextCursor: r.nextCursor ?? null,
         hasMore: !!r.hasMore || !!r.nextCursor,
@@ -655,7 +680,12 @@ Page({
     this.setData({ loadingMore: true });
     try {
       if (config.kind === 'job') {
-        const r = await searchAggregate<SearchJobItem>(q, { type: 'job', cursor, limit: 20 });
+        const r = await searchAggregate<SearchJobItem>(q, {
+          type: 'job',
+          range: this._fallbackToAll ? 'all' : undefined,
+          cursor,
+          limit: 20,
+        });
         if (seq !== this._searchSeq) return;
         this.setData({
           jobResults: [
@@ -671,7 +701,8 @@ Page({
         });
         return;
       }
-      const range = this.currentRange(config.key);
+      const requestedRange = this.currentRange(config.key);
+      const range = this._fallbackToAll ? 'all' : requestedRange;
       const r = await searchAggregate<PostVo>(q, {
         type: config.key as SearchAggregateType,
         sort: this.currentSort(config.key),
@@ -747,4 +778,6 @@ Page({
   // 搜索请求序号：新搜索/切换类型/切换筛选递增，丢弃过期响应
   themeUnsubscribe: null as (() => void) | null,
   _searchSeq: 0,
+  // P21-04：当前结果是否已回退全网（仅本次搜索有效；翻页沿用回退后的 range）
+  _fallbackToAll: false,
 });

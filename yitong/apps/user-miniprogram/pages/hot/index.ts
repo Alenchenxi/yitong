@@ -37,6 +37,7 @@ interface TenDisplayItem extends HotPostItemVo {
   avatarChar: string;
   hasAvatar: boolean;
   read: boolean;
+  showVideoBadge: boolean;
 }
 
 interface BoardDisplayItem extends HotBoardItemVo {
@@ -57,6 +58,7 @@ interface HistoryDisplayItem extends HotHistoryItemVo {
   avatarChar: string;
   hasAvatar: boolean;
   read: boolean;
+  showVideoBadge: boolean;
   dateString: string;
   showDate: boolean;
 }
@@ -111,6 +113,7 @@ function buildTenItems(list: HotPostItemVo[], readSet: Set<string>): TenDisplayI
     avatarChar: p.isAnonymous ? '匿' : (p.authorNickname || '?').slice(0, 1),
     hasAvatar: !p.isAnonymous && !!p.authorAvatarUrl,
     read: readSet.has(p.id),
+    showVideoBadge: !!(p.isVideo || p.videoUrl),
   }));
 }
 
@@ -135,7 +138,7 @@ function buildHistoryItems(
   let prevDate = existing.length > 0 ? existing[existing.length - 1]!.dateString : '';
   const startRank = existing.length;
   return list.map((p, index) => {
-    const dateString = formatDateKey(p.everTop3At || p.createdAt);
+    const dateString = formatDateKey(p.createdAt);
     const showDate = dateString !== prevDate;
     prevDate = dateString;
     const globalIndex = startRank + index;
@@ -145,10 +148,11 @@ function buildHistoryItems(
       rankTop: globalIndex < 3,
       metaText: buildPostMeta(p),
       boardTag: p.boardName ? `#${p.boardName}` : '',
-      timeText: formatRelativeTime(p.everTop3At || p.createdAt),
+      timeText: formatRelativeTime(p.createdAt),
       avatarChar: p.isAnonymous ? '匿' : (p.authorNickname || '?').slice(0, 1),
       hasAvatar: !p.isAnonymous && !!p.authorAvatarUrl,
       read: readSet.has(p.id),
+      showVideoBadge: !!(p.isVideo || p.videoUrl),
       dateString,
       showDate,
     };

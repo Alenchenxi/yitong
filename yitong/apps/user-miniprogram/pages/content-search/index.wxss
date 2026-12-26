@@ -244,7 +244,7 @@
   white-space: nowrap;
 }
 .post-card .post-content { margin-top: 16rpx; }
-.post-thumbs { display: grid; gap: 8rpx; margin-top: 16rpx; }
+.post-thumbs { position: relative; display: grid; gap: 8rpx; margin-top: 16rpx; }
 .post-thumbs.thumbs-1 { grid-template-columns: 420rpx; }
 .post-thumbs.thumbs-2 { grid-template-columns: repeat(2, 1fr); }
 .post-thumbs.thumbs-3 { grid-template-columns: repeat(3, 1fr); }
@@ -283,7 +283,7 @@
   overflow: hidden;
   border: 1rpx solid var(--yt-border);
 }
-.media-cover-wrap { height: 220rpx; background: var(--yt-disabled-bg); }
+.media-cover-wrap { position: relative; height: 220rpx; background: var(--yt-disabled-bg); }
 .media-cover { display: block; width: 100%; height: 100%; }
 .media-placeholder {
   display: flex;
@@ -424,3 +424,28 @@
 
 /* 暗色下 primary-dark 文字改浅色，保证可读 */
 .page.theme-dark { --yt-primary-dark: var(--yt-text-main); }
+
+/* ===== P21-04 视频角标 + 本校不足回退提示 ===== */
+.search-video-badge {
+  position: absolute;
+  top: 10rpx;
+  right: 10rpx;
+  width: 36rpx;
+  height: 36rpx;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 18rpx;
+  line-height: 36rpx;
+  text-align: center;
+  z-index: 1;
+}
+.local-fallback-tip {
+  margin: 0 0 16rpx;
+  padding: 14rpx 20rpx;
+  border-radius: 12rpx;
+  background: var(--yt-primary-light);
+  color: var(--yt-primary-dark);
+  font-size: 24rpx;
+  line-height: 34rpx;
+}

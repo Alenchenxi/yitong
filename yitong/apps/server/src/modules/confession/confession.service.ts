@@ -2334,6 +2334,8 @@ export class ConfessionService {
       communityId?: string;
       mediaOnly?: boolean;
       tradeOnly?: boolean;
+      /** 服务端本地为空回退全网时跳过重复搜索记录（避免一次搜索记两次热度） */
+      skipRecordSearch?: boolean;
     },
   ): Promise<{ list: PostVo[]; nextCursor: string | null; hasMore: boolean }> {
     const kw = q.trim();
@@ -2465,7 +2467,9 @@ export class ConfessionService {
         nextCursor = encodeSearchCursor({ s: 'time', t: last.createdAt.toISOString(), id: last.id });
       }
     }
-    void this.recordSearch(uid, kw).catch(() => {});
+    if (!opts.skipRecordSearch) {
+      void this.recordSearch(uid, kw).catch(() => {});
+    }
     return { list: slice.map((p) => this.toPostVo(p)), nextCursor, hasMore };
   }
 

@@ -9,6 +9,10 @@ export interface HotPostItemVo {
   id: string;
   content: string;
   cover: string | null;
+  /** P21-04 视频字段（角标用） */
+  videoUrl: string | null;
+  videoCover: string | null;
+  isVideo: boolean;
   isAnonymous: boolean;
   authorId: string;
   authorNickname: string;
