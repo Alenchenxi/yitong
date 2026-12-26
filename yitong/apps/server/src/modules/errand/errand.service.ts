@@ -354,12 +354,13 @@ export class ErrandService {
     const runnerIncomeDec = new Prisma.Decimal(computed.runnerIncomeFen).div(100);
     const bountyDec = new Prisma.Decimal(bountyFen).div(100);
 
-    // 隐私收敛：summary 对未接单用户公开展示，不拼 remark（备注/任务描述仅在相关人员详情可见）
+    // 隐私收敛：跑腿单 remark 为私有备注不拼 summary；代办小事(HELP)的 remark 即公开任务描述需展示
     const summaryParts = [
       ERRAND_TYPE_TEXT[type],
       cargo ? cargoSummary(cargo) : '',
       startSnapshot?.addressName ?? '',
       endSnapshot?.addressName ?? '',
+      type === 'HELP' ? remark : '',
     ].filter(Boolean);
     const summary = summaryParts.join(' ').slice(0, 500);
     const expiredHour = dto.expiredHour ?? 1;
@@ -929,8 +930,8 @@ export class ErrandService {
       deliveryRequirement: order.deliveryRequirement ?? null,
       startPoint: this.serializeAddress(order.startPoint, isRelated),
       endPoint: this.serializeAddress(order.endPoint, isRelated),
-      // 隐私收敛：remark 仅发单人与接单员可见，非相关人置空
-      remark: isRelated ? order.remark : null,
+      // 隐私收敛：跑腿单 remark 仅发单人与接单员可见；代办小事(HELP) remark 为公开任务描述
+      remark: isRelated || order.type === ErrandType.HELP ? order.remark : null,
       privateInfo: isRelated ? (order.privateInfo ?? null) : null,
       pricing: order.pricing ?? null,
       amount: formatMoney(order.amount),

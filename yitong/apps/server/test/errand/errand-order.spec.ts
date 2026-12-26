@@ -207,7 +207,7 @@ describe('P22-04 跑腿订单：计价 / 发布 / 状态机 / 权限 / 隐私脱
     expect(Number(createArg.amount)).toBe(15);
     expect(createArg.state).toBe('PENDING_PAY');
     expect(createArg.type).toBe('HELP');
-    expect(createArg.summary).not.toContain('帮取一下资料'); // 摘要不拼 remark（隐私收敛）
+    expect(createArg.summary).toContain('帮取一下资料'); // 代办小事(HELP) remark 为公开任务描述，summary 需展示
     expect(payment.createErrandPaymentOrder).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 'author', errandOrderId: expect.any(String) }),
     );
