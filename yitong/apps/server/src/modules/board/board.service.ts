@@ -4,6 +4,7 @@ import { BizException } from '../../common/exceptions/biz.exception';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CommunityService } from '../community/community.service';
 import { toPeizhenInfoVo } from '../confession/peizhen';
+import { TRADE_GROUP_ID } from '../confession/trade';
 import type { PostVo } from '../confession/types';
 import type {
   BoardDetailVo,
@@ -402,7 +403,7 @@ export class BoardService {
         author: { select: { id: true, nickname: true, avatarUrl: true } },
         _count: { select: { comments: true } },
         postLikes: { where: { userId: uid }, select: { id: true }, take: 1 },
-        board: { select: { id: true, name: true } }, // P0-30 帖子卡版块名标签
+        board: { select: { id: true, name: true, groupId: true } }, // P0-30 帖子卡版块名标签 + P22 W2 判闲置分区
         vote: { select: { id: true } }, // P0-31 帖子卡投票小标识
       },
     });
@@ -448,8 +449,9 @@ export class BoardService {
     _count: { comments: number };
     postLikes: { id: string }[];
     boardId?: string | null; // P0-30
-    board?: { id: string; name: string } | null;
+    board?: { id: string; name: string; groupId?: string } | null;
     peizhenInfo?: unknown;
+    tradeStatus?: 'ON_SALE' | 'SOLD' | null; // P22 W2 闲置交易状态
     vote?: { id: string } | null; // P0-31（仅取存在性，帖子卡投票小标识）
   }): PostVo {
     const isAnonymous = post.isAnonymous;
@@ -485,6 +487,8 @@ export class BoardService {
       boardId: post.boardId ?? null, // P0-30
       boardName: post.board?.name ?? null, // P0-30
       peizhenInfo: toPeizhenInfoVo(post.peizhenInfo), // P0-30
+      tradeStatus: post.tradeStatus ?? null, // P22 W2 闲置交易状态
+      isTrade: post.board?.groupId === TRADE_GROUP_ID, // P22 W2 版块归属闲置交易分区
       hasVote: !!post.vote, // P0-31 帖子卡投票小标识（列表仅存在性；完整数据详情接口另查）
       vote: null, // P0-31 完整投票数据仅详情接口返回
     };

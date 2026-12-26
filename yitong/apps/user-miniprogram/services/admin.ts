@@ -274,6 +274,7 @@ export interface AdminPostDetailVo {
   allowComment: boolean;
   likeCount: number;
   peizhenInfo: unknown;
+  tradeStatus: 'ON_SALE' | 'SOLD' | null; // P22 W2 闲置交易状态（存量/非闲置 null）
   createdAt: string;
   editedAt: string | null;
 }

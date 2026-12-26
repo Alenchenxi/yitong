@@ -51,6 +51,8 @@ export interface PostVo {
   boardId: string | null; // P0-30 版块归属；null=未选版块（进「全部」流）
   boardName: string | null; // P0-30 版块名标签
   peizhenInfo: PeizhenInfo | null; // P0-30 陪诊结构化信息（非陪诊帖恒 null）
+  tradeStatus?: 'ON_SALE' | 'SOLD' | null; // P22 W2 闲置交易状态（存量/非闲置 null，视为在售）
+  isTrade?: boolean; // P22 W2 版块归属闲置交易分区 bg_xianzhi
   hasVote?: boolean; // P0-31 是否带投票（帖子卡小标识；列表/详情均有）
   vote?: PostVoteVo | null; // P0-31 投票详情（仅详情接口返回；列表恒 null）
   recentLikers?: RecentLikerVo[]; // P0-31 点赞墙：最近 8 个点赞者（仅详情接口返回）
@@ -514,6 +516,15 @@ export function editPost(postId: string, payload: CreatePostPayload) {
 // P1-10 删除帖子（软删）
 export function deletePost(postId: string) {
   return request<{ deleted: boolean }>({ url: `/posts/${postId}`, method: 'DELETE' });
+}
+
+// P22 W2 闲置交易：作者标记已售出（SOLD）/ 重新上架（ON_SALE）；仅闲置交易分区帖子
+export function updatePostTradeStatus(postId: string, status: 'ON_SALE' | 'SOLD') {
+  return request<{ id: string; tradeStatus: 'ON_SALE' | 'SOLD' }>({
+    url: `/posts/${postId}/trade-status`,
+    method: 'POST',
+    data: { status },
+  });
 }
 
 // 我的表白墙（当前用户发的帖）

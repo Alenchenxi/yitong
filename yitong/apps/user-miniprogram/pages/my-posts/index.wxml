@@ -2,6 +2,7 @@
   <scroll-view scroll-x class="tabs-scroll">
     <view class="tabs">
       <text class="tab {{activeTab === 'posts' ? 'active' : ''}}" data-tab="posts" catchtap="switchTab">我的发布</text>
+      <text class="tab {{activeTab === 'trade' ? 'active' : ''}}" data-tab="trade" catchtap="switchTab">闲置</text>
       <text class="tab {{activeTab === 'liked' ? 'active' : ''}}" data-tab="liked" catchtap="switchTab">点赞</text>
       <text class="tab {{activeTab === 'favorites' ? 'active' : ''}}" data-tab="favorites" catchtap="switchTab">收藏</text>
       <text class="tab {{activeTab === 'commented' ? 'active' : ''}}" data-tab="commented" catchtap="switchTab">评论</text>
@@ -19,6 +20,9 @@
         <view class="content">
           <text wx:if="{{activeTab === 'drafts'}}" class="badge badge-draft">草稿</text>
           <text wx:elif="{{activeTab === 'private'}}" class="badge badge-private">私密</text>
+          <!-- P22 W2 闲置交易：已售出 / 在售状态 -->
+          <text wx:if="{{item.isSold}}" class="badge badge-sold">已售出</text>
+          <text wx:if="{{activeTab === 'trade' && !item.isSold}}" class="badge badge-onsale">在售</text>
           <text wx:if="{{item.platformPublished}}" class="yt-platform-badge">平台发布</text><text>{{item.content}}</text>
         </view>
         <view class="meta">
@@ -27,14 +31,16 @@
         </view>
       </view>
       <text wx:if="{{activeTab === 'drafts'}}" class="action" data-id="{{item.id}}" catchtap="continueDraft">继续编辑</text>
+      <!-- P22 W2 我的闲置：标记已售出 / 重新上架 -->
+      <text wx:if="{{activeTab === 'trade'}}" class="action" data-id="{{item.id}}" catchtap="onToggleTrade">{{item.tradeActionText}}</text>
       <!-- CR-007 我的发布/私密 tab：本人编辑/删除入口 -->
-      <text wx:if="{{activeTab === 'posts' || activeTab === 'private'}}" class="action" data-id="{{item.id}}" catchtap="continueDraft">编辑</text>
-      <text wx:if="{{activeTab === 'posts' || activeTab === 'private'}}" class="action danger" data-id="{{item.id}}" catchtap="onDeletePost">删除</text>
+      <text wx:if="{{activeTab === 'posts' || activeTab === 'private' || activeTab === 'trade'}}" class="action" data-id="{{item.id}}" catchtap="continueDraft">编辑</text>
+      <text wx:if="{{activeTab === 'posts' || activeTab === 'private' || activeTab === 'trade'}}" class="action danger" data-id="{{item.id}}" catchtap="onDeletePost">删除</text>
     </view>
   </view>
   <view class="empty" wx:elif="{{!loading}}">
     <view class="empty-emoji">📝</view>
-    <view class="empty-text">{{activeTab === 'posts' ? '还没发过帖子' : activeTab === 'liked' ? '还没有点赞过帖子' : activeTab === 'favorites' ? '还没有收藏帖子' : activeTab === 'commented' ? '还没评论过帖子' : activeTab === 'drafts' ? '草稿箱空着' : '还没有私密投稿'}}</view>
+    <view class="empty-text">{{activeTab === 'posts' ? '还没发过帖子' : activeTab === 'trade' ? '还没有发过闲置' : activeTab === 'liked' ? '还没有点赞过帖子' : activeTab === 'favorites' ? '还没有收藏帖子' : activeTab === 'commented' ? '还没评论过帖子' : activeTab === 'drafts' ? '草稿箱空着' : '还没有私密投稿'}}</view>
   </view>
   <view class="loading" wx:if="{{loading}}">加载中...</view>
   <view class="tip" wx:elif="{{!hasMore && posts.length > 0}}">没有更多了</view>

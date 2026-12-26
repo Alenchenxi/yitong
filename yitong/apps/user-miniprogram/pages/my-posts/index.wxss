@@ -31,6 +31,9 @@
 }
 .badge-draft { background: var(--yt-primary-light); color: var(--yt-primary-dark); }
 .badge-private { background: var(--yt-disabled-bg); color: var(--yt-text-body); }
+/* P22 W2 闲置交易：已售出 / 在售状态标签（主题 token 兼容暗色） */
+.badge-sold { background: var(--yt-disabled-bg); color: var(--yt-text-sub); }
+.badge-onsale { background: var(--yt-primary-light); color: var(--yt-primary-dark); }
 
 .content { font-size: 28rpx; color: var(--yt-text-main); line-height: 1.5; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; word-break: break-word; }
 .meta { display: flex; justify-content: space-between; margin-top: 16rpx; font-size: 22rpx; color: var(--yt-text-sub); }

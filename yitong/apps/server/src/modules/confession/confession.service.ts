@@ -5,6 +5,7 @@ import {
   Prisma,
   PublicationScope,
   PostStatus,
+  TradeStatus,
 } from '@prisma/client';
 import { BizException } from '../../common/exceptions/biz.exception';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -18,6 +19,7 @@ import { CreateCommentDto } from './dto/create-comment.dto';
 import type { CommentSort } from './dto/comments-query.dto';
 import { CreatePostDto, EditPostDto, PeizhenInfoDto, PostVoteDto } from './dto/create-post.dto';
 import { FeedQueryDto } from './dto/feed-query.dto';
+import { UpdateTradeStatusDto } from './dto/trade-status.dto';
 import {
   PEIZHEN_BOARD_ID,
   isValidVisitDate,
@@ -25,6 +27,7 @@ import {
   toPeizhenInfoVo,
   type PeizhenInfoVo,
 } from './peizhen';
+import { TRADE_GROUP_ID } from './trade';
 import type {
   ActivityTopicVo,
   CommentVo,
@@ -49,7 +52,7 @@ function postInclude(uid: string) {
     author: { select: { id: true, nickname: true, avatarUrl: true } },
     _count: { select: { comments: true } },
     postLikes: { where: { userId: uid }, select: { id: true }, take: 1 },
-    board: { select: { id: true, name: true } },
+    board: { select: { id: true, name: true, groupId: true } }, // P22 W2 加 groupId 判闲置交易分区
     vote: { select: { id: true } }, // P0-31 仅取存在性（hasVote）；完整投票数据详情接口另查
   } as const;
 }
@@ -171,8 +174,7 @@ const RECENT_REWARDERS_SIZE = 8;
 const RECENT_ADMIRERS_SIZE = 8;
 // P14 分享单页公开评论第一页条数（对齐逆向 timelineDetail 单页拉正文+评论，评论≥3 时前端展示授权墙）
 const SHARE_COMMENT_PAGE_SIZE = 20;
-// 阶段2 搜索交易筛选：种子分区「闲置交易」固定 id bg_xianzhi（子版块同 groupId）
-const TRADE_GROUP_ID = 'bg_xianzhi';
+// 阶段2 搜索交易筛选：种子分区「闲置交易」固定 id bg_xianzhi（子版块同 groupId；常量见 ./trade）
 
 @Injectable()
 export class ConfessionService {
@@ -202,13 +204,13 @@ export class ConfessionService {
   // P3 返工：版块选择统一校验（创建/编辑复用）——
   // 必选（null/undefined 拒 40021「请选择版块」）；版块存在 + 启用 + 所属分区启用；
   // 选中父版块且存在启用子版块时必须选子版块（40021「请选择子版块」）
-  private async assertBoardSelectable(boardId: string | null | undefined): Promise<void> {
+  private async assertBoardSelectable(boardId: string | null | undefined): Promise<{ id: string; groupId: string }> {
     if (!boardId) {
       throw new BizException(40021, '请选择版块', HttpStatus.BAD_REQUEST);
     }
     const board = await this.prisma.board.findFirst({
       where: { id: boardId, status: BoardStatus.ENABLED, group: { status: BoardStatus.ENABLED } },
-      select: { id: true, parentId: true },
+      select: { id: true, parentId: true, groupId: true },
     });
     if (!board) throw new BizException(40021, '版块不存在或已停用', HttpStatus.BAD_REQUEST);
     if (!board.parentId) {
@@ -217,6 +219,7 @@ export class ConfessionService {
       });
       if (childCount > 0) throw new BizException(40021, '请选择子版块', HttpStatus.BAD_REQUEST);
     }
+    return { id: board.id, groupId: board.groupId };
   }
 
   async createPost(
@@ -231,7 +234,7 @@ export class ConfessionService {
     // P0-30/P3 版块归属：必选（DuoRelease 版块/子版块必选）；
     // 校验版块存在 + 启用 + 所属分区启用；选中版块若有启用子版块则必须选到子版块（不能停在父版块）
     const boardId = dto.boardId;
-    await this.assertBoardSelectable(boardId);
+    const selectedBoard = await this.assertBoardSelectable(boardId);
     // P0-30 陪诊结构化信息：仅陪诊版块允许携带；归一化（trim/空串置 null/去重/真实日期时间校验），全空落 null
     const peizhenInfo = this.resolveCreatePeizhenInfo(boardId, dto.peizhenInfo);
 
@@ -344,6 +347,8 @@ export class ConfessionService {
           publishAt,
           allowComment: dto.allowComment !== false, // P3 开放评论（默认 true）
           boardId, // P0-30 版块归属（必选）
+          // P22 W2 闲置交易：闲置分区帖子默认在售（非闲置分区恒 null）
+          tradeStatus: selectedBoard.groupId === TRADE_GROUP_ID ? TradeStatus.ON_SALE : null,
           // P0-30 陪诊结构化信息（Json；全空落 undefined → DB null）
           ...(peizhenInfo ? { peizhenInfo: peizhenInfo as unknown as Prisma.InputJsonValue } : {}),
           // P0-31/P3 投票（一帖一投票；与帖子同事务创建）
@@ -658,6 +663,8 @@ export class ConfessionService {
         communityId: true,
         visibility: true, // P1-11 判断草稿/私密→公开是否触发订阅命中
         boardId: true, // P0-30 编辑时判断「未传 boardId」的保持语义
+        tradeStatus: true, // P22 W2 编辑切版块时联动维护交易状态
+        board: { select: { groupId: true } }, // P22 W2 判断是否闲置交易分区
         vote: { select: { id: true } }, // P0-31 编辑投票判断（已有投票则拒绝修改）
       },
     });
@@ -669,13 +676,23 @@ export class ConfessionService {
     // P3 返工：版块必选口径与创建一致——undefined=保持现值；传值=校验（存在+启用+分区启用+子版块规则）后切换；
     // 显式传 null=清空不再允许（与创建必选一致，抛 40021「请选择版块」）
     let boardIdForUpdate: string | undefined;
+    let boardGroupIdForUpdate: string | undefined;
     if (dto.boardId === null) {
       await this.assertBoardSelectable(null);
     } else if (dto.boardId !== undefined) {
-      await this.assertBoardSelectable(dto.boardId);
+      const selected = await this.assertBoardSelectable(dto.boardId);
       boardIdForUpdate = dto.boardId;
+      boardGroupIdForUpdate = selected.groupId;
     }
     const finalBoardId = boardIdForUpdate !== undefined ? boardIdForUpdate : post.boardId;
+    const finalGroupId = boardGroupIdForUpdate !== undefined ? boardGroupIdForUpdate : post.board?.groupId;
+    // P22 W2 闲置交易：切到非闲置分区清空交易状态（防残留）；切入闲置分区且原状态为空时置在售
+    let tradeStatusForUpdate: TradeStatus | null | undefined;
+    if (finalGroupId !== TRADE_GROUP_ID) {
+      tradeStatusForUpdate = null;
+    } else if (post.tradeStatus == null) {
+      tradeStatusForUpdate = TradeStatus.ON_SALE;
+    }
     // P0-30 陪诊信息编辑：显式携带但最终版块非陪诊 → 与 createPost 同口径抛 20003；
     // 非陪诊（未携带）→ 恒清空（含切走陪诊的残留清理）；陪诊 → 传了就归一化覆盖、没传保持
     let peizhenForUpdate: Prisma.InputJsonValue | typeof Prisma.JsonNull | undefined;
@@ -735,6 +752,7 @@ export class ConfessionService {
         updatedAt: new Date(), // CR-008 编辑刷新更新时间（最新流排序键）
         boardId: boardIdForUpdate, // P0-30 undefined=保持
         peizhenInfo: peizhenForUpdate, // P0-30 undefined=保持
+        tradeStatus: tradeStatusForUpdate, // P22 W2 undefined=保持
         // P3 开放评论：不传=保持原值；显式传布尔则覆盖
         ...(dto.allowComment !== undefined ? { allowComment: dto.allowComment } : {}),
         // P0-31/P3 仅允许给从未有过投票的帖新增投票（voteCreate 为 null 时不触碰既有投票）
@@ -798,6 +816,38 @@ export class ConfessionService {
     }
     invalidateFeedCache();
     return { deleted: true };
+  }
+
+  // P22 W2 闲置交易：作者标记已售出 / 重新上架（仅闲置交易分区 bg_xianzhi 下的帖子；纯信息发布不接支付）
+  async updateTradeStatus(
+    uid: string,
+    postId: string,
+    dto: UpdateTradeStatusDto,
+  ): Promise<{ id: string; tradeStatus: 'ON_SALE' | 'SOLD' }> {
+    const status = dto?.status;
+    if (status !== TradeStatus.ON_SALE && status !== TradeStatus.SOLD) {
+      throw new BizException(20022, '交易状态无效', HttpStatus.BAD_REQUEST);
+    }
+    const post = await this.prisma.post.findFirst({
+      where: { id: postId, deletedAt: null },
+      select: {
+        id: true,
+        authorId: true,
+        publisherScope: true,
+        communityId: true,
+        board: { select: { groupId: true } },
+      },
+    });
+    if (!post) throw new BizException(20003, '帖子不存在', HttpStatus.NOT_FOUND);
+    if (post.authorId !== uid) throw new BizException(10003, '只有作者可操作', HttpStatus.FORBIDDEN);
+    await this.publicationPolicy.assertOwnerCanManage(uid, post.publisherScope);
+    await this.publicationPolicy.assertCommunityInteractionAllowed(uid, post.communityId);
+    if (post.board?.groupId !== TRADE_GROUP_ID) {
+      throw new BizException(20021, '仅闲置交易版块的帖子支持标记交易状态', HttpStatus.BAD_REQUEST);
+    }
+    await this.prisma.post.update({ where: { id: postId }, data: { tradeStatus: status } });
+    invalidateFeedCache();
+    return { id: postId, tradeStatus: status };
   }
 
   async toggleLike(uid: string, postId: string): Promise<LikeResult> {
@@ -1520,6 +1570,8 @@ export class ConfessionService {
       boardId: post.boardId ?? null, // P0-30
       boardName: post.board?.name ?? null, // P0-30 帖子卡版块名标签（版块删除 SetNull 后为 null）
       peizhenInfo: toPeizhenInfoVo(post.peizhenInfo), // P0-30 陪诊信息小卡
+      tradeStatus: post.tradeStatus ?? null, // P22 W2 闲置交易状态（存量/非闲置 null）
+      isTrade: post.board?.groupId === TRADE_GROUP_ID, // P22 W2 版块归属闲置交易分区
       hasVote: !!post.vote, // P0-31 帖子卡投票小标识（列表接口仅透出存在性）
       vote: null, // P0-31 完整投票数据仅详情接口填充（getPost 覆盖）
       recentLikers: [], // P0-31 点赞墙最近头像仅详情接口填充（getPost 覆盖）

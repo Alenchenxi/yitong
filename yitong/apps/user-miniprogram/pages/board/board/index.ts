@@ -32,6 +32,7 @@ interface WaterfallPostView {
   nickname: string;
   commentCount: number;
   isAnonymous: boolean;
+  isSold: boolean; // P22 W2 闲置交易：已售出标记（置灰）
 }
 
 function toWaterfallView(post: PostVo): WaterfallPostView {
@@ -53,6 +54,7 @@ function toWaterfallView(post: PostVo): WaterfallPostView {
     nickname,
     commentCount: post.commentCount || 0,
     isAnonymous: isAnon,
+    isSold: post.tradeStatus === 'SOLD',
   };
 }
 

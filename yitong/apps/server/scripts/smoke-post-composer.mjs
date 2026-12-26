@@ -92,8 +92,8 @@ assert(
   '服务端真实日历/时分校验（DTO 正则之外的第二道）',
 );
 assert(
-  confessionService.includes("board: { select: { id: true, name: true } }"),
-  '帖子查询 include 版块名（帖子卡标签数据源）',
+  confessionService.includes("board: { select: { id: true, name: true, groupId: true } }"),
+  '帖子查询 include 版块名（帖子卡标签数据源；P22 W2 追加 groupId 判闲置分区）',
 );
 
 // ===== 5. 服务端读路径（VO 透出：confession/square/board 三处同构） =====
@@ -103,8 +103,9 @@ for (const [name, src] of [['confession', confessionService], ['square', squareS
   assert(src.includes('toPeizhenInfoVo(post.peizhenInfo)'), `${name}.toPostVo 透出陪诊信息小卡`);
 }
 assert(
-  squareService.includes("board: { select: { id: true, name: true } }") && boardService.includes("board: { select: { id: true, name: true } }"),
-  'square/board 读路径 include 版块关联',
+  squareService.includes("board: { select: { id: true, name: true } }") &&
+    boardService.includes("board: { select: { id: true, name: true, groupId: true } }"),
+  'square/board 读路径 include 版块关联（board 追加 groupId：P22 W2）',
 );
 // 版块计数/时间线/版块页帖流自动覆盖新帖（P0-28/29 已按 boardId 过滤，本次只验证契约仍在）
 assert(boardService.includes('boardId: { in: boardIds }'), '版块计数仍按 Post.boardId 过滤（新帖自动计入）');

@@ -105,6 +105,16 @@
   font-weight: 500;
 }
 
+/* P22 W2 闲置交易：已售出标记 + 正文/媒体置灰（主题 token 兼容暗色） */
+.tag-sold {
+  background: var(--yt-disabled-bg);
+  color: var(--yt-text-sub);
+  font-weight: 600;
+}
+.detail-card-sold .content,
+.detail-card-sold .images,
+.detail-card-sold .video { opacity: 0.55; }
+
 /* P0-30 陪诊信息小卡 */
 .peizhen-card {
   margin-top: 16rpx;

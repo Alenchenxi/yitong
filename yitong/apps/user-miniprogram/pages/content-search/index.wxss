@@ -333,6 +333,31 @@
   padding: 2rpx 12rpx;
   border-radius: 999rpx;
 }
+/* P22 W2 闲置交易：已售出标记 + 卡片置灰（主题 token 兼容暗色） */
+.trade-sold-badge {
+  position: absolute;
+  top: 12rpx;
+  right: 12rpx;
+  font-size: 20rpx;
+  font-weight: 600;
+  color: var(--yt-text-sub);
+  background: var(--yt-card);
+  border: 1rpx solid var(--yt-border);
+  padding: 2rpx 12rpx;
+  border-radius: 999rpx;
+}
+.trade-card-sold .trade-cover,
+.trade-card-sold .trade-placeholder,
+.trade-card-sold .trade-content { opacity: 0.55; }
+.sold-tag {
+  flex-shrink: 0;
+  margin-left: 8rpx;
+  padding: 2rpx 12rpx;
+  border-radius: 999rpx;
+  font-size: 20rpx;
+  color: var(--yt-text-sub);
+  background: var(--yt-disabled-bg);
+}
 .trade-body { padding: 16rpx; }
 .trade-content {
   font-size: 26rpx;

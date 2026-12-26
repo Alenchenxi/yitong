@@ -7,6 +7,7 @@ import {
   listMyDrafts,
   listMyPrivate,
   deletePost,
+  updatePostTradeStatus,
   type PostVo,
 } from '../../services/confession';
 import { listAllFavorites } from '../../services/favorite';
@@ -17,11 +18,20 @@ import {
 } from '../../utils/anonymous-content';
 import { bindThemePage, themePageInitData } from '../../stores/theme';
 
-type Tab = 'posts' | 'liked' | 'favorites' | 'commented' | 'drafts' | 'private';
+type Tab = 'posts' | 'trade' | 'liked' | 'favorites' | 'commented' | 'drafts' | 'private';
+
+// P22 W2 闲置交易：列表项预计算展示字段（WXML 零方法调用）
+type PostView = PostVo & {
+  timeText: string;
+  isSold: boolean;
+  isTrade: boolean;
+  tradeActionText: string;
+  tradeStatusText: string;
+};
 
 interface PageData {
   activeTab: Tab;
-  posts: Array<PostVo & { timeText: string }>;
+  posts: PostView[];
   loading: boolean;
   page: number;
   pageSize: number;
@@ -30,8 +40,19 @@ interface PageData {
   anonymousContentEnabled: boolean;
 }
 
-function toViews(arr: PostVo[]) {
-  return arr.map((p) => ({ ...p, timeText: formatTime(p.createdAt) }));
+function toViews(arr: PostVo[]): PostView[] {
+  return arr.map((p) => {
+    const isSold = p.tradeStatus === 'SOLD';
+    const isTrade = p.isTrade === true;
+    return {
+      ...p,
+      timeText: formatTime(p.createdAt),
+      isSold,
+      isTrade,
+      tradeActionText: isSold ? '重新上架' : '标记已售出',
+      tradeStatusText: isTrade ? (isSold ? '已售出' : '在售') : '',
+    };
+  });
 }
 
 Page({
@@ -93,6 +114,11 @@ Page({
       if (tab === 'posts') {
         const r = await listMyPosts();
         list = r.list; total = r.list.length;
+      } else if (tab === 'trade') {
+        // P22 W2 我的闲置：复用我的发帖接口，按版块归属闲置交易分区筛选（我的闲置轻量管理）
+        const r = await listMyPosts();
+        list = r.list.filter((post) => post.isTrade === true);
+        total = list.length;
       } else if (tab === 'liked') {
         const r = await listMyLikedPosts(1, this.data.pageSize);
         list = r.list; total = r.total;
@@ -143,6 +169,11 @@ Page({
             boardId: null, // P0-30 收藏占位卡无版块
             boardName: null,
             peizhenInfo: null,
+            tradeStatus: null,
+            isTrade: false,
+            isSold: false,
+            tradeActionText: '',
+            tradeStatusText: '',
             timeText: formatTime(fav.createdAt),
           })),
           loading: false,
@@ -167,8 +198,8 @@ Page({
 
   async loadMore() {
     if (this.data.loading || !this.data.hasMore) return;
-    if (this.data.activeTab === 'posts' || this.data.activeTab === 'favorites') {
-      // posts/favorites 暂不分页
+    if (this.data.activeTab === 'posts' || this.data.activeTab === 'trade' || this.data.activeTab === 'favorites') {
+      // posts/trade/favorites 暂不分页
       return;
     }
     this.setData({ loading: true });
@@ -224,6 +255,43 @@ Page({
     if (!post) return;
     wx.setStorageSync('yitong_edit_post_draft', post);
     wx.navigateTo({ url: `/pages/post-create/index?editId=${id}` });
+  },
+
+  // P22 W2 闲置交易：作者在「我的闲置」/我的发布中标记已售出 / 重新上架
+  onToggleTrade(e: WechatMiniprogram.TouchEvent) {
+    const id = e.currentTarget.dataset.id as string;
+    const post = this.data.posts.find((p) => p.id === id);
+    if (!post || !post.isTrade) return;
+    const next: 'ON_SALE' | 'SOLD' = post.isSold ? 'ON_SALE' : 'SOLD';
+    wx.showModal({
+      title: next === 'SOLD' ? '标记为已售出' : '重新上架',
+      content: next === 'SOLD' ? '标记后帖子将显示「已售出」，其他同学仍可浏览。' : '重新上架后帖子恢复在售状态。',
+      confirmText: next === 'SOLD' ? '标记已售出' : '重新上架',
+      confirmColor: '#F9C801',
+      success: async (res) => {
+        if (!res.confirm) return;
+        try {
+          const r = await updatePostTradeStatus(id, next);
+          const isSold = r.tradeStatus === 'SOLD';
+          this.setData({
+            posts: this.data.posts.map((p) =>
+              p.id === id
+                ? {
+                    ...p,
+                    tradeStatus: r.tradeStatus,
+                    isSold,
+                    tradeActionText: isSold ? '重新上架' : '标记已售出',
+                    tradeStatusText: isSold ? '已售出' : '在售',
+                  }
+                : p,
+            ),
+          });
+          wx.showToast({ title: isSold ? '已标记为已售出' : '已重新上架', icon: 'none' });
+        } catch {
+          /* toast */
+        }
+      },
+    });
   },
 
   // CR-007 删除自己的帖子（软删，全圈子不可见）；成功后本地移除

@@ -15,6 +15,9 @@
 .badge-feature { background: #D92B4B; color: #FFFFFF; }
 /* 推广：原 #C59A00 白字 2.63:1 不达标 → 品牌深黄底深色字 6.14:1（暗色同对比） */
 .badge-boost { background: #C59A00; color: #1D2129; }
+/* P22 W2 已售出：中性灰底灰字（主题 token 兼容暗色）+ 卡片媒体/正文置灰 */
+.badge-sold { background: var(--yt-disabled-bg, #F2F3F5); color: var(--yt-text-sub, #86909C); border: 1rpx solid var(--yt-border, #E5E6EB); }
+.card-sold .img, .card-sold .video, .card-sold .content { opacity: 0.55; }
 
 .header {
   display: flex;

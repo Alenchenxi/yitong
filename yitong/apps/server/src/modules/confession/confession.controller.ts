@@ -26,6 +26,7 @@ import { ReportDto } from './dto/report.dto';
 import { SearchPostsQueryDto } from './dto/search-posts-query.dto';
 import { SearchTagsQueryDto } from './dto/search-tags-query.dto';
 import { SearchUsersQueryDto } from './dto/search-users-query.dto';
+import { UpdateTradeStatusDto } from './dto/trade-status.dto';
 
 // 路由无统一前缀：/circles 与 /posts 直挂 /api/v1（与 API 规范 §6.2 对齐）
 // 重要：NestJS 按方法声明顺序匹配路由。`/posts/:id` 是动态段，凡静态段（feed/mine/search 等）
@@ -240,6 +241,17 @@ export class ConfessionController {
   async deletePost(@Param('id') id: string, @Req() req: Request) {
     const uid = (req as AuthenticatedRequest).user!.uid;
     return ok(await this.confession.deletePost(uid, id));
+  }
+
+  // P22 W2 闲置交易：作者标记已售出 / 重新上架（仅闲置交易分区帖子；纯信息发布不接支付）
+  @Post('posts/:id/trade-status')
+  async updateTradeStatus(
+    @Param('id') id: string,
+    @Body() dto: UpdateTradeStatusDto,
+    @Req() req: Request,
+  ) {
+    const uid = (req as AuthenticatedRequest).user!.uid;
+    return ok(await this.confession.updateTradeStatus(uid, id, dto));
   }
 
   @Throttle({ default: { ttl: 60_000, limit: 5 } }) // 评论 5/min（smoke 测试场景用 throttle: 30/min 环境开关后续做）

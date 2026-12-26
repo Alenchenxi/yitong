@@ -94,7 +94,7 @@
       <view
         wx:for="{{waterfallPosts}}"
         wx:key="id"
-        class="waterfall-item bg-1"
+        class="waterfall-item bg-1 {{item.isSold ? 'waterfall-item-sold' : ''}}"
         data-id="{{item.id}}"
         bindtap="onTapPost"
       >
@@ -103,6 +103,8 @@
           <text class="waterfall-text-cover-content">{{item.content}}</text>
         </view>
         <view wx:if="{{item.isVideo}}" class="waterfall-video-badge">▶</view>
+        <!-- P22 W2 闲置交易：已售出标记 -->
+        <view wx:if="{{item.isSold}}" class="waterfall-sold-badge">已售出</view>
         <view class="waterfall-body">
           <view class="waterfall-content">{{item.content}}</view>
           <view class="waterfall-bottom">

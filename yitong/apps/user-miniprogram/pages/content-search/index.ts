@@ -159,6 +159,7 @@ interface PostResultView {
   imgClass: string;
   cover: string;
   boardName: string;
+  isSold: boolean; // P22 W2 闲置交易：已售出
   platformPublished: boolean;
   isVideo: boolean;
   likeCount: number;
@@ -221,6 +222,7 @@ function toPostResultView(post: PostVo, keyword: string): PostResultView {
     imgClass,
     cover,
     boardName: post.boardName || '',
+    isSold: post.tradeStatus === 'SOLD',
     platformPublished: !!post.platformPublished,
     isVideo: !!post.videoUrl,
     likeCount: post.likeCount ?? 0,

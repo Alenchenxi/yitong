@@ -343,6 +343,7 @@ model Post {
   topicId             String?                @map("topic_id") // P2-04 校园话题
   boardId             String?                @map("board_id") // P0-28 版块归属；null=旧频道时代存量帖（未回填/无对应版块）
   peizhenInfo         Json?                  @map("peizhen_info") // P0-30 陪诊版块结构化信息（仅 boardId=陪诊版块的帖子携带；纯信息发布，无接单/支付）
+  tradeStatus         TradeStatus?           @map("trade_status") // P22 W2 闲置交易状态（ON_SALE 在售 / SOLD 已售出；非闲置帖/存量帖 null）
   publishAt           DateTime?              @map("publish_at") // P2-06 定时发布时间（到点 DRAFT->PUBLIC + 审核）
   allowComment        Boolean                @default(true) @map("allow_comment") // P3 开放评论（false=作者关闭评论；存量默认 true）
   createdAt           DateTime               @default(now()) @map("created_at")
@@ -376,6 +377,7 @@ model Post {
   @@index([boardId]) // P0-28 版块帖子列表/计数
   @@index([boostUntil])
   @@index([everTop3At]) // P0-33 历史热帖（打标时间倒序 + 时间机器快照 everTop3At <= timestamp）
+  @@index([boardId, tradeStatus]) // P22 W2 闲置版块按交易状态查询/筛选
   @@map("posts")
 }
 
@@ -383,6 +385,12 @@ enum PostStatus {
   PENDING
   APPROVED
   REJECTED
+}
+
+// P22 W2 闲置交易状态（纯信息发布、线下交易；仅闲置交易分区 bg_xianzhi 下的帖子有意义）
+enum TradeStatus {
+  ON_SALE
+  SOLD
 }
 
 // P1-11 帖子可见性：PUBLIC 公开 / PRIVATE 仅作者可见（私密投稿） / DRAFT 草稿

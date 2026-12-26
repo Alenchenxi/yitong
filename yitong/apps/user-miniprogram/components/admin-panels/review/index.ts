@@ -133,6 +133,12 @@ const MERCHANT_STATUS_INFO: Record<string, { text: string; cls: string }> = {
   REJECTED: { text: '已拒绝', cls: 'adm-status--rejected' },
 };
 
+// P22 W2 闲置交易状态（仅审核详情展示，不影响审核流）
+const TRADE_STATUS_TEXT: Record<string, string> = {
+  ON_SALE: '在售',
+  SOLD: '已售出',
+};
+
 function detailStatusInfo(map: Record<string, { text: string; cls: string }>, status: string) {
   return map[status] ?? { text: status || '', cls: 'adm-status--neutral' };
 }
@@ -177,6 +183,9 @@ function buildPostDetailView(d: AdminPostDetailVo): ContentDetailView {
   appendDetailRow(rows, '点赞数', String(d.likeCount));
   if (d.peizhenInfo !== null && d.peizhenInfo !== undefined) {
     appendDetailRow(rows, '陪诊信息', JSON.stringify(d.peizhenInfo));
+  }
+  if (d.tradeStatus) {
+    appendDetailRow(rows, '交易状态', TRADE_STATUS_TEXT[d.tradeStatus] ?? d.tradeStatus);
   }
   appendDetailRow(rows, '发布时间', formatDetailTime(d.createdAt));
   appendDetailRow(rows, '编辑时间', formatDetailTime(d.editedAt));

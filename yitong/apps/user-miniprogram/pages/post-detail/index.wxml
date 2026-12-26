@@ -23,7 +23,7 @@
   >
   <view class="detail-flow">
   <!-- 详情头：头像昵称时间 + 正文 + 图（P18-1 浏览/举报并入帖头时间行与右侧） -->
-  <view class="detail-card">
+  <view class="detail-card {{post.isSold ? 'detail-card-sold' : ''}}">
     <view class="header">
       <view class="author-hit" wx:if="{{!post.isAnonymous}}" data-id="{{post.authorId}}" catchtap="openUserProfile">
         <image wx:if="{{post.authorAvatarUrl}}" class="avatar" src="{{post.authorAvatarUrl}}" mode="aspectFill"></image>
@@ -53,6 +53,10 @@
     <!-- P0-30 版块名标签 + 陪诊信息小卡（陪诊版块帖） -->
     <view class="tags" wx:if="{{post.boardName}}">
       <text class="tag tag-board">{{post.boardName}}</text>
+    </view>
+    <!-- P22 W2 闲置交易：已售出标记 -->
+    <view class="tags" wx:if="{{post.isSold}}">
+      <text class="tag tag-sold">已售出</text>
     </view>
     <view class="peizhen-card" wx:if="{{post.peizhenLines.length}}">
       <view class="peizhen-card-title">陪诊信息</view>
@@ -188,6 +192,7 @@
   <!-- P1-10 作者操作（自己的帖） -->
   <view class="author-actions" wx:if="{{isAuthor}}">
     <text class="author-btn" bindtap="onEdit">编辑</text>
+    <text class="author-btn" wx:if="{{post.isTrade}}" bindtap="onToggleTradeStatus">{{tradeStatusUpdating ? '处理中…' : post.tradeActionText}}</text>
     <text class="author-btn" bindtap="onBoost">提升曝光</text>
     <text class="author-btn danger" bindtap="onDelete">删除</text>
   </view>

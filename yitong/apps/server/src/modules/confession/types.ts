@@ -2,6 +2,9 @@
 // 匿名帖：authorId 置空、authorNickname=anonName、authorAvatarUrl=null（真实 uid 仅后台可追溯）
 export type PostVisibility = 'PUBLIC' | 'PRIVATE' | 'DRAFT';
 
+// P22 W2 闲置交易状态（仅闲置交易分区 bg_xianzhi 下的帖子有意义；null=未标记/存量帖，前端视为在售）
+export type TradeStatusVo = 'ON_SALE' | 'SOLD';
+
 // P0-30 陪诊版块结构化信息（纯信息发布，无接单/支付；映射器见 peizhen.ts）
 export type PeizhenInfoVo = {
   hospital: string | null;
@@ -43,6 +46,10 @@ export interface PostVo {
   boardId: string | null; // P0-30 版块归属；null=未选版块（旧帖/发「全部」流）
   boardName: string | null; // P0-30 版块名（帖子卡标签；版块被删 SetNull 后为 null）
   peizhenInfo: PeizhenInfoVo | null; // P0-30 陪诊结构化信息（非陪诊帖恒 null）
+  // P22 W2 闲置交易：tradeStatus 仅闲置分区帖子可能为 ON_SALE/SOLD（存量/非闲置为 null）；isTrade=版块归属闲置交易分区
+  // 字段可选（存量调用方如 square.service 副本未带时缺省），confession/board/search 读路径均会透出
+  tradeStatus?: TradeStatusVo | null;
+  isTrade?: boolean;
   hasVote: boolean; // P0-31 是否带投票（帖子卡小标识用；列表恒有）
   vote?: PostVoteVo | null; // P0-31 投票详情（仅详情接口返回完整数据；列表恒 null）
   recentLikers?: RecentLikerVo[]; // P0-31 点赞墙：最近 8 个点赞者头像（仅详情接口返回）

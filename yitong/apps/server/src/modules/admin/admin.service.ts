@@ -255,6 +255,7 @@ export class AdminService {
         allowComment: true,
         likeCount: true,
         peizhenInfo: true,
+        tradeStatus: true,
         createdAt: true,
         editedAt: true,
         deletedAt: true,
@@ -288,6 +289,7 @@ export class AdminService {
       allowComment: post.allowComment,
       likeCount: post.likeCount,
       peizhenInfo: post.peizhenInfo ?? null,
+      tradeStatus: post.tradeStatus ?? null,
       createdAt: post.createdAt.toISOString(),
       editedAt: post.editedAt?.toISOString() ?? null,
     };

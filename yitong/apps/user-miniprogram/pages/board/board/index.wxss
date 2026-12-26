@@ -308,6 +308,23 @@
   text-align: center;
   z-index: 1;
 }
+/* P22 W2 闲置交易：已售出标记 + 卡片置灰（主题 token 兼容暗色） */
+.waterfall-sold-badge {
+  position: absolute;
+  top: 12rpx;
+  left: 12rpx;
+  padding: 2rpx 14rpx;
+  border-radius: 999rpx;
+  font-size: 20rpx;
+  font-weight: 600;
+  color: var(--yt-text-sub);
+  background: var(--yt-card);
+  border: 1rpx solid var(--yt-border);
+  z-index: 1;
+}
+.waterfall-item-sold .waterfall-cover,
+.waterfall-item-sold .waterfall-text-cover,
+.waterfall-item-sold .waterfall-content { opacity: 0.55; }
 .waterfall-cover { display: block; width: 100%; height: 280rpx; background: var(--color-bg-2); }
 .waterfall-text-cover {
   display: flex;

@@ -39,6 +39,7 @@ Component({
   data: {
     timeText: '',
     isUpdated: false, // CR-008 编辑过的帖子（updatedAt !== createdAt），列表显示更新时间 + 已更新标
+    isSold: false, // P22 W2 闲置交易：已售出（SOLD）标记 + 卡片置灰
     avatarChar: '',
     hasAvatar: false,
     // 图片九宫格布局：1 张大图 / 2-4 张 2 列 / 5-9 张 3 列
@@ -65,6 +66,7 @@ Component({
       authorAvatarUrl?: string | null;
       mood?: string | null; // CR-001 树洞 mood
       boardName?: string | null; // P0-30 版块名标签
+      tradeStatus?: 'ON_SALE' | 'SOLD' | null; // P22 W2 闲置交易状态
       peizhenInfo?: {
         hospital?: string | null;
         visitDate?: string | null;
@@ -97,6 +99,7 @@ Component({
       this.setData({
         timeText: formatTime(isUpdated && p.updatedAt ? p.updatedAt : p.createdAt ?? ''),
         isUpdated,
+        isSold: p.tradeStatus === 'SOLD',
         avatarChar: isAnon ? '?' : ((p.authorNickname ?? '?').slice(0, 1)),
         hasAvatar: !isAnon && !!p.authorAvatarUrl,
         imgLayout: this.calcLayout(p.images?.length ?? 0),

@@ -93,12 +93,14 @@
       <!-- 闲置：两列图卡（无价格字段） -->
       <block wx:elif="{{type === 'trade'}}">
         <view class="trade-grid" wx:if="{{postResults.length > 0}}">
-          <view class="trade-card" wx:for="{{postResults}}" wx:key="id" data-id="{{item.id}}" catchtap="openPost">
+          <view class="trade-card {{item.isSold ? 'trade-card-sold' : ''}}" wx:for="{{postResults}}" wx:key="id" data-id="{{item.id}}" catchtap="openPost">
             <view class="trade-cover-wrap">
               <image wx:if="{{item.cover}}" class="trade-cover" src="{{item.cover}}" mode="aspectFill" lazy-load />
               <view wx:else class="trade-placeholder">{{item.avatarChar}}</view>
               <view wx:if="{{item.isVideo}}" class="search-video-badge">▶</view>
               <view wx:if="{{item.platformPublished}}" class="trade-badge">平台发布</view>
+              <!-- P22 W2 闲置交易：已售出标记 -->
+              <view wx:if="{{item.isSold}}" class="trade-sold-badge">已售出</view>
             </view>
             <view class="trade-body">
               <view class="trade-content"><text wx:for="{{item.contentSegments}}" wx:for-item="seg" wx:key="k" class="{{seg.hit ? 'seg-hit' : ''}}">{{seg.text}}</text></view>
@@ -129,6 +131,7 @@
               <text class="author-time">{{item.timeText}}</text>
             </view>
             <text wx:if="{{item.boardName}}" class="board-tag">{{item.boardName}}</text>
+            <text wx:if="{{item.isSold}}" class="sold-tag">已售出</text>
           </view>
           <view class="post-content"><text wx:for="{{item.contentSegments}}" wx:for-item="seg" wx:key="k" class="{{seg.hit ? 'seg-hit' : ''}}">{{seg.text}}</text></view>
           <view wx:if="{{item.thumbs.length > 0}}" class="post-thumbs {{item.imgClass}}">

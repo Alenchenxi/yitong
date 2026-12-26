@@ -13,6 +13,7 @@ import {
   reportPost,
   editPost,
   deletePost,
+  updatePostTradeStatus,
   listPostLikers,
   castVote,
   type PostVo,
@@ -87,6 +88,10 @@ type PostVoView = Omit<PostVo, 'vote'> & {
   likeCountText: string; // P18-1 点赞数展示（超千 1.2k，TS 预计算）
   likeWallVisible: boolean; // P18-1 点赞墙可见（likeCount > 0）
   arrowClass: string; // P18-1 操作栏箭头类名：点赞墙可见指向点赞墙，否则 comment-arrow 指向评论区
+  isSold: boolean; // P22 W2 闲置交易：已售出（置灰 + 标记）
+  isTrade: boolean; // P22 W2 版块归属闲置交易分区（作者显示交易状态切换）
+  tradeActionText: string; // P22 W2 作者操作按钮文案：标记已售出 / 重新上架
+  tradeStatusText: string; // P22 W2 交易状态文案：已售出 / 在售
 };
 
 // P1-01 回复分页：replyPage=下一个待加载页（1=尚未展开，先拉第 1 页替换预览）；replyLoading=展开加载中
@@ -137,6 +142,7 @@ interface PageData {
   total: number; // 顶级评论数（分页用）
   hasMore: boolean;
   loading: boolean;
+  tradeStatusUpdating: boolean; // P22 W2 交易状态切换提交中
   commentText: string;
   sending: boolean;
   focus: boolean;
@@ -247,6 +253,20 @@ function buildLikeFields(likeCount: number): { likeCountText: string; likeWallVi
   };
 }
 
+// P22 W2 闲置交易：已售出标记 / 作者操作文案（WXML 零表达式，TS 预计算；存量 null 视为在售）
+function buildTradeFields(tradeStatus: 'ON_SALE' | 'SOLD' | null | undefined): {
+  isSold: boolean;
+  tradeActionText: string;
+  tradeStatusText: string;
+} {
+  const isSold = tradeStatus === 'SOLD';
+  return {
+    isSold,
+    tradeActionText: isSold ? '重新上架' : '标记已售出',
+    tradeStatusText: isSold ? '已售出' : '在售',
+  };
+}
+
 function toPostView(p: PostVo, favorited?: boolean, tracked?: boolean): PostVoView {
   const isUpdated = !!p.updatedAt && p.updatedAt !== p.createdAt;
   // P0-30 陪诊信息小卡行（标签+值拼好；字段可空，只显示已填项）
@@ -277,6 +297,8 @@ function toPostView(p: PostVo, favorited?: boolean, tracked?: boolean): PostVoVi
     admireSummaryText: buildAdmireSummaryText(p.admireCount ?? 0, p.admireTotal ?? 0),
     shareActionText: buildShareActionText(p.shareCount ?? 0),
     ...buildLikeFields(p.likeCount ?? 0),
+    ...buildTradeFields(p.tradeStatus),
+    isTrade: p.isTrade === true,
   };
 }
 
@@ -335,6 +357,7 @@ Page({
     total: 0,
     hasMore: true,
     loading: false,
+    tradeStatusUpdating: false,
     commentText: '',
     sending: false,
     focus: false,
@@ -495,6 +518,47 @@ Page({
         }
       },
     });
+  },
+
+  // P22 W2 闲置交易：作者标记已售出 / 重新上架（仅闲置交易分区帖；纯信息发布不接支付）
+  onToggleTradeStatus() {
+    if (this.guardSinglePage()) return;
+    const p = this.data.post;
+    if (!p || !p.isTrade || this.data.tradeStatusUpdating) return;
+    const next: 'ON_SALE' | 'SOLD' = p.isSold ? 'ON_SALE' : 'SOLD';
+    if (next === 'SOLD') {
+      wx.showModal({
+        title: '标记为已售出',
+        content: '标记后帖子将显示「已售出」，其他同学仍可浏览。确定标记吗？',
+        confirmText: '标记已售出',
+        confirmColor: '#F9C801',
+        success: (r) => {
+          if (r.confirm) void this.doUpdateTradeStatus(next);
+        },
+      });
+      return;
+    }
+    void this.doUpdateTradeStatus(next);
+  },
+
+  async doUpdateTradeStatus(next: 'ON_SALE' | 'SOLD') {
+    const p = this.data.post;
+    if (!p || this.data.tradeStatusUpdating) return;
+    this.setData({ tradeStatusUpdating: true });
+    try {
+      const r = await updatePostTradeStatus(p.id, next);
+      const isSold = r.tradeStatus === 'SOLD';
+      this.setData({
+        tradeStatusUpdating: false,
+        'post.tradeStatus': r.tradeStatus,
+        'post.isSold': isSold,
+        'post.tradeActionText': isSold ? '重新上架' : '标记已售出',
+        'post.tradeStatusText': isSold ? '已售出' : '在售',
+      });
+      wx.showToast({ title: isSold ? '已标记为已售出' : '已重新上架', icon: 'none' });
+    } catch {
+      this.setData({ tradeStatusUpdating: false });
+    }
   },
 
   async onShow() {
