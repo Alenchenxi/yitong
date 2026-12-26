@@ -1,4 +1,4 @@
-<view class="page theme-{{theme}} theme-color-{{themeColorName}} skin-{{chatSkin}}">
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}} skin-{{chatSkin}}">
   <!-- P18-3 自定义导航：返回 + 左常驻举报 + 中昵称（最长 286rpx 省略，duoduo chatDetail navigation-bar） -->
   <view class="nav" style="padding-top: {{navTop}}px;">
     <view class="nav-inner" style="height: {{navHeight}}px; padding-right: {{navRight}}px;">

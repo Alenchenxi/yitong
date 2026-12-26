@@ -15,6 +15,7 @@ import {
   type AnonCommentVo,
 } from '../../../services/treehole';
 import { formatTime } from '../../../utils/auth';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 import {
   bindAnonymousContentPageGuard,
   requireAnonymousContentVisibility,
@@ -28,6 +29,7 @@ type AnonCommentView = AnonCommentVo & { timeText: string; anonShort: string };
 
 Page({
   data: {
+    ...themePageInitData(),
     id: '',
     post: null as (AnonPostVo & { timeText: string; updatedText: string; anonShort: string }) | null,
     isAuthor: false, // 当前匿名态是否为帖子作者
@@ -46,7 +48,10 @@ Page({
     reportSheetVisible: false, // P13 返工：举报弹层打开时隐藏底部原生输入栏
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
   async onLoad(query: Record<string, string | undefined>) {
+    this.themeUnsubscribe = bindThemePage(this);
     wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
     if (isSinglePageMode()) {
       this.setData({ singlePage: true });
@@ -65,8 +70,14 @@ Page({
     }
   },
 
+  onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
+  },
+
   onUnload() {
     unbindAnonymousContentVisibility(this);
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   // 显式初始化匿名身份：requireAuth 换 user token → 签发 anonToken → 加载正文与评论

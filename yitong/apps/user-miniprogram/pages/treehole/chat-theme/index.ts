@@ -1,6 +1,7 @@
 // P8 聊天气泡皮肤（duoduo packagesChat/chatTheme）：列表 + 预览（swiper）+ 使用皮肤
 import type { AppInstance } from '../../../app';
 import { CHAT_SKINS, getChatSkinId, setChatSkinId, type ChatSkin } from '../../../utils/chat-theme';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 
 // 预览图离屏画布尺寸（与详情大图 500×1082 同比例，输出 2 倍图）
 const PREVIEW_CANVAS_WIDTH = 250;
@@ -37,6 +38,7 @@ function drawRoundRect(
 
 Page({
   data: {
+    ...themePageInitData(),
     theme: 'light' as 'light' | 'dark',
     themeColorName: 'yellow',
     skins: CHAT_SKINS as ChatSkin[],
@@ -46,7 +48,10 @@ Page({
     detailMode: false,
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
   onLoad() {
+    this.themeUnsubscribe = bindThemePage(this);
     const app = getApp<AppInstance>();
     const curId = getChatSkinId();
     const curIndex = Math.max(0, CHAT_SKINS.findIndex((s) => s.id === curId));
@@ -61,9 +66,15 @@ Page({
   },
 
   onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     const app = getApp<AppInstance>();
     const state = app.getThemeState();
     this.setData({ theme: state.theme, themeColorName: state.themeColorName });
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   onClickItem(e: WechatMiniprogram.TouchEvent) {

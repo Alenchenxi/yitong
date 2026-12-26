@@ -2,6 +2,7 @@
 import type { AppInstance } from '../../../app';
 import { hasAnonToken, getAnonymousToken, listAnonMatches, type MatchHistoryItem } from '../../../services/treehole';
 import { formatTime } from '../../../utils/auth';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 import {
   bindAnonymousContentPageGuard,
   requireAnonymousContentVisibility,
@@ -19,6 +20,7 @@ interface PageData {
 
 Page({
   data: {
+    ...themePageInitData(),
     list: [],
     loading: true,
     page: 1,
@@ -27,7 +29,10 @@ Page({
     hasMore: true,
   } as PageData,
 
+  themeUnsubscribe: null as (() => void) | null,
+
   async onLoad() {
+    this.themeUnsubscribe = bindThemePage(this);
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
     if (!await requireAnonymousContentVisibility()) return;
@@ -38,8 +43,14 @@ Page({
     await this.reload();
   },
 
+  onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
+  },
+
   onUnload() {
     unbindAnonymousContentVisibility(this);
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   async reload() {

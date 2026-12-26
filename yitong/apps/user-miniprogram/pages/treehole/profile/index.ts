@@ -7,6 +7,7 @@ import {
   unblockAnon,
   type AnonTagItem,
 } from '../../../services/treehole';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 import {
   bindAnonymousContentPageGuard,
   requireAnonymousContentVisibility,
@@ -51,6 +52,7 @@ function buildTags(preset: string[], selected: string[]): TagItem[] {
 
 Page({
   data: {
+    ...themePageInitData(),
     nickname: '',
     avatars: AVATARS,
     avatar: '',
@@ -63,7 +65,10 @@ Page({
     blocks: [] as BlockItem[],
   } as PageData,
 
+  themeUnsubscribe: null as (() => void) | null,
+
   async onLoad() {
+    this.themeUnsubscribe = bindThemePage(this);
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
     if (!await requireAnonymousContentVisibility()) return;
@@ -71,8 +76,14 @@ Page({
     await this.load();
   },
 
+  onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
+  },
+
   onUnload() {
     unbindAnonymousContentVisibility(this);
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   async load() {

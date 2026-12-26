@@ -2,8 +2,8 @@
 .page {
   min-height: 100vh;
   box-sizing: border-box;
-  background: var(--color-bg, #F6F7FB);
-  color: var(--color-text-base, #1D2129);
+  background: var(--color-bg);
+  color: var(--color-text-base);
   padding: 20rpx 0 60rpx;
 }
 .setting-area {
@@ -15,7 +15,7 @@
   height: 102rpx;
   padding: 0 30rpx;
   margin: 0 0 20rpx;
-  background: var(--color-bg-1, #FFFFFF);
+  background: var(--color-bg-1);
   font-size: 30rpx;
 }
 .area-text { flex: none; min-width: 0; }
@@ -24,27 +24,27 @@
   flex: 1;
   min-width: 0;
   text-align: right;
-  color: var(--color-text-desc, #86909C);
+  color: var(--color-text-desc);
   margin-right: 24rpx;
   font-size: 28rpx;
 }
 .area-arrow {
   flex: none;
-  color: var(--color-text-disabled, #C9CDD4);
+  color: var(--color-text-disabled);
   font-size: 36rpx;
   line-height: 1;
 }
 .setting-area.center { justify-content: center; }
-.setting-area.link { color: var(--color-text-link, #2F80ED); }
-.setting-area.danger { color: var(--color-text-like, #FA5051); }
-.theme-dark .block-unblock { border-color: var(--color-text-link, #7A9CFF); }
+.setting-area.link { color: var(--color-text-link); }
+.setting-area.danger { color: var(--color-text-like); }
+.theme-dark .block-unblock { border-color: var(--color-text-link); }
 .section-title {
   padding: 12rpx 30rpx;
   font-size: 24rpx;
-  color: var(--color-text-desc, #86909C);
+  color: var(--color-text-desc);
 }
 .block-card {
-  background: var(--color-bg-1, #FFFFFF);
+  background: var(--color-bg-1);
   padding: 0 30rpx;
 }
 .block-row {
@@ -52,20 +52,20 @@
   align-items: center;
   justify-content: space-between;
   padding: 24rpx 0;
-  border-bottom: 1rpx solid var(--color-border, #E5E6EB);
+  border-bottom: 1rpx solid var(--color-border);
 }
 .block-row:last-child { border-bottom: none; }
 .block-name { font-size: 28rpx; }
 .block-unblock {
   font-size: 24rpx;
-  color: var(--color-text-link, #2F80ED);
+  color: var(--color-text-link);
   padding: 6rpx 16rpx;
-  border: 1rpx solid var(--color-text-link, #2F80ED);
+  border: 1rpx solid var(--color-text-link);
   border-radius: 28rpx;
 }
 .block-empty {
   padding: 28rpx 0;
   text-align: center;
   font-size: 24rpx;
-  color: var(--color-text-disabled, #C9CDD4);
+  color: var(--color-text-disabled);
 }

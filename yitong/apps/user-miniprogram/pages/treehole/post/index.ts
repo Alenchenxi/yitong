@@ -2,6 +2,7 @@ import type { AppInstance } from '../../../app';
 import { hasAnonToken, getAnonymousToken, createPost, updateAnonPost, getAnonTags, type AnonPostVo } from '../../../services/treehole';
 import { uploadImages, uploadImage, uploadVideo } from '../../../services/upload';
 import { chooseLocation } from '../../../utils/choose-location';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 import {
   bindAnonymousContentPageGuard,
   requireAnonymousContentVisibility,
@@ -23,6 +24,7 @@ interface VideoDraft {
 
 Page({
   data: {
+    ...themePageInitData(),
     content: '',
     submitting: false,
     moods: FALLBACK_MOODS,
@@ -39,7 +41,10 @@ Page({
     keptVideoCover: '',
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
   async onLoad(options: Record<string, string | undefined>) {
+    this.themeUnsubscribe = bindThemePage(this);
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
     if (!await requireAnonymousContentVisibility()) return;
@@ -80,8 +85,14 @@ Page({
     this.setData({ moods });
   },
 
+  onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
+  },
+
   onUnload() {
     unbindAnonymousContentVisibility(this);
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   onInput(e: WechatMiniprogram.Input) {

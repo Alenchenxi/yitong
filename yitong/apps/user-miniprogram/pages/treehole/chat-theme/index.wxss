@@ -2,8 +2,8 @@
 .page {
   min-height: 100vh;
   box-sizing: border-box;
-  background: var(--color-bg, #F6F7FB);
-  color: var(--color-text-base, #1D2129);
+  background: var(--color-bg);
+  color: var(--color-text-base);
   padding-bottom: 200rpx;
 }
 /* 详情态几何隔离骨架：内容区 scroll-view 内滚 + 底部通栏普通流，不用 fixed */
@@ -17,7 +17,7 @@
 .tip {
   padding: 24rpx 30rpx 0;
   font-size: 24rpx;
-  color: var(--color-text-desc, #86909C);
+  color: var(--color-text-desc);
 }
 .wrap {
   display: flex;
@@ -80,7 +80,7 @@
 }
 .back-btn {
   font-size: 28rpx;
-  color: var(--color-text-link, #2F80ED);
+  color: var(--color-text-link);
   padding: 8rpx 12rpx;
 }
 .detail-title {
@@ -133,21 +133,21 @@
   height: 14rpx;
   margin: 0 7rpx;
   border-radius: 50%;
-  background: #CCCCCC;
+  background: var(--color-text-disabled);
 }
 .dot-active {
-  background: #5D81D0;
+  background: var(--color-text-link);
   width: 18rpx;
   height: 18rpx;
   margin: 0 5rpx;
 }
-.theme-dark .dot-item { background: #4A4A5A; }
-.theme-dark .dot-item.dot-active { background: #7A9CFF; }
+.theme-dark .dot-item { background: var(--color-text-disabled); }
+.theme-dark .dot-item.dot-active { background: var(--color-text-link); }
 .detail-footer {
   flex: none;
   box-sizing: border-box;
   padding: 16rpx 30rpx calc(env(safe-area-inset-bottom) + 16rpx);
-  background: var(--color-bg, #F6F7FB);
+  background: var(--color-bg);
 }
 .btn-box {
   width: 690rpx;
@@ -156,13 +156,13 @@
   border-radius: 45rpx;
   text-align: center;
   font-size: 30rpx;
-  background: #F9C801;
-  color: #1D2129;
+  background: var(--yt-primary);
+  color: var(--yt-text-main);
   font-weight: 600;
 }
 .btn-box.using {
-  background: var(--color-bg-2, #F2F3F5);
-  color: var(--color-text-disabled, #C9CDD4);
+  background: var(--color-bg-2);
+  color: var(--color-text-disabled);
   font-weight: 400;
 }
 .skin-preview-canvas {

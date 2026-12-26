@@ -11,6 +11,7 @@ import {
   listAnonChatSessions,
   type ChatAcceptMode,
 } from '../../../services/treehole';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 import {
   bindAnonymousContentPageGuard,
   requireAnonymousContentVisibility,
@@ -34,6 +35,7 @@ interface BlockItem {
 
 Page({
   data: {
+    ...themePageInitData(),
     theme: 'light' as 'light' | 'dark',
     themeColorName: 'yellow',
     methods: METHOD_LIST,
@@ -43,7 +45,10 @@ Page({
     clearing: false,
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
   async onLoad() {
+    this.themeUnsubscribe = bindThemePage(this);
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
     this.setData({ theme: app.globalData.theme });
@@ -61,6 +66,7 @@ Page({
   },
 
   onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     const app = getApp<AppInstance>();
     const state = app.getThemeState();
     this.setData({ theme: state.theme, themeColorName: state.themeColorName });
@@ -68,6 +74,8 @@ Page({
 
   onUnload() {
     unbindAnonymousContentVisibility(this);
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   // 重新拉取设置与拉黑列表；任一失败返回 false（供同步记录展示真实失败提示）

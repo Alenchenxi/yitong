@@ -1,4 +1,4 @@
-<view class="page theme-{{theme}} theme-color-{{themeColorName}} {{detailMode ? 'detail-page' : ''}}">
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}} {{detailMode ? 'detail-page' : ''}}">
   <!-- 列表模式：duoduo chatTheme/index -->
   <block wx:if="{{!detailMode}}">
     <view class="tip">选择聊天气泡皮肤，选择后聊天页立即生效</view>

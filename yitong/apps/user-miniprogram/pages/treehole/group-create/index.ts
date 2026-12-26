@@ -1,6 +1,7 @@
 import type { AppInstance } from '../../../app';
 import { createAnonGroup, type AnonGroupVo } from '../../../services/treehole';
 import { uploadImage } from '../../../services/upload';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 import {
   bindAnonymousContentPageGuard,
   requireAnonymousContentVisibility,
@@ -12,6 +13,7 @@ const PRESET_EMOJIS = ['🌙', '⭐', '🌸', '🍀', '🌊', '☁️', '🔥', 
 
 Page({
   data: {
+    ...themePageInitData(),
     name: '',
     description: '',
     announcement: '',
@@ -24,15 +26,24 @@ Page({
     submitting: false,
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
   async onLoad() {
+    this.themeUnsubscribe = bindThemePage(this);
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
     if (!await requireAnonymousContentVisibility()) return;
     bindAnonymousContentPageGuard(this);
   },
 
+  onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
+  },
+
   onUnload() {
     unbindAnonymousContentVisibility(this);
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   onInput(e: WechatMiniprogram.Input) {

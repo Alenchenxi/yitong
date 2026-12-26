@@ -25,3 +25,4 @@
 .yt-empty { text-align: center; padding-top: 200rpx; }
 .yt-empty-emoji { font-size: 80rpx; }
 .yt-empty-text { font-size: 26rpx; color: var(--yt-text-sub); margin-top: 16rpx; }
+.theme-dark .group-avatar, .theme-dark .group-joined, .theme-dark .group-tag { color: var(--yt-text-main); }

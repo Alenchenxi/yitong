@@ -1,7 +1,7 @@
 .page { padding: 24rpx; padding-bottom: 80rpx; }
 .composer {
   overflow: hidden;
-  background: #fff;
+  background: var(--color-bg-1);
   border-radius: 16rpx;
   padding: 24rpx;
 }
@@ -80,58 +80,58 @@
   text-align: right;
 }
 
-.mood-section { margin-top: 20rpx; background: #fff; border-radius: 16rpx; padding: 24rpx; }
+.mood-section { margin-top: 20rpx; background: var(--color-bg-1); border-radius: 16rpx; padding: 24rpx; }
 /* CR-006 发布地：与 mood-section 同卡片体系，一行式入口/已选态 */
-.location-section { margin-top: 20rpx; background: #fff; border-radius: 16rpx; padding: 24rpx; }
+.location-section { margin-top: 20rpx; background: var(--color-bg-1); border-radius: 16rpx; padding: 24rpx; }
 .location-entry { display: flex; align-items: center; gap: 8rpx; }
 .location-entry.chosen { padding-right: 8rpx; }
 .location-icon { font-size: 26rpx; }
-.location-text { font-size: 26rpx; color: #4E5969; }
-.location-text.loc-chosen { color: #1D2129; flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.location-text { font-size: 26rpx; color: var(--yt-text-body); }
+.location-text.loc-chosen { color: var(--yt-text-main); flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .location-clear {
   margin-left: auto;
   width: 40rpx; height: 40rpx; line-height: 36rpx; text-align: center;
-  border-radius: 50%; background: #F2F3F5; color: #86909C; font-size: 28rpx;
+  border-radius: 50%; background: var(--color-bg-2); color: var(--yt-text-sub); font-size: 28rpx;
 }
-.mood-label { font-size: 28rpx; font-weight: 600; color: #1D2129; margin-bottom: 20rpx; }
+.mood-label { font-size: 28rpx; font-weight: 600; color: var(--yt-text-main); margin-bottom: 20rpx; }
 .mood-chips { display: flex; flex-wrap: wrap; gap: 16rpx; }
 .mood-chip {
   padding: 10rpx 28rpx;
   border-radius: 999rpx;
-  background: #F2F3F5;
-  color: #4E5969;
+  background: var(--color-bg-2);
+  color: var(--yt-text-body);
   font-size: 24rpx;
 }
 .mood-chip.on {
-  background: #FFF7D1;
-  color: #1D2129;
+  background: var(--yt-primary-light);
+  color: var(--yt-text-main);
   font-weight: 500;
 }
 
 /* CR-007 可见性：公开/私密（样式对齐表白墙 post-create visibility-row） */
-.visibility-section { margin-top: 20rpx; background: #fff; border-radius: 16rpx; padding: 24rpx; }
+.visibility-section { margin-top: 20rpx; background: var(--color-bg-1); border-radius: 16rpx; padding: 24rpx; }
 .visibility-row { display: flex; flex-wrap: wrap; gap: 16rpx; }
 .visibility-btn {
   padding: 12rpx 28rpx;
   border-radius: 999rpx;
-  background: #F2F3F5;
-  color: #4E5969;
+  background: var(--color-bg-2);
+  color: var(--yt-text-body);
   font-size: 26rpx;
 }
 .visibility-btn.on {
-  background: #F9C801;
-  color: #1D2129;
+  background: var(--yt-primary);
+  color: var(--yt-text-main);
   font-weight: 600;
 }
-.visibility-tip { margin-top: 16rpx; font-size: 22rpx; color: #86909C; line-height: 1.5; }
+.visibility-tip { margin-top: 16rpx; font-size: 22rpx; color: var(--yt-text-sub); line-height: 1.5; }
 
 .submit {
   min-height: 88rpx;
   margin-top: 40rpx;
-  background: #F9C801 !important;
-  color: #1D2129 !important;
+  background: var(--yt-primary) !important;
+  color: var(--yt-text-main) !important;
   border-radius: 48rpx !important;
   font-size: 30rpx !important;
   font-weight: 600;
 }
-.submit[disabled] { background: #FFF7D1 !important; color: #C9CDD4 !important; }
+.submit[disabled] { background: var(--yt-primary-light) !important; color: var(--yt-text-weak) !important; }

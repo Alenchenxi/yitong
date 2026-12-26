@@ -1,7 +1,7 @@
 .page { padding: 20rpx 24rpx 60rpx; }
 .list { display: flex; flex-direction: column; gap: 16rpx; }
 .match-card {
-  background: #fff;
+  background: var(--color-bg-1);
   border-radius: 16rpx;
   padding: 24rpx;
 }
@@ -10,28 +10,29 @@
 .mc-avatar {
   width: 72rpx; height: 72rpx; border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
-  font-size: 36rpx; background: #F2F3F5; flex-shrink: 0;
+  font-size: 36rpx; background: var(--color-bg-2); flex-shrink: 0;
 }
-.mc-avatar.ph { background: linear-gradient(135deg, #C9CDD4, #86909C); }
+.mc-avatar.ph { background: linear-gradient(135deg, var(--yt-text-weak), var(--yt-text-sub)); }
 .mc-info { flex: 1; min-width: 0; }
-.mc-nick { font-size: 28rpx; font-weight: 600; color: #1D2129; }
-.mc-time { font-size: 22rpx; color: #C9CDD4; margin-top: 4rpx; }
+.mc-nick { font-size: 28rpx; font-weight: 600; color: var(--yt-text-main); }
+.mc-time { font-size: 22rpx; color: var(--yt-text-weak); margin-top: 4rpx; }
 .mc-score-box { text-align: center; flex-shrink: 0; }
-.mc-score { font-size: 32rpx; font-weight: 700; color: #B45309; display: block; }
-.mc-score-label { font-size: 20rpx; color: #86909C; }
+.mc-score { font-size: 32rpx; font-weight: 700; color: var(--yt-primary-dark); display: block; }
+.mc-score-label { font-size: 20rpx; color: var(--yt-text-sub); }
 
 .mc-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 8rpx; margin-top: 16rpx; }
-.mc-tag-label { font-size: 22rpx; color: #86909C; }
+.mc-tag-label { font-size: 22rpx; color: var(--yt-text-sub); }
 .mc-tag {
-  padding: 4rpx 16rpx; background: #FFF7D1; color: #B45309;
+  padding: 4rpx 16rpx; background: var(--yt-primary-light); color: var(--yt-primary-dark);
   border-radius: 999rpx; font-size: 22rpx;
 }
 
-.mc-status { margin-top: 16rpx; font-size: 22rpx; color: #C9CDD4; }
-.mc-status.on { color: #00B42A; }
+.mc-status { margin-top: 16rpx; font-size: 22rpx; color: var(--yt-text-weak); }
+.mc-status.on { color: var(--yt-success); }
 
-.empty { text-align: center; padding-top: 200rpx; color: #999; }
+.empty { text-align: center; padding-top: 200rpx; color: var(--yt-text-sub); }
 .empty-emoji { font-size: 80rpx; margin-bottom: 16rpx; }
 .empty-text { font-size: 28rpx; }
-.loading { text-align: center; color: #999; font-size: 24rpx; padding: 24rpx 0; }
-.tip { text-align: center; color: #C9CDD4; font-size: 24rpx; padding: 16rpx 0; }
+.loading { text-align: center; color: var(--yt-text-sub); font-size: 24rpx; padding: 24rpx 0; }
+.tip { text-align: center; color: var(--yt-text-weak); font-size: 24rpx; padding: 16rpx 0; }
+.theme-dark .mc-score, .theme-dark .mc-tag { color: var(--yt-text-main); }

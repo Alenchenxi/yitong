@@ -9,6 +9,7 @@ import {
 } from '../../services/treehole';
 import { formatTime } from '../../utils/auth';
 import { isSinglePageMode } from '../../utils/single-page';
+import { bindThemePage, themePageInitData } from '../../stores/theme';
 import { reportShareTask } from '../../services/points';
 import {
   bindAnonymousContentPageGuard,
@@ -24,6 +25,7 @@ interface NearbyPeopleComponent {
 
 Page({
   data: {
+    ...themePageInitData(),
     posts: [] as Array<AnonPostVo & { timeText: string; isUpdated: boolean; anonShort: string }>,
     nextCursor: null as string | null,
     hasMore: true,
@@ -35,7 +37,10 @@ Page({
     singlePage: false, // 朋友圈单页模式（scene 1154）：展示兜底引导
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
   onLoad() {
+    this.themeUnsubscribe = bindThemePage(this);
     // 平台开关关闭时立即退出树洞（tab 页常驻，onLoad 绑一次；对齐详情页与 job/index 守卫）；
     // 单页模式禁跳转，绑定无意义且回放会触发无效 switchTab，跳过
     if (!isSinglePageMode()) bindAnonymousContentPageGuard(this);
@@ -43,9 +48,12 @@ Page({
 
   onUnload() {
     unbindAnonymousContentVisibility(this);
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   async onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
     if (isSinglePageMode()) {
       this.setData({ singlePage: true });

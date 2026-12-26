@@ -1,4 +1,4 @@
-<view class="page">
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
   <view class="form-row">
     <text class="label">群头像</text>
     <view class="avatar-preview" bindtap="pickAvatarImage">
@@ -20,7 +20,7 @@
     <view class="row"><text class="label">人数上限</text><input class="input" type="number" value="{{maxMembers}}" data-field="maxMembers" bindinput="onInput" /></view>
     <view class="row">
       <text class="label">私密群</text>
-      <switch checked="{{isPrivate}}" bindchange="togglePrivate" color="#F9C801" />
+      <switch checked="{{isPrivate}}" bindchange="togglePrivate" color="{{themeColor}}" />
     </view>
   </view>
 

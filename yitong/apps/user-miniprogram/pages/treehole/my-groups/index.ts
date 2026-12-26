@@ -1,5 +1,6 @@
 import type { AppInstance } from '../../../app';
 import { listMyAnonGroups, type AnonGroupVo } from '../../../services/treehole';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 import {
   bindAnonymousContentPageGuard,
   requireAnonymousContentVisibility,
@@ -16,11 +17,19 @@ function firstChar(value: string | null | undefined, fallback: string): string {
 
 Page({
   data: {
+    ...themePageInitData(),
     groups: [] as GroupListItem[],
     loading: false,
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
+  onLoad() {
+    this.themeUnsubscribe = bindThemePage(this);
+  },
+
   async onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
     if (!await requireAnonymousContentVisibility()) return;
@@ -30,6 +39,8 @@ Page({
 
   onUnload() {
     unbindAnonymousContentVisibility(this);
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   async load() {

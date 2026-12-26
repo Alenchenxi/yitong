@@ -10,17 +10,17 @@
   height: 104rpx;
   flex-shrink: 0;
   border-radius: 50%;
-  background: #FFF7D1;
+  background: var(--yt-primary-light);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 52rpx;
 }
 .author-main { flex: 1; min-width: 0; }
-.author-name { font-size: 36rpx; font-weight: 700; color: #1D2129; word-break: break-all; }
-.author-meta { margin-top: 8rpx; font-size: 24rpx; color: #86909C; }
+.author-name { font-size: 36rpx; font-weight: 700; color: var(--yt-text-main); word-break: break-all; }
+.author-meta { margin-top: 8rpx; font-size: 24rpx; color: var(--yt-text-sub); }
 .author-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 12rpx; }
-.anon-badge { padding: 6rpx 16rpx; border-radius: 8rpx; background: #F9C801; color: #1D2129; font-size: 22rpx; font-weight: 600; }
+.anon-badge { padding: 6rpx 16rpx; border-radius: 8rpx; background: var(--yt-primary); color: var(--yt-text-main); font-size: 22rpx; font-weight: 600; }
 .follow-btn {
   min-width: 128rpx;
   height: 60rpx;
@@ -28,46 +28,46 @@
   margin: 0;
   padding: 0 22rpx;
   border-radius: 12rpx;
-  background: #F9C801;
-  color: #1D2129;
+  background: var(--yt-primary);
+  color: var(--yt-text-main);
   font-size: 24rpx;
   font-weight: 600;
 }
 .follow-btn::after { border: none; }
-.follow-btn.followed { background: #F2F3F5; color: #4E5969; font-weight: 400; }
+.follow-btn.followed { background: var(--yt-disabled-bg); color: var(--yt-text-body); font-weight: 400; }
 .author-stats {
   display: flex;
   align-items: center;
   gap: 52rpx;
   margin-top: 30rpx;
   padding: 22rpx 0;
-  border-top: 1rpx solid #E5E6EB;
-  border-bottom: 1rpx solid #E5E6EB;
+  border-top: 1rpx solid var(--yt-border);
+  border-bottom: 1rpx solid var(--yt-border);
 }
 .stat { display: flex; align-items: baseline; gap: 8rpx; }
-.stat-value { font-size: 30rpx; font-weight: 700; color: #1D2129; }
-.stat-label { font-size: 23rpx; color: #86909C; }
-.mood { margin-top: 28rpx; font-size: 26rpx; color: #4E5969; }
+.stat-value { font-size: 30rpx; font-weight: 700; color: var(--yt-text-main); }
+.stat-label { font-size: 23rpx; color: var(--yt-text-sub); }
+.mood { margin-top: 28rpx; font-size: 26rpx; color: var(--yt-text-body); }
 .tag-list { display: flex; flex-wrap: wrap; gap: 12rpx; margin-top: 20rpx; }
-.tag { padding: 8rpx 18rpx; border-radius: 8rpx; background: #F2F3F5; color: #4E5969; font-size: 23rpx; }
-.section-title { margin: 42rpx 0 18rpx; font-size: 30rpx; font-weight: 700; color: #1D2129; }
+.tag { padding: 8rpx 18rpx; border-radius: 8rpx; background: var(--yt-disabled-bg); color: var(--yt-text-body); font-size: 23rpx; }
+.section-title { margin: 42rpx 0 18rpx; font-size: 30rpx; font-weight: 700; color: var(--yt-text-main); }
 .post-list { display: flex; flex-direction: column; gap: 18rpx; }
-.post-card { background: #FFFFFF; border: 1rpx solid #E5E6EB; border-radius: 16rpx; padding: 24rpx; }
-.post-content { font-size: 29rpx; line-height: 1.65; color: #1D2129; white-space: pre-wrap; word-break: break-word; }
+.post-card { background: var(--yt-card); border: 1rpx solid var(--yt-border); border-radius: 16rpx; padding: 24rpx; }
+.post-content { font-size: 29rpx; line-height: 1.65; color: var(--yt-text-main); white-space: pre-wrap; word-break: break-word; }
 .post-images { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8rpx; margin-top: 18rpx; }
-.post-image { width: 100%; height: 190rpx; border-radius: 8rpx; background: #F2F3F5; }
+.post-image { width: 100%; height: 190rpx; border-radius: 8rpx; background: var(--yt-disabled-bg); }
 /* P2-83 视频帖 */
 .post-video { width: 100%; height: 360rpx; margin-top: 18rpx; border-radius: 8rpx; background: #000; }
 .post-foot { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; margin-top: 20rpx; }
-.post-time { flex-shrink: 0; font-size: 22rpx; color: #86909C; }
-.post-stats { display: flex; align-items: center; justify-content: flex-end; gap: 18rpx; font-size: 22rpx; color: #86909C; }
-.like.liked { color: #C59A00; }
-.loading-state, .error-state, .empty-posts, .list-tip { text-align: center; color: #86909C; font-size: 26rpx; }
+.post-time { flex-shrink: 0; font-size: 22rpx; color: var(--yt-text-sub); }
+.post-stats { display: flex; align-items: center; justify-content: flex-end; gap: 18rpx; font-size: 22rpx; color: var(--yt-text-sub); }
+.like.liked { color: var(--yt-primary-dark); }
+.loading-state, .error-state, .empty-posts, .list-tip { text-align: center; color: var(--yt-text-sub); font-size: 26rpx; }
 .loading-state { padding-top: 280rpx; }
 .error-state { padding-top: 220rpx; }
-.error-title { font-size: 30rpx; font-weight: 600; color: #1D2129; }
+.error-title { font-size: 30rpx; font-weight: 600; color: var(--yt-text-main); }
 .error-desc { margin-top: 14rpx; }
-.retry-btn { width: 280rpx; margin-top: 36rpx; border-radius: 40rpx; background: #F9C801; color: #1D2129; font-size: 26rpx; }
+.retry-btn { width: 280rpx; margin-top: 36rpx; border-radius: 40rpx; background: var(--yt-primary); color: var(--yt-text-main); font-size: 26rpx; }
 .empty-posts { padding: 100rpx 0; }
 .list-tip { padding: 24rpx 0; }
 .chat-fab {
@@ -78,11 +78,12 @@
   height: 88rpx;
   line-height: 88rpx;
   border-radius: 16rpx;
-  background: #F9C801 !important;
-  color: #1D2129 !important;
+  background: var(--yt-primary) !important;
+  color: var(--yt-text-main) !important;
   font-size: 30rpx;
   font-weight: 700;
   box-shadow: 0 8rpx 24rpx rgba(0, 0, 0, 0.12);
   z-index: 20;
 }
-.chat-fab[disabled] { background: #F2F3F5 !important; color: #86909C !important; }
+.chat-fab[disabled] { background: var(--yt-disabled-bg) !important; color: var(--yt-text-sub) !important; }
+.theme-dark .like.liked { color: var(--yt-text-main); }

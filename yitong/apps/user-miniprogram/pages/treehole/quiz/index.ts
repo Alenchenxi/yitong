@@ -6,6 +6,7 @@ import {
   type QuizBank,
   type QuestionnaireType,
 } from '../../../services/treehole';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 import {
   bindAnonymousContentPageGuard,
   requireAnonymousContentVisibility,
@@ -32,6 +33,7 @@ interface PageData {
 
 Page({
   data: {
+    ...themePageInitData(),
     stage: 'select',
     types: TYPES,
     bank: null,
@@ -41,7 +43,10 @@ Page({
     resultTags: [],
   } as PageData,
 
+  themeUnsubscribe: null as (() => void) | null,
+
   async onLoad(options: { type?: string }) {
+    this.themeUnsubscribe = bindThemePage(this);
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
     if (!await requireAnonymousContentVisibility()) return;
@@ -52,8 +57,14 @@ Page({
     }
   },
 
+  onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
+  },
+
   onUnload() {
     unbindAnonymousContentVisibility(this);
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   async pickType(e: WechatMiniprogram.TouchEvent) {

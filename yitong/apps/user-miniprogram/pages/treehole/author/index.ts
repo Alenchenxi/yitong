@@ -11,6 +11,7 @@ import {
   type AnonPostVo,
 } from '../../../services/treehole';
 import { formatTime } from '../../../utils/auth';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 import {
   bindAnonymousContentPageGuard,
   requireAnonymousContentVisibility,
@@ -22,6 +23,7 @@ type AuthorPostView = AnonPostVo & { timeText: string };
 
 Page({
   data: {
+    ...themePageInitData(),
     anonId: '',
     author: null as AuthorView | null,
     posts: [] as AuthorPostView[],
@@ -34,7 +36,10 @@ Page({
     loadFailed: false,
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
   async onLoad(query: { anonId?: string }) {
+    this.themeUnsubscribe = bindThemePage(this);
     let anonId = '';
     try {
       anonId = decodeURIComponent(query.anonId ?? '').trim();
@@ -73,8 +78,14 @@ Page({
     }
   },
 
+  onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
+  },
+
   onUnload() {
     unbindAnonymousContentVisibility(this);
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   async loadMore() {

@@ -16,6 +16,7 @@ import {
 import { getAnonId } from '../../../services/treehole';
 import { uploadImage } from '../../../services/upload';
 import { connectIm, joinRoom, leaveRoom, onRoomMessage, type WsMessage } from '../../../services/im';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 import {
   bindAnonymousContentPageGuard,
   requireAnonymousContentVisibility,
@@ -98,6 +99,7 @@ function fmtMutedCountdown(iso: string): string {
 
 Page({
   data: {
+    ...themePageInitData(),
     group: null as AnonGroupDetailVo | null,
     groupInitial: '',
     members: [] as (AnonGroupDetailVo['members'][number] & { roleText: string; muted: boolean; initial: string })[],
@@ -124,8 +126,10 @@ Page({
   groupId: '',
   mutedTimer: null as ReturnType<typeof setTimeout> | null,
   mutedCountdownTimer: null as ReturnType<typeof setInterval> | null,
+  themeUnsubscribe: null as (() => void) | null,
 
   onLoad(options: { id?: string }) {
+    this.themeUnsubscribe = bindThemePage(this);
     if (!options?.id) {
       wx.showToast({ title: '参数错误', icon: 'none' });
       return;
@@ -134,6 +138,7 @@ Page({
   },
 
   async onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
     if (!await requireAnonymousContentVisibility()) return;
@@ -213,6 +218,8 @@ Page({
 
   onUnload() {
     unbindAnonymousContentVisibility(this);
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
     leaveRoom(`group:${this.groupId}`);
     if (this.mutedTimer) {
       clearTimeout(this.mutedTimer);

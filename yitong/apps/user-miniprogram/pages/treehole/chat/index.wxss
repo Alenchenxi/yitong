@@ -76,9 +76,9 @@
   background: var(--color-bg-1); border-bottom: 1rpx solid var(--color-border);
 }
 .session-label { flex: 1; font-size: 26rpx; color: var(--color-text-base); font-weight: 600; }
-.countdown { flex: 1; font-size: 24rpx; color: #B45309; }
-.countdown.expired { color: #E63946; }
-.block-btn { font-size: 26rpx; color: #E63946; padding: 6rpx 20rpx; border: 1rpx solid #E63946; border-radius: 28rpx; }
+.countdown { flex: 1; font-size: 24rpx; color: var(--yt-primary-dark); }
+.countdown.expired { color: var(--yt-danger); }
+.block-btn { font-size: 26rpx; color: var(--yt-danger); padding: 6rpx 20rpx; border: 1rpx solid var(--yt-danger); border-radius: 28rpx; }
 .skip-btn { font-size: 26rpx; color: var(--color-text-desc); padding: 6rpx 20rpx; border: 1rpx solid var(--color-text-disabled); border-radius: 28rpx; }
 
 /* P1-15 匹配度卡片（P18-3 可收起，duoduo match-info-wrap） */
@@ -97,13 +97,13 @@
   box-sizing: border-box;
   background: var(--color-bg-2);
 }
-.mc-avatar-wrap.mine { border-color: var(--color-theme, #F9C801); }
+.mc-avatar-wrap.mine { border-color: var(--color-theme); }
 .mc-avatar { width: 100%; height: 100%; display: block; background: var(--color-bg-2); }
 .mc-avatar-ph { display: flex; align-items: center; justify-content: center; font-size: 28rpx; color: var(--color-text-desc); }
 .mc-mid { flex: 1; min-width: 0; }
 .mc-score { font-size: 26rpx; font-weight: 700; color: var(--color-text-base); margin-bottom: 10rpx; }
 .mc-progress { height: 12rpx; border-radius: 6rpx; background: var(--color-bg-2); overflow: hidden; }
-.mc-progress-front { height: 100%; border-radius: 6rpx; background: var(--color-theme, #F9C801); }
+.mc-progress-front { height: 100%; border-radius: 6rpx; background: var(--color-theme); }
 .mc-detail { padding: 14rpx 0 6rpx; }
 .mc-tags { display: flex; flex-wrap: wrap; gap: 10rpx; margin-bottom: 8rpx; }
 .mc-tag { padding: 4rpx 16rpx; background: var(--color-bg-2); color: var(--color-text-base); border-radius: 999rpx; font-size: 22rpx; font-weight: 500; }
@@ -114,8 +114,8 @@
 
 .emoji { font-size: 96rpx; margin-bottom: 24rpx; }
 .hint { font-size: 28rpx; color: var(--color-text-desc); margin-bottom: 48rpx; }
-.match-btn { background: #F9C801 !important; color: #1D2129 !important; border-radius: 48rpx !important; font-size: 30rpx !important; font-weight: 600; }
-.match-btn[disabled] { background: #FFF7D1 !important; color: var(--color-text-disabled) !important; }
+.match-btn { background: var(--yt-primary) !important; color: var(--yt-text-main) !important; border-radius: 48rpx !important; font-size: 30rpx !important; font-weight: 600; }
+.match-btn[disabled] { background: var(--yt-primary-light) !important; color: var(--color-text-disabled) !important; }
 
 /* 消息滚动区（几何隔离骨架的内滚容器） */
 .msgs { flex: 1; min-height: 0; padding: 20rpx 24rpx 0; box-sizing: border-box; }
@@ -191,7 +191,7 @@
 .message-row.mine .message-bubble {
   margin: 0 14rpx 0 8rpx;
   background: var(--bubble-own-bg, var(--color-bg-1));
-  border-color: var(--bubble-own-border, #F59E0B);
+  border-color: var(--bubble-own-border);
   border-radius: 36rpx 0 36rpx 36rpx;
   color: var(--bubble-own-color, var(--color-text-base));
 }
@@ -207,12 +207,12 @@
 
 /* ===== P8 聊天气泡皮肤（duoduo chatTheme）：本地存储，根节点 skin-{{chatSkin}} ===== */
 .skin-default {
-  --bubble-other-bg: #FFFFFF;
-  --bubble-other-border: #C9CDD4;
-  --bubble-other-color: #1D2129;
-  --bubble-own-bg: #FFF7D1;
-  --bubble-own-border: #F9C801;
-  --bubble-own-color: #1D2129;
+  --bubble-other-bg: var(--color-bg-1);
+  --bubble-other-border: var(--color-text-disabled);
+  --bubble-other-color: var(--color-text-base);
+  --bubble-own-bg: var(--yt-primary-light);
+  --bubble-own-border: var(--yt-primary);
+  --bubble-own-color: var(--yt-text-main);
 }
 .skin-sakura {
   --chat-skin-bg: #FFF5F9;
@@ -287,16 +287,16 @@
 }
 .msg-status { margin-top: 6rpx; padding: 0 6rpx; }
 .message-time { color: var(--color-text-desc); font-size: 20rpx; line-height: 1.3; }
-.message-time.send-failed { color: #E63946; }
+.message-time.send-failed { color: var(--yt-danger); }
 .read-tip { color: var(--color-text-desc); font-size: 20rpx; line-height: 1.3; }
 .msg-img { width: 42vw; max-width: 100%; border-radius: 12rpx; display: block; }
 /* P2-36 语音消息 */
 .msg-voice { display: flex; align-items: center; justify-content: space-between; width: 100%; min-width: 0; }
 .voice-icon { font-size: 26rpx; }
 .voice-len { font-size: 26rpx; color: inherit; opacity: 0.75; }
-.msg-voice.playing .voice-icon { color: #B45309; font-weight: 700; }
+.msg-voice.playing .voice-icon { color: var(--yt-primary-dark); font-weight: 700; }
 .record-btn { flex: 1; min-width: 0; background: var(--color-bg-2); border-radius: 40rpx; padding: 16rpx 24rpx; font-size: 28rpx; text-align: center; color: var(--color-text-base); user-select: none; }
-.record-btn.recording { background: #F9C801; color: #1D2129; font-weight: 600; }
+.record-btn.recording { background: var(--yt-primary); color: var(--yt-text-main); font-weight: 600; }
 .empty-tip { text-align: center; color: var(--color-text-desc); font-size: 26rpx; padding: 48rpx 0; }
 
 /* ===== P18-3 输入栏（普通布局常驻底部，非 fixed——几何隔离骨架） ===== */
@@ -346,8 +346,8 @@
   height: 64rpx;
   flex-shrink: 0;
   border-radius: 50%;
-  background: #F9C801;
-  color: #1D2129;
+  background: var(--yt-primary);
+  color: var(--yt-text-main);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -484,3 +484,4 @@
 .skin-night .sys-msg {
   border: 1rpx solid rgba(255, 255, 255, 0.28);
 }
+.theme-dark .countdown, .theme-dark .msg-voice.playing .voice-icon { color: var(--yt-text-main); }

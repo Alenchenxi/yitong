@@ -1,6 +1,6 @@
 <tab-page-header title="秘密校园" back="{{true}}" />
 
-<view class="page">
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
   <!-- 匿名身份卡 -->
   <view class="anon-card yt-card" bindtap="goProfile">
     <view class="anon-avatar">🌙</view>
