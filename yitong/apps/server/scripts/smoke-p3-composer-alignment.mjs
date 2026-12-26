@@ -115,7 +115,7 @@ console.log('== 7. select-topic 页面 ==');
 check('app.json 注册 pages/post-create/select-topic/index', appRoutes.has('pages/post-create/select-topic/index'));
 check('select-topic 拉取 listReleaseTopics 并在 onTapTopic 回传', selectTs.includes('listReleaseTopics()') && selectTs.includes("emit?.('selectTopic', selection)"));
 check('select-topic 父版块有子版块默认选第一个子版块', /const firstSub = subBoards\[0\];/.test(selectTs));
-check('select-topic 根节点 theme-{{theme}}（P4 主题）', /class="page theme-\{\{theme\}\}(?: theme-color-\{\{themeColorName\}\})?"/.test(selectWxml));
+check('select-topic 根节点 theme-{{theme}}（P4 主题）', /class="page (?:page-theme-root )?theme-\{\{theme\}\}(?: theme-color-\{\{themeColorName\}\})?"/.test(selectWxml));
 check('select-topic 使用主题订阅', selectTs.includes('app.subscribeTheme'));
 check('select-topic WXML 无方法调用/数组字面量', !/\.(indexOf|map|filter|slice|trim|join)\(/.test(selectWxml) && !/\|\|\s*\[\]/.test(selectWxml));
 check('select-topic 样式存在', selectWxss.includes('.topic-grid') && selectWxss.includes('.group-head'));

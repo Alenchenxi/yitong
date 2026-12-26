@@ -35,9 +35,9 @@ function assertWxmlClean(name, src) {
 
 // 1. 组 a：根类补 theme-color-*，删除行内两变量 style
 const groupARoots = [
-  ['hot', 'pages/hot/index.wxml', /<view class="page theme-\{\{theme\}\} theme-color-\{\{themeColorName\}\}">/],
-  ['post-create/select-topic', 'pages/post-create/select-topic/index.wxml', /<view class="page theme-\{\{theme\}\} theme-color-\{\{themeColorName\}\}">/],
-  ['search/subscribe', 'pages/search/subscribe/index.wxml', /<view class="page theme-\{\{theme\}\} theme-color-\{\{themeColorName\}\}">/],
+  ['hot', 'pages/hot/index.wxml', /<view class="page page-theme-root theme-\{\{theme\}\} theme-color-\{\{themeColorName\}\}">/],
+  ['post-create/select-topic', 'pages/post-create/select-topic/index.wxml', /<view class="page page-theme-root theme-\{\{theme\}\} theme-color-\{\{themeColorName\}\}">/],
+  ['search/subscribe', 'pages/search/subscribe/index.wxml', /<view class="page page-theme-root theme-\{\{theme\}\} theme-color-\{\{themeColorName\}\}">/],
   ['treehole/chat', 'pages/treehole/chat/index.wxml', /<view class="page page-theme-root theme-\{\{theme\}\} theme-color-\{\{themeColorName\}\} skin-\{\{chatSkin\}\}">/],
 ];
 for (const [name, rel, re] of groupARoots) {

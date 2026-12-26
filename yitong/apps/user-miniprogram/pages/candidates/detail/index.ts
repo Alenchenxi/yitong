@@ -12,7 +12,7 @@ Page({
   data: {
     ...themePageInitData(),
     id: '' as string,
-    detail: null as MerchantCandidateDetailVo | null,
+    detail: null as (MerchantCandidateDetailVo & { workDatesText?: string; workPeriodsText?: string; missingFieldsText?: string }) | null,
     loading: false,
     loaded: false,
     sectionTarget: 'basic' as 'basic' | 'resume',
@@ -59,7 +59,8 @@ Page({
     if (!this.data.id || this.data.loading) return;
     this.setData({ loading: true });
     try {
-      const d = await getMerchantCandidateDetail(this.data.id);
+      const raw = await getMerchantCandidateDetail(this.data.id);
+      const d = { ...raw, workDatesText: (raw.jobPost.workDates || []).join('、'), workPeriodsText: (raw.jobPost.workPeriods || []).join('、'), missingFieldsText: (raw.resume?.missingFields || []).join(' · ') };
       this.setData({ detail: d, loaded: true }, () => this.scrollToRequestedSection());
     } catch (e) {
       wx.showToast({ title: e instanceof Error ? e.message : '加载失败', icon: 'none' });

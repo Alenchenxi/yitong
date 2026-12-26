@@ -54,8 +54,8 @@
     <view class="line-bold" catchtap="onJobPost">{{detail.jobPost.title}}</view>
     <view class="line-sub">薪资：{{detail.jobPost.salary}} · {{detail.jobPost.location}}</view>
     <view class="line-sub" wx:if="{{detail.jobPost.settlement}}">结算：{{detail.jobPost.settlement === 'DAILY' ? '日结' : detail.jobPost.settlement === 'WEEKLY' ? '周结' : detail.jobPost.settlement === 'MONTHLY' ? '月结' : '完工结'}}</view>
-    <view class="line-sub" wx:if="{{detail.jobPost.workDates && detail.jobPost.workDates.length}}">日期：{{detail.jobPost.workDates.join('、')}}</view>
-    <view class="line-sub" wx:if="{{detail.jobPost.workPeriods && detail.jobPost.workPeriods.length}}">时段：{{detail.jobPost.workPeriods.join('、')}}</view>
+    <view class="line-sub" wx:if="{{detail.jobPost.workDates && detail.jobPost.workDates.length}}">日期：{{detail.workDatesText}}</view>
+    <view class="line-sub" wx:if="{{detail.jobPost.workPeriods && detail.jobPost.workPeriods.length}}">时段：{{detail.workPeriodsText}}</view>
     <view class="line-sub" wx:if="{{detail.jobPost.headcount}}">人数：{{detail.jobPost.headcount}}</view>
     <view class="block">
       <view class="block-title">工作内容</view>
@@ -102,7 +102,7 @@
     </view>
     <view class="block" wx:if="{{detail.resume.missingFields && detail.resume.missingFields.length}}">
       <view class="block-title missing">未填写</view>
-      <view class="line-sub">{{detail.resume.missingFields.join(' · ')}}</view>
+      <view class="line-sub">{{detail.missingFieldsText}}</view>
     </view>
   </view>
 
