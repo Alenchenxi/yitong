@@ -1,4 +1,4 @@
-<view class="page theme-{{theme}} theme-color-{{themeColorName}}" style="--color-theme: {{themeColor}}; --yt-primary: {{themeColor}};">
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
   <block wx:if="{{avatarList.length > 0}}">
     <view class="text-container">
       <view class="division"></view>

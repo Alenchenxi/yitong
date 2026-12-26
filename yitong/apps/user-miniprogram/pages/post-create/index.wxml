@@ -1,4 +1,4 @@
-<view class="page theme-{{theme}} theme-color-{{themeColorName}}">
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
   <!-- P3 热搜词条（DuoRelease hot-keyword-box；点击进搜索页） -->
   <view class="hot-keyword-box" wx:if="{{hotKeywords.length > 0}}">
     <view class="hot-keyword-label">热搜</view>

@@ -1,4 +1,4 @@
-<view class="page theme-{{theme}} theme-color-{{themeColorName}}">
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
   <!-- 标题 + 订阅通知 + 关键词 chips（全部 + 各词 + 添加） -->
   <view class="subscribe-box">
     <view class="header">

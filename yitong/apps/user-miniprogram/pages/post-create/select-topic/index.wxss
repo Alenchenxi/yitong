@@ -3,7 +3,7 @@
   min-height: 100vh;
   padding: 20rpx 30rpx 60rpx;
   box-sizing: border-box;
-  background: var(--yt-bg, #f5f6f8);
+  background: var(--yt-bg);
 }
 
 .group-wrap {
@@ -11,7 +11,7 @@
   border-radius: 8rpx;
   overflow: hidden;
   margin-bottom: 12rpx;
-  background: var(--yt-card, #fff);
+  background: var(--yt-card);
 }
 
 .group-head {
@@ -53,25 +53,25 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 2rpx;
-  background: var(--yt-border, #f0f0f0);
+  background: var(--yt-border);
 }
 .topic-item {
   height: 108rpx;
   padding: 8rpx;
   box-sizing: border-box;
-  background: var(--yt-card, #fff);
+  background: var(--yt-card);
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
 }
 .topic-item-on {
-  background: var(--yt-primary-light, #fff7d1);
+  background: var(--yt-primary-light);
 }
 .topic-name {
   font-size: 24rpx;
   line-height: 36rpx;
-  color: var(--yt-text-main, #1d2129);
+  color: var(--yt-text-main);
   text-align: center;
   word-break: break-all;
 }
@@ -82,8 +82,8 @@
   text-align: center;
   padding: 60rpx 0;
   font-size: 26rpx;
-  color: var(--yt-text-sub, #86909c);
+  color: var(--yt-text-sub);
 }
 .retry-btn {
-  color: var(--yt-text-main, #1d2129);
+  color: var(--yt-text-main);
 }

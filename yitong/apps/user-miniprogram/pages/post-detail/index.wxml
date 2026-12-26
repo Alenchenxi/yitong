@@ -1,4 +1,4 @@
-<view class="post-detail-root theme-{{theme}} theme-color-{{themeColorName}}">
+<view class="page-theme-root post-detail-root theme-{{theme}} theme-color-{{themeColorName}}">
 <single-page-guide wx:if="{{singlePageGuide}}" />
 <!-- P0-31 分享深链进入已删除/下架帖：明确状态页（20003） -->
 <view class="not-found" wx:if="{{notFound}}">

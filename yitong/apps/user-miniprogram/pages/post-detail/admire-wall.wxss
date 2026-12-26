@@ -36,7 +36,7 @@
   margin: 8rpx;
   border-radius: 4px;
   overflow: hidden;
-  background: #d8d8d8;
+  background: var(--yt-disabled-bg);
 }
 .avatar-img {
   width: 100%;
@@ -69,7 +69,7 @@
   width: 96rpx;
   height: 96rpx;
   margin-bottom: 20rpx;
-  background-color: var(--yt-text-weak, #C9CDD4);
+  background-color: var(--yt-text-weak);
   -webkit-mask: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik0xMiAyMC4ycy02LjUtNC4xLTguNy04LjJDMS43IDguNiAzLjUgNS4yIDYuOCA1LjJjMS45IDAgMy41IDEuMSA1LjIgMyAxLjctMS45IDMuMy0zIDUuMi0zIDMuMyAwIDUuMSAzLjQgMy41IDYuOC0yLjIgNC4xLTguNyA4LjItOC43IDguMnoiLz48L3N2Zz4=") no-repeat center / contain;
   mask: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik0xMiAyMC4ycy02LjUtNC4xLTguNy04LjJDMS43IDguNiAzLjUgNS4yIDYuOCA1LjJjMS45IDAgMy41IDEuMSA1LjIgMyAxLjctMS45IDMuMy0zIDUuMi0zIDMuMyAwIDUuMSAzLjQgMy41IDYuOC0yLjIgNC4xLTguNyA4LjItOC43IDguMnoiLz48L3N2Zz4=") no-repeat center / contain;
 }

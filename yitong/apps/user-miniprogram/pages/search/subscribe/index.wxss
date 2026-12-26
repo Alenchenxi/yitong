@@ -56,7 +56,7 @@
 .chip.active {
   background: var(--color-theme);
   border-color: var(--color-theme);
-  color: #1d2129;
+  color: var(--color-text-base);
   font-weight: 700;
 }
 .chip-text {
@@ -72,7 +72,7 @@
   padding: 8rpx 4rpx;
 }
 .chip.active .chip-del {
-  color: #1d2129;
+  color: var(--color-text-base);
 }
 .chip-add {
   background: transparent;
@@ -198,7 +198,7 @@
 }
 .modal-btn.primary {
   background: var(--color-theme);
-  color: #1d2129;
+  color: var(--color-text-base);
   font-weight: 600;
 }
 .modal-btn.disabled {
