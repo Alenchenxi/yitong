@@ -189,6 +189,8 @@ describe('admin content detail', () => {
     expect(Reflect.getMetadata(ADMIN_PERMISSION_KEY, AdminController.prototype.getJobPostDetail)).toEqual([ADMIN_PERMISSIONS.CONTENT_MODERATE]);
     expect(Reflect.getMetadata(ADMIN_PERMISSION_KEY, AdminController.prototype.getCommentDetail)).toEqual([ADMIN_PERMISSIONS.CONTENT_MODERATE]);
     expect(Reflect.getMetadata(ADMIN_PERMISSION_KEY, AdminController.prototype.getMerchantDetail)).toEqual([ADMIN_PERMISSIONS.MERCHANT_REVIEW]);
+    expect(Reflect.getMetadata(ADMIN_PERMISSION_KEY, AdminController.prototype.listMediaChecks)).toEqual([ADMIN_PERMISSIONS.CONTENT_MODERATE]);
+    expect(Reflect.getMetadata(ADMIN_PERMISSION_KEY, AdminController.prototype.resolveMediaCheck)).toEqual([ADMIN_PERMISSIONS.CONTENT_MODERATE]);
   });
 
   it('returns both anonName and authorNickname for anonymous posts', async () => {
@@ -212,6 +214,7 @@ describe('admin content detail', () => {
       'images',
       'isAnonymous',
       'likeCount',
+      'mediaChecks',
       'moderationAuthority',
       'moderationVersion',
       'peizhenInfo',
@@ -266,6 +269,7 @@ describe('admin content detail', () => {
       'likeCount',
       'locationCity',
       'locationDistrict',
+      'mediaChecks',
       'moderationAuthority',
       'moderationVersion',
       'mood',

@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import {
   ContentVisibilityScope,
@@ -19,6 +19,7 @@ import { CommunityService, DEFAULT_COMMUNITY_ID } from '../community/community.s
 import { PublicationPolicyService } from '../publication/publication-policy.service';
 import { LocationService } from '../job/location.service';
 import { SubscriptionNotifyService } from '../search/subscription-notify.service';
+import { NotificationService, NotificationType } from '../notification/notification.service';
 import type { CreateAnonPostDto } from './dto/create-anon-post.dto';
 import type { UpdateAnonProfileDto } from './dto/update-anon-profile.dto';
 import type { AnonCommentVo } from './types';
@@ -76,6 +77,8 @@ export class TreeholeService {
     private readonly publicationPolicy: PublicationPolicyService,
     private readonly location: LocationService,
     private readonly subscriptionNotify: SubscriptionNotifyService,
+    // P23-06 异步图片审核驳回通知作者（@Optional 兼容既有单测构造）
+    @Optional() private readonly notification?: NotificationService,
   ) {}
 
   // 换匿名 token：find/create AnonymousProfile（userId->anonId，后台可追溯），签 anonToken（含 anonId，不含 uid）
@@ -300,16 +303,32 @@ export class TreeholeService {
 
     // CR-007 私密帖不进公开流：跳内容安全审核（对齐表白墙 createPost PRIVATE 豁免），仅作者可见
     const visibility = dto.visibility === 'PRIVATE' ? 'PRIVATE' : 'PUBLIC';
+    // P23-06 异步图片审核：开启时图片提交 mediaCheckAsync，帖子落 PENDING（仅作者列表可见），
+    // 回调全部通过后自动发布；匿名红线：openid 仅写入内部审核表 media_check_tasks，不写 AnonymousPost。
+    const asyncImageCheck = this.moderation.isImageAsyncEnabled?.() === true;
+    let pendingMediaTasks: Array<{ traceId: string; mediaUrl: string }> | null = null;
     if (visibility === 'PUBLIC') {
       await this.moderation.checkText(dto.content, ownerOpenid);
-      for (const url of images) {
-        await this.moderation.checkImage(url);
-      }
       if (dto.videoUrl) {
         this.moderation.checkVideoStub(dto.videoUrl);
       }
-      if (dto.videoCover) {
-        await this.moderation.checkImage(dto.videoCover);
+      const imageUrls = [...images, ...(dto.videoCover ? [dto.videoCover] : [])].filter((url) => !!url);
+      if (asyncImageCheck && imageUrls.length > 0) {
+        const submitted: Array<{ traceId: string; mediaUrl: string }> = [];
+        let allSubmitted = true;
+        for (const url of imageUrls) {
+          const r = await this.moderation.submitMediaCheck({ mediaUrl: url, openid: ownerOpenid });
+          if (r?.traceId) submitted.push({ traceId: r.traceId, mediaUrl: url });
+          else allSubmitted = false;
+        }
+        if (allSubmitted && ownerOpenid) pendingMediaTasks = submitted;
+      } else {
+        for (const url of images) {
+          await this.moderation.checkImage(url);
+        }
+        if (dto.videoCover) {
+          await this.moderation.checkImage(dto.videoCover);
+        }
       }
     }
     // P1-13：发帖 mood 从标签库校验
@@ -334,7 +353,7 @@ export class TreeholeService {
         ownerProfile.userId,
         communityId,
       );
-      return tx.anonymousPost.create({
+      const created = await tx.anonymousPost.create({
         data: {
           communityId,
           anonId,
@@ -346,7 +365,7 @@ export class TreeholeService {
           // CR-006 发布地：地址文本解析市/区（纯展示文本，不存坐标——匿名红线）；解析失败置 null 不阻断发帖
           locationCity: locationCity,
           locationDistrict: locationDistrict,
-          status: PostStatus.APPROVED,
+          status: pendingMediaTasks ? PostStatus.PENDING : PostStatus.APPROVED,
           visibility,
           publisherScope,
           // 树洞内容在所有圈子共用一条记录，避免复制后点赞、评论和审核状态漂移。
@@ -354,9 +373,26 @@ export class TreeholeService {
         },
         include: { _count: { select: { comments: true } } },
       });
+      // 异步图片审核任务仅写内部审核表（openid 不进入 AnonymousPost）
+      if (pendingMediaTasks && ownerOpenid) {
+        for (const t of pendingMediaTasks) {
+          await this.moderation.trackMediaCheckTask?.(
+            {
+              traceId: t.traceId,
+              mediaUrl: t.mediaUrl,
+              openid: ownerOpenid,
+              bizType: 'anon_post',
+              bizId: created.id,
+              type: 'image',
+            },
+            tx,
+          );
+        }
+      }
+      return created;
     });
-    // 搜索关键词订阅命中：仅公开匿名帖发布后异步触发（私密帖跳过）；匿名红线：不传作者信息，通知只写「树洞有新帖」
-    if (visibility === 'PUBLIC') {
+    // 搜索关键词订阅命中：仅公开匿名帖发布（或异步审核通过）后异步触发（私密/审核中跳过）；匿名红线：不传作者信息
+    if (visibility === 'PUBLIC' && !pendingMediaTasks) {
       this.subscriptionNotify.schedule({
         id: post.id,
         communityId: post.communityId,
@@ -367,14 +403,83 @@ export class TreeholeService {
     return this.toVo(post);
   }
 
+  // P23-06 异步图片审核回调：全部图片 APPROVED -> 树洞帖 PENDING->APPROVED + 订阅通知（幂等）
+  async onMediaCheckApproved(postId: string): Promise<boolean> {
+    const post = await this.prisma.anonymousPost.findFirst({
+      where: { id: postId, deletedAt: null },
+      select: { id: true, communityId: true, content: true, visibility: true },
+    });
+    if (!post) return false;
+    const changed = await this.prisma.anonymousPost.updateMany({
+      where: { id: postId, status: PostStatus.PENDING, deletedAt: null },
+      data: { status: PostStatus.APPROVED },
+    });
+    if (changed.count !== 1) return false;
+    if (post.visibility === 'PUBLIC') {
+      this.subscriptionNotify.schedule({
+        id: post.id,
+        communityId: post.communityId,
+        content: post.content,
+        anonymous: true,
+      });
+    }
+    return true;
+  }
+
+  // P23-06 异步图片审核回调：任一图片 RISKY -> 树洞帖 PENDING->REJECTED + 留痕 + 通知作者（内部映射，不泄露身份）
+  async onMediaCheckRejected(postId: string, reason = '图片审核未通过'): Promise<boolean> {
+    const post = await this.prisma.anonymousPost.findFirst({
+      where: { id: postId, deletedAt: null },
+      select: { id: true, anonId: true, status: true },
+    });
+    if (!post) return false;
+    const changed = await this.prisma.anonymousPost.updateMany({
+      where: { id: postId, status: PostStatus.PENDING, deletedAt: null },
+      data: { status: PostStatus.REJECTED },
+    });
+    if (changed.count !== 1) return false;
+    if (this.prisma.moderationRecord) {
+      await this.prisma.moderationRecord
+        .create({
+          data: { targetType: 'anon-post', targetId: postId, reason, status: 'REJECTED' },
+        })
+        .catch((e: unknown) =>
+          this.logger.warn(`media check moderation record failed: ${e instanceof Error ? e.message : String(e)}`),
+        );
+    }
+    // 通知作者：经 AnonymousProfile 内部映射 userId（仅服务端通知使用，不进 AnonymousPost / 响应）
+    const profile = await this.prisma.anonymousProfile.findUnique({
+      where: { anonId: post.anonId },
+      select: { userId: true },
+    });
+    if (profile && this.notification) {
+      void this.notification
+        .create({
+          userId: profile.userId,
+          type: NotificationType.POST_TAKEDOWN,
+          title: '秘密校园 · 审核未通过',
+          content: '你发布的树洞内容图片未通过内容审核，已不予展示，请修改后重新发布',
+          targetType: 'anon-post',
+          targetId: postId,
+        })
+        .catch((e: unknown) =>
+          this.logger.warn(`notify media check reject failed: ${e instanceof Error ? e.message : String(e)}`),
+        );
+    }
+    return true;
+  }
+
   // CR-007 编辑树洞帖（仅作者；anonId 比对 + 平台帖仅平台管理员；编辑重走全部内容审核）
   async editPost(anonId: string, postId: string, dto: CreateAnonPostDto) {
     const post = await this.prisma.anonymousPost.findFirst({
       where: { id: postId, deletedAt: null },
-      select: { id: true, anonId: true, publisherScope: true, communityId: true },
+      select: { id: true, anonId: true, publisherScope: true, communityId: true, status: true },
     });
     if (!post) throw new BizException(40001, '帖子不存在', HttpStatus.NOT_FOUND);
     if (post.anonId !== anonId) throw new BizException(10003, '只有作者可编辑', HttpStatus.FORBIDDEN);
+    if (post.status === PostStatus.PENDING) {
+      throw new BizException(40001, '帖子审核中，请稍后再编辑', HttpStatus.CONFLICT);
+    }
     const ownerProfile = await this.prisma.anonymousProfile.findUnique({
       where: { anonId },
       select: { userId: true },
@@ -1704,6 +1809,7 @@ export class TreeholeService {
       mood: p.mood,
       locationCity: p.locationCity ?? null,
       locationDistrict: p.locationDistrict ?? null,
+      status: p.status, // P23-06 审核状态（作者列表展示审核中/未通过）
       visibility: p.visibility ?? 'PUBLIC',
       editedAt: p.editedAt ? p.editedAt.toISOString() : null,
       updatedAt: (p.updatedAt ?? p.createdAt).toISOString(), // CR-008 排序用更新时间

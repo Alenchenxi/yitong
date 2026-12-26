@@ -2332,3 +2332,43 @@ model BottleMatchPool {
   @@index([isInPool, updatedAt])
   @@map("bottle_match_pools")
 }
+
+// ===== P23-06 微信 mediaCheckAsync v2 异步媒体审核任务（内部审核表）=====
+// 匿名红线：ownerOpenid/openid 仅保存于本审核表内部（按 traceId/bizId 关联业务），
+// 绝不写入 AnonymousPost 等匿名业务表，也不对用户端接口透出；管理端接口仅返回脱敏字段。
+enum MediaCheckStatus {
+  PENDING
+  APPROVED
+  RISKY
+  FAILED
+  EXPIRED
+}
+
+enum MediaCheckType {
+  image
+  voice
+}
+
+model MediaCheckTask {
+  id          String           @id @default(cuid())
+  traceId     String           @unique @map("trace_id") // 微信 mediaCheckAsync 返回的 trace_id
+  type        MediaCheckType   @default(image)
+  openid      String // 提交审核的用户 openid（微信 v2 接口必传；仅审核表单表保存）
+  url         String? // 业务侧原始图片 URL（排查用）
+  mediaUrl    String           @map("media_url") // 传给微信的 media_url（公网可达）
+  status      MediaCheckStatus @default(PENDING)
+  suggest     String? // pass / risky / review / manual-approve / manual-reject
+  errno       Int?             @map("errno") // 微信回调 errcode
+  result      Json? // 微信回调原始 result/detail（仅审核表保存）
+  bizType     String           @map("biz_type") // post | anon_post（后续可扩展 comment/activity 等）
+  bizId       String           @map("biz_id")
+  ownerOpenid String           @map("owner_openid") // 业务归属者 openid（审核表内部字段）
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+  retryCount  Int              @default(0) @map("retry_count")
+  expireAt    DateTime         @map("expire_at") // 超时时间；超时未回调转 EXPIRED/人工审核
+
+  @@index([bizType, bizId])
+  @@index([status, expireAt])
+  @@map("media_check_tasks")
+}

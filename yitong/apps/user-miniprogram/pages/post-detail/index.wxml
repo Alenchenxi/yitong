@@ -22,6 +22,8 @@
     bindscrolltolower="onReachBottom"
   >
   <view class="detail-flow">
+  <!-- P23-06 异步图片审核状态提示（作者本人可见审核中/未通过） -->
+  <view class="audit-banner audit-banner-{{post.auditBannerType}}" wx:if="{{post.auditBannerType}}">{{post.auditBannerText}}</view>
   <!-- 详情头：头像昵称时间 + 正文 + 图（P18-1 浏览/举报并入帖头时间行与右侧） -->
   <view class="detail-card {{post.isSold ? 'detail-card-sold' : ''}}">
     <view class="header">

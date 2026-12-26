@@ -11,7 +11,7 @@ import { bindThemePage, themePageInitData } from '../../stores/theme';
 Page({
   data: {
     ...themePageInitData(),
-    posts: [] as Array<AnonPostVo & { timeText: string }>,
+    posts: [] as Array<AnonPostVo & { timeText: string; isAuditPending: boolean; isAuditRejected: boolean }>,
     loading: true,
   },
 
@@ -29,7 +29,14 @@ Page({
     bindAnonymousContentPageGuard(this);
     try {
       const r = await listMyAnonPosts();
-      this.setData({ posts: r.list.map((p) => ({ ...p, timeText: formatTime(p.createdAt) })) });
+      this.setData({
+        posts: r.list.map((p) => ({
+          ...p,
+          timeText: formatTime(p.createdAt),
+          isAuditPending: p.status === 'PENDING',
+          isAuditRejected: p.status === 'REJECTED',
+        })),
+      });
     } catch {
       /* toast */
     } finally {

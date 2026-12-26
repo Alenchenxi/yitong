@@ -16,6 +16,7 @@ export interface AnonPostVo {
   locationCity: string | null; // CR-006 发布地·市（纯展示文本，服务端从选点地址解析；不存坐标）
   locationDistrict: string | null; // CR-006 发布地·区（地址无区县命中时 null）
   visibility: 'PUBLIC' | 'PRIVATE'; // CR-007 公开/私密（私密仅作者可见）
+  status?: 'PENDING' | 'APPROVED' | 'REJECTED'; // P23-06 审核状态（异步图片审核中=PENDING，仅作者可见）
   editedAt: string | null; // CR-007 最后编辑时间 ISO
   likeCount: number;
   liked: boolean;

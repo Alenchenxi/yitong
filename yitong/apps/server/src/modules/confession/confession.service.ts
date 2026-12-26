@@ -278,16 +278,36 @@ export class ConfessionService {
       }
     }
 
+    // P23-06 异步图片审核（WX_MEDIA_CHECK_ASYNC=true 且凭证可用时启用）：
+    // 先同步过文本，图片提交 mediaCheckAsync 后帖子落 PENDING（仅作者可见），回调通过后自动发布。
+    // 开关关闭/无凭证 dev mock 时保持原同步 checkImage 行为完全一致。
+    const asyncImageCheck = this.moderation.isImageAsyncEnabled?.() === true;
+    let pendingMediaTasks: Array<{ traceId: string; mediaUrl: string }> | null = null;
     if (!isDraftOrPrivate) {
       await this.moderation.checkText(dto.content, openid);
-      for (const url of dto.images ?? []) {
-        await this.moderation.checkImage(url);
-      }
-      if (dto.videoCover) {
-        await this.moderation.checkImage(dto.videoCover);
-      }
       if (dto.videoUrl) {
         this.moderation.checkVideoStub(dto.videoUrl);
+      }
+      const imageUrls = [
+        ...(dto.images ?? []),
+        ...(dto.videoCover ? [dto.videoCover] : []),
+      ].filter((url) => !!url);
+      if (asyncImageCheck && imageUrls.length > 0) {
+        const submitted: Array<{ traceId: string; mediaUrl: string }> = [];
+        let allSubmitted = true;
+        for (const url of imageUrls) {
+          const r = await this.moderation.submitMediaCheck({ mediaUrl: url, openid });
+          if (r?.traceId) submitted.push({ traceId: r.traceId, mediaUrl: url });
+          else allSubmitted = false;
+        }
+        if (allSubmitted) pendingMediaTasks = submitted;
+      } else {
+        for (const url of dto.images ?? []) {
+          await this.moderation.checkImage(url);
+        }
+        if (dto.videoCover) {
+          await this.moderation.checkImage(dto.videoCover);
+        }
       }
     }
 
@@ -339,7 +359,7 @@ export class ConfessionService {
           anonName: isAnonymous ? generateAnonName() : null,
           videoUrl: dto.videoUrl ?? null,
           videoCover: dto.videoCover ?? null,
-          status: PostStatus.APPROVED,
+          status: pendingMediaTasks ? PostStatus.PENDING : PostStatus.APPROVED,
           publisherScope,
           // P2-92 表白墙帖全圈可见：归属圈子仅供审核/封禁追溯，可见范围不再区分发布者身份（同树洞）
           visibilityScope: ContentVisibilityScope.ALL_COMMUNITIES,
@@ -376,23 +396,38 @@ export class ConfessionService {
       if (societyId) {
         await tx.societyPost.create({ data: { societyId, postId: created.id } });
       }
+      // P23-06 异步图片审核任务（审核表内部关联 bizType/bizId/openid；匿名帖仍不落 uid/名字）
+      if (pendingMediaTasks && openid) {
+        for (const t of pendingMediaTasks) {
+          await this.moderation.trackMediaCheckTask?.(
+            {
+              traceId: t.traceId,
+              mediaUrl: t.mediaUrl,
+              openid,
+              bizType: 'post',
+              bizId: created.id,
+              type: 'image',
+            },
+            tx,
+          );
+        }
+      }
       return created;
     });
     if (!isScheduled) invalidateFeedCache();
-    // 搜索关键词订阅命中：仅公开帖发布后异步触发（草稿/私密/定时帖跳过），不阻塞发帖
-    if (!isDraftOrPrivate) {
+    // 搜索关键词订阅命中 / 发帖奖励：公开帖审核通过（同步通过或异步回调通过）后触发，不阻塞发帖
+    if (!isDraftOrPrivate && !pendingMediaTasks) {
       this.subscriptionNotify.schedule({
         id: post.id,
         communityId,
         authorId: uid,
         content: post.content,
       });
-    }
-    // 人品任务：公开且审核通过的帖子发 POST(+20，每日最多2条) + 首次发帖 FIRST_POST(+10)；失败不阻断发帖
-    if (!isDraftOrPrivate && this.points) {
-      await this.points.awardPost(uid, post.id).catch((e) =>
-        this.logger.warn(`points awardPost failed: ${e instanceof Error ? e.message : String(e)}`),
-      );
+      if (this.points) {
+        await this.points.awardPost(uid, post.id).catch((e) =>
+          this.logger.warn(`points awardPost failed: ${e instanceof Error ? e.message : String(e)}`),
+        );
+      }
     }
     return this.toPostVo(post);
   }
@@ -648,6 +683,77 @@ export class ConfessionService {
     });
   }
 
+  // P23-06 异步图片审核回调：全部图片 APPROVED -> 帖子 PENDING->APPROVED + 发布副作用（幂等只执行一次）
+  async onMediaCheckApproved(postId: string): Promise<boolean> {
+    const post = await this.prisma.post.findFirst({
+      where: { id: postId, deletedAt: null },
+      select: { id: true, authorId: true, communityId: true, content: true, visibility: true },
+    });
+    if (!post) return false;
+    const changed = await this.prisma.post.updateMany({
+      where: { id: postId, status: PostStatus.PENDING, deletedAt: null },
+      data: { status: PostStatus.APPROVED },
+    });
+    if (changed.count !== 1) return false;
+    invalidateFeedCache();
+    if (post.visibility === 'PUBLIC') {
+      this.subscriptionNotify.schedule({
+        id: post.id,
+        communityId: post.communityId,
+        authorId: post.authorId,
+        content: post.content,
+      });
+      if (this.points) {
+        await this.points.awardPost(post.authorId, post.id).catch((e) =>
+          this.logger.warn(`points awardPost failed: ${e instanceof Error ? e.message : String(e)}`),
+        );
+      }
+    }
+    return true;
+  }
+
+  // P23-06 异步图片审核回调：任一图片 RISKY -> 帖子 PENDING->REJECTED + 留痕 + 通知作者（幂等）
+  async onMediaCheckRejected(postId: string, reason = '图片审核未通过'): Promise<boolean> {
+    const post = await this.prisma.post.findFirst({
+      where: { id: postId, deletedAt: null },
+      select: { id: true, authorId: true, status: true },
+    });
+    if (!post) return false;
+    const changed = await this.prisma.post.updateMany({
+      where: { id: postId, status: PostStatus.PENDING, deletedAt: null },
+      data: { status: PostStatus.REJECTED },
+    });
+    if (changed.count !== 1) return false;
+    invalidateFeedCache();
+    if (this.prisma.moderationRecord) {
+      await this.prisma.moderationRecord
+        .create({
+          data: {
+            targetType: 'post',
+            targetId: postId,
+            reason,
+            status: 'REJECTED',
+          },
+        })
+        .catch((e: unknown) =>
+          this.logger.warn(`media check moderation record failed: ${e instanceof Error ? e.message : String(e)}`),
+        );
+    }
+    void this.notification
+      .create({
+        userId: post.authorId,
+        type: NotificationType.POST_TAKEDOWN,
+        title: '表白墙 · 审核未通过',
+        content: '你发布的帖子图片未通过内容审核，已不予展示，请修改后重新发布',
+        targetType: 'post',
+        targetId: postId,
+      })
+      .catch((e: unknown) =>
+        this.logger.warn(`notify media check reject failed: ${e instanceof Error ? e.message : String(e)}`),
+      );
+    return true;
+  }
+
   // P1-10 帖子编辑（仅作者；过内容安全；status 保持 APPROVED；UPDATE editedAt）
   // P0-30/P3：boardId/peizhenInfo 可编辑——boardId 不传=保持、传值=校验后切换、传 null=拒绝（必选口径）；
   //        切到非陪诊版块时联动清空 peizhenInfo（防残留）
@@ -661,6 +767,7 @@ export class ConfessionService {
         anonName: true,
         publisherScope: true,
         communityId: true,
+        status: true, // P23-06 异步图片审核中不允许编辑（避免旧任务回调耗尽新内容）
         visibility: true, // P1-11 判断草稿/私密→公开是否触发订阅命中
         boardId: true, // P0-30 编辑时判断「未传 boardId」的保持语义
         tradeStatus: true, // P22 W2 编辑切版块时联动维护交易状态
@@ -670,6 +777,9 @@ export class ConfessionService {
     });
     if (!post) throw new BizException(20003, '帖子不存在', HttpStatus.NOT_FOUND);
     if (post.authorId !== uid) throw new BizException(10003, '只有作者可编辑', HttpStatus.FORBIDDEN);
+    if (post.status === PostStatus.PENDING) {
+      throw new BizException(20003, '帖子审核中，请稍后再编辑', HttpStatus.CONFLICT);
+    }
     await this.publicationPolicy.assertOwnerCanManage(uid, post.publisherScope);
     await this.publicationPolicy.assertCommunityInteractionAllowed(uid, post.communityId);
 
@@ -1558,6 +1668,7 @@ export class ConfessionService {
       commentCount: post._count.comments,
       viewCount: post.viewCount,
       visibility: post.visibility,
+      status: post.status, // P23-06 审核状态（申请页展示审核中/未通过）
       pinned: post.pinned, // P2-05
       featured: post.featured, // P2-05
       boosted: post.boostUntil ? post.boostUntil.getTime() > Date.now() : false, // 内容推广

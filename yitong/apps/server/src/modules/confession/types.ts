@@ -34,6 +34,7 @@ export interface PostVo {
   commentCount: number;
   viewCount: number; // 累计浏览数（PV），详情接口 fire-and-forget 自增
   visibility: PostVisibility; // P1-11
+  status?: 'PENDING' | 'APPROVED' | 'REJECTED'; // P23-06 审核状态（异步图片审核中=PENDING，仅作者可见；board/square 公开流副本可不带）
   pinned: boolean; // P2-05 置顶
   featured: boolean; // P2-05 加精
   boosted: boolean; // 内容推广：付费置顶曝光中（boostUntil > now）

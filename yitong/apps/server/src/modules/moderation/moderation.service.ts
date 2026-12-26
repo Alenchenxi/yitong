@@ -1,9 +1,18 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { BizException } from '../../common/exceptions/biz.exception';
 import { WxAccessTokenService } from '../../common/wx/wx-access-token.service';
+import { PrismaService } from '../../prisma/prisma.service';
 import { AppConfigService } from '../app-config/app-config.service';
 import type { ModerationWordLists } from '../app-config/moderation-words';
 import Jimp from 'jimp';
+
+// mediaCheckAsync v2 提交响应（成功返回 trace_id，审核结果异步回调 wxa_media_check）
+interface MediaCheckSubmitResp {
+  errcode?: number;
+  errmsg?: string;
+  trace_id?: string;
+}
 
 interface SecCheckResp {
   errcode?: number;
@@ -40,7 +49,127 @@ export class ModerationService {
   constructor(
     private readonly wxToken: WxAccessTokenService,
     @Optional() private readonly appConfig?: AppConfigService,
+    @Optional() private readonly prisma?: PrismaService,
   ) {}
+
+  // P23-06：mediaCheckAsync v2 异步图片审核开关（默认关闭，保持同步 img_sec_check v1 行为）。
+  // 无真实微信凭证时（dev mock）不进入异步链路：回退同步 checkImage（dev 跳过；prod fail-closed 90003）。
+  isImageAsyncEnabled(): boolean {
+    return process.env.WX_MEDIA_CHECK_ASYNC === 'true' && !this.wxToken.isMock();
+  }
+
+  // 异步任务超时毫秒（WX_MEDIA_CHECK_TIMEOUT_SECONDS，默认 300s）
+  mediaCheckTimeoutMs(): number {
+    const raw = Number(process.env.WX_MEDIA_CHECK_TIMEOUT_SECONDS);
+    const seconds = Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 300;
+    return seconds * 1000;
+  }
+
+  // 超时后自动重提次数（WX_MEDIA_CHECK_MAX_RETRY，默认 0 = 不重提，直接 EXPIRED 转人工）
+  mediaCheckMaxRetry(): number {
+    const raw = Number(process.env.WX_MEDIA_CHECK_MAX_RETRY);
+    return Number.isFinite(raw) && raw >= 0 ? Math.floor(raw) : 0;
+  }
+
+  // P23-06 异步提交单张图片审核（微信 wxa/media_check_async v2，media_type=2 图片 / 1 音频）。
+  // 返回 trace_id；非 prod 接口不可用时 fail-open 返回 null（与同步 checkImage 非 prod 口径一致），
+  // prod 缺凭证/接口失败/缺 trace_id 一律 fail-closed 抛 90003。
+  async submitMediaCheck(input: {
+    mediaUrl: string;
+    openid?: string;
+    mediaType?: 'image' | 'voice';
+  }): Promise<{ traceId: string | null }> {
+    const { mediaUrl, openid, mediaType = 'image' } = input;
+    if (!mediaUrl) return { traceId: null };
+    if (this.wxToken.isMock()) {
+      if (process.env.NODE_ENV === 'production') {
+        throw new BizException(90003, '微信凭证未配置，内容安全不可用');
+      }
+      this.logger.warn('moderation: WX credentials not set; skip async media check (dev mock)');
+      return { traceId: null };
+    }
+    if (!openid) {
+      this.handleCheckUnavailable('mediaCheckAsync missing openid');
+      return { traceId: null };
+    }
+    const token = await this.wxToken.getAccessToken();
+    const url = `https://api.weixin.qq.com/wxa/media_check_async?access_token=${token}`;
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          media_url: mediaUrl,
+          media_type: mediaType === 'voice' ? 1 : 2,
+          version: 2,
+          scene: 4,
+          openid,
+        }),
+        signal: AbortSignal.timeout(10_000),
+      });
+    } catch {
+      this.handleCheckUnavailable('mediaCheckAsync request failed');
+      return { traceId: null };
+    }
+    if (!res.ok) {
+      this.handleCheckUnavailable(`mediaCheckAsync HTTP ${res.status}`);
+      return { traceId: null };
+    }
+    let data: MediaCheckSubmitResp;
+    try {
+      data = (await res.json()) as MediaCheckSubmitResp;
+    } catch {
+      this.handleCheckUnavailable('mediaCheckAsync invalid JSON response');
+      return { traceId: null };
+    }
+    if (data.errcode !== undefined && data.errcode !== 0) {
+      this.handleCheckUnavailable(
+        `mediaCheckAsync errcode ${data.errcode} (${data.errmsg ?? 'no errmsg'})`,
+      );
+      return { traceId: null };
+    }
+    if (!data.trace_id) {
+      this.handleCheckUnavailable('mediaCheckAsync response missing trace_id');
+      return { traceId: null };
+    }
+    return { traceId: data.trace_id };
+  }
+
+  // P23-06 记录异步审核任务（回调按 traceId 幂等更新）。
+  // 审核表内部保存 openid/ownerOpenid 用于回调与重提；匿名红线：不写入任何匿名业务表。
+  async trackMediaCheckTask(
+    input: {
+      traceId: string;
+      mediaUrl: string;
+      url?: string;
+      openid: string;
+      bizType: string;
+      bizId: string;
+      type?: 'image' | 'voice';
+    },
+    client?: Prisma.TransactionClient,
+  ): Promise<void> {
+    if (!input.traceId || !input.mediaUrl) return;
+    const data: Prisma.MediaCheckTaskUncheckedCreateInput = {
+      traceId: input.traceId,
+      type: input.type === 'voice' ? 'voice' : 'image',
+      openid: input.openid,
+      ownerOpenid: input.openid,
+      url: input.url ?? input.mediaUrl,
+      mediaUrl: input.mediaUrl,
+      status: 'PENDING',
+      bizType: input.bizType,
+      bizId: input.bizId,
+      expireAt: new Date(Date.now() + this.mediaCheckTimeoutMs()),
+    };
+    if (client) {
+      await client.mediaCheckTask.create({ data });
+      return;
+    }
+    if (!this.prisma?.mediaCheckTask) return;
+    await this.prisma.mediaCheckTask.create({ data });
+  }
 
   // 文本检测；openid 用于 v2 接口的用户维度（可为空，mock 模式忽略）
   // P21-05：先查本地词库（屏蔽词拦截 90002，白名单词优先豁免），mock 模式同样生效；

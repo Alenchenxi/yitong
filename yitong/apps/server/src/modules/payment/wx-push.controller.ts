@@ -3,18 +3,21 @@ import { ConfigService } from '@nestjs/config';
 import crypto from 'node:crypto';
 import type { Request, Response } from 'express';
 import { Public } from '../auth/public.decorator';
+import { MediaCheckService } from '../moderation/media-check.service';
 import { PaymentService } from './payment.service';
 
 // 微信公众平台「消息推送」接收端（appid 级配置：开发设置 -> 消息推送，明文 JSON 模式）。
 // 一个 appid 的消息推送只能指向一个 URL，虚拟支付事件与未来其他平台事件都从这里进。
 // - GET：URL 有效性验证，sha1 验签通过后原样返回 echostr
 // - POST：虚拟支付事件推送（xpay_goods_deliver_notify 发货 / xpay_refund_notify 退款），
-//   处理成功应答 {"ErrCode":0}；返回非 0 或非 2xx 时微信按 2/4/8...s 重试，最多 15 次。
+//   P23-06 异步图片审核回调（wxa_media_check），
+//   处理成功应答 {"ErrCode":0} / success；返回非 0 或非 2xx 时微信按 2/4/8...s 重试，最多 15 次。
 @Controller('wx-push')
 export class WxPushController {
   constructor(
     private readonly payment: PaymentService,
     private readonly config: ConfigService,
+    private readonly mediaCheck: MediaCheckService,
   ) {}
 
   @Public()
@@ -55,11 +58,33 @@ export class WxPushController {
       if (event === 'xpay_refund_notify') {
         return await this.payment.xpayRefundNotify(payload);
       }
+      if (event === 'wxa_media_check') {
+        // 媒体审核回调走公众号消息推送验签（GET/POST 同套 sha1(token,timestamp,nonce)）；
+        // 生产缺 WX_PUSH_TOKEN 或验签失败直接 403 拒绝，开发态未配置 token 时放行便于本地联调。
+        if (!this.verifyPushPostRequest(req)) {
+          res.status(403);
+          return 'invalid signature';
+        }
+        await this.mediaCheck.handleMediaCheckEvent(payload);
+        return 'success';
+      }
       return 'success';
     } catch (e) {
       // 临时性失败（网络/微信侧超时等）：非 0 应答让微信重试；order 缺失等永久失败已在 service 消化
       return { ErrCode: -1, ErrMsg: e instanceof Error ? e.message : String(e) };
     }
+  }
+
+  // POST 推送验签：从 query 取 signature/timestamp/nonce；生产未配置 token 视为配置缺失拒绝
+  private verifyPushPostRequest(req: Request): boolean {
+    const token = this.config.get<string>('WX_PUSH_TOKEN') ?? '';
+    if (!token) return process.env.NODE_ENV !== 'production';
+    const pick = (v: unknown): string => (typeof v === 'string' ? v : Array.isArray(v) ? String(v[0] ?? '') : '');
+    return this.verifySignature(
+      pick(req.query?.signature),
+      pick(req.query?.timestamp),
+      pick(req.query?.nonce),
+    );
   }
 
   // 微信消息推送验签：sha1(sort(token, timestamp, nonce) 拼接) 与 signature 比对

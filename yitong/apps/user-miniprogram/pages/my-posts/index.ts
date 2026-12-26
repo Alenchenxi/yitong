@@ -27,6 +27,8 @@ type PostView = PostVo & {
   isTrade: boolean;
   tradeActionText: string;
   tradeStatusText: string;
+  isAuditPending: boolean; // P23-06 异步图片审核中
+  isAuditRejected: boolean; // P23-06 图片审核未通过
 };
 
 interface PageData {
@@ -51,6 +53,8 @@ function toViews(arr: PostVo[]): PostView[] {
       isTrade,
       tradeActionText: isSold ? '重新上架' : '标记已售出',
       tradeStatusText: isTrade ? (isSold ? '已售出' : '在售') : '',
+      isAuditPending: p.status === 'PENDING',
+      isAuditRejected: p.status === 'REJECTED',
     };
   });
 }
@@ -174,6 +178,8 @@ Page({
             isSold: false,
             tradeActionText: '',
             tradeStatusText: '',
+            isAuditPending: false,
+            isAuditRejected: false,
             timeText: formatTime(fav.createdAt),
           })),
           loading: false,

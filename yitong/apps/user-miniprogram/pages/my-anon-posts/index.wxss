@@ -35,6 +35,19 @@
   background: var(--yt-disabled-bg);
   border-radius: 999rpx;
 }
+/* P23-06 异步图片审核：审核中 / 未通过 */
+.audit-badge {
+  margin-right: 10rpx;
+  padding: 0 10rpx;
+  font-size: 20rpx;
+  color: var(--yt-warning, #FFB020);
+  background: rgba(255, 176, 32, 0.15);
+  border-radius: 999rpx;
+}
+.audit-badge-rejected {
+  color: var(--yt-danger, #F53F3F);
+  background: rgba(245, 63, 63, 0.15);
+}
 .edited-tip { font-size: 20rpx; color: var(--yt-text-weak); }
 .empty { text-align: center; padding-top: 200rpx; color: var(--yt-text-sub); }
 .empty-emoji { font-size: 80rpx; margin-bottom: 16rpx; }

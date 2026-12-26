@@ -11,6 +11,7 @@ export interface AnonPostVo {
   mood: string | null;
   locationCity: string | null; // CR-006 发布地·市（纯展示文本；不存坐标——匿名红线）
   locationDistrict: string | null; // CR-006 发布地·区（地址无区县命中时 null）
+  status?: 'PENDING' | 'APPROVED' | 'REJECTED'; // P23-06 审核状态（异步图片审核中=PENDING，仅作者列表可见）
   likeCount: number;
   liked: boolean; // 当前用户是否已赞；anonToken 缺失时为 false
   commentCount: number; // 评论数（动态 _count）

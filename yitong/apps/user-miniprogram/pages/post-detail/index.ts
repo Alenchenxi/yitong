@@ -92,6 +92,8 @@ type PostVoView = Omit<PostVo, 'vote'> & {
   isTrade: boolean; // P22 W2 版块归属闲置交易分区（作者显示交易状态切换）
   tradeActionText: string; // P22 W2 作者操作按钮文案：标记已售出 / 重新上架
   tradeStatusText: string; // P22 W2 交易状态文案：已售出 / 在售
+  auditBannerText: string; // P23-06 异步图片审核提示文案（非作者/已通过为空串）
+  auditBannerType: '' | 'pending' | 'rejected'; // P23-06 审核提示样式类型
 };
 
 // P1-01 回复分页：replyPage=下一个待加载页（1=尚未展开，先拉第 1 页替换预览）；replyLoading=展开加载中
@@ -298,6 +300,13 @@ function toPostView(p: PostVo, favorited?: boolean, tracked?: boolean): PostVoVi
     shareActionText: buildShareActionText(p.shareCount ?? 0),
     ...buildLikeFields(p.likeCount ?? 0),
     ...buildTradeFields(p.tradeStatus),
+    auditBannerText:
+      p.status === 'PENDING'
+        ? '图片审核中，审核通过后其他同学才能看到这条内容'
+        : p.status === 'REJECTED'
+          ? '内容未通过审核，当前仅自己可见；请修改后重新发布'
+          : '',
+    auditBannerType: p.status === 'PENDING' ? 'pending' : p.status === 'REJECTED' ? 'rejected' : '',
     isTrade: p.isTrade === true,
   };
 }

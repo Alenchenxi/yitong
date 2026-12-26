@@ -25,6 +25,7 @@ import {
 import { UpdateCommunityDto } from './dto/update-community.dto';
 import { ListReportsQueryDto } from './dto/list-reports-query.dto';
 import { UpdateReportReasonsDto } from './dto/update-report-reasons.dto';
+import { ListMediaChecksQueryDto, ResolveMediaCheckDto } from './dto/list-media-checks-query.dto';
 import { UpdateHotSearchBusinessDto } from './dto/update-hot-search.dto';
 import {
   ModerationContextDto,
@@ -355,6 +356,42 @@ export class AdminController {
   @RequireAdminPermission(ADMIN_PERMISSIONS.CONTENT_MODERATE)
   async getAnonPostDetail(@Param('id') id: string, @Req() req: Request) {
     return ok(await this.admin.getAnonPostDetail(id, (req as AuthenticatedRequest).adminAccess!));
+  }
+
+  // ===== P23-06 异步图片审核任务（mediaCheckAsync v2）：查看待审/失败/超时 + 人工通过/驳回 =====
+  @Get('media-checks')
+  @RequireAdminPermission(ADMIN_PERMISSIONS.CONTENT_MODERATE)
+  async listMediaChecks(@Query() query: ListMediaChecksQueryDto, @Req() req: Request) {
+    return ok(
+      await this.admin.listMediaChecks(
+        {
+          status: query.status,
+          bizType: query.bizType,
+          page: Math.max(1, Number(query.page) || 1),
+          pageSize: Math.min(100, Math.max(1, Number(query.pageSize) || 20)),
+        },
+        (req as AuthenticatedRequest).adminAccess!,
+      ),
+    );
+  }
+
+  @Post('media-checks/:id/resolve')
+  @RequireAdminPermission(ADMIN_PERMISSIONS.CONTENT_MODERATE)
+  async resolveMediaCheck(
+    @Param('id') id: string,
+    @Body() dto: ResolveMediaCheckDto,
+    @Req() req: Request,
+  ) {
+    const uid = (req as AuthenticatedRequest).user!.uid;
+    return ok(
+      await this.admin.resolveMediaCheck(
+        id,
+        dto.action,
+        dto.reason,
+        uid,
+        (req as AuthenticatedRequest).adminAccess!,
+      ),
+    );
   }
 
   @Get('job-posts/:id')

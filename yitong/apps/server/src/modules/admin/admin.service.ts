@@ -1,8 +1,9 @@
 import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
-import { BannerStatus, BannerTargetType, CommunityStatus, DriftBottleStatus, JobPostStatus, MerchantStatus, ModerationAuthority, ModerationStatus, PartyState, PayScene, PayStatus, PostStatus, Prisma, PublicationScope, Role } from '@prisma/client';
+import { BannerStatus, BannerTargetType, CommunityStatus, DriftBottleStatus, JobPostStatus, MediaCheckStatus, MerchantStatus, ModerationAuthority, ModerationStatus, PartyState, PayScene, PayStatus, PostStatus, Prisma, PublicationScope, Role } from '@prisma/client';
 import { BizException } from '../../common/exceptions/biz.exception';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ConfessionService } from '../confession/confession.service';
+import { MediaCheckService } from '../moderation/media-check.service';
 import { NotificationService, NotificationType } from '../notification/notification.service';
 import { PointsService } from '../points/points.service';
 import {
@@ -86,6 +87,8 @@ export class AdminService {
     @Optional() private readonly points?: PointsService,
     // 岗位详情复用用户端圈子负责人联系方式解析（@Optional 兼容既有单测构造）
     @Optional() private readonly jobService?: JobService,
+    // P23-06 异步图片审核任务人工处理（@Optional 兼容既有单测构造）
+    @Optional() private readonly mediaCheck?: MediaCheckService,
   ) {}
 
   // 商家审核队列。举报数据使用独立 report.manage 接口，避免跨权限泄露。
@@ -167,11 +170,13 @@ export class AdminService {
       }),
       this.prisma.post.count({ where }),
     ]);
+    const mediaCheckMap = await this.loadMediaCheckStatusMap('post', list.map((p) => p.id));
     return {
       list: list.map((p) => ({
         id: p.id,
         content: p.content,
         status: p.status,
+        mediaCheckStatus: mediaCheckMap.get(p.id)?.status ?? null,
         communityId: p.communityId,
         publisherScope: p.publisherScope,
         moderationAuthority: p.moderationAuthority,
@@ -207,12 +212,14 @@ export class AdminService {
       }),
       this.prisma.anonymousPost.count({ where }),
     ]);
+    const mediaCheckMap = await this.loadMediaCheckStatusMap('anon_post', list.map((p) => p.id));
     return {
       list: list.map((p) => ({
         id: p.id,
         content: p.content,
         anonId: p.anonId,
         status: p.status,
+        mediaCheckStatus: mediaCheckMap.get(p.id)?.status ?? null,
         images: p.images,
         videoUrl: p.videoUrl, // P2-83 视频发布字段透出（管理端 UI 渲染后续接入）
         videoCover: p.videoCover,
@@ -292,6 +299,7 @@ export class AdminService {
       tradeStatus: post.tradeStatus ?? null,
       createdAt: post.createdAt.toISOString(),
       editedAt: post.editedAt?.toISOString() ?? null,
+      mediaChecks: await this.loadMediaCheckTasks('post', post.id),
     };
   }
 
@@ -342,7 +350,171 @@ export class AdminService {
       likeCount: post.likeCount,
       createdAt: post.createdAt.toISOString(),
       editedAt: post.editedAt?.toISOString() ?? null,
+      mediaChecks: await this.loadMediaCheckTasks('anon_post', post.id),
     };
+  }
+
+  // ===== P23-06 异步图片审核任务（管理端只读列表 + 人工处理）=====
+
+  // 列表页帖子附带最近一条 media check 状态（不暴露 openid/ownerOpenid；mock prisma 无表时降级为空）
+  private async loadMediaCheckStatusMap(
+    bizType: 'post' | 'anon_post',
+    bizIds: string[],
+  ): Promise<Map<string, { status: string; suggest: string | null }>> {
+    const map = new Map<string, { status: string; suggest: string | null }>();
+    if (bizIds.length === 0 || !this.prisma.mediaCheckTask) return map;
+    const rows = await this.prisma.mediaCheckTask.findMany({
+      where: { bizType, bizId: { in: bizIds } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: { bizId: true, status: true, suggest: true },
+    });
+    for (const r of rows) {
+      if (!map.has(r.bizId)) map.set(r.bizId, { status: r.status, suggest: r.suggest });
+    }
+    return map;
+  }
+
+  private async loadMediaCheckTasks(bizType: 'post' | 'anon_post', bizId: string) {
+    if (!this.prisma.mediaCheckTask) return [];
+    const rows = await this.prisma.mediaCheckTask.findMany({
+      where: { bizType, bizId },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    return rows.map((t) => ({
+      id: t.id,
+      traceId: t.traceId,
+      type: t.type,
+      url: t.url,
+      mediaUrl: t.mediaUrl,
+      status: t.status,
+      suggest: t.suggest,
+      errno: t.errno,
+      retryCount: t.retryCount,
+      expireAt: t.expireAt.toISOString(),
+      createdAt: t.createdAt.toISOString(),
+      updatedAt: t.updatedAt.toISOString(),
+    }));
+  }
+
+  // 审核任务列表：按管理员可治理范围过滤（平台管理员全量；圈子管理员仅本圈 COMMUNITY 内容关联任务）
+  async listMediaChecks(
+    query: { status?: string; bizType?: string; page?: number; pageSize?: number },
+    access: AdminAccessContext,
+  ) {
+    const page = Math.max(1, Number(query.page) || 1);
+    const pageSize = Math.min(100, Math.max(1, Number(query.pageSize) || 20));
+    const where: Prisma.MediaCheckTaskWhereInput = {};
+    if (query.status && (Object.values(MediaCheckStatus) as string[]).includes(query.status)) {
+      where.status = query.status as MediaCheckStatus;
+    }
+    if (query.bizType === 'post' || query.bizType === 'anon_post') {
+      where.bizType = query.bizType;
+    }
+    if (!access.isPlatform) {
+      if (!access.allCommunities && access.communityIds.length === 0) {
+        return { list: [], total: 0, page, pageSize };
+      }
+      const communityFilter = access.allCommunities ? {} : { communityId: { in: access.communityIds } };
+      const [posts, anonPosts] = await Promise.all([
+        this.prisma.post.findMany({
+          where: { publisherScope: PublicationScope.COMMUNITY, ...communityFilter },
+          select: { id: true },
+          take: 2000,
+        }),
+        this.prisma.anonymousPost.findMany({
+          where: { publisherScope: PublicationScope.COMMUNITY, ...communityFilter },
+          select: { id: true },
+          take: 2000,
+        }),
+      ]);
+      const scoped: Prisma.MediaCheckTaskWhereInput[] = [];
+      if (posts.length > 0) scoped.push({ bizType: 'post', bizId: { in: posts.map((p) => p.id) } });
+      if (anonPosts.length > 0) {
+        scoped.push({ bizType: 'anon_post', bizId: { in: anonPosts.map((p) => p.id) } });
+      }
+      if (scoped.length === 0) return { list: [], total: 0, page, pageSize };
+      where.OR = scoped;
+    }
+    const [rows, total] = await Promise.all([
+      this.prisma.mediaCheckTask.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      this.prisma.mediaCheckTask.count({ where }),
+    ]);
+    return {
+      list: rows.map((t) => ({
+        id: t.id,
+        traceId: t.traceId,
+        type: t.type,
+        url: t.url,
+        mediaUrl: t.mediaUrl,
+        status: t.status,
+        suggest: t.suggest,
+        errno: t.errno,
+        bizType: t.bizType,
+        bizId: t.bizId,
+        retryCount: t.retryCount,
+        expireAt: t.expireAt.toISOString(),
+        createdAt: t.createdAt.toISOString(),
+        updatedAt: t.updatedAt.toISOString(),
+      })),
+      total,
+      page,
+      pageSize,
+    };
+  }
+
+  // 人工处理待审/失败/超时任务：approve -> APPROVED（全部通过自动发布）/ reject -> RISKY（驳回）
+  async resolveMediaCheck(
+    taskId: string,
+    action: 'approve' | 'reject',
+    reason: string | undefined,
+    reviewerId: string,
+    access: AdminAccessContext,
+  ) {
+    const task = await this.prisma.mediaCheckTask.findUnique({ where: { id: taskId } });
+    if (!task) throw new BizException(40001, '审核任务不存在', HttpStatus.NOT_FOUND);
+    await this.assertMediaCheckScope(task, access);
+    if (!this.mediaCheck) {
+      throw new BizException(90003, '审核服务不可用，请稍后重试', HttpStatus.SERVICE_UNAVAILABLE);
+    }
+    const result = await this.mediaCheck.manualResolveTask(taskId, action, reason);
+    await this.auditIfAccess(access, 'media_check.resolve', 'media_check_task', taskId, {
+      action,
+      reason: reason ?? null,
+      reviewerId,
+    });
+    return result;
+  }
+
+  private async assertMediaCheckScope(
+    task: { bizType: string; bizId: string },
+    access: AdminAccessContext,
+  ): Promise<void> {
+    if (task.bizType === 'post') {
+      const post = await this.prisma.post.findUnique({
+        where: { id: task.bizId },
+        select: { publisherScope: true, communityId: true },
+      });
+      if (!post) throw new BizException(40001, '关联帖子不存在', HttpStatus.NOT_FOUND);
+      await this.accessService.assertModerationTarget(access, post.publisherScope, post.communityId);
+      return;
+    }
+    if (task.bizType === 'anon_post') {
+      const post = await this.prisma.anonymousPost.findUnique({
+        where: { id: task.bizId },
+        select: { publisherScope: true, communityId: true },
+      });
+      if (!post) throw new BizException(40001, '关联帖子不存在', HttpStatus.NOT_FOUND);
+      await this.accessService.assertModerationTarget(access, post.publisherScope, post.communityId);
+      return;
+    }
+    if (!access.isPlatform) {
+      throw new BizException(10003, '仅平台管理员可处理该类型审核任务', HttpStatus.FORBIDDEN);
+    }
   }
 
   // 岗位详情：联系方式按用户端同口径解析（外部家教固定 TUTOR_SYNC_CONTACT，其余快照回退商家资料）；不返回商家 id / 经纬度

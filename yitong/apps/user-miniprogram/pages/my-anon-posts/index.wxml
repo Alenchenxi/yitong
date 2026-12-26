@@ -1,7 +1,7 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
   <view class="list" wx:if="{{posts.length > 0}}">
     <view class="item" wx:for="{{posts}}" wx:key="id">
-      <view class="content"><text wx:if="{{item.platformPublished}}" class="yt-platform-badge">平台发布</text>{{item.content}}</view>
+      <view class="content"><text wx:if="{{item.isAuditPending}}" class="audit-badge">审核中</text><text wx:if="{{item.isAuditRejected}}" class="audit-badge audit-badge-rejected">未通过</text><text wx:if="{{item.platformPublished}}" class="yt-platform-badge">平台发布</text>{{item.content}}</view>
       <!-- P2-83 视频帖（与图片互斥） -->
       <video wx:if="{{item.videoUrl}}" class="post-video" src="{{item.videoUrl}}" poster="{{item.videoCover}}" object-fit="cover" controls></video>
       <view class="post-images {{item.images.length === 1 ? 'post-images-1' : item.images.length === 2 ? 'post-images-2' : ''}}" wx:if="{{item.images.length > 0}}">

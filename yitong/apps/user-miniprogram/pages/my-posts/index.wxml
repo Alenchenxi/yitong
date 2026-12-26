@@ -18,6 +18,8 @@
     >
       <view class="item-main" data-id="{{item.id}}" bindtap="goDetail">
         <view class="content">
+          <text wx:if="{{item.isAuditPending}}" class="badge badge-pending">审核中</text>
+          <text wx:if="{{item.isAuditRejected}}" class="badge badge-rejected">未通过</text>
           <text wx:if="{{activeTab === 'drafts'}}" class="badge badge-draft">草稿</text>
           <text wx:elif="{{activeTab === 'private'}}" class="badge badge-private">私密</text>
           <!-- P22 W2 闲置交易：已售出 / 在售状态 -->
