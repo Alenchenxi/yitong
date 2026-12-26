@@ -1,0 +1,317 @@
+/* 校园跑腿任务大厅：品牌主色 hero + 跑者入口 + 类型筛选 + 任务卡 */
+.page {
+  padding-bottom: 40rpx;
+}
+
+.hero {
+  margin: 24rpx 24rpx 0;
+  padding: 32rpx 28rpx;
+  border-radius: 24rpx;
+  background: linear-gradient(135deg, var(--yt-primary-light), var(--color-bg-1));
+  border: 1rpx solid var(--color-border);
+}
+
+.hero-title {
+  font-size: 40rpx;
+  font-weight: 700;
+  color: var(--color-text-base);
+}
+
+.hero-sub {
+  margin-top: 10rpx;
+  font-size: 24rpx;
+  color: var(--color-text-desc);
+}
+
+.hero-actions {
+  display: flex;
+  gap: 16rpx;
+  margin-top: 24rpx;
+}
+
+.hero-btn {
+  flex: 1;
+  height: 76rpx;
+  line-height: 76rpx;
+  text-align: center;
+  border-radius: 16rpx;
+  font-size: 28rpx;
+  font-weight: 600;
+}
+
+.hero-btn-primary {
+  background: var(--yt-primary);
+  color: var(--color-text-base);
+}
+
+.hero-btn-ghost {
+  background: var(--color-bg-1);
+  color: var(--color-text-base);
+  border: 1rpx solid var(--color-border);
+}
+
+.runner-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 20rpx 24rpx 0;
+  padding: 24rpx 28rpx;
+  border-radius: 20rpx;
+  background: var(--color-bg-1);
+  border: 1rpx solid var(--color-border);
+}
+
+.runner-banner-title {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: var(--color-text-base);
+}
+
+.runner-banner-sub {
+  margin-top: 6rpx;
+  font-size: 24rpx;
+  color: var(--color-text-desc);
+}
+
+.runner-banner-arrow {
+  font-size: 40rpx;
+  color: var(--color-text-disabled);
+}
+
+.quick-row {
+  display: flex;
+  gap: 16rpx;
+  margin: 20rpx 24rpx 0;
+}
+
+.quick-item {
+  flex: 1;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 76rpx;
+  border-radius: 16rpx;
+  background: var(--color-bg-1);
+  border: 1rpx solid var(--color-border);
+}
+
+.quick-label {
+  font-size: 26rpx;
+  color: var(--color-text-base);
+}
+
+.quick-badge {
+  position: absolute;
+  top: -10rpx;
+  right: -6rpx;
+  min-width: 32rpx;
+  height: 32rpx;
+  line-height: 32rpx;
+  padding: 0 8rpx;
+  box-sizing: border-box;
+  border-radius: 16rpx;
+  background: var(--color-text-like);
+  color: var(--color-bg-1);
+  font-size: 20rpx;
+  text-align: center;
+}
+
+.search-row {
+  display: flex;
+  gap: 16rpx;
+  margin: 20rpx 24rpx 0;
+}
+
+.search-input {
+  flex: 1;
+  height: 72rpx;
+  padding: 0 24rpx;
+  border-radius: 16rpx;
+  background: var(--color-bg-1);
+  border: 1rpx solid var(--color-border);
+  font-size: 26rpx;
+  color: var(--color-text-base);
+  box-sizing: border-box;
+}
+
+.search-btn {
+  width: 132rpx;
+  height: 72rpx;
+  line-height: 72rpx;
+  text-align: center;
+  border-radius: 16rpx;
+  background: var(--yt-primary);
+  color: var(--color-text-base);
+  font-size: 26rpx;
+  font-weight: 600;
+}
+
+.type-tabs {
+  display: flex;
+  gap: 16rpx;
+  margin: 20rpx 24rpx 0;
+}
+
+.type-tab {
+  padding: 12rpx 30rpx;
+  border-radius: 999rpx;
+  font-size: 26rpx;
+  color: var(--color-text-desc);
+  background: var(--color-bg-1);
+  border: 1rpx solid var(--color-border);
+}
+
+.type-tab-on {
+  color: var(--color-text-base);
+  font-weight: 600;
+  background: var(--yt-primary-light);
+  border-color: var(--yt-primary);
+}
+
+.state-box {
+  padding: 160rpx 40rpx 0;
+  text-align: center;
+}
+
+.state-emoji {
+  font-size: 80rpx;
+  margin-bottom: 16rpx;
+}
+
+.state-text {
+  font-size: 28rpx;
+  color: var(--color-text-desc);
+}
+
+.retry-btn {
+  display: inline-block;
+  margin-top: 28rpx;
+  padding: 16rpx 48rpx;
+  border-radius: 999rpx;
+  background: var(--yt-primary);
+  color: var(--color-text-base);
+  font-size: 28rpx;
+  font-weight: 600;
+}
+
+.list {
+  padding: 20rpx 24rpx 0;
+}
+
+.task-card {
+  margin-bottom: 20rpx;
+  padding: 24rpx;
+  border-radius: 20rpx;
+  background: var(--color-bg-1);
+  border: 1rpx solid var(--color-border);
+}
+
+.card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.type-tag {
+  padding: 4rpx 16rpx;
+  border-radius: 8rpx;
+  font-size: 22rpx;
+  font-weight: 600;
+  color: var(--color-text-base);
+  background: var(--yt-primary-light);
+}
+
+.type-tag-help {
+  background: var(--color-bg-2);
+  color: var(--color-text-desc);
+}
+
+.state-tag {
+  font-size: 24rpx;
+  color: var(--color-text-desc);
+}
+
+.card-remark {
+  margin-top: 16rpx;
+  font-size: 28rpx;
+  color: var(--color-text-base);
+  line-height: 1.5;
+}
+
+.route {
+  margin-top: 16rpx;
+  padding: 16rpx 20rpx;
+  border-radius: 12rpx;
+  background: var(--color-bg-2);
+}
+
+.route-row {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.route-row + .route-row {
+  margin-top: 12rpx;
+}
+
+.route-mark {
+  width: 34rpx;
+  height: 34rpx;
+  line-height: 34rpx;
+  border-radius: 50%;
+  text-align: center;
+  font-size: 20rpx;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.route-start {
+  background: var(--yt-primary);
+  color: var(--color-text-base);
+}
+
+.route-end {
+  background: var(--color-text-base);
+  color: var(--color-bg-1);
+}
+
+.route-text {
+  font-size: 26rpx;
+  color: var(--color-text-base);
+}
+
+.card-bottom {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: 18rpx;
+}
+
+.amount {
+  display: flex;
+  align-items: baseline;
+  color: var(--color-text-like);
+}
+
+.amount-symbol {
+  font-size: 24rpx;
+}
+
+.amount-num {
+  font-size: 40rpx;
+  font-weight: 700;
+}
+
+.card-meta {
+  font-size: 22rpx;
+  color: var(--color-text-disabled);
+}
+
+.more-text {
+  padding: 16rpx 0 8rpx;
+  text-align: center;
+  font-size: 24rpx;
+  color: var(--color-text-disabled);
+}

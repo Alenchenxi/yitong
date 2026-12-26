@@ -1,0 +1,72 @@
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <view class="identity-tabs">
+    <view
+      wx:for="{{identityTabs}}"
+      wx:key="key"
+      class="id-tab {{identity === item.key ? 'id-tab-on' : ''}}"
+      data-key="{{item.key}}"
+      bindtap="switchIdentity"
+    >
+      <text>{{item.label}}</text>
+      <text wx:if="{{item.key === 'author' ? authorBadge : takerBadge}}" class="id-badge">{{item.key === 'author' ? authorBadge : takerBadge}}</text>
+    </view>
+  </view>
+
+  <scroll-view class="state-scroll" scroll-x enhanced show-scrollbar="{{false}}">
+    <view class="state-row">
+      <view
+        wx:for="{{stateOptions}}"
+        wx:key="label"
+        class="state-chip {{activeState === item.value ? 'state-chip-on' : ''}}"
+        data-value="{{item.value}}"
+        bindtap="pickState"
+      >
+        <text>{{item.label}}</text>
+        <text wx:if="{{item.count}}" class="state-badge">{{item.count}}</text>
+      </view>
+    </view>
+  </scroll-view>
+
+  <view wx:if="{{loading && !loaded}}" class="state-box">
+    <view class="state-text">加载中…</view>
+  </view>
+  <view wx:elif="{{error && !list.length}}" class="state-box">
+    <view class="state-text">加载失败，请重试</view>
+    <view class="retry-btn" bindtap="onRetry">重新加载</view>
+  </view>
+  <view wx:elif="{{loaded && !list.length}}" class="state-box">
+    <view class="state-emoji">📋</view>
+    <view class="state-text">{{identity === 'author' ? '暂无发布的订单' : '暂无接单记录'}}</view>
+    <view class="retry-btn" bindtap="goHall">{{identity === 'author' ? '去任务大厅看看' : '去大厅接单'}}</view>
+  </view>
+  <view wx:else class="list">
+    <view wx:for="{{list}}" wx:key="id" class="task-card" data-id="{{item.id}}" bindtap="openDetail">
+      <view class="card-top">
+        <text class="type-tag {{item.isHelp ? 'type-tag-help' : ''}}">{{item.typeText}}</text>
+        <text class="state-tag">{{item.stateText}}</text>
+      </view>
+      <view wx:if="{{item.isHelp}}" class="card-remark">{{item.summary}}</view>
+      <view wx:else class="route">
+        <view class="route-row">
+          <text class="route-mark route-start">起</text>
+          <text class="route-text">{{item.startText}}</text>
+        </view>
+        <view class="route-row">
+          <text class="route-mark route-end">终</text>
+          <text class="route-text">{{item.endText}}</text>
+        </view>
+      </view>
+      <view class="card-bottom">
+        <view class="amount">
+          <text class="amount-symbol">¥</text>
+          <text class="amount-num">{{item.amountText}}</text>
+        </view>
+        <text class="card-meta">{{item.metaText}}</text>
+      </view>
+      <view wx:if="{{item.counterpartText}}" class="card-counterpart">{{item.counterpartText}}</view>
+    </view>
+    <view wx:if="{{loadingMore}}" class="more-text">加载中…</view>
+    <view wx:elif="{{hasMore}}" class="more-text">上拉加载更多</view>
+    <view wx:elif="{{list.length}}" class="more-text">没有更多了</view>
+  </view>
+</view>

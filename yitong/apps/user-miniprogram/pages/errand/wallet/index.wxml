@@ -1,0 +1,83 @@
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <view class="balance-card">
+    <view class="balance-label">账户余额</view>
+    <view class="balance-line">
+      <text class="balance-symbol">¥</text>
+      <text class="balance-num">{{wallet.balance}}</text>
+    </view>
+    <view class="income-row">
+      <text>累计收益：¥{{wallet.totalIncome}}</text>
+      <text class="income-link" bindtap="goRunner">跑者中心 ›</text>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">申请提现</view>
+    <view class="amount-row">
+      <text class="amount-symbol">¥</text>
+      <input
+        class="amount-input"
+        type="digit"
+        value="{{amount}}"
+        maxlength="10"
+        placeholder="请输入提现金额"
+        bindinput="onAmountInput"
+      />
+    </view>
+    <view class="withdraw-tip-row">
+      <text class="tip-text">当前余额 {{wallet.balance}} 元，单笔最低 {{wallet.withdrawMin}} 元</text>
+      <text class="all-btn" bindtap="withdrawAll">全部提现</text>
+    </view>
+    <view class="to-row">
+      <text class="to-label">提现至</text>
+      <text class="to-value">微信账户</text>
+    </view>
+    <view class="submit-btn {{submitting ? 'btn-disabled' : ''}}" bindtap="submitWithdraw">{{submitting ? '提交中…' : '提交'}}</view>
+  </view>
+
+  <view class="detail-head">
+    <text class="detail-title">账户明细</text>
+  </view>
+
+  <scroll-view class="filter-scroll" scroll-x enhanced show-scrollbar="{{false}}">
+    <view class="filter-row">
+      <view
+        wx:for="{{filterTabs}}"
+        wx:key="value"
+        class="filter-chip {{activeType === item.value ? 'filter-chip-on' : ''}}"
+        data-value="{{item.value}}"
+        bindtap="pickType"
+      >{{item.label}}</view>
+    </view>
+  </scroll-view>
+
+  <view wx:if="{{logsLoading && !logsLoaded}}" class="state-box">
+    <view class="state-text">加载中…</view>
+  </view>
+  <view wx:elif="{{logsError && !logs.length}}" class="state-box">
+    <view class="state-text">明细加载失败，请重试</view>
+    <view class="retry-btn" bindtap="onRetryLogs">重新加载</view>
+  </view>
+  <view wx:elif="{{logsLoaded && !logs.length}}" class="state-box">
+    <view class="state-text">暂无账户明细</view>
+  </view>
+  <view wx:else class="log-list">
+    <view wx:for="{{logs}}" wx:key="id" class="log-item">
+      <view class="log-top">
+        <text class="log-title">{{item.title}}</text>
+        <text class="log-amount {{item.type === 'WITHDRAW' ? 'log-amount-out' : 'log-amount-in'}}">{{item.amountText}}</text>
+      </view>
+      <view wx:if="{{item.detail}}" class="log-detail">{{item.detail}}</view>
+      <view class="log-bottom">
+        <text class="log-time">{{item.timeText}} · {{item.statusText}}</text>
+        <text wx:if="{{item.canRetry}}" class="retry-link" data-id="{{item.id}}" bindtap="retryLog">{{retryingId === item.id ? '重试中…' : '没有到账？重试'}}</text>
+      </view>
+      <view class="log-balance">余额 ¥{{item.balanceAfter}}</view>
+    </view>
+    <view wx:if="{{logsLoadingMore}}" class="more-text">加载中…</view>
+    <view wx:elif="{{hasMore}}" class="more-text">上拉加载更多</view>
+    <view wx:elif="{{logs.length}}" class="more-text">没有更多了</view>
+  </view>
+
+  <view class="bottom-space"></view>
+</view>

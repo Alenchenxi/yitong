@@ -1,0 +1,95 @@
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <view class="hero">
+    <view class="hero-title">校园跑腿代办</view>
+    <view class="hero-sub">代取快递外卖 · 代办小事 · 悬赏明码标价</view>
+    <view class="hero-actions">
+      <view class="hero-btn hero-btn-primary" bindtap="goPublish">＋ 发布跑腿单</view>
+      <view class="hero-btn hero-btn-ghost" bindtap="goPublishHelp">发布代办小事</view>
+    </view>
+  </view>
+
+  <view class="runner-banner" bindtap="goRunner">
+    <view class="runner-banner-left">
+      <view class="runner-banner-title">🏃 跑者中心</view>
+      <view class="runner-banner-sub">{{runnerBannerText}}</view>
+    </view>
+    <view class="runner-banner-arrow">›</view>
+  </view>
+
+  <view class="quick-row">
+    <view class="quick-item" bindtap="goMineAuthor">
+      <text class="quick-label">我发的单</text>
+      <text wx:if="{{mineBadge}}" class="quick-badge">{{mineBadge}}</text>
+    </view>
+    <view class="quick-item" bindtap="goMineTaker">
+      <text class="quick-label">我接的单</text>
+      <text wx:if="{{takenBadge}}" class="quick-badge">{{takenBadge}}</text>
+    </view>
+    <view class="quick-item" bindtap="goAddress"><text class="quick-label">地址簿</text></view>
+    <view class="quick-item" bindtap="goWallet"><text class="quick-label">钱包</text></view>
+  </view>
+
+  <view class="search-row">
+    <input
+      class="search-input"
+      value="{{keyword}}"
+      placeholder="搜索物品、备注、订单号"
+      confirm-type="search"
+      bindinput="onKeywordInput"
+      bindconfirm="onSearch"
+    />
+    <view class="search-btn" bindtap="onSearch">搜索</view>
+  </view>
+
+  <view class="type-tabs">
+    <view
+      wx:for="{{typeTabs}}"
+      wx:key="label"
+      class="type-tab {{activeType === item.value ? 'type-tab-on' : ''}}"
+      data-value="{{item.value}}"
+      bindtap="onTypeTap"
+    >{{item.label}}</view>
+  </view>
+
+  <view wx:if="{{loading && !loaded}}" class="state-box">
+    <view class="state-text">加载中…</view>
+  </view>
+  <view wx:elif="{{error && !list.length}}" class="state-box">
+    <view class="state-text">加载失败，请重试</view>
+    <view class="retry-btn" bindtap="onRetry">重新加载</view>
+  </view>
+  <view wx:elif="{{loaded && !list.length}}" class="state-box">
+    <view class="state-emoji">📦</view>
+    <view class="state-text">暂无待接单任务</view>
+    <view class="retry-btn" bindtap="goPublish">去发布一单</view>
+  </view>
+  <view wx:else class="list">
+    <view wx:for="{{list}}" wx:key="id" class="task-card" data-id="{{item.id}}" bindtap="openDetail">
+      <view class="card-top">
+        <text class="type-tag {{item.isHelp ? 'type-tag-help' : ''}}">{{item.typeText}}</text>
+        <text class="state-tag">{{item.stateText}}</text>
+      </view>
+      <view wx:if="{{item.isHelp}}" class="card-remark">{{item.summary}}</view>
+      <view wx:else class="route">
+        <view class="route-row">
+          <text class="route-mark route-start">起</text>
+          <text class="route-text">{{item.startText}}</text>
+        </view>
+        <view class="route-row">
+          <text class="route-mark route-end">终</text>
+          <text class="route-text">{{item.endText}}</text>
+        </view>
+      </view>
+      <view class="card-bottom">
+        <view class="amount">
+          <text class="amount-symbol">¥</text>
+          <text class="amount-num">{{item.amountText}}</text>
+        </view>
+        <text class="card-meta">{{item.metaText}}</text>
+      </view>
+    </view>
+    <view wx:if="{{loadingMore}}" class="more-text">加载中…</view>
+    <view wx:elif="{{hasMore}}" class="more-text">上拉加载更多</view>
+    <view wx:elif="{{list.length}}" class="more-text">没有更多了</view>
+  </view>
+</view>

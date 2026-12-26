@@ -245,6 +245,18 @@
     {
       "root": "pages/agreement",
       "pages": ["index"]
+    },
+    {
+      "root": "pages/errand",
+      "pages": [
+        "home/index",
+        "publish/index",
+        "detail/index",
+        "mine/index",
+        "runner/index",
+        "address/index",
+        "wallet/index"
+      ]
     }
   ],
   "preloadRule": {

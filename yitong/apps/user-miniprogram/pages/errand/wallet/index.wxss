@@ -1,0 +1,283 @@
+/* 钱包：余额卡 + 提现表单 + 明细分页/失败重试 */
+.page {
+  padding: 0 24rpx 40rpx;
+  box-sizing: border-box;
+}
+
+.balance-card {
+  margin-top: 24rpx;
+  padding: 32rpx 28rpx;
+  border-radius: 24rpx;
+  background: linear-gradient(135deg, var(--yt-primary-light), var(--color-bg-1));
+  border: 1rpx solid var(--color-border);
+}
+
+.balance-label {
+  font-size: 26rpx;
+  color: var(--color-text-desc);
+}
+
+.balance-line {
+  display: flex;
+  align-items: baseline;
+  margin-top: 8rpx;
+  color: var(--color-text-base);
+}
+
+.balance-symbol {
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
+.balance-num {
+  font-size: 64rpx;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.income-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16rpx;
+  padding-top: 16rpx;
+  border-top: 1rpx dashed var(--color-border);
+  font-size: 24rpx;
+  color: var(--color-text-desc);
+}
+
+.income-link {
+  color: var(--color-text-link);
+}
+
+.card {
+  margin-top: 20rpx;
+  padding: 24rpx;
+  border-radius: 20rpx;
+  background: var(--color-bg-1);
+  border: 1rpx solid var(--color-border);
+}
+
+.card-title {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: var(--color-text-base);
+}
+
+.amount-row {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-top: 16rpx;
+  padding-bottom: 16rpx;
+  border-bottom: 1rpx solid var(--color-border);
+}
+
+.amount-symbol {
+  font-size: 40rpx;
+  font-weight: 700;
+  color: var(--color-text-base);
+}
+
+.amount-input {
+  flex: 1;
+  height: 88rpx;
+  font-size: 56rpx;
+  font-weight: 700;
+  color: var(--color-text-base);
+}
+
+.withdraw-tip-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-top: 16rpx;
+}
+
+.tip-text {
+  font-size: 24rpx;
+  color: var(--color-text-desc);
+}
+
+.all-btn {
+  flex-shrink: 0;
+  font-size: 24rpx;
+  color: var(--color-text-link);
+}
+
+.to-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 20rpx;
+  padding: 16rpx 0;
+  border-top: 1rpx dashed var(--color-border);
+  font-size: 26rpx;
+}
+
+.to-label {
+  color: var(--color-text-desc);
+}
+
+.to-value {
+  color: var(--color-text-base);
+}
+
+.submit-btn {
+  height: 84rpx;
+  line-height: 84rpx;
+  margin-top: 12rpx;
+  text-align: center;
+  border-radius: 999rpx;
+  background: var(--yt-primary);
+  color: var(--color-text-base);
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
+.btn-disabled {
+  opacity: 0.6;
+}
+
+.detail-head {
+  margin-top: 28rpx;
+  padding: 0 4rpx 8rpx;
+}
+
+.detail-title {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: var(--color-text-base);
+}
+
+.filter-scroll {
+  white-space: nowrap;
+}
+
+.filter-row {
+  display: inline-flex;
+  gap: 14rpx;
+  padding: 8rpx 0 16rpx;
+}
+
+.filter-chip {
+  padding: 10rpx 26rpx;
+  border-radius: 999rpx;
+  font-size: 26rpx;
+  color: var(--color-text-desc);
+  background: var(--color-bg-1);
+  border: 1rpx solid var(--color-border);
+}
+
+.filter-chip-on {
+  color: var(--color-text-base);
+  font-weight: 600;
+  background: var(--yt-primary-light);
+  border-color: var(--yt-primary);
+}
+
+.state-box {
+  padding: 80rpx 40rpx 0;
+  text-align: center;
+}
+
+.state-text {
+  font-size: 28rpx;
+  color: var(--color-text-desc);
+}
+
+.retry-btn {
+  display: inline-block;
+  margin-top: 28rpx;
+  padding: 16rpx 48rpx;
+  border-radius: 999rpx;
+  background: var(--yt-primary);
+  color: var(--color-text-base);
+  font-size: 28rpx;
+  font-weight: 600;
+}
+
+.log-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.log-item {
+  padding: 24rpx;
+  border-radius: 20rpx;
+  background: var(--color-bg-1);
+  border: 1rpx solid var(--color-border);
+}
+
+.log-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.log-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--color-text-base);
+}
+
+.log-amount {
+  font-size: 30rpx;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.log-amount-in {
+  color: var(--color-text-base);
+}
+
+.log-amount-out {
+  color: var(--color-text-like);
+}
+
+.log-detail {
+  margin-top: 8rpx;
+  font-size: 24rpx;
+  color: var(--color-text-desc);
+  line-height: 1.5;
+  word-break: break-all;
+}
+
+.log-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-top: 12rpx;
+}
+
+.log-time {
+  font-size: 22rpx;
+  color: var(--color-text-disabled);
+}
+
+.retry-link {
+  font-size: 22rpx;
+  color: var(--color-text-link);
+  flex-shrink: 0;
+}
+
+.log-balance {
+  margin-top: 6rpx;
+  font-size: 22rpx;
+  color: var(--color-text-disabled);
+}
+
+.more-text {
+  padding: 16rpx 0 8rpx;
+  text-align: center;
+  font-size: 24rpx;
+  color: var(--color-text-disabled);
+}
+
+.bottom-space {
+  height: 40rpx;
+}

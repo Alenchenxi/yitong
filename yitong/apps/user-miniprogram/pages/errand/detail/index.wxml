@@ -1,0 +1,197 @@
+<!-- 详情页：几何隔离（page 纵向 flex + scroll-view 内容区 + 非 fixed 底栏/关闭申请面板） -->
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <scroll-view class="page-body" scroll-y>
+    <view wx:if="{{loading && !order}}" class="state-box">
+      <view class="state-text">加载中…</view>
+    </view>
+    <view wx:elif="{{error && !order}}" class="state-box">
+      <view class="state-text">加载失败，请重试</view>
+      <view class="retry-btn" bindtap="reload">重新加载</view>
+    </view>
+
+    <block wx:elif="{{order}}">
+      <view class="head">
+        <view class="head-left">
+          <view class="state-title">{{order.stateText}}</view>
+          <view wx:if="{{expireText}}" class="state-sub">{{expireText}}</view>
+          <view wx:if="{{order.state === 'PENDING_PAY' && order.isAuthor}}" class="state-sub">支付后订单将进入任务大厅，等待接单员接单</view>
+        </view>
+        <view wx:if="{{order.contactAvailable}}" class="contact-btn" bindtap="handleContact">联系{{order.isAuthor ? '接单员' : '发单人'}}</view>
+      </view>
+
+      <view class="card">
+        <view class="card-head">
+          <text class="type-tag {{order.type === 'HELP' ? 'type-tag-help' : ''}}">{{order.typeText}}</text>
+          <text wx:if="{{order.isAuthor}}" class="role-tag">我发布的</text>
+          <text wx:elif="{{order.isRunner}}" class="role-tag">我接的单</text>
+        </view>
+
+        <block wx:if="{{order.type === 'ERRAND'}}">
+          <view class="addr-block">
+            <view class="addr-row">
+              <view class="addr-mark addr-mark-start">起</view>
+              <view class="addr-info">
+                <view class="addr-main">{{startText}}</view>
+                <view wx:if="{{startContactText}}" class="addr-sub">{{startContactText}}</view>
+              </view>
+            </view>
+            <view class="addr-row">
+              <view class="addr-mark addr-mark-end">终</view>
+              <view class="addr-info">
+                <view class="addr-main">{{endText}}</view>
+                <view wx:if="{{endContactText}}" class="addr-sub">{{endContactText}}</view>
+              </view>
+            </view>
+          </view>
+        </block>
+
+        <view wx:if="{{order.remark}}" class="remark">{{order.remark}}</view>
+        <view wx:if="{{order.type === 'HELP' && order.summary}}" class="remark">{{order.summary}}</view>
+      </view>
+
+      <view class="section-title">物品信息与配送要求</view>
+      <view class="card">
+        <block wx:if="{{order.type === 'ERRAND'}}">
+          <view class="info-row"><text class="info-k">物品类型</text><text class="info-v">{{cargoTypeText}}</text></view>
+          <view wx:if="{{cargoCountText}}" class="info-row"><text class="info-k">物品数量</text><text class="info-v">{{cargoCountText}}</text></view>
+          <view wx:if="{{order.cargo && order.cargo.weight}}" class="info-row"><text class="info-k">物品重量</text><text class="info-v">{{order.cargo.weight}}kg</text></view>
+        </block>
+        <view class="info-row"><text class="info-k">接单员性别</text><text class="info-v">{{genderText}}</text></view>
+        <block wx:if="{{order.type === 'ERRAND'}}">
+          <view class="info-row"><text class="info-k">是否上楼</text><text class="info-v">{{upstairsText}}</text></view>
+          <view class="info-row"><text class="info-k">电梯</text><text class="info-v">{{elevatorText}}</text></view>
+          <view wx:if="{{floorsText}}" class="info-row"><text class="info-k">楼层</text><text class="info-v">{{floorsText}}</text></view>
+        </block>
+        <view wx:if="{{order.runner}}" class="info-row"><text class="info-k">接单员</text><text class="info-v">{{order.runner.nickname}}</text></view>
+      </view>
+
+      <block wx:if="{{order.isRelated || (order.state === 'WAITING_TAKE' && !order.isAuthor)}}">
+        <view class="section-title">隐私信息</view>
+        <view class="card">
+          <block wx:if="{{order.isRelated}}">
+            <block wx:if="{{hasPrivateInfo}}">
+              <view wx:if="{{privateContent}}" class="private-text">{{privateContent}}</view>
+              <view wx:if="{{privateImages.length}}" class="img-grid">
+                <image
+                  wx:for="{{privateImages}}"
+                  wx:key="*this"
+                  class="img-pic"
+                  src="{{item}}"
+                  mode="aspectFill"
+                  data-url="{{item}}"
+                  bindtap="previewPhoto"
+                />
+              </view>
+            </block>
+            <view wx:else class="private-empty">对方未填写隐私信息</view>
+          </block>
+          <view wx:else class="private-lock">🔒 跑腿员接单后可见</view>
+        </view>
+      </block>
+
+      <block wx:if="{{order.isRelated}}">
+        <view class="section-title">订单金额</view>
+        <view class="card">
+          <view class="info-row"><text class="info-k">实付金额</text><text class="info-v amount-text">¥{{amountText}}</text></view>
+          <view wx:if="{{priceList.length}}" class="price-detail">
+            <view wx:for="{{priceList}}" wx:key="key" class="price-row">
+              <text class="price-row-name">{{item.name}}</text>
+              <text class="price-row-value">{{item.value}}</text>
+            </view>
+          </view>
+          <view wx:if="{{order.isRunner && order.runnerIncome !== null}}" class="info-row">
+            <text class="info-k">到手酬金</text>
+            <text class="info-v like-text">¥{{order.runnerIncome}}</text>
+          </view>
+        </view>
+      </block>
+
+      <block wx:if="{{order.isRelated}}">
+        <view class="section-title">订单信息</view>
+        <view class="card">
+          <view class="info-row">
+            <text class="info-k">订单编号</text>
+            <view class="info-v copy-wrap" bindtap="copyOrderNo">
+              <text>{{order.orderNo}}</text>
+              <text class="copy-tag">复制</text>
+            </view>
+          </view>
+          <view wx:if="{{timeCreated}}" class="info-row"><text class="info-k">下单时间</text><text class="info-v">{{timeCreated}}</text></view>
+          <view wx:if="{{timePaid}}" class="info-row"><text class="info-k">支付时间</text><text class="info-v">{{timePaid}}</text></view>
+          <view wx:if="{{timeTaken}}" class="info-row"><text class="info-k">接单时间</text><text class="info-v">{{timeTaken}}</text></view>
+          <view wx:if="{{timePickUp}}" class="info-row">
+            <text class="info-k">取货时间</text>
+            <view class="info-v link-wrap">
+              <text>{{timePickUp}}</text>
+              <text class="link-text" data-url="{{order.pickUpImage}}" bindtap="previewPhoto">查看取货照片</text>
+            </view>
+          </view>
+          <view wx:if="{{timeDelivery}}" class="info-row">
+            <text class="info-k">送达时间</text>
+            <view class="info-v link-wrap">
+              <text>{{timeDelivery}}</text>
+              <text class="link-text" data-url="{{order.deliveryImage}}" bindtap="previewPhoto">查看送达照片</text>
+            </view>
+          </view>
+          <view wx:if="{{timeFinish}}" class="info-row"><text class="info-k">完成时间</text><text class="info-v">{{timeFinish}}</text></view>
+          <view wx:if="{{timeCancel}}" class="info-row"><text class="info-k">取消时间</text><text class="info-v">{{timeCancel}}</text></view>
+          <view wx:if="{{order.cancelReason}}" class="info-row"><text class="info-k">取消原因</text><text class="info-v">{{order.cancelReason}}</text></view>
+          <view wx:if="{{order.closeReason}}" class="info-row"><text class="info-k">关闭原因</text><text class="info-v">{{order.closeReason}}</text></view>
+          <view wx:if="{{order.closeReviewNote}}" class="info-row"><text class="info-k">审核意见</text><text class="info-v">{{order.closeReviewNote}}</text></view>
+          <view wx:if="{{order.takenDownAt}}" class="info-row">
+            <text class="info-k">下架说明</text>
+            <text class="info-v">{{order.takenDownReason || '订单已被平台下架'}}</text>
+          </view>
+        </view>
+      </block>
+
+      <block wx:if="{{!order.isRelated}}">
+        <view class="card tip-card">接单并完成配送后，可查看发单人联系方式与隐私信息</view>
+      </block>
+
+      <view class="bottom-space"></view>
+    </block>
+  </scroll-view>
+
+  <!-- 申请关闭订单面板：普通布局（非 fixed），位于滚动区与底栏之间 -->
+  <view wx:if="{{order && showClose}}" class="panel">
+    <view class="panel-title">申请关闭订单</view>
+    <textarea
+      class="panel-textarea"
+      value="{{closeReason}}"
+      maxlength="300"
+      placeholder="请填写申请关闭订单原因"
+      bindinput="onCloseReasonInput"
+    />
+    <view class="panel-img-row">
+      <view wx:if="{{closeImage}}" class="img-item">
+        <image class="img-pic" src="{{closeImage}}" mode="aspectFill" data-url="{{closeImage}}" bindtap="previewPhoto" />
+        <view class="img-del" bindtap="removeCloseImage">✕</view>
+      </view>
+      <view wx:else class="img-add" bindtap="chooseCloseImage">{{closeUploading ? '上传中…' : '＋ 添加照片（选填）'}}</view>
+    </view>
+    <view class="panel-actions">
+      <view class="btn-ghost" bindtap="closeClosePanel">取消</view>
+      <view class="btn-primary {{closeSubmitting ? 'btn-disabled' : ''}}" bindtap="submitClose">{{closeSubmitting ? '提交中…' : '提交申请'}}</view>
+    </view>
+  </view>
+
+  <!-- 底部操作栏：普通布局（非 fixed），与内容区几何隔离 -->
+  <view wx:if="{{order && !showClose}}" class="footer">
+    <view class="footer-price">
+      <text class="footer-symbol">¥</text>
+      <text class="footer-num">{{amountText}}</text>
+      <text wx:if="{{order.isRunner && order.runnerIncome !== null}}" class="footer-income">到手 ¥{{order.runnerIncome}}</text>
+    </view>
+    <view class="footer-actions">
+      <view wx:if="{{canShowTaken}}" class="btn-disabled">已被抢单</view>
+      <view wx:if="{{order.canCancel}}" class="btn-ghost" bindtap="handleCancel">取消订单</view>
+      <view wx:if="{{order.canClose}}" class="btn-ghost" bindtap="openClose">申请关闭</view>
+      <view wx:if="{{order.canPay}}" class="btn-primary" bindtap="handlePay">{{actionLoading ? '处理中…' : '去支付'}}</view>
+      <view wx:if="{{order.canTake}}" class="btn-primary" bindtap="handleTake">{{actionLoading ? '接单中…' : '立即接单'}}</view>
+      <view wx:if="{{order.canPickUp}}" class="btn-primary" bindtap="handlePickUp">{{actionLoading ? '上传中…' : '确认取货'}}</view>
+      <view wx:if="{{order.canDeliver}}" class="btn-primary" bindtap="handleDeliver">{{actionLoading ? '上传中…' : '确认送达'}}</view>
+      <view wx:if="{{order.canConfirm}}" class="btn-primary" bindtap="handleConfirm">确认完成</view>
+    </view>
+  </view>
+</view>

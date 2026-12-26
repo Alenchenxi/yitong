@@ -1,0 +1,300 @@
+<!-- 几何隔离骨架：.page 纵向 flex + 100vh，内容区 scroll-view 内滚，底栏普通布局非 fixed -->
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <view class="type-switch">
+    <view class="type-tab {{type === 'ERRAND' ? 'type-tab-on' : ''}}" data-type="ERRAND" bindtap="onTypeSwitch">校内跑腿</view>
+    <view class="type-tab {{type === 'HELP' ? 'type-tab-on' : ''}}" data-type="HELP" bindtap="onTypeSwitch">代办小事</view>
+  </view>
+
+  <scroll-view class="page-body" scroll-y>
+    <!-- 校内跑腿：地址 + 物品信息 -->
+    <block wx:if="{{type === 'ERRAND'}}">
+      <view class="section">
+        <view class="section-title">取送地址</view>
+        <view class="addr-row" bindtap="openStartAddress">
+          <view class="addr-mark addr-mark-start">起</view>
+          <view class="addr-body">
+            <view wx:if="{{startAddress}}" class="addr-name">{{startAddress.addressName}}</view>
+            <view wx:else class="addr-placeholder">请选择取货地址</view>
+            <view wx:if="{{startAddress}}" class="addr-detail">{{startAddress.address}}{{startAddress.detail ? ' ' + startAddress.detail : ''}}</view>
+          </view>
+          <view class="addr-edit">选择 ›</view>
+        </view>
+        <view class="addr-line"></view>
+        <view class="addr-row" bindtap="openEndAddress">
+          <view class="addr-mark addr-mark-end">终</view>
+          <view class="addr-body">
+            <view wx:if="{{endAddress}}" class="addr-name">{{endAddress.addressName}}</view>
+            <view wx:else class="addr-placeholder">请选择送达地址</view>
+            <view wx:if="{{endAddress}}" class="addr-detail">{{endAddress.address}}{{endAddress.detail ? ' ' + endAddress.detail : ''}}</view>
+          </view>
+          <view class="addr-edit">选择 ›</view>
+        </view>
+      </view>
+
+      <view class="section">
+        <view class="section-title">物品信息</view>
+        <view class="chips">
+          <view
+            wx:for="{{cargoTypes}}"
+            wx:key="value"
+            class="chip {{cargoType === item.value ? 'chip-on' : ''}}"
+            data-value="{{item.value}}"
+            bindtap="onCargoTypeTap"
+          >{{item.label}}</view>
+        </view>
+
+        <block wx:if="{{cargoType === 'express'}}">
+          <view class="row">
+            <text class="row-label">小件（≤1kg）</text>
+            <view class="stepper">
+              <view class="step-btn" data-field="expressSmall" data-delta="-1" bindtap="onStep">－</view>
+              <input class="step-input" type="number" value="{{expressSmall}}" data-field="expressSmall" bindinput="onCountInput" />
+              <view class="step-btn" data-field="expressSmall" data-delta="1" bindtap="onStep">＋</view>
+            </view>
+          </view>
+          <view class="row">
+            <text class="row-label">中件（≤5kg）</text>
+            <view class="stepper">
+              <view class="step-btn" data-field="expressMedium" data-delta="-1" bindtap="onStep">－</view>
+              <input class="step-input" type="number" value="{{expressMedium}}" data-field="expressMedium" bindinput="onCountInput" />
+              <view class="step-btn" data-field="expressMedium" data-delta="1" bindtap="onStep">＋</view>
+            </view>
+          </view>
+          <view class="row">
+            <text class="row-label">大件（&gt;5kg）</text>
+            <view class="stepper">
+              <view class="step-btn" data-field="expressLarge" data-delta="-1" bindtap="onStep">－</view>
+              <input class="step-input" type="number" value="{{expressLarge}}" data-field="expressLarge" bindinput="onCountInput" />
+              <view class="step-btn" data-field="expressLarge" data-delta="1" bindtap="onStep">＋</view>
+            </view>
+          </view>
+        </block>
+
+        <block wx:elif="{{cargoType === 'takeout'}}">
+          <view class="row">
+            <text class="row-label">外卖份数</text>
+            <view class="stepper">
+              <view class="step-btn" data-field="takeoutCount" data-delta="-1" bindtap="onStep">－</view>
+              <input class="step-input" type="number" value="{{takeoutCount}}" data-field="takeoutCount" bindinput="onCountInput" />
+              <view class="step-btn" data-field="takeoutCount" data-delta="1" bindtap="onStep">＋</view>
+            </view>
+          </view>
+        </block>
+
+        <block wx:else>
+          <view class="field">
+            <view class="field-label">物品详情</view>
+            <input
+              class="field-input"
+              value="{{otherDesc}}"
+              maxlength="120"
+              placeholder="如：一束鲜花 / 一份文件 / 两袋水果"
+              data-key="otherDesc"
+              bindinput="onFieldInput"
+            />
+          </view>
+        </block>
+
+        <view class="field">
+          <view class="field-label">物品重量（kg，可不填）</view>
+          <view class="unit-wrap">
+            <input
+              class="field-input unit-input"
+              type="digit"
+              value="{{weight}}"
+              maxlength="6"
+              placeholder="如 2.5"
+              data-key="weight"
+              bindinput="onFieldInput"
+            />
+            <text class="unit">kg</text>
+          </view>
+        </view>
+      </view>
+    </block>
+
+    <!-- 配送要求（代办小事仅性别要求） -->
+    <view class="section">
+      <view class="section-title">接单员要求</view>
+      <view class="field">
+        <view class="field-label">接单员性别</view>
+        <view class="chips">
+          <view
+            wx:for="{{genderOptions}}"
+            wx:key="value"
+            class="chip {{gender === item.value ? 'chip-on' : ''}}"
+            data-value="{{item.value}}"
+            bindtap="pickGender"
+          >{{item.label}}</view>
+        </view>
+      </view>
+
+      <block wx:if="{{type === 'ERRAND'}}">
+        <view class="field">
+          <view class="field-label">是否需要上楼</view>
+          <view class="chips">
+            <view
+              wx:for="{{upstairsOptions}}"
+              wx:key="value"
+              class="chip {{upstairs === item.value ? 'chip-on' : ''}}"
+              data-value="{{item.value}}"
+              bindtap="pickUpstairs"
+            >{{item.label}}</view>
+          </view>
+        </view>
+        <view class="field">
+          <view class="field-label">是否有电梯</view>
+          <view class="chips">
+            <view
+              wx:for="{{elevatorOptions}}"
+              wx:key="value"
+              class="chip {{elevator === item.value ? 'chip-on' : ''}}"
+              data-value="{{item.value}}"
+              bindtap="pickElevator"
+            >{{item.label}}</view>
+          </view>
+        </view>
+        <view class="field">
+          <view class="field-label">楼层（如 3楼 / 2~3楼）</view>
+          <input
+            class="field-input"
+            value="{{floors}}"
+            maxlength="20"
+            placeholder="需要上楼时请填写楼层，无电梯将按楼层计费"
+            data-key="floors"
+            bindinput="onFieldInput"
+          />
+        </view>
+      </block>
+    </view>
+
+    <!-- 任务描述 / 备注 -->
+    <view class="section">
+      <view class="section-title">{{type === 'HELP' ? '任务描述' : '备注'}}</view>
+      <block wx:if="{{type === 'HELP'}}">
+        <view class="chips">
+          <view
+            wx:for="{{remarkQuick}}"
+            wx:key="*this"
+            class="chip chip-ghost"
+            data-text="{{item}}"
+            bindtap="onQuickRemark"
+          >{{item}}</view>
+        </view>
+        <textarea
+          class="field-textarea"
+          value="{{remark}}"
+          maxlength="200"
+          placeholder="请尽量详细描述需要接单员协助办理的事项要求，不可发布违法违规内容"
+          data-key="remark"
+          bindinput="onFieldInput"
+        />
+      </block>
+      <block wx:else>
+        <textarea
+          class="field-textarea"
+          value="{{remark}}"
+          maxlength="200"
+          placeholder="可备注特殊配送要求等"
+          data-key="remark"
+          bindinput="onFieldInput"
+        />
+      </block>
+    </view>
+
+    <!-- 隐私信息 -->
+    <view class="section">
+      <view class="section-title">隐私信息（仅接单后可见）</view>
+      <view wx:if="{{type === 'ERRAND'}}" class="chips">
+        <view
+          wx:for="{{privateQuick}}"
+          wx:key="*this"
+          class="chip chip-ghost"
+          data-text="{{item}}"
+          bindtap="onQuickPrivate"
+        >{{item}}</view>
+      </view>
+      <textarea
+        class="field-textarea"
+        value="{{privateContent}}"
+        maxlength="300"
+        placeholder="可填写取件码、门牌号、联系方式等，仅接单员接单后可见"
+        data-key="privateContent"
+        bindinput="onFieldInput"
+      />
+      <view class="img-grid">
+        <view wx:for="{{privateImages}}" wx:key="*this" class="img-item">
+          <image class="img-pic" src="{{item}}" mode="aspectFill" data-url="{{item}}" bindtap="previewPrivateImage" />
+          <view class="img-del" data-index="{{index}}" catchtap="removePrivateImage">✕</view>
+        </view>
+        <view wx:if="{{privateImages.length < 6}}" class="img-add" bindtap="choosePrivateImage">
+          <text class="img-add-plus">＋</text>
+          <text class="img-add-text">{{uploading ? '上传中…' : '添加照片'}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 悬赏金 -->
+    <view class="section">
+      <view class="section-head">
+        <text class="section-title">{{type === 'HELP' ? '悬赏金（必填）' : '悬赏金（可选）'}}</text>
+        <text class="section-hint">{{type === 'HELP' ? '明码标价' : '增加悬赏金可提高接单率哦~'}}</text>
+      </view>
+      <view class="chips">
+        <view
+          wx:for="{{bountyOptions}}"
+          wx:key="value"
+          class="chip {{bountyIndex === index ? 'chip-on' : ''}}"
+          data-index="{{index}}"
+          bindtap="pickBounty"
+        >{{item.label}}</view>
+        <view class="chip {{bountyIndex === bountyOptions.length ? 'chip-on' : ''}}" data-index="{{bountyOptions.length}}" bindtap="pickBounty">其他金额</view>
+      </view>
+      <view wx:if="{{bountyIndex === bountyOptions.length}}" class="field">
+        <view class="unit-wrap">
+          <input
+            class="field-input unit-input"
+            type="digit"
+            value="{{customBounty}}"
+            maxlength="6"
+            placeholder="请输入悬赏金额（1~500 元）"
+            data-key="customBounty"
+            bindinput="onCustomBountyInput"
+          />
+          <text class="unit">元</text>
+        </view>
+      </view>
+    </view>
+
+    <picker mode="selector" range="{{expiredOptions}}" range-key="label" value="{{expiredIndex}}" bindchange="onExpiredChange">
+      <view class="section picker-row">
+        <text class="picker-label">时间要求</text>
+        <text class="picker-value">{{expiredLabel}}</text>
+        <text class="picker-arrow">›</text>
+      </view>
+    </picker>
+
+    <view class="bottom-space"></view>
+  </scroll-view>
+
+  <view wx:if="{{showPriceDetail && price}}" class="price-panel">
+    <view class="price-panel-title">费用明细</view>
+    <view wx:for="{{price.priceList}}" wx:key="key" class="price-row">
+      <text class="price-row-name">{{item.name}}</text>
+      <text class="price-row-value">{{item.value}}</text>
+    </view>
+  </view>
+
+  <view class="footer">
+    <view class="price-box">
+      <view class="price-line">
+        <text class="price-symbol">¥</text>
+        <text class="price-num">{{price ? price.totalPrice : '--'}}</text>
+        <text wx:if="{{priceLoading}}" class="price-loading">计算中</text>
+      </view>
+      <view wx:if="{{price}}" class="price-detail-btn" bindtap="togglePriceDetail">费用明细 {{showPriceDetail ? '▾' : '▸'}}</view>
+      <view wx:else class="price-tip">{{type === 'HELP' ? '悬赏金明码标价' : '选好地址和物品后自动算价'}}</view>
+    </view>
+    <view class="submit-btn {{submitting ? 'submit-btn-disabled' : ''}}" bindtap="submit">{{submitting ? '提交中…' : '去支付'}}</view>
+  </view>
+</view>

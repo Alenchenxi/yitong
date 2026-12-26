@@ -246,6 +246,10 @@ Page({
     wx.navigateTo({ url: '/pages/job/my-applications/index' });
   },
 
+  goErrand() {
+    wx.navigateTo({ url: '/pages/errand/home/index' });
+  },
+
   goMyActivities() {
     wx.navigateTo({ url: '/pages/activity/my/index' });
   },
