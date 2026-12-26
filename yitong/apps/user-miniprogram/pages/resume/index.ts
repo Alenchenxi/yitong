@@ -1,6 +1,6 @@
 import type { AppInstance } from '../../app';
 import { getMyResume, upsertResume, listResumeApplications, type ResumeApplicationVo } from '../../services/job';
-import { bindJobModulePageGuard, requireJobModuleVisibility } from '../../utils/job-module';
+import { bindJobModulePageGuard, requireJobModuleVisibility, unbindJobModuleVisibility } from '../../utils/job-module';
 import { bindThemePage, themePageInitData } from '../../stores/theme';
 
 const AVAILABILITIES = ['周末', '工作日晚上', '全天', '寒暑假', '节假日'];

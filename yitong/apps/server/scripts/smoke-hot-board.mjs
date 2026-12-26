@@ -131,7 +131,7 @@ const checks = [
 
   // ===== 前端：热榜页结构与交互（对照原版 classify） =====
   ['热榜页：标题「校园热榜」+ 下拉刷新', hotPageJson.includes('"navigationBarTitleText": "校园热榜"') && hotPageJson.includes('"enablePullDownRefresh": true')],
-  ['热榜页：根节点 theme-{{theme}} + 主题订阅', /class="page (?:page-theme-root )?theme-\{\{theme\}\}(?: theme-color-\{\{themeColorName\}\})?"/.test(hotPageWxml) && hotPageTs.includes('subscribeTheme') && hotPageTs.includes('themeUnsubscribe')],
+  ['热榜页：根节点 theme-{{theme}} + 主题订阅', /class="page page-theme-root theme-\{\{theme\}\} theme-color-\{\{themeColorName\}\}"/.test(hotPageWxml) && hotPageTs.includes('subscribeTheme') && hotPageTs.includes('themeUnsubscribe')],
   ['热榜页：单页三段锚点 id（hotTen/hotTopic/hotHistory）', hotPageWxml.includes('id="hotTen"') && hotPageWxml.includes('id="hotTopic"') && hotPageWxml.includes('id="hotHistory"')],
   ['热榜页：顶部吸顶三段 tab（校内十大/热门版块/历史热帖）', hotPageWxml.includes('校内十大') && hotPageWxml.includes('热门版块') && hotPageWxml.includes('历史热帖') && hotPageWxml.includes('class="hot-tabs"') && hotPageWxss.includes('position: sticky')],
   ['热榜页：锚点点击 pageScrollTo + 滚动 scroll-spy 高亮', hotPageTs.includes('wx.pageScrollTo(') && hotPageTs.includes('onPageScroll') && hotPageTs.includes('measureSections') && hotPageTs.includes('activeAreaId')],

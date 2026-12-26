@@ -32,3 +32,6 @@
 .result-q { font-size: 28rpx; font-weight: 600; color: var(--yt-text-main); margin-bottom: 12rpx; }
 .result-a { font-size: 26rpx; color: var(--yt-text-body); line-height: 1.6; }
 .empty { text-align: center; color: var(--yt-text-weak); padding: 80rpx 0; font-size: 26rpx; }
+
+/* 暗色输入文字可读 */
+.search-input { color: var(--yt-text-main); }

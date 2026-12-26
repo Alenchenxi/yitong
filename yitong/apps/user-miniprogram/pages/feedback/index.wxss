@@ -64,3 +64,6 @@
 .item-time { font-size: 22rpx; color: var(--yt-text-weak); }
 
 .empty { text-align: center; color: var(--yt-text-weak); padding: 48rpx 0; font-size: 26rpx; }
+
+/* 暗色输入文字可读 */
+.input, .textarea { color: var(--yt-text-main); }

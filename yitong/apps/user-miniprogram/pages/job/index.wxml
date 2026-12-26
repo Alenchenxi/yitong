@@ -21,7 +21,7 @@
   </view>
 </tab-page-header>
 
-<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+<view class="page">
 
   <view class="main-tabs" wx:if="{{!isMerchant}}">
     <view class="main-tab {{tab === 'recommend' ? 'active' : ''}}" data-tab="recommend" bindtap="switchTab">推荐</view>

@@ -37,3 +37,6 @@
 
 /* 暗色输入文字可读 */
 .kw-input { color: var(--yt-text-main); }
+
+/* 暗色输入文字可读 */
+.salary-input, .loc-input { color: var(--yt-text-main); }
