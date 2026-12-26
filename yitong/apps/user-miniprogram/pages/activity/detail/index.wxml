@@ -1,9 +1,14 @@
 <wxs src="../../../utils/format.wxs" module="fmt" />
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+<canvas canvas-id="activityPoster" class="poster-canvas" width="{{posterCanvasWidth}}" height="{{posterCanvasHeight}}" style="width: {{posterCanvasWidth}}px; height: {{posterCanvasHeight}}px;"></canvas>
 <block wx:if="{{detail}}">
   <view class="cover-wrap" bindtap="onPreviewCover">
     <image class="cover" src="{{detail.coverImage}}" mode="aspectFill" />
     <view class="cover-hint">点击查看大图</view>
+    <view class="poster-entry" catchtap="onOpenPoster">
+      <view class="poster-entry-icon"></view>
+      <text>分享海报</text>
+    </view>
   </view>
   <view class="yt-card head">
     <view class="head-row">

@@ -21,6 +21,39 @@
   font-weight: 500;
 }
 
+/* 分享海报入口（纯 CSS 图标 + 文案，不新增图片） */
+.poster-entry {
+  position: absolute;
+  left: 24rpx;
+  top: 24rpx;
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  padding: 8rpx 20rpx;
+  border-radius: 999rpx;
+  background: rgba(0, 0, 0, 0.58);
+  color: #FFFFFF;
+  font-size: 22rpx;
+  font-weight: 500;
+}
+
+.poster-entry-icon {
+  width: 18rpx;
+  height: 22rpx;
+  border: 2rpx solid #FFFFFF;
+  border-radius: 4rpx;
+  box-sizing: border-box;
+}
+
+/* 海报离屏画布：尺寸由 TS 按 windowWidth 换算 px 后内联，画面不可见且不拦截点击 */
+.poster-canvas {
+  position: fixed;
+  left: -9999px;
+  top: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .head {
   margin: -60rpx 24rpx 0;
   position: relative;

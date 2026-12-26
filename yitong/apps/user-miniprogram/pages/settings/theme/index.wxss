@@ -638,3 +638,14 @@
   background: var(--color-bg-2);
   color: var(--color-text-disabled);
 }
+
+/* 预览放大离屏画布：fixed 脱流，不参与浮层 flex 布局 */
+.theme-preview-canvas {
+  position: fixed;
+  left: -2000rpx;
+  top: 0;
+  width: 250px;
+  height: 542px;
+  opacity: 0;
+  pointer-events: none;
+}

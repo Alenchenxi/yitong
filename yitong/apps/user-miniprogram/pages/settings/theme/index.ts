@@ -60,6 +60,10 @@ interface ManualOption {
 
 const PAGE_TITLE = '主题设置';
 
+// 预览放大离屏画布尺寸（与 500×1083rpx 预览卡同比例，2rpx 折 1 画布 px，输出 2 倍图）
+const PREVIEW_CANVAS_WIDTH = 250;
+const PREVIEW_CANVAS_HEIGHT = 542;
+
 function readableTextColor(hex: string): string {
   const normalized = hex.replace('#', '');
   if (normalized.length !== 6) return '#FFFFFF';
@@ -184,6 +188,7 @@ Page({
 
   themeUnsubscribe: null as (() => void) | null,
   detailSubmitTimer: null as ReturnType<typeof setTimeout> | null,
+  previewRendering: false,
 
   onLoad() {
     const app = getApp<AppInstance>();
@@ -357,6 +362,110 @@ Page({
     this.setData({ detailCurIndex: Number.isFinite(current) ? current : 0 });
   },
 
+  // 点击当前预览卡：离屏 canvas 重绘当前 mock 后调用 wx.previewImage 放大；失败静默不阻塞
+  async onDetailPreview(e: WechatMiniprogram.TouchEvent) {
+    const index = Number((e.currentTarget.dataset as { index?: number }).index);
+    if (!Number.isFinite(index) || index !== this.data.detailCurIndex) return;
+    if (this.previewRendering) return;
+    const slide = this.data.detailSlides[this.data.detailCurIndex];
+    if (!slide) return;
+    this.previewRendering = true;
+    try {
+      const path = await this.renderDetailPreview(slide);
+      wx.previewImage({ current: path, urls: [path] });
+    } catch {
+      // 放大失败静默不阻塞预览浮层与主题切换
+    } finally {
+      this.previewRendering = false;
+    }
+  },
+
+  renderDetailPreview(slide: DetailSlide): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const width = PREVIEW_CANVAS_WIDTH;
+      const height = PREVIEW_CANVAS_HEIGHT;
+      const u = (rpx: number) => rpx / 2;
+      const ctx = wx.createCanvasContext('themePreviewCanvas', this);
+      ctx.setFillStyle(slide.pageBg);
+      ctx.fillRect(0, 0, width, height);
+      // 顶部导航 mock（对应 .mock-status 28rpx + .mock-head 84rpx）
+      ctx.setFillStyle(slide.color);
+      ctx.fillRect(0, 0, width, u(28));
+      ctx.fillRect(0, u(28), width, u(84));
+      ctx.setFillStyle(slide.accentTextColor);
+      ctx.setFontSize(u(28));
+      ctx.setTextBaseline('middle');
+      ctx.setTextAlign('left');
+      ctx.fillText(slide.label, u(26), u(28) + u(42));
+      ctx.setTextAlign('right');
+      ctx.fillText('···', width - u(26), u(28) + u(42));
+      const bodyTop = u(28) + u(84);
+      const pad = u(24);
+      const contentW = width - pad * 2;
+      if (slide.variant === 'home') {
+        const bannerY = bodyTop + pad;
+        drawGradientBlock(ctx, slide, pad, bannerY, contentW, u(180), u(16));
+        const tileW = contentW * 0.47;
+        const tilesTop = bannerY + u(180) + u(20);
+        for (let i = 0; i < 4; i += 1) {
+          const col = i % 2;
+          const row = Math.floor(i / 2);
+          const x = pad + col * (contentW - tileW);
+          const y = tilesTop + row * (u(110) + u(16));
+          drawMockCard(ctx, slide, x, y, tileW, u(110), 'tile');
+        }
+        const postTop = tilesTop + 2 * (u(110) + u(16)) + u(16);
+        drawMockCard(ctx, slide, pad, postTop, contentW, u(92), 'post');
+        drawMockCard(ctx, slide, pad, postTop + u(92) + u(16), contentW, u(92), 'post');
+      } else if (slide.variant === 'detail') {
+        const bigY = bodyTop + pad;
+        drawGradientBlock(ctx, slide, pad, bigY, contentW, u(260), u(16));
+        let y = bigY + u(260) + u(16);
+        drawMockCard(ctx, slide, pad, y, contentW, u(92), 'post');
+        y += u(92) + u(16);
+        drawMockCard(ctx, slide, pad, y, contentW, u(84), 'comment');
+        y += u(84) + u(16);
+        drawMockCard(ctx, slide, pad, y, contentW, u(84), 'comment');
+      } else {
+        const cardY = bodyTop + pad;
+        drawGradientBlock(ctx, slide, pad, cardY, contentW, u(240), u(16));
+        ctx.setFillStyle('rgba(255, 255, 255, 0.75)');
+        ctx.beginPath();
+        ctx.arc(width / 2, cardY + u(86), u(50), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.setFillStyle('rgba(255, 255, 255, 0.85)');
+        fillRoundRect(ctx, width / 2 - u(80), cardY + u(154), u(160), u(22), u(11));
+        ctx.setFillStyle('rgba(255, 255, 255, 0.55)');
+        fillRoundRect(ctx, width / 2 - u(55), cardY + u(188), u(110), u(16), u(8));
+        const menuY = cardY + u(240) + u(20);
+        const menuH = u(72) * 3 + u(12);
+        fillRoundRect(ctx, pad, menuY, contentW, menuH, u(14), slide.cardBg);
+        for (let i = 0; i < 3; i += 1) {
+          const rowTop = menuY + u(6) + i * u(72) + u(16);
+          ctx.setFillStyle(slide.color);
+          ctx.beginPath();
+          ctx.arc(pad + u(18) + u(20), rowTop + u(20), u(20), 0, Math.PI * 2);
+          ctx.fill();
+          fillRoundRect(ctx, pad + u(18) + u(52), rowTop + u(12), contentW - u(36) - u(52), u(18), u(9), slide.textColor);
+        }
+      }
+      ctx.draw(false, () => {
+        wx.canvasToTempFilePath({
+          canvasId: 'themePreviewCanvas',
+          x: 0,
+          y: 0,
+          width,
+          height,
+          destWidth: width * 2,
+          destHeight: height * 2,
+          fileType: 'png',
+          success: (res) => resolve(res.tempFilePath),
+          fail: reject,
+        }, this);
+      });
+    });
+  },
+
   onDetailConfirm() {
     if (this.data.detailSubmitting || this.data.detailIsUsing) return;
     if (this.data.festivalActive) {
@@ -404,3 +513,82 @@ Page({
     // 阻止预览浮层触摸穿透到页面滚动
   },
 });
+
+function traceRoundRect(
+  ctx: WechatMiniprogram.CanvasContext,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+) {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + w - radius, y);
+  ctx.arcTo(x + w, y, x + w, y + radius, radius);
+  ctx.lineTo(x + w, y + h - radius);
+  ctx.arcTo(x + w, y + h, x + w - radius, y + h, radius);
+  ctx.lineTo(x + radius, y + h);
+  ctx.arcTo(x, y + h, x, y + h - radius, radius);
+  ctx.lineTo(x, y + radius);
+  ctx.arcTo(x, y, x + radius, y, radius);
+  ctx.closePath();
+}
+
+function fillRoundRect(
+  ctx: WechatMiniprogram.CanvasContext,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+  color?: string,
+) {
+  if (color) ctx.setFillStyle(color);
+  traceRoundRect(ctx, x, y, w, h, r);
+  ctx.fill();
+}
+
+function drawGradientBlock(
+  ctx: WechatMiniprogram.CanvasContext,
+  slide: DetailSlide,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+) {
+  const gradient = ctx.createLinearGradient(x, y, x + w, y + h);
+  gradient.addColorStop(0, slide.color);
+  gradient.addColorStop(1, slide.darkColor);
+  ctx.setFillStyle(gradient);
+  traceRoundRect(ctx, x, y, w, h, r);
+  ctx.fill();
+}
+
+function drawMockCard(
+  ctx: WechatMiniprogram.CanvasContext,
+  slide: DetailSlide,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  kind: 'tile' | 'post' | 'comment',
+) {
+  fillRoundRect(ctx, x, y, w, h, 7, slide.cardBg);
+  if (kind === 'tile') {
+    fillRoundRect(ctx, x + 8, y + h / 2 - 11, 22, 22, 6, slide.color);
+    fillRoundRect(ctx, x + 38, y + h / 2 - 4, w - 46, 8, 4, slide.textColor);
+    return;
+  }
+  const avatar = kind === 'comment' ? 20 : 28;
+  ctx.setFillStyle(slide.color);
+  ctx.beginPath();
+  ctx.arc(x + 9 + avatar / 2, y + h / 2, avatar / 2, 0, Math.PI * 2);
+  ctx.fill();
+  const lx = x + 9 + avatar + 7;
+  const lw = w - (lx - x) - 9;
+  fillRoundRect(ctx, lx, y + h / 2 - 11, lw, 9, 4, slide.textColor);
+  fillRoundRect(ctx, lx, y + h / 2 + 4, lw * 0.55, 9, 4, slide.strokeColor);
+}

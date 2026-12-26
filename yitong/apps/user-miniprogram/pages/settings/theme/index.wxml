@@ -115,7 +115,7 @@
       bindchange="onDetailChange"
     >
       <swiper-item wx:for="{{detailSlides}}" wx:key="key" class="swiper-slide">
-        <view class="swiper-item {{detailCurIndex !== index ? 'scale-img' : ''}}" style="background: {{item.pageBg}};">
+        <view class="swiper-item {{detailCurIndex !== index ? 'scale-img' : ''}}" style="background: {{item.pageBg}};" catchtap="onDetailPreview" data-index="{{index}}">
           <view class="mock-status" style="background: {{item.color}};"></view>
           <view class="mock-head" style="background: {{item.color}};">
             <view class="mock-head-title" style="color: {{item.accentTextColor}};">{{item.label}}</view>
@@ -229,5 +229,7 @@
         {{detailIsUsing ? '正在使用' : '使用主题'}}
       </view>
     </view>
+    <!-- 离屏画布：点击当前预览卡时重绘 mock 供 wx.previewImage 放大，不新增图片资源 -->
+    <canvas canvas-id="themePreviewCanvas" class="theme-preview-canvas" width="250" height="542"></canvas>
   </view>
 </view>

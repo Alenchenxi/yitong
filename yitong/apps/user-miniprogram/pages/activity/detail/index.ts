@@ -34,6 +34,29 @@ interface LinkSegment {
   isLink: boolean;
 }
 
+interface PosterImage {
+  path: string;
+  width: number;
+  height: number;
+}
+
+// 分享海报设计稿尺寸（375 宽）；实际画布按 windowWidth（=750rpx）等比换算为 px
+const POSTER_DESIGN_WIDTH = 375;
+const POSTER_DESIGN_HEIGHT = 600;
+
+function resolvePosterCanvasSize(): { width: number; height: number } {
+  let windowWidth = POSTER_DESIGN_WIDTH;
+  try {
+    windowWidth = wx.getSystemInfoSync().windowWidth || POSTER_DESIGN_WIDTH;
+  } catch {
+    windowWidth = POSTER_DESIGN_WIDTH;
+  }
+  return {
+    width: windowWidth,
+    height: Math.round((windowWidth * POSTER_DESIGN_HEIGHT) / POSTER_DESIGN_WIDTH),
+  };
+}
+
 Page({
   data: {
     ...themePageInitData(),
@@ -47,13 +70,21 @@ Page({
     canEnroll: false,
     chatReadonly: false,
     managing: false,
+    posterCanvasWidth: POSTER_DESIGN_WIDTH,
+    posterCanvasHeight: POSTER_DESIGN_HEIGHT,
   },
 
   themeUnsubscribe: null as (() => void) | null,
+  posterBusy: false,
 
   onLoad(query: Record<string, string>) {
     if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
-    this.setData({ id: query.id ?? '' });
+    const posterSize = resolvePosterCanvasSize();
+    this.setData({
+      id: query.id ?? '',
+      posterCanvasWidth: posterSize.width,
+      posterCanvasHeight: posterSize.height,
+    });
   },
 
   onShow() {
@@ -126,6 +157,211 @@ Page({
     const link = this.data.detail?.joinLink;
     if (!link) return;
     wx.setClipboardData({ data: link });
+  },
+
+  // 活动分享海报：隐藏 canvas 离屏绘制（主题色取当前 themeColor），生成后提供保存相册 / 转发好友
+  async onOpenPoster() {
+    const d = this.data.detail;
+    if (!d || this.posterBusy) return;
+    this.posterBusy = true;
+    wx.showLoading({ title: '海报生成中', mask: true });
+    try {
+      const path = await this.createActivityPoster(d);
+      wx.hideLoading();
+      wx.showActionSheet({
+        itemList: ['保存到相册', '转发给好友'],
+        success: (res) => {
+          if (res.tapIndex === 0) this.savePosterToAlbum(path);
+          else if (res.tapIndex === 1) this.sharePosterToFriend(path);
+        },
+      });
+    } catch {
+      wx.hideLoading();
+      wx.showToast({ title: '海报生成失败，请重试', icon: 'none' });
+    } finally {
+      this.posterBusy = false;
+    }
+  },
+
+  async createActivityPoster(d: ActivityDetailVo): Promise<string> {
+    const canvasId = 'activityPoster';
+    const width = this.data.posterCanvasWidth || POSTER_DESIGN_WIDTH;
+    const height = this.data.posterCanvasHeight || POSTER_DESIGN_HEIGHT;
+    const scale = width / POSTER_DESIGN_WIDTH;
+    const u = (v: number) => v * scale;
+    const themeColor = this.data.themeColor || '#F9C801';
+    const accentText = readableTextColor(themeColor);
+    const onDark = this.data.onDark;
+    const bg = onDark ? '#1A1A2A' : '#FFFFFF';
+    const textMain = onDark ? '#E8E8F0' : '#1D2129';
+    const textSub = onDark ? '#A9A9B8' : '#4E5969';
+    const textMuted = onDark ? '#7C7C90' : '#86909C';
+    const boxBg = onDark ? '#232338' : '#F5F6F8';
+    const divider = onDark ? '#2E2E40' : '#E5E6EB';
+    const cover = d.coverImage ? await resolvePosterImage(d.coverImage) : null;
+    const ctx = wx.createCanvasContext(canvasId, this);
+
+    ctx.setFillStyle(bg);
+    ctx.fillRect(0, 0, width, height);
+    // 顶部主题色品牌带
+    ctx.setFillStyle(themeColor);
+    ctx.fillRect(0, 0, width, u(112));
+    ctx.setFillStyle(accentText);
+    ctx.setTextAlign('center');
+    ctx.setTextBaseline('middle');
+    ctx.setFontSize(u(20));
+    ctx.fillText('温州大学校园墙', width / 2, u(48));
+    ctx.setFontSize(u(12));
+    ctx.fillText('校园活动 · 邀请你一起参加', width / 2, u(80));
+
+    // 封面：可用则 aspectFill 裁切，不可用画占位（不新增图片资源）
+    const coverX = u(24);
+    const coverY = u(130);
+    const coverW = width - u(48);
+    const coverH = u(148);
+    if (cover) {
+      ctx.save();
+      traceRoundedRect(ctx, coverX, coverY, coverW, coverH, u(12));
+      ctx.clip();
+      const boxRatio = coverW / coverH;
+      const imgRatio = cover.width / cover.height;
+      let sx = 0;
+      let sy = 0;
+      let sw = cover.width;
+      let sh = cover.height;
+      if (imgRatio > boxRatio) {
+        sw = cover.height * boxRatio;
+        sx = (cover.width - sw) / 2;
+      } else {
+        sh = cover.width / boxRatio;
+        sy = (cover.height - sh) / 2;
+      }
+      ctx.drawImage(cover.path, sx, sy, sw, sh, coverX, coverY, coverW, coverH);
+      ctx.restore();
+    } else {
+      fillRoundedRect(ctx, coverX, coverY, coverW, coverH, u(12), boxBg);
+      ctx.setFillStyle(textMuted);
+      ctx.setFontSize(u(16));
+      ctx.setTextAlign('center');
+      ctx.setTextBaseline('middle');
+      ctx.fillText('温州大学校园墙 · 活动', width / 2, coverY + coverH / 2);
+    }
+
+    ctx.setTextAlign('left');
+    ctx.setTextBaseline('top');
+    ctx.setFillStyle(textMain);
+    ctx.setFontSize(u(22));
+    const titleLines = wrapPosterText(ctx, d.title || '活动详情', u(327), 2);
+    titleLines.forEach((line, i) => ctx.fillText(line, u(24), u(312) + i * u(30)));
+
+    ctx.setFillStyle(textSub);
+    ctx.setFontSize(u(13));
+    const timeLines = wrapPosterText(ctx, `时间：${this.data.timeText || '长期活动'}`, u(327), 2);
+    timeLines.forEach((line, i) => ctx.fillText(line, u(24), u(390) + i * u(21)));
+    const location = d.locationVisible && d.location
+      ? `地点：${d.location}`
+      : d.location ? '地点：报名成功后可见' : '地点：详见活动详情';
+    const locationLines = wrapPosterText(ctx, location, u(327), 1);
+    ctx.fillText(locationLines[0] ?? '', u(24), u(452));
+
+    ctx.setStrokeStyle(divider);
+    ctx.setLineWidth(Math.max(1, u(1)));
+    ctx.beginPath();
+    ctx.moveTo(u(24), u(486));
+    ctx.lineTo(width - u(24), u(486));
+    ctx.stroke();
+
+    // 底部：不伪造小程序码，用文案占位引导微信搜索品牌名
+    fillRoundedRect(ctx, u(24), u(504), width - u(48), u(76), u(12), boxBg);
+    ctx.setFillStyle(themeColor);
+    ctx.beginPath();
+    ctx.arc(u(58), u(542), u(22), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.setFillStyle(accentText);
+    ctx.setTextAlign('center');
+    ctx.setTextBaseline('middle');
+    ctx.setFontSize(u(20));
+    ctx.fillText('墙', u(58), u(543));
+    ctx.setTextAlign('left');
+    ctx.setFillStyle(textMain);
+    ctx.setFontSize(u(14));
+    ctx.fillText('微信搜索「温州大学校园墙」', u(90), u(530));
+    ctx.setFillStyle(textSub);
+    ctx.setFontSize(u(12));
+    ctx.fillText('查看活动详情 · 立即报名', u(90), u(553));
+
+    return new Promise((resolve, reject) => {
+      ctx.draw(false, () => {
+        let pixelRatio = 2;
+        try {
+          pixelRatio = wx.getSystemInfoSync().pixelRatio || 2;
+        } catch {
+          pixelRatio = 2;
+        }
+        const dpr = Math.min(Math.max(pixelRatio, 1), 3);
+        wx.canvasToTempFilePath({
+          canvasId,
+          x: 0,
+          y: 0,
+          width,
+          height,
+          destWidth: Math.round(width * dpr),
+          destHeight: Math.round(height * dpr),
+          fileType: 'png',
+          success: (res) => resolve(res.tempFilePath),
+          fail: reject,
+        }, this);
+      });
+    });
+  },
+
+  savePosterToAlbum(path: string) {
+    wx.saveImageToPhotosAlbum({
+      filePath: path,
+      success: () => wx.showToast({ title: '已保存到相册', icon: 'success' }),
+      fail: (error) => {
+        const errMsg = error?.errMsg ?? '';
+        if (/cancel/i.test(errMsg)) return;
+        if (/auth|authorize|deny|permission/i.test(errMsg)) {
+          wx.showModal({
+            title: '需要相册权限',
+            content: '请在设置中允许保存图片到相册',
+            confirmText: '去设置',
+            success: (res) => {
+              if (res.confirm) wx.openSetting({});
+            },
+          });
+          return;
+        }
+        wx.showToast({ title: '保存失败，请重试', icon: 'none' });
+      },
+    });
+  },
+
+  // 优先微信原生图片分享菜单；基础库/机型不支持时回退预览并提示长按转发
+  sharePosterToFriend(path: string) {
+    const wxApi = wx as typeof wx & {
+      showShareImageMenu?: (options: {
+        path: string;
+        fail?: (error: { errMsg?: string }) => void;
+      }) => void;
+    };
+    if (typeof wxApi.showShareImageMenu !== 'function') {
+      this.previewPosterForShare(path);
+      return;
+    }
+    wxApi.showShareImageMenu({
+      path,
+      fail: (error) => {
+        if ((error?.errMsg ?? '').includes('cancel')) return;
+        this.previewPosterForShare(path);
+      },
+    });
+  },
+
+  previewPosterForShare(path: string) {
+    wx.previewImage({ current: path, urls: [path] });
+    wx.showToast({ title: '长按图片可转发给好友', icon: 'none' });
   },
 
   goEnroll() {
@@ -245,4 +481,96 @@ function parseLinks(text: string): LinkSegment[] {
   }
   if (last < text.length) segments.push({ text: text.slice(last), isLink: false });
   return segments.length ? segments : [{ text, isLink: false }];
+}
+
+function readableTextColor(hex: string): string {
+  const normalized = hex.replace('#', '');
+  if (normalized.length !== 6) return '#FFFFFF';
+  const r = parseInt(normalized.slice(0, 2), 16);
+  const g = parseInt(normalized.slice(2, 4), 16);
+  const b = parseInt(normalized.slice(4, 6), 16);
+  if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b)) return '#FFFFFF';
+  return 0.299 * r + 0.587 * g + 0.114 * b > 170 ? '#1D2129' : '#FFFFFF';
+}
+
+function resolvePosterImage(src: string): Promise<PosterImage | null> {
+  return new Promise((resolve) => {
+    wx.getImageInfo({
+      src,
+      success: (res) => {
+        if (!res.width || !res.height) {
+          resolve(null);
+          return;
+        }
+        resolve({ path: res.path, width: res.width, height: res.height });
+      },
+      fail: () => resolve(null),
+    });
+  });
+}
+
+function traceRoundedRect(
+  ctx: WechatMiniprogram.CanvasContext,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+) {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + w - radius, y);
+  ctx.arcTo(x + w, y, x + w, y + radius, radius);
+  ctx.lineTo(x + w, y + h - radius);
+  ctx.arcTo(x + w, y + h, x + w - radius, y + h, radius);
+  ctx.lineTo(x + radius, y + h);
+  ctx.arcTo(x, y + h, x, y + h - radius, radius);
+  ctx.lineTo(x, y + radius);
+  ctx.arcTo(x, y, x + radius, y, radius);
+  ctx.closePath();
+}
+
+function fillRoundedRect(
+  ctx: WechatMiniprogram.CanvasContext,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+  fill: string,
+) {
+  ctx.setFillStyle(fill);
+  traceRoundedRect(ctx, x, y, w, h, r);
+  ctx.fill();
+}
+
+// 自动换行（按字符测量宽度），超过 maxLines 时末行截断加省略号
+function wrapPosterText(
+  ctx: WechatMiniprogram.CanvasContext,
+  text: string,
+  maxWidth: number,
+  maxLines: number,
+): string[] {
+  const lines: string[] = [];
+  const chars = Array.from(text.replace(/\s+/g, ' ').trim());
+  let current = '';
+  for (let i = 0; i < chars.length; i += 1) {
+    const ch = chars[i] ?? '';
+    const next = current + ch;
+    if (current && ctx.measureText(next).width > maxWidth) {
+      if (lines.length === maxLines - 1) {
+        let clipped = current;
+        while (clipped && ctx.measureText(`${clipped}…`).width > maxWidth) clipped = clipped.slice(0, -1);
+        lines.push(`${clipped}…`);
+        return lines;
+      }
+      lines.push(current);
+      current = ch;
+    } else {
+      current = next;
+    }
+  }
+  if (current && lines.length < maxLines) lines.push(current);
+  return lines;
 }
