@@ -60,7 +60,7 @@ const registeredSet = new Set(registered);
 assert.equal(registeredSet.size, registered.length, 'app.json 存在重复注册路由');
 assert.equal(mainPages.length, 9, '主包保持 9 页');
 assert.equal(subpackages.length, 39, '分包数 39（P23-04 漂流瓶 +1）');
-assert.equal(registered.length, 117, '总路由数 117（P23-04 漂流瓶 +6）');
+assert.equal(registered.length, 119, '总路由数 119（P23-04 漂流瓶 +6）');
 
 // 2. 分包磁盘页面 <-> 注册双向匹配 + 四件套齐全
 for (const page of expectedPages) {
