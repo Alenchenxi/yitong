@@ -4,7 +4,7 @@
       <view class="presence-title">附近可见</view>
       <view class="presence-status">{{enabled ? '已开启' : '未开启'}}</view>
     </view>
-    <switch color="#F9C801" checked="{{enabled}}" bindchange="onVisibilityChange" />
+    <switch color="{{themeColor}}" checked="{{enabled}}" bindchange="onVisibilityChange" />
   </view>
 
   <view class="nearby-loading" wx:if="{{statusLoading || locating}}">

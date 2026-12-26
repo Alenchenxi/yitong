@@ -404,7 +404,7 @@
         <text class="adm-item-sub">控制用户端秘密校园模块、秘密校园内容和表白墙匿名发布入口</text>
       </view>
       <view class="adm-item-actions">
-        <switch checked="{{anonymousContentEnabled}}" color="#F9C801" disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes}}" bindchange="toggleAnonymousContent" />
+        <switch checked="{{anonymousContentEnabled}}" color="{{themeColor}}" disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes}}" bindchange="toggleAnonymousContent" />
       </view>
     </view>
     <view class="adm-item">
@@ -413,7 +413,7 @@
         <text class="adm-item-sub">控制用户端兼职 tab、岗位内容与简历入口（商家发岗不受影响）</text>
       </view>
       <view class="adm-item-actions">
-        <switch checked="{{jobModuleEnabled}}" color="#F9C801" disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes}}" bindchange="toggleJobModule" />
+        <switch checked="{{jobModuleEnabled}}" color="{{themeColor}}" disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes}}" bindchange="toggleJobModule" />
       </view>
     </view>
     <view class="adm-item">
@@ -422,7 +422,7 @@
         <text class="adm-item-sub">开启后，用户创建的圈子需审核通过才可使用</text>
       </view>
       <view class="adm-item-actions">
-        <switch checked="{{needReviewEnabled}}" color="#F9C801" disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes}}" bindchange="toggleNeedReview" />
+        <switch checked="{{needReviewEnabled}}" color="{{themeColor}}" disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes}}" bindchange="toggleNeedReview" />
       </view>
     </view>
     <view class="adm-item">
@@ -431,7 +431,7 @@
         <text class="adm-item-sub">开启后首次和二次注册需审核；关闭后提交即通过</text>
       </view>
       <view class="adm-item-actions">
-        <switch checked="{{merchantReviewEnabled}}" color="#F9C801" disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes}}" bindchange="toggleMerchantReview" />
+        <switch checked="{{merchantReviewEnabled}}" color="{{themeColor}}" disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes}}" bindchange="toggleMerchantReview" />
       </view>
     </view>
     <view class="adm-section-title">节日主题</view>
@@ -441,7 +441,7 @@
         <text class="adm-item-sub">开启后用户端在节日期间自动应用节日主题；关闭后不应用任何节日覆盖</text>
       </view>
       <view class="adm-item-actions">
-        <switch checked="{{festivalThemeEnabled}}" color="#F9C801" disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes || togglingFestivalTheme || savingFestivalForced}}" bindchange="toggleFestivalTheme" />
+        <switch checked="{{festivalThemeEnabled}}" color="{{themeColor}}" disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes || togglingFestivalTheme || savingFestivalForced}}" bindchange="toggleFestivalTheme" />
       </view>
     </view>
     <view class="adm-form">
@@ -460,7 +460,7 @@
         <text class="adm-item-sub">每 5 分钟执行，需服务器总开关同时开启</text>
       </view>
       <view class="adm-item-actions">
-        <switch checked="{{tutorSyncEnabled}}" color="#F9C801" disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes}}" bindchange="toggleTutorSync" />
+        <switch checked="{{tutorSyncEnabled}}" color="{{themeColor}}" disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes}}" bindchange="toggleTutorSync" />
       </view>
     </view>
     <view class="adm-form">

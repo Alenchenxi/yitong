@@ -8,8 +8,10 @@ import {
 } from '../../services/nearby';
 import { toggleFollow } from '../../services/follow';
 import { getAnonymousToken, hasAnonToken, toggleAnonAuthorFollow } from '../../services/treehole';
+import { bindThemePage, themePageInitData } from '../../stores/theme';
 
 type LocationAction = '' | 'miniProgramSettings' | 'appSettings' | 'privacy' | 'retry';
+const themeUnsubscribers = new WeakMap<object, () => void>();
 
 Component({
   properties: {
@@ -20,6 +22,7 @@ Component({
   },
 
   data: {
+    ...themePageInitData(),
     initialized: false,
     statusLoading: false,
     locating: false,
@@ -40,7 +43,14 @@ Component({
 
   lifetimes: {
     attached() {
+      if (!themeUnsubscribers.has(this)) {
+        themeUnsubscribers.set(this, bindThemePage(this));
+      }
       void (this as any).activate();
+    },
+    detached() {
+      themeUnsubscribers.get(this)?.();
+      themeUnsubscribers.delete(this);
     },
   },
 

@@ -102,7 +102,7 @@
         <text class="adm-item-sub" wx:if="{{item.description}}">{{item.description}}</text>
       </view>
       <view class="adm-item-actions">
-        <switch checked="{{item.active}}" disabled="{{item.systemProtected}}" data-id="{{item.id}}" bindchange="toggleAdminType" color="#F9C801" />
+        <switch checked="{{item.active}}" disabled="{{item.systemProtected}}" data-id="{{item.id}}" bindchange="toggleAdminType" color="{{themeColor}}" />
         <button wx:if="{{!item.isPlatform}}" size="mini" data-type="{{item}}" bindtap="startEditType">编辑</button>
         <button wx:if="{{!item.systemProtected}}" size="mini" type="warn" data-type="{{item}}" bindtap="deleteAdminTypeTap">删除</button>
       </view>
@@ -115,7 +115,7 @@
       <input class="adm-input" placeholder="职责说明" value="{{typeDescription}}" data-field="typeDescription" bindinput="onTypeInput" />
       <checkbox-group bindchange="onTypePermissionsChange" class="adm-permission-list">
         <label class="adm-check-row" wx:for="{{permissionOptions}}" wx:key="code">
-          <checkbox value="{{item.code}}" checked="{{item.checked}}" color="#F9C801" />
+          <checkbox value="{{item.code}}" checked="{{item.checked}}" color="{{themeColor}}" />
           <view>
             <text class="adm-item-title">{{item.name}}</text>
             <text class="adm-item-sub">{{item.module}} · {{item.description}}</text>
@@ -144,12 +144,12 @@
             <text class="adm-field-label">管理全部圈子</text>
             <text class="adm-item-sub">关闭后请选择具体授权圈子</text>
           </view>
-          <switch checked="{{allCommunities}}" disabled="{{adminTypes[selectedAdminTypeIndex].isPlatform}}" color="#F9C801" bindchange="onAllCommunitiesChange" />
+          <switch checked="{{allCommunities}}" disabled="{{adminTypes[selectedAdminTypeIndex].isPlatform}}" color="{{themeColor}}" bindchange="onAllCommunitiesChange" />
         </view>
         <scroll-view wx:if="{{!allCommunities}}" class="adm-community-grid" scroll-y enhanced show-scrollbar="{{true}}">
           <checkbox-group class="adm-community-grid-inner" bindchange="onCommunityScopeChange">
             <label class="adm-community-option" wx:for="{{scopeCommunityOptions}}" wx:key="id">
-              <checkbox value="{{item.id}}" checked="{{item.selected}}" color="#F9C801" />
+              <checkbox value="{{item.id}}" checked="{{item.selected}}" color="{{themeColor}}" />
               <text>{{item.name}}</text>
             </label>
           </checkbox-group>

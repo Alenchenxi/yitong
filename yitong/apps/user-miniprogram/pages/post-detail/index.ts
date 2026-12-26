@@ -1294,7 +1294,7 @@ Page({
       wx.showModal({
         title: '确认赞赏',
         content: `确认赞赏 ${amount} 人品?`,
-        confirmColor: '#F9C801',
+        confirmColor: this.data.themeColor,
         success: (r) => {
           if (r.confirm) void submit();
           else this.admireRequestId = '';

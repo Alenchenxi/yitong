@@ -850,7 +850,7 @@ Page({
         ? '确认接受本次面试邀请？商家将在候选人列表中看到你的响应。'
         : '确认拒绝本次面试邀请？提交后不能改为接受。',
       confirmText: accepting ? '确认接受' : '确认拒绝',
-      confirmColor: accepting ? '#D4A900' : '#F53F3F',
+      confirmColor: accepting ? this.data.themeColor : '#F53F3F',
       success: (result) => {
         if (result.confirm) void this.submitInvitationResponse(id, action);
       },

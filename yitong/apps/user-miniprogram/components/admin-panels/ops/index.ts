@@ -2,6 +2,7 @@
 // 6 sub-tab（公告/活动专题/话题/树洞标签/岗位精品/单价）逻辑全部保留；
 // bottom-tab 上移 shell，panel 不再持有 tabs/current；同端 tab 跳转改 switchtab 事件冒泡 shell。
 import type { AppInstance } from '../../../app';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 import {
   listActivityTopicsAdmin,
   createActivityTopic,
@@ -122,9 +123,23 @@ const FESTIVAL_FORCED_OPTIONS: Array<{ key: string; name: string }> = [
   { key: 'christmas', name: '圣诞节' },
 ];
 
+const themeUnsubscribers = new WeakMap<object, () => void>();
+
 Component({
   options: {
     addGlobalClass: true,
+  },
+
+  lifetimes: {
+    attached() {
+      if (!themeUnsubscribers.has(this)) {
+        themeUnsubscribers.set(this, bindThemePage(this));
+      }
+    },
+    detached() {
+      themeUnsubscribers.get(this)?.();
+      themeUnsubscribers.delete(this);
+    },
   },
 
   properties: {
@@ -138,6 +153,7 @@ Component({
   },
 
   data: {
+    ...themePageInitData(),
     sub: 'announce' as Sub,
     allowedSubs: [] as Sub[],
     subLabels: SUB_LABELS,

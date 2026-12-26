@@ -46,6 +46,18 @@ function createComponent(wxMock, nearbyMock = {}) {
             toggleAnonAuthorFollow: async () => ({ following: true }),
           };
         }
+        if (moduleId.endsWith('/stores/theme')) {
+          return {
+            themePageInitData: () => ({
+              theme: 'light',
+              onDark: false,
+              themeColorName: 'yellow',
+              themeColor: '#F9C801',
+              rootBackgroundColor: '#F6F7FB',
+            }),
+            bindThemePage: () => () => {},
+          };
+        }
         return {};
       },
       exports: {},

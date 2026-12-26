@@ -105,11 +105,17 @@ assert.match(themeTs, /onVipTap\(e: WechatMiniprogram\.TouchEvent\)\s*\{[\s\S]*?
 assert.match(themeTs, /festivalActive:\s*false/, '主题页 data 初始化 festivalActive');
 assert.match(themeTs, /userThemeColorText:\s*state\.userThemeColorText/, '主题页同步原主题名');
 
-// 设置入口：节日名 + 节日限定
-assert.match(settingsWxml, /wx:if="\{\{festivalActive\}\}"[^>]*class="festival-entry-tag">节日限定</, '设置入口展示「节日限定」');
+// 设置入口：节日名 + 节日限定/运营指定（强制模式）
+assert.match(
+  settingsWxml,
+  /wx:if="\{\{festivalActive\}\}"[^>]*class="festival-entry-tag">\{\{festivalForced \? '运营指定' : '节日限定'\}\}</,
+  '设置入口标签区分运营指定/节日限定',
+);
 assert.match(settingsWxml, /\{\{themeEntryName\}\}/, '设置入口展示节日名/原主题名');
 assert.match(settingsTs, /themeEntryName:\s*state\.festivalActive \? state\.festivalName : state\.themeColorText/, '设置入口文案：节日期间取节日名');
 assert.match(settingsTs, /festivalName:\s*state\.festivalName/, '设置入口同步 festivalName');
+assert.match(settingsTs, /festivalForced:\s*false/, '设置入口 data 初始化 festivalForced');
+assert.match(settingsTs, /festivalForced:\s*state\.festivalForced === true/, '设置入口同步 festivalForced');
 assert.ok(!/[#][0-9a-fA-F]{3,6}\b/.test(settingsWxss), '设置页 wxss 新增样式仅用主题 token');
 
 // app.ts：globalData / getThemeState 透传，applyThemeState / onShow 刷新
@@ -340,6 +346,52 @@ const mid = expectFestival(2027, 9, 15, 'mid-autumn');
 assert.equal(mid.palette, 'gold-orange');
 expectFestival(2027, 9, 14, null);
 expectFestival(2028, 2, 6, null);
+
+// 2028 农历预置表（2028 年闰五月；正月初一 2028-01-26）
+expectFestival(2028, 1, 24, null);
+const spring2028 = expectFestival(2028, 1, 25, 'spring-festival');
+assert.equal(spring2028.name, '春节');
+assert.equal(spring2028.palette, 'red-gold');
+assert.equal(spring2028.startDate, '2028-01-25');
+assert.equal(spring2028.endDate, '2028-02-01');
+assert.equal(spring2028.endText, '2月1日');
+expectFestival(2028, 2, 1, 'spring-festival');
+expectFestival(2028, 2, 2, null);
+const lantern2028 = expectFestival(2028, 2, 9, 'lantern-festival');
+assert.equal(lantern2028.palette, 'gold-orange');
+assert.equal(lantern2028.endText, '2月9日');
+expectFestival(2028, 2, 8, null);
+expectFestival(2028, 2, 10, null);
+const dragon2028 = expectFestival(2028, 5, 28, 'dragon-boat');
+assert.equal(dragon2028.palette, 'teal-green');
+assert.equal(dragon2028.endText, '5月28日');
+expectFestival(2028, 5, 27, null);
+expectFestival(2028, 5, 29, null);
+const qixi2028 = expectFestival(2028, 8, 26, 'qixi');
+assert.equal(qixi2028.palette, 'pink');
+assert.equal(qixi2028.endText, '8月26日');
+expectFestival(2028, 8, 25, null);
+// 2028 中秋 10-03 与国庆 10-01~10-07 重叠：开始日期升序裁决日期命中取国庆；中秋可强制指定
+expectFestival(2028, 10, 2, 'national-day');
+expectFestival(2028, 10, 3, 'national-day');
+expectFestival(2028, 10, 7, 'national-day');
+expectFestival(2028, 10, 8, null);
+const forcedMid2028 = festival.resolveFestivalTheme(d(2028, 10, 3), 'mid-autumn');
+assert.equal(forcedMid2028 && forcedMid2028.key, 'mid-autumn', '2028 中秋可强制指定');
+assert.equal(forcedMid2028 && forcedMid2028.startDate, '2028-10-03');
+assert.equal(forcedMid2028 && forcedMid2028.endText, '10月3日');
+assert.equal(forcedMid2028 && forcedMid2028.forced, true);
+// 2028 年强制/调试按当前年份取 2028 窗口（非 2027 主窗口）
+const forcedSpring2028 = festival.resolveFestivalTheme(d(2028, 12, 26), 'spring-festival');
+assert.equal(forcedSpring2028 && forcedSpring2028.endText, '2月1日', '2028 年强制春节取 2028 窗口');
+assert.equal(forcedSpring2028 && forcedSpring2028.forced, true);
+const remoteSpring2028 = festival.resolveFestivalTheme(
+  d(2028, 12, 26),
+  undefined,
+  { festivalThemeEnabled: true, forcedFestivalKey: 'spring-festival' },
+);
+assert.equal(remoteSpring2028 && remoteSpring2028.key, 'spring-festival');
+assert.equal(remoteSpring2028 && remoteSpring2028.endText, '2月1日', '2028 年远程强制春节取 2028 窗口');
 
 // 冲突裁决：按开始日期排序取第一条；同开始日期取表内首条
 const conflictRules = [

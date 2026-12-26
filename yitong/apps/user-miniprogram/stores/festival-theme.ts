@@ -45,7 +45,8 @@ export interface FestivalRule {
   endDay: number;
 }
 
-// 首批节日（2026-12-26）：公历节日 + 2027 农历预置（除夕至初六 / 元宵 / 端午 / 七夕 / 中秋）。
+// 首批节日（2026-12-26）：公历节日 + 2027 农历预置（除夕至初七 / 元宵 / 端午 / 七夕 / 中秋）。
+// 2028 农历预置见下方 FESTIVAL_LUNAR_EXTRA_WINDOWS（key 与白名单不变）。
 // 元旦窗口含 12-31 与次年 01-01~01-03（跨年合并）；圣诞 12-24~12-25。
 export const FESTIVAL_RULES: FestivalRule[] = [
   { key: 'new-year', name: '跨年/元旦', palette: 'red-gold', startMonth: 12, startDay: 31, endMonth: 1, endDay: 3 },
@@ -59,6 +60,27 @@ export const FESTIVAL_RULES: FestivalRule[] = [
   { key: 'national-day', name: '国庆节', palette: 'red-gold', startMonth: 10, startDay: 1, endMonth: 10, endDay: 7 },
   { key: 'christmas', name: '圣诞节', palette: 'pine-green', startMonth: 12, startDay: 24, endMonth: 12, endDay: 25 },
 ];
+
+export interface FestivalWindow {
+  year: number;
+  startMonth: number;
+  startDay: number;
+  endMonth: number;
+  endDay: number;
+}
+
+// 2028 农历节日公历日期预置（2028 年闰五月；正月初一 2028-01-26，除夕 01-25）：
+// 春节 01-25~02-01（除夕至初七，与 2027 同为 8 天）/ 元宵 02-09 / 端午 05-28 / 七夕 08-26 / 中秋 10-03。
+// key 与 FESTIVAL_RULES / 服务端白名单一致（白名单固定 10 个 key，不新增 key）。
+// 2028-10-03 中秋落在国庆 10-01~10-07 窗口内，按「开始日期升序」冲突裁决日期命中取国庆；
+// 中秋仍可经调试键或管理端强制指定生效。
+export const FESTIVAL_LUNAR_EXTRA_WINDOWS: Record<string, FestivalWindow[]> = {
+  'spring-festival': [{ year: 2028, startMonth: 1, startDay: 25, endMonth: 2, endDay: 1 }],
+  'lantern-festival': [{ year: 2028, startMonth: 2, startDay: 9, endMonth: 2, endDay: 9 }],
+  'dragon-boat': [{ year: 2028, startMonth: 5, startDay: 28, endMonth: 5, endDay: 28 }],
+  'qixi': [{ year: 2028, startMonth: 8, startDay: 26, endMonth: 8, endDay: 26 }],
+  'mid-autumn': [{ year: 2028, startMonth: 10, startDay: 3, endMonth: 10, endDay: 3 }],
+};
 
 export interface FestivalOccurrence {
   rule: FestivalRule;
@@ -109,19 +131,54 @@ function formatMonthDayText(date: Date): string {
   return `${date.getMonth() + 1}月${date.getDate()}日`;
 }
 
+function windowCrossesYear(window: FestivalWindow): boolean {
+  return (
+    window.startMonth > window.endMonth
+    || (window.startMonth === window.endMonth && window.startDay > window.endDay)
+  );
+}
+
+function occurrenceFromWindow(rule: FestivalRule, window: FestivalWindow): FestivalOccurrence {
+  const start = localDate(window.year, window.startMonth, window.startDay);
+  const end = localDate(
+    windowCrossesYear(window) ? window.year + 1 : window.year,
+    window.endMonth,
+    window.endDay,
+  );
+  return { rule, start, end };
+}
+
+// 有 year 的农历节日：主窗口在 rule 字段 + 额外年份窗口在 FESTIVAL_LUNAR_EXTRA_WINDOWS
+function lunarWindowsFor(rule: FestivalRule): FestivalWindow[] {
+  if (rule.year === undefined) return [];
+  const windows: FestivalWindow[] = [{
+    year: rule.year,
+    startMonth: rule.startMonth,
+    startDay: rule.startDay,
+    endMonth: rule.endMonth,
+    endDay: rule.endDay,
+  }];
+  const extra = FESTIVAL_LUNAR_EXTRA_WINDOWS[rule.key];
+  if (extra) windows.push(...extra);
+  return windows;
+}
+
 function occurrenceFor(rule: FestivalRule, date: Date): FestivalOccurrence | null {
   const today = startOfDay(date);
-  const years: number[] = [];
   if (rule.year !== undefined) {
-    years.push(rule.year);
-  } else {
-    const y = today.getFullYear();
-    // 公历节日每年生效；跨年窗口（元旦）需同时看去年与今年
-    years.push(y, y - 1, y + 1);
+    for (const window of lunarWindowsFor(rule)) {
+      const occurrence = occurrenceFromWindow(rule, window);
+      if (today.getTime() >= occurrence.start.getTime() && today.getTime() <= occurrence.end.getTime()) {
+        return occurrence;
+      }
+    }
+    return null;
   }
-  for (const y of years) {
-    const start = localDate(y, rule.startMonth, rule.startDay);
-    const end = localDate(crossesYear(rule) ? y + 1 : y, rule.endMonth, rule.endDay);
+  const y = today.getFullYear();
+  // 公历节日每年生效；跨年窗口（元旦）需同时看去年与今年
+  for (const year of [y, y - 1, y + 1]) {
+    const start = localDate(year, rule.startMonth, rule.startDay);
+    const end = localDate(crossesYear(rule) ? year + 1 : year, rule.endMonth, rule.endDay);
     if (today.getTime() >= start.getTime() && today.getTime() <= end.getTime()) {
       return { rule, start, end };
     }
@@ -142,11 +199,15 @@ export function selectActiveFestival(date: Date = new Date(), rules: FestivalRul
 }
 
 function buildForcedOccurrence(rule: FestivalRule, date: Date): FestivalOccurrence {
+  const today = startOfDay(date);
   let year: number;
   if (rule.year !== undefined) {
+    // 多年度农历窗口：优先取当前年份窗口（如 2028 年强制春节显示 2028 档期），否则回主窗口
+    const windows = lunarWindowsFor(rule);
+    const selected = windows.find((window) => window.year === today.getFullYear()) ?? windows[0];
+    if (selected) return occurrenceFromWindow(rule, selected);
     year = rule.year;
   } else {
-    const today = startOfDay(date);
     year = today.getFullYear();
     // 调试强制跨年窗口且当前处于年初时，归到上一年窗口，结束日文本保持一致
     if (crossesYear(rule) && today.getMonth() + 1 < rule.startMonth) year -= 1;

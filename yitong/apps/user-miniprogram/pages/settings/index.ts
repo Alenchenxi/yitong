@@ -6,6 +6,7 @@ Page({
     ...themePageInitData(),
     themeName: '左牵黄',
     festivalActive: false,
+    festivalForced: false,
     festivalName: '',
     themeEntryName: '左牵黄',
   },
@@ -23,6 +24,7 @@ Page({
         rootBackgroundColor: state.rootBackgroundColor,
         themeName: state.themeColorText,
         festivalActive: state.festivalActive,
+        festivalForced: state.festivalForced === true,
         festivalName: state.festivalName,
         themeEntryName: state.festivalActive ? state.festivalName : state.themeColorText,
       });

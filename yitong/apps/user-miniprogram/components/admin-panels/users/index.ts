@@ -2,6 +2,7 @@
 // 3 个 sub-tab：用户 / 工单 / 管理员。sub-tab 切换 + 用户封禁/禁言 + 工单回复/重开 + 管理员 CRUD 逻辑全保留。
 // onPanelShow requireAuth 后按当前 sub 加载；本 panel 无同端 tab 跳转，不发 switchtab 事件。
 import type { AppInstance } from '../../../app';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 import {
   listUsers,
   banUser,
@@ -42,10 +43,23 @@ const SUB_LABELS: Record<Sub, string> = {
   adminTypes: '管理员类型',
 };
 let nextAddingFlowToken = 0;
+const themeUnsubscribers = new WeakMap<object, () => void>();
 
 Component({
   options: {
     addGlobalClass: true,
+  },
+
+  lifetimes: {
+    attached() {
+      if (!themeUnsubscribers.has(this)) {
+        themeUnsubscribers.set(this, bindThemePage(this));
+      }
+    },
+    detached() {
+      themeUnsubscribers.get(this)?.();
+      themeUnsubscribers.delete(this);
+    },
   },
 
   properties: {
@@ -59,6 +73,7 @@ Component({
   },
 
   data: {
+    ...themePageInitData(),
     sub: 'users' as Sub,
     subLabels: SUB_LABELS,
     subs: [] as Sub[],
@@ -350,7 +365,7 @@ Component({
       wx.showModal({
         title: '重开工单',
         content: '重开后回复内容将被清空，需重新回复。确定？',
-        confirmColor: '#F9C801',
+        confirmColor: this.data.themeColor,
         success: async (r) => {
           if (r.confirm) {
             await reopenTicket(id);

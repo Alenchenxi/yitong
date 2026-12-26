@@ -488,7 +488,7 @@ Page({
       title: '清空搜索历史',
       content: '确定清空所有搜索历史？',
       confirmText: '清空',
-      confirmColor: '#F9C801',
+      confirmColor: this.data.themeColor,
     });
     if (!res.confirm) return;
     clearHistory();
