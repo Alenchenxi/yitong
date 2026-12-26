@@ -810,7 +810,7 @@ export class ConfessionService {
         visibility: 'PUBLIC',
         AND: [this.publicationPolicy.postVisibilityFilter(communityId)],
       },
-      select: { id: true, authorId: true },
+      select: { id: true, authorId: true, images: true, videoCover: true },
     });
     if (!post) throw new BizException(20003, '帖子不存在');
     await this.publicationPolicy.assertCommunityInteractionAllowed(uid, communityId);
@@ -873,6 +873,7 @@ export class ConfessionService {
           content: (a) => `${a} 赞了你的帖子`,
           targetType: 'post',
           targetId: postId,
+          thumbUrl: post.images?.[0] ?? post.videoCover ?? undefined,
         })
         .catch((e: unknown) =>
           this.logger.warn(`notify like failed: ${e instanceof Error ? e.message : String(e)}`),
@@ -896,7 +897,7 @@ export class ConfessionService {
         visibility: 'PUBLIC',
         AND: [this.publicationPolicy.postVisibilityFilter(communityId)],
       },
-      select: { id: true, authorId: true, allowComment: true },
+      select: { id: true, authorId: true, allowComment: true, images: true, videoCover: true },
     });
     if (!post) throw new BizException(20003, '帖子不存在');
     // P3 开放评论：作者关闭评论的帖子拒绝新评论（回复同受此约束）
@@ -965,6 +966,7 @@ export class ConfessionService {
           targetType: 'post',
           targetId: postId,
           extraId: comment.id,
+          thumbUrl: post.images?.[0] ?? post.videoCover ?? undefined,
         })
         .catch((e: unknown) =>
           this.logger.warn(`notify reply failed: ${e instanceof Error ? e.message : String(e)}`),
@@ -980,13 +982,14 @@ export class ConfessionService {
           targetType: 'post',
           targetId: postId,
           extraId: comment.id,
+          thumbUrl: post.images?.[0] ?? post.videoCover ?? undefined,
         })
         .catch((e: unknown) =>
           this.logger.warn(`notify comment failed: ${e instanceof Error ? e.message : String(e)}`),
         );
     }
     // P1-03 @用户通知：解析 @昵称（去重、不通知自己） → 异步发送
-    void this.notifyMentions(uid, comment).catch((e: unknown) =>
+    void this.notifyMentions(uid, comment, post.images?.[0] ?? post.videoCover ?? undefined).catch((e: unknown) =>
       this.logger.warn(`notify mention failed: ${e instanceof Error ? e.message : String(e)}`),
     );
 
@@ -998,7 +1001,7 @@ export class ConfessionService {
     id: string;
     postId: string;
     content: string;
-  }) {
+  }, thumbUrl?: string) {
     const set = new Set<string>();
     for (const m of comment.content.matchAll(AT_RE)) {
       const nick = m[1];
@@ -1021,6 +1024,7 @@ export class ConfessionService {
           targetType: 'post',
           targetId: comment.postId,
           extraId: comment.id,
+          thumbUrl,
         })
         .catch(() => undefined);
     }

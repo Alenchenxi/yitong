@@ -13,6 +13,11 @@ export interface NotificationVo {
   targetAnonymous: boolean;
   read: boolean;
   createdAt: string;
+  // P21-06 发送者与目标缩略图（匿名来源头像恒空，仅匿名昵称；无数据为 null，前端占位兼容）
+  avatarUrl?: string | null;
+  nickname?: string | null;
+  thumbUrl?: string | null;
+  senderAnonymous?: boolean;
   interactGroup?: InteractGroup | null; // P9 互动消息分组
 }
 

@@ -19,6 +19,11 @@ export interface NotificationVo {
   targetAnonymous: boolean;
   read: boolean;
   createdAt: string;
+  // P21-06 发送者与目标缩略图（匿名来源仅匿名昵称、头像恒为空；无数据为 null，前端用占位）
+  avatarUrl: string | null;
+  nickname: string | null;
+  thumbUrl: string | null;
+  senderAnonymous: boolean;
   // P9 互动消息分组（评论 / 赞·赞赏 / 攒局消息；非互动消息为 null）
   interactGroup: InteractGroup | null;
 }
@@ -101,6 +106,37 @@ export class NotificationService {
     return this.publicationPolicy ?? new PublicationPolicyService(this.prisma);
   }
 
+  private buildCreateData(params: {
+    userId: string;
+    type: string;
+    title: string;
+    content: string;
+    targetType?: string;
+    targetId?: string;
+    extraId?: string;
+    actorNickname?: string | null;
+    actorAvatarUrl?: string | null;
+    actorAnonymous?: boolean;
+    thumbUrl?: string | null;
+  }): Prisma.NotificationUncheckedCreateInput {
+    const anonymous = !!params.actorAnonymous;
+    const nickname = params.actorNickname?.trim() || null;
+    return {
+      userId: params.userId,
+      type: params.type,
+      title: params.title,
+      content: params.content,
+      targetType: params.targetType ?? null,
+      targetId: params.targetId ?? null,
+      extraId: params.extraId ?? null,
+      actorAnonymous: anonymous,
+      // 匿名来源绝不落真实头像/真实昵称
+      actorNickname: nickname,
+      actorAvatarUrl: anonymous ? null : (params.actorAvatarUrl ?? null),
+      thumbUrl: params.thumbUrl ?? null,
+    };
+  }
+
   // 内部调用：创建通知（供其他 service 注入使用）
   async create(params: {
     userId: string;
@@ -110,21 +146,18 @@ export class NotificationService {
     targetType?: string;
     targetId?: string;
     extraId?: string;
+    // P21-06 发送者/目标缩略图快照（匿名来源只传匿名昵称，头像/真实 uid 一律不写）
+    actorNickname?: string | null;
+    actorAvatarUrl?: string | null;
+    actorAnonymous?: boolean;
+    thumbUrl?: string | null;
     // 仅订阅消息使用（模板字段），不落库
     activity?: SubscribeNotificationPayload['activity'];
     job?: SubscribeNotificationPayload['job'];
     search?: SubscribeNotificationPayload['search'];
   }) {
     const notification = await this.prisma.notification.create({
-      data: {
-        userId: params.userId,
-        type: params.type,
-        title: params.title,
-        content: params.content,
-        targetType: params.targetType ?? null,
-        targetId: params.targetId ?? null,
-        extraId: params.extraId ?? null,
-      },
+      data: this.buildCreateData(params),
     });
     void this.trySendSubscribeMessage(
       notification,
@@ -143,15 +176,7 @@ export class NotificationService {
     subscribe: SubscribeSendOutcome;
   }> {
     const notification = await this.prisma.notification.create({
-      data: {
-        userId: params.userId,
-        type: params.type,
-        title: params.title,
-        content: params.content,
-        targetType: params.targetType ?? null,
-        targetId: params.targetId ?? null,
-        extraId: params.extraId ?? null,
-      },
+      data: this.buildCreateData(params),
     });
     const subscribe = await this.trySendSubscribeMessage(
       notification,
@@ -166,8 +191,9 @@ export class NotificationService {
     return { notification, subscribe };
   }
 
-  // P0-11 表白墙来源化消息：带 actor 的通知（自动取 actor 昵称、跳过自通知）。
+  // P0-11 表白墙来源化消息：带 actor 的通知（自动取 actor 昵称/头像、跳过自通知）。
   // content 为函数，避免 actor 昵称为空时拼接出 "undefined"。
+  // P21-06：actor 信息随通知落库快照；匿名来源（actorAnonymous=true）只写匿名昵称、头像恒空、不查真实用户。
   async createFromActor(params: {
     actorUid: string;
     targetUid: string;
@@ -177,20 +203,36 @@ export class NotificationService {
     targetType: string;
     targetId: string;
     extraId?: string;
+    actorAnonymous?: boolean;
+    actorNickname?: string;
+    thumbUrl?: string;
   }): Promise<void> {
     if (params.targetUid === params.actorUid) return; // 不通知自己
-    const actor = await this.prisma.user.findUnique({
-      where: { id: params.actorUid },
-      select: { nickname: true },
-    });
+    const actorAnonymous = !!params.actorAnonymous;
+    let displayNickname: string;
+    let actorAvatarUrl: string | null = null;
+    if (actorAnonymous) {
+      displayNickname = params.actorNickname?.trim() || '匿名同学';
+    } else {
+      const actor = await this.prisma.user.findUnique({
+        where: { id: params.actorUid },
+        select: { nickname: true, avatarUrl: true },
+      });
+      displayNickname = params.actorNickname?.trim() || actor?.nickname || '有人';
+      actorAvatarUrl = actor?.avatarUrl ?? null;
+    }
     await this.create({
       userId: params.targetUid,
       type: params.type,
       title: params.title,
-      content: params.content(actor?.nickname ?? '有人'),
+      content: params.content(displayNickname),
       targetType: params.targetType,
       targetId: params.targetId,
       extraId: params.extraId,
+      actorNickname: displayNickname,
+      actorAvatarUrl,
+      actorAnonymous,
+      thumbUrl: params.thumbUrl,
     });
   }
 
@@ -296,14 +338,95 @@ export class NotificationService {
         })
       : [];
     const anonymousPostIds = new Set(anonymousPosts.map((post) => post.id));
+    const thumbMap = await this.deriveThumbMap(list);
 
     return {
-      list: list.map((n) => this.toVo(n, anonymousPostIds)),
+      list: list.map((n) => this.toVo(n, anonymousPostIds, thumbMap)),
       total,
       unreadCount,
       page,
       pageSize,
     };
+  }
+
+  // P21-06 目标缩略图派生（零额外查询：仅在通知未快照 thumbUrl 时按 targetType 批量取首图）
+  private async deriveThumbMap(
+    list: Array<{ targetType: string | null; targetId: string | null; thumbUrl: string | null }>,
+  ): Promise<Map<string, string>> {
+    const postIds = new Set<string>();
+    const anonPostIds = new Set<string>();
+    const activityIds = new Set<string>();
+    const partyIds = new Set<string>();
+    for (const n of list) {
+      if (n.thumbUrl || !n.targetId) continue;
+      if (n.targetType === 'post') postIds.add(n.targetId);
+      else if (n.targetType === 'anon_post' || n.targetType === 'anon-post') anonPostIds.add(n.targetId);
+      else if (n.targetType === 'activity') activityIds.add(n.targetId);
+      else if (n.targetType === 'party' || n.targetType === 'party_message') partyIds.add(n.targetId);
+    }
+    const map = new Map<string, string>();
+    const tasks: Array<Promise<void>> = [];
+    if (postIds.size > 0) {
+      tasks.push(
+        this.prisma.post
+          .findMany({
+            where: { id: { in: [...postIds] } },
+            select: { id: true, images: true, videoCover: true },
+          })
+          .then((rows) => {
+            for (const row of rows) {
+              const thumb = row.images?.[0] ?? row.videoCover ?? null;
+              if (thumb) map.set(row.id, thumb);
+            }
+          }),
+      );
+    }
+    if (anonPostIds.size > 0) {
+      tasks.push(
+        this.prisma.anonymousPost
+          .findMany({
+            where: { id: { in: [...anonPostIds] } },
+            select: { id: true, images: true, videoCover: true },
+          })
+          .then((rows) => {
+            for (const row of rows) {
+              const thumb = row.images?.[0] ?? row.videoCover ?? null;
+              if (thumb) map.set(row.id, thumb);
+            }
+          }),
+      );
+    }
+    if (activityIds.size > 0) {
+      tasks.push(
+        this.prisma.activity
+          .findMany({
+            where: { id: { in: [...activityIds] } },
+            select: { id: true, coverImage: true },
+          })
+          .then((rows) => {
+            for (const row of rows) {
+              if (row.coverImage) map.set(row.id, row.coverImage);
+            }
+          }),
+      );
+    }
+    if (partyIds.size > 0) {
+      tasks.push(
+        this.prisma.party
+          .findMany({
+            where: { id: { in: [...partyIds] } },
+            select: { id: true, images: true },
+          })
+          .then((rows) => {
+            for (const row of rows) {
+              const thumb = row.images?.[0] ?? null;
+              if (thumb) map.set(row.id, thumb);
+            }
+          }),
+      );
+    }
+    await Promise.all(tasks);
+    return map;
   }
 
   // M4-01 各分类未读数（供前端 tab 角标；P9 新增 interact）
@@ -417,9 +540,14 @@ export class NotificationService {
     targetType: string | null;
     targetId: string | null;
     extraId: string | null;
+    actorNickname: string | null;
+    actorAvatarUrl: string | null;
+    actorAnonymous: boolean;
+    thumbUrl: string | null;
     read: boolean;
     createdAt: Date;
-  }, anonymousPostIds: ReadonlySet<string>): NotificationVo {
+  }, anonymousPostIds: ReadonlySet<string>, thumbMap: ReadonlyMap<string, string> = new Map()): NotificationVo {
+    const senderAnonymous = !!n.actorAnonymous;
     return {
       id: n.id,
       type: n.type,
@@ -434,6 +562,11 @@ export class NotificationService {
         || (n.targetType === 'post' && !!n.targetId && anonymousPostIds.has(n.targetId)),
       read: n.read,
       createdAt: n.createdAt.toISOString(),
+      // 匿名来源：头像恒为空，仅匿名昵称（历史行可能为 null，前端占位）
+      avatarUrl: senderAnonymous ? null : n.actorAvatarUrl,
+      nickname: n.actorNickname,
+      thumbUrl: n.thumbUrl ?? (n.targetId ? (thumbMap.get(n.targetId) ?? null) : null),
+      senderAnonymous,
       interactGroup: NotificationService.interactGroupOf(n.type),
     };
   }

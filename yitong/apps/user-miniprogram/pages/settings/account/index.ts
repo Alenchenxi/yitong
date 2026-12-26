@@ -1,5 +1,6 @@
 import type { AppInstance } from '../../../app';
 import { getUsersetting, updateAccount, updateUsersetting, type UsersettingVo } from '../../../services/account';
+import { getVisitIncognito, setVisitIncognito } from '../../../services/follow';
 import { uploadImage } from '../../../services/upload';
 import { updateCachedUser } from '../../../utils/auth';
 import { bindThemePage, themePageInitData } from '../../../stores/theme';
@@ -19,6 +20,7 @@ Page({
     showInfo: true,
     showVipBadge: true,
     numberIdDisplay: true,
+    visitIncognito: false,
     isVip: false,
     vipBadgeVisible: false,
     loading: true,
@@ -46,8 +48,12 @@ Page({
 
   async load() {
     try {
-      const s = await getUsersetting();
+      const [s, incognito] = await Promise.all([
+        getUsersetting(),
+        getVisitIncognito().catch(() => null),
+      ]);
       this.apply(s);
+      if (incognito) this.setData({ visitIncognito: !!incognito.visitIncognito });
     } catch {
       /* request 层已 toast */
     } finally {
@@ -172,6 +178,22 @@ Page({
       await updateUsersetting({ numberIdDisplay: value });
     } catch {
       this.setData({ numberIdDisplay: prev });
+    } finally {
+      this.setData({ settingSaving: false });
+    }
+  },
+
+  // P21-06 隐身访问开关：乐观更新，失败回滚
+  async onVisitIncognitoChange(e: WechatMiniprogram.SwitchChange) {
+    const value = !!e.detail.value;
+    const prev = this.data.visitIncognito;
+    if (this.data.settingSaving) return;
+    this.setData({ visitIncognito: value, settingSaving: true });
+    try {
+      const res = await setVisitIncognito(value);
+      this.setData({ visitIncognito: !!res.visitIncognito });
+    } catch {
+      this.setData({ visitIncognito: prev });
     } finally {
       this.setData({ settingSaving: false });
     }

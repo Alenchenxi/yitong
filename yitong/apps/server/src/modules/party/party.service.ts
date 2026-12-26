@@ -537,7 +537,7 @@ export class PartyService {
   ): Promise<PartyDetailVo> {
     const user = await this.prisma.user.findUnique({
       where: { id: uid },
-      select: { id: true, nickname: true, gender: true },
+      select: { id: true, nickname: true, avatarUrl: true, gender: true },
     });
     if (!user) throw new BizException(10001, '用户不存在', HttpStatus.UNAUTHORIZED);
     const userGender = partyGenderOf(user.gender);
@@ -626,6 +626,9 @@ export class PartyService {
       title: '有人加入你的攒局',
       content: `${user.nickname} 加入了你的攒局`,
       partyId: id,
+      actorNickname: user.nickname,
+      actorAvatarUrl: user.avatarUrl ?? null,
+      thumbUrl: party.images?.[0] ?? null,
     });
     return this.toDetail(party, uid);
   }
@@ -693,6 +696,9 @@ export class PartyService {
         ? `${nickname} 退出了攒局（${cfg.leaveFreeHours}小时内退局扣除 ${penalty} 人品）`
         : `${nickname} 退出了攒局`,
       partyId: id,
+      actorNickname: nickname,
+      actorAvatarUrl: member.user.avatarUrl ?? null,
+      thumbUrl: party.images?.[0] ?? null,
     });
     return { exited: true, penalty, balance };
   }
@@ -758,6 +764,9 @@ export class PartyService {
       title: '攒局已开始',
       content: `你加入的攒局「${party.content.slice(0, 20)}」已开始`,
       partyId: id,
+      actorNickname: party.host?.nickname ?? null,
+      actorAvatarUrl: party.host?.avatarUrl ?? null,
+      thumbUrl: party.images?.[0] ?? null,
     });
     return { started: true };
   }
@@ -775,6 +784,9 @@ export class PartyService {
       title: '攒局已解散',
       content: `攒局「${party.content.slice(0, 20)}」已被局长解散`,
       partyId: id,
+      actorNickname: party.host?.nickname ?? null,
+      actorAvatarUrl: party.host?.avatarUrl ?? null,
+      thumbUrl: party.images?.[0] ?? null,
     });
     return { disbanded: true };
   }
@@ -923,7 +935,7 @@ export class PartyService {
   async createComment(uid: string, id: string, dto: CreatePartyCommentDto): Promise<PartyCommentVo> {
     const party = await this.prisma.party.findUnique({
       where: { id },
-      select: { id: true, hostId: true, content: true },
+      select: { id: true, hostId: true, content: true, images: true },
     });
     if (!party) throw new BizException(...PARTY_ERR.NOT_FOUND, HttpStatus.NOT_FOUND);
     const user = await this.prisma.user.findUnique({
@@ -999,6 +1011,9 @@ export class PartyService {
         content: `${user.nickname}：${content || '[图片]'}`,
         partyId: id,
         extraId: row.id,
+        actorNickname: user.nickname,
+        actorAvatarUrl: user.avatarUrl ?? null,
+        thumbUrl: party.images?.[0] ?? null,
       });
     }
     if (replyUserId && replyUserId !== uid && replyUserId !== party.hostId) {
@@ -1008,6 +1023,9 @@ export class PartyService {
         content: `${user.nickname} 回复了你：${content || '[图片]'}`,
         partyId: id,
         extraId: row.id,
+        actorNickname: user.nickname,
+        actorAvatarUrl: user.avatarUrl ?? null,
+        thumbUrl: party.images?.[0] ?? null,
       });
     }
     return vo;
@@ -1121,6 +1139,9 @@ export class PartyService {
           content: `${user.nickname}：${preview}`,
           partyId: id,
           extraId: msg.id,
+          actorNickname: user.nickname,
+          actorAvatarUrl: user.avatarUrl ?? null,
+          thumbUrl: party.images?.[0] ?? null,
         }),
       ),
     );
@@ -1457,7 +1478,16 @@ export class PartyService {
 
   private async notifyOne(
     userId: string,
-    params: { type: string; title: string; content: string; partyId: string; extraId?: string },
+    params: {
+      type: string;
+      title: string;
+      content: string;
+      partyId: string;
+      extraId?: string;
+      actorNickname?: string | null;
+      actorAvatarUrl?: string | null;
+      thumbUrl?: string | null;
+    },
   ): Promise<void> {
     try {
       await this.notification.create({
@@ -1468,6 +1498,9 @@ export class PartyService {
         targetType: 'party',
         targetId: params.partyId,
         extraId: params.extraId,
+        actorNickname: params.actorNickname ?? null,
+        actorAvatarUrl: params.actorAvatarUrl ?? null,
+        thumbUrl: params.thumbUrl ?? null,
       });
     } catch (e) {
       this.logger.warn(`party notify failed: ${e instanceof Error ? e.message : String(e)}`);
@@ -1477,7 +1510,15 @@ export class PartyService {
   private async notifyMembers(
     party: PartyWithRelations,
     excludeUid: string,
-    params: { type: string; title: string; content: string; partyId: string },
+    params: {
+      type: string;
+      title: string;
+      content: string;
+      partyId: string;
+      actorNickname?: string | null;
+      actorAvatarUrl?: string | null;
+      thumbUrl?: string | null;
+    },
   ): Promise<void> {
     const targets = party.members
       .filter((m) => m.status === PartyMemberStatus.ACTIVE && m.userId !== excludeUid)

@@ -27,6 +27,7 @@
     <view class="entry-item" wx:if="{{!isMerchant}}" catchtap="openChatIndex">
       <view class="entry-icon entry-icon-chat">
         <text class="entry-icon-text">聊</text>
+        <view class="entry-badge" wx:if="{{chatBadgeText}}">{{chatBadgeText}}</view>
       </view>
       <text class="entry-name">私聊</text>
     </view>
@@ -97,7 +98,10 @@
               <view class="nickname">{{item.nickname}}</view>
               <view class="time">{{item.timeText}}</view>
             </view>
-            <view class="summary">{{item.summaryText}}</view>
+            <view class="summary-row">
+              <view class="summary">{{item.summaryText}}</view>
+              <image wx:if="{{item.thumbUrl}}" class="item-thumb" src="{{item.thumbUrl}}" mode="aspectFill" lazy-load />
+            </view>
           </view>
         </view>
       </view>
@@ -129,7 +133,10 @@
             <view class="nickname">{{item.nickname}}</view>
             <view class="time">{{item.timeText}}</view>
           </view>
-          <view class="summary">{{item.summaryText}}</view>
+          <view class="summary-row">
+            <view class="summary">{{item.summaryText}}</view>
+            <image wx:if="{{item.thumbUrl}}" class="item-thumb" src="{{item.thumbUrl}}" mode="aspectFill" lazy-load />
+          </view>
         </view>
       </view>
     </view>

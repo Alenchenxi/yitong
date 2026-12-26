@@ -93,6 +93,23 @@ export function myVisitors(page = 1, pageSize = 20) {
   });
 }
 
+// P21-06 隐身访问开关（访问他人主页时以「神秘访客」展示）
+export interface VisitIncognitoState {
+  visitIncognito: boolean;
+}
+
+export function getVisitIncognito() {
+  return request<VisitIncognitoState>({ url: '/users/me/visit-incognito' });
+}
+
+export function setVisitIncognito(enabled: boolean) {
+  return request<VisitIncognitoState>({
+    url: '/users/me/visit-incognito',
+    method: 'PUT',
+    data: { enabled },
+  });
+}
+
 // P12 拉黑
 export function blockUser(userId: string) {
   return request<{ blocked: boolean }>({

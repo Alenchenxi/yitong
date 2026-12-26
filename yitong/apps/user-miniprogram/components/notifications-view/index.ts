@@ -18,7 +18,7 @@ import {
   bindAnonymousContentVisibility,
   unbindAnonymousContentVisibility,
 } from '../../utils/anonymous-content';
-import { setNotificationUnreadTotal } from './unread-store';
+import { setNotificationUnreadTotal, refreshChatUnreadTotal } from './unread-store';
 import {
   isTrackMarkedRead,
   markTrackRead,
@@ -109,17 +109,14 @@ interface InteractTab {
   badgeText: string;
 }
 
-// 现有 VO 无头像/昵称字段，允许未来下发可选字段；缺失时用分类占位
-type NotificationWithSender = NotificationVo & {
-  avatarUrl?: string | null;
-  nickname?: string | null;
-};
-
+// P21-06 通知 VO 已下发发送者头像/昵称/目标缩略图（匿名来源头像恒空）；缺失时用分类占位
 interface NotificationDisplayItem extends NotificationVo {
   timeText: string;
   avatarText: string;
   avatarUrl: string;
   nickname: string;
+  thumbUrl: string;
+  senderAnonymous: boolean;
   summaryText: string;
 }
 
@@ -247,6 +244,8 @@ Component({
     trackedLoading: false,
     unreadCount: 0,
     unreadCounts: emptyUnreadCounts(),
+    chatUnread: 0,
+    chatBadgeText: '',
     loading: false,
     isMerchant: false,
     isDark: false,
@@ -311,7 +310,22 @@ Component({
       if (role === 'MERCHANT') {
         try { await checkApplyReminder(); } catch { /* 不影响列表加载 */ }
       }
-      await Promise.all([this.load(), this.loadUnreadCounts()]);
+      await Promise.all([this.load(), this.loadUnreadCounts(), this.loadChatUnread()]);
+    },
+
+    // P21-06 私聊未读汇总：仅有 anonToken 时才请求 /treehole/chats（无 token 不新建身份）
+    async loadChatUnread() {
+      try {
+        const count = await refreshChatUnreadTotal();
+        this.applyChatUnread(count);
+      } catch {
+        /* 静默失败不影响消息列表 */
+      }
+    },
+
+    applyChatUnread(count: number) {
+      const safe = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
+      this.setData({ chatUnread: safe, chatBadgeText: formatBadge(safe) });
     },
 
     async load() {
@@ -429,15 +443,21 @@ Component({
     toDisplayItem(notification: NotificationVo): NotificationDisplayItem {
       const category = this.categoryForType(notification.type);
       const label = CATEGORY_LABELS[category];
-      const sender = notification as NotificationWithSender;
       const group = category === 'interact' ? groupOfNotification(notification) : null;
-      const nickname = (sender.nickname ?? '').trim();
+      const senderAnonymous = !!notification.senderAnonymous;
+      const rawNickname = (notification.nickname ?? '').trim();
+      const fallbackNickname = senderAnonymous
+        ? '匿名同学'
+        : (group ? `${INTERACT_GROUP_LABELS[group]}通知` : `${label}通知`);
       return {
         ...notification,
         timeText: formatTime(notification.createdAt),
         avatarText: group ? INTERACT_AVATAR_TEXTS[group] : label.slice(0, 1),
-        avatarUrl: sender.avatarUrl ?? '',
-        nickname: nickname || (group ? `${INTERACT_GROUP_LABELS[group]}通知` : `${label}通知`),
+        // 匿名来源头像恒为空，前端走首字占位
+        avatarUrl: senderAnonymous ? '' : (notification.avatarUrl ?? ''),
+        nickname: rawNickname || fallbackNickname,
+        thumbUrl: notification.thumbUrl ?? '',
+        senderAnonymous,
         summaryText: buildSummaryText(notification.title, notification.content),
       };
     },

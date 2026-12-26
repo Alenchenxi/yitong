@@ -82,6 +82,17 @@
   </view>
 
   <view class="group-gap"></view>
+  <view class="group">
+    <view class="switch-row">
+      <view class="switch-text">
+        <view class="switch-title">隐身访问</view>
+        <view class="switch-desc">开启后访问他人主页时，对方只会看到「神秘访客」</view>
+      </view>
+      <switch checked="{{visitIncognito}}" color="{{themeColor}}" bindchange="onVisitIncognitoChange" />
+    </view>
+  </view>
+
+  <view class="group-gap"></view>
 
   <view class="group">
     <view class="row" bindtap="goEditProfile">

@@ -15,6 +15,64 @@ import { NotificationService, NotificationType } from '../notification/notificat
 
 // 错误码 70004 关注段；70010-70013 拉黑段（70001-70003 收藏段占用）
 // 70004 不能关注自己 / 70010 不能拉黑自己 / 70011 已拉黑或已被拉黑无法关注 / 70013 拉黑对象不存在
+
+// P21-06 最近访客三态：
+// 1) 普通访客（可点，查看主页）2) 隐身访客（神秘访客，头像脱敏，不可点，不透传 userId）
+// 3) 访客不可访问（防御态：visitor 缺失时模糊展示）
+export interface VisitorListVo {
+  userId: string;
+  nickname: string;
+  avatarUrl: string | null;
+  lastVisitAt: string;
+  visitCount: number;
+  accessible: boolean;
+  isIncognito: boolean;
+  btnText: string;
+}
+
+export function buildVisitorItem(
+  visitId: string,
+  visitor: { id: string; nickname: string; avatarUrl: string | null; visitIncognito?: boolean | null } | null | undefined,
+  lastVisitAt: Date,
+  visitCount: number,
+): VisitorListVo {
+  if (!visitor?.id) {
+    return {
+      userId: '',
+      nickname: '神秘访客',
+      avatarUrl: null,
+      lastVisitAt: lastVisitAt.toISOString(),
+      visitCount,
+      accessible: false,
+      isIncognito: false,
+      btnText: '暂不可访问',
+    };
+  }
+  if (visitor.visitIncognito) {
+    return {
+      // 用访问记录 id 生成不可逆占位 key，不透传真实 userId
+      userId: `incognito-${visitId}`,
+      nickname: '神秘访客',
+      avatarUrl: null,
+      lastVisitAt: lastVisitAt.toISOString(),
+      visitCount,
+      accessible: false,
+      isIncognito: true,
+      btnText: '隐身访问',
+    };
+  }
+  return {
+    userId: visitor.id,
+    nickname: visitor.nickname,
+    avatarUrl: visitor.avatarUrl,
+    lastVisitAt: lastVisitAt.toISOString(),
+    visitCount,
+    accessible: true,
+    isIncognito: false,
+    btnText: '查看主页',
+  };
+}
+
 @Injectable()
 export class FollowService {
   private readonly logger = new Logger(FollowService.name);
@@ -197,19 +255,23 @@ export class FollowService {
           where: visitorWhere,
           orderBy: { lastVisitAt: 'desc' },
           take: 5,
-          include: { visitor: { select: { id: true, nickname: true, avatarUrl: true } } },
+          include: { visitor: { select: { id: true, nickname: true, avatarUrl: true, visitIncognito: true } } },
         }),
         this.prisma.userVisit.count({ where: visitorWhere }),
       ]);
-      recentVisitors = visitRows.map((v) =>
-        isSelf
+      // P21-06 隐身访问：本人与他人都只看到「神秘访客」/空头像，不暴露真实 userId/昵称/头像
+      recentVisitors = visitRows.map((v) => {
+        if (v.visitor.visitIncognito) {
+          return { nickname: '神秘访客', avatarUrl: null };
+        }
+        return isSelf
           ? {
               userId: v.visitor.id,
               nickname: v.visitor.nickname,
               avatarUrl: v.visitor.avatarUrl,
             }
-          : { avatarUrl: v.visitor.avatarUrl },
-      );
+          : { avatarUrl: v.visitor.avatarUrl };
+      });
       recentVisitorCount = visitCount;
     }
 
@@ -323,25 +385,44 @@ export class FollowService {
         orderBy: { lastVisitAt: 'desc' },
         skip: (page - 1) * pageSize,
         take: pageSize,
-        include: { visitor: { select: { id: true, nickname: true, avatarUrl: true } } },
+        include: {
+          visitor: { select: { id: true, nickname: true, avatarUrl: true, visitIncognito: true } },
+        },
       }),
       this.prisma.userVisit.count({ where }),
     ]);
     return {
-      list: rows.map((v) => ({
-        userId: v.visitor.id,
-        nickname: v.visitor.nickname,
-        avatarUrl: v.visitor.avatarUrl,
-        lastVisitAt: v.lastVisitAt.toISOString(),
-        visitCount: v.visitCount,
-        accessible: true,
-        isIncognito: false,
-        btnText: '查看主页',
-      })),
+      list: rows.map((v) =>
+        buildVisitorItem(
+          v.id,
+          v.visitor,
+          v.lastVisitAt,
+          v.visitCount,
+        ),
+      ),
       total,
       page,
       pageSize,
     };
+  }
+
+  // ===== P21-06 隐身访问开关（登录用户，服务端持久化）=====
+
+  async getVisitIncognito(uid: string): Promise<{ visitIncognito: boolean }> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: uid },
+      select: { visitIncognito: true },
+    });
+    return { visitIncognito: !!user?.visitIncognito };
+  }
+
+  async setVisitIncognito(uid: string, enabled: boolean): Promise<{ visitIncognito: boolean }> {
+    const user = await this.prisma.user.update({
+      where: { id: uid },
+      data: { visitIncognito: enabled },
+      select: { visitIncognito: true },
+    });
+    return { visitIncognito: !!user.visitIncognito };
   }
 
   // ===== P12 拉黑 =====

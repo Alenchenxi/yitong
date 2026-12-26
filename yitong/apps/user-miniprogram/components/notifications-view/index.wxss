@@ -182,14 +182,25 @@
   margin-right: 16rpx;
 }
 .time { font-size: 22rpx; color: var(--yt-text-weak); flex-shrink: 0; }
+.summary-row { display: flex; align-items: center; gap: 16rpx; margin-top: 8rpx; }
 .summary {
-  margin-top: 8rpx;
+  flex: 1;
+  min-width: 0;
+  margin-top: 0;
   font-size: 26rpx;
   color: var(--yt-text-sub);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   word-break: break-all;
+}
+/* P21-06 目标缩略图（无 thumbUrl 时不渲染，保留文字摘要铺满） */
+.item-thumb {
+  flex-shrink: 0;
+  width: 88rpx;
+  height: 88rpx;
+  border-radius: 12rpx;
+  background: var(--yt-bg-soft, rgba(0, 0, 0, 0.04));
 }
 
 .empty { text-align: center; padding-top: 200rpx; color: var(--yt-text-sub); }

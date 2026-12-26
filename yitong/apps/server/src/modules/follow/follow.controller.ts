@@ -1,8 +1,9 @@
-import { Body, Controller, Delete, Get, Param, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Put, Query, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import { ok } from '../../common/dto/api-response';
 import type { AuthenticatedRequest } from '../auth/types';
 import { FollowListQueryDto } from './dto/follow-list-query.dto';
+import { UpdateVisitIncognitoDto } from './dto/update-visit-incognito.dto';
 import { FollowService } from './follow.service';
 import { AppConfigService } from '../app-config/app-config.service';
 import { ReportDto } from '../../common/dto/report.dto';
@@ -41,6 +42,19 @@ export class FollowController {
   async myBlocks(@Req() req: Request, @Query() q: FollowListQueryDto) {
     const uid = (req as AuthenticatedRequest).user!.uid;
     return ok(await this.follow.listBlocks(uid, q.page ?? 1, q.pageSize ?? 30));
+  }
+
+  // P21-06 隐身访问开关：读取 / 设置（登录用户，服务端持久化）
+  @Get('me/visit-incognito')
+  async visitIncognito(@Req() req: Request) {
+    const uid = (req as AuthenticatedRequest).user!.uid;
+    return ok(await this.follow.getVisitIncognito(uid));
+  }
+
+  @Put('me/visit-incognito')
+  async setVisitIncognito(@Req() req: Request, @Body() dto: UpdateVisitIncognitoDto) {
+    const uid = (req as AuthenticatedRequest).user!.uid;
+    return ok(await this.follow.setVisitIncognito(uid, dto.enabled));
   }
 
   // ===== 动态段路由 =====

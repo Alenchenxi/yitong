@@ -548,6 +548,34 @@ export function listAnonChatSessions(): Promise<AnonChatSessionVo[]> {
   return anonRequest({ url: '/treehole/chats', method: 'GET' });
 }
 
+// P21-06 私聊未读汇总：仅已有匿名 token 时静默拉取会话列表汇总 unreadCount，
+// 无 token 直接返回 0（不新建匿名身份），失败静默返回 0（不弹 toast）。
+export function fetchAnonChatUnreadTotal(): Promise<number> {
+  const app = getApp<AppLike>();
+  const token = app.globalData.anonToken || anonToken;
+  if (!token) return Promise.resolve(0);
+  return new Promise((resolve) => {
+    wx.request({
+      url: `${app.globalData.apiBase}/treehole/chats`,
+      method: 'GET',
+      header: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      success: (r) => {
+        const b = r.data as { code: number; data?: AnonChatSessionVo[] };
+        if (b.code === 0 && Array.isArray(b.data)) {
+          const total = b.data.reduce(
+            (sum, item) => sum + (Number.isFinite(item.unreadCount) ? Math.max(0, item.unreadCount) : 0),
+            0,
+          );
+          resolve(total);
+        } else {
+          resolve(0);
+        }
+      },
+      fail: () => resolve(0),
+    });
+  });
+}
+
 // 清空我的私聊会话列表（仅删自己的会话行，不删消息、不删对端会话）
 export function clearAnonChatSessions(): Promise<{ deletedSessions: number }> {
   return anonRequest({ url: '/treehole/chats/clear', method: 'POST' });
