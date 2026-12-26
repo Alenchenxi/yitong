@@ -4,6 +4,47 @@
   padding: 20rpx 0 0;
 }
 
+/* ===== 节日主题提示条 ===== */
+.festival-banner {
+  margin: 20rpx 24rpx 0;
+  padding: 20rpx 24rpx;
+  background: var(--yt-primary-light);
+  border: 1rpx solid var(--color-theme);
+  border-radius: 16rpx;
+  box-sizing: border-box;
+}
+
+.festival-banner-row {
+  display: flex;
+  align-items: center;
+}
+
+.festival-banner-tag {
+  flex-shrink: 0;
+  margin-right: 12rpx;
+  padding: 2rpx 12rpx;
+  border-radius: 8rpx;
+  background: var(--color-theme);
+  color: var(--color-text-base);
+  font-size: 22rpx;
+  font-weight: 700;
+  line-height: 34rpx;
+}
+
+.festival-banner-title {
+  color: var(--color-text-base);
+  font-size: 28rpx;
+  font-weight: 700;
+  line-height: 40rpx;
+}
+
+.festival-banner-desc {
+  margin-top: 10rpx;
+  color: var(--yt-text-body);
+  font-size: 24rpx;
+  line-height: 34rpx;
+}
+
 .section {
   margin: 20rpx 24rpx 0;
   padding: 28rpx 24rpx;

@@ -3,6 +3,8 @@
 // 全部状态落本地 Storage（不依赖后端 User 字段），页面通过 app.setTheme / selectThemeColor /
 // selectRandomTheme / setThemeSettingType 操作，app.subscribeThemeState 广播同步。
 
+import { resolveFestivalTheme } from './festival-theme';
+
 export type ThemeMode = 'light' | 'dark';
 export type ThemeSettingType = 'manual' | 'system';
 
@@ -35,6 +37,13 @@ export interface ThemeState {
   settingThemeManualValue: ThemeMode;
   randomThemeFlag: boolean;
   isVip: boolean;
+  // 节日主题覆盖层（只影响运行时配色，不写回 prefs；节后自动恢复用户原主题）
+  festivalActive: boolean;
+  festivalKey: string;
+  festivalName: string;
+  festivalEndText: string;
+  userThemeColorName: string;
+  userThemeColorText: string;
 }
 
 export interface ThemePageData {
@@ -97,6 +106,8 @@ const STORAGE_RANDOM_LIST = 'yt_theme_random_list';
 const STORAGE_RANDOM_INDEX = 'yt_theme_random_index';
 const STORAGE_RANDOM_DAY = 'yt_theme_random_day';
 const STORAGE_VIP_STATE = 'yt_vip_state';
+// 隐藏调试键：'off' 关闭节日覆盖；填节日 key 强制该节日生效（仅本地调试用）
+const STORAGE_FESTIVAL_DEBUG = 'yt_theme_festival_debug';
 
 export function getThemeOption(name: string): ThemeColorOption | undefined {
   return THEME_COLORS.find((item) => item.classPrefix === name);
@@ -184,7 +195,41 @@ export function writeThemePrefs(prefs: ThemePrefs): void {
   writeStorage(STORAGE_RANDOM_FLAG, prefs.randomFlag);
 }
 
-export function buildThemeState(prefs: ThemePrefs, systemTheme: ThemeMode, user: unknown): ThemeState {
+function readFestivalDebugValue(): string {
+  const raw = readStorage<unknown>(STORAGE_FESTIVAL_DEBUG);
+  return typeof raw === 'string' ? raw : '';
+}
+
+// 节日覆盖层：只改主题色系（浅/暗各自变体）与展示名，亮暗/背景/VIP/随机标记保留用户原值；
+// 不写任何 Storage，节后（或调试键 off）自动回落到用户原主题。
+function applyFestivalTheme(base: ThemeState, now: Date): ThemeState {
+  const festival = resolveFestivalTheme(now, readFestivalDebugValue());
+  if (!festival) {
+    return {
+      ...base,
+      festivalActive: false,
+      festivalKey: '',
+      festivalName: '',
+      festivalEndText: '',
+      userThemeColorName: base.themeColorName,
+      userThemeColorText: base.themeColorText,
+    };
+  }
+  return {
+    ...base,
+    themeColorName: `festival-${festival.palette}`,
+    themeColor: base.onDark ? festival.darkColor : festival.lightColor,
+    themeColorText: festival.name,
+    festivalActive: true,
+    festivalKey: festival.key,
+    festivalName: festival.name,
+    festivalEndText: festival.endText,
+    userThemeColorName: base.themeColorName,
+    userThemeColorText: base.themeColorText,
+  };
+}
+
+export function buildThemeState(prefs: ThemePrefs, systemTheme: ThemeMode, user: unknown, now: Date = new Date()): ThemeState {
   const theme = resolveThemeMode(prefs.settingType, prefs.manualValue, systemTheme);
   const vip = isVipUser(user);
   let option = getThemeOption(prefs.colorName) ?? getThemeOption(DEFAULT_THEME_NAME)!;
@@ -192,7 +237,7 @@ export function buildThemeState(prefs: ThemePrefs, systemTheme: ThemeMode, user:
     option = getThemeOption(DEFAULT_THEME_NAME)!;
   }
   const themeColor = theme === 'dark' && option.darkColor ? option.darkColor : option.color;
-  return {
+  const base: ThemeState = {
     theme,
     onDark: theme === 'dark',
     themeColorName: option.classPrefix,
@@ -204,7 +249,14 @@ export function buildThemeState(prefs: ThemePrefs, systemTheme: ThemeMode, user:
     settingThemeManualValue: prefs.manualValue,
     randomThemeFlag: prefs.randomFlag,
     isVip: vip,
+    festivalActive: false,
+    festivalKey: '',
+    festivalName: '',
+    festivalEndText: '',
+    userThemeColorName: option.classPrefix,
+    userThemeColorText: option.name,
   };
+  return applyFestivalTheme(base, now);
 }
 
 export function getRandomEligibleNames(): string[] {

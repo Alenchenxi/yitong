@@ -174,6 +174,11 @@ Page({
     detailBtnStyle: '',
     detailDotStyle: '',
     detailSubmitting: false,
+    // 节日主题覆盖层：只提示与拦截切换，不影响外观模式/切换方式/预览
+    festivalActive: false,
+    festivalName: '',
+    festivalEndText: '',
+    userThemeColorText: '',
   },
 
   themeUnsubscribe: null as (() => void) | null,
@@ -214,6 +219,10 @@ Page({
       themeTypeText: state.settingThemeType === 'system' ? '跟随微信' : '手动',
       settingThemeManualValue: state.settingThemeManualValue,
       manualOptions: buildManualOptions(state),
+      festivalActive: state.festivalActive,
+      festivalName: state.festivalName,
+      festivalEndText: state.festivalEndText,
+      userThemeColorText: state.userThemeColorText,
     };
     if (this.data.detailVisible && this.data.detailName) {
       const option = getThemeOption(this.data.detailName);
@@ -278,8 +287,18 @@ Page({
     });
   },
 
+  // 节日主题生效期间拦截色块/每日随机/个性主题使用（外观模式、切换方式、预览不受影响）
+  showFestivalLockedToast() {
+    const name = this.data.festivalName || '节日主题';
+    wx.showToast({ title: `${name}生效中，节日结束后自动恢复原主题`, icon: 'none' });
+  },
+
   // 纯色主题：点选即切换（同时关闭每日随机）
   onThemeTap(e: WechatMiniprogram.TouchEvent) {
+    if (this.data.festivalActive) {
+      this.showFestivalLockedToast();
+      return;
+    }
     const name = String((e.currentTarget.dataset as { name?: string }).name || '');
     if (!name) return;
     const app = getApp<AppInstance>();
@@ -288,6 +307,10 @@ Page({
 
   // 每日随机：重洗纯色池并立即应用，跨天自动轮换
   onRandomTap() {
+    if (this.data.festivalActive) {
+      this.showFestivalLockedToast();
+      return;
+    }
     const app = getApp<AppInstance>();
     app.selectRandomTheme();
   },
@@ -330,6 +353,10 @@ Page({
 
   onDetailConfirm() {
     if (this.data.detailSubmitting || this.data.detailIsUsing) return;
+    if (this.data.festivalActive) {
+      this.showFestivalLockedToast();
+      return;
+    }
     const name = this.data.detailName;
     if (!name) return;
     const app = getApp<AppInstance>();

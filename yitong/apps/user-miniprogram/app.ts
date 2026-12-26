@@ -109,12 +109,19 @@ App({
     activityArrivalsShown: false, // 活动上新弹窗：冷启动门闩（内存态，冷启动自动复位）
     theme: initialThemeState.theme, // 解析后的亮/暗：'light' | 'dark'，Storage 持久化
     onDark: initialThemeState.onDark,
-    themeColorName: initialThemeState.themeColorName, // 当前主题色 classPrefix（默认 yellow）
-    themeColor: initialThemeState.themeColor, // 当前生效主题色（暗色模式取 darkColor）
+    themeColorName: initialThemeState.themeColorName, // 当前主题色 classPrefix（默认 yellow；节日期间为 festival-<palette>）
+    themeColor: initialThemeState.themeColor, // 当前生效主题色（暗色模式取 darkColor；节日期间取节日浅/暗变体）
+    themeColorText: initialThemeState.themeColorText,
     rootBackgroundColor: initialThemeState.rootBackgroundColor,
     settingThemeType: initialThemeState.settingThemeType, // 'manual' | 'system'
     settingThemeManualValue: initialThemeState.settingThemeManualValue,
     randomThemeFlag: initialThemeState.randomThemeFlag,
+    festivalActive: initialThemeState.festivalActive, // 节日主题覆盖层是否生效
+    festivalKey: initialThemeState.festivalKey,
+    festivalName: initialThemeState.festivalName,
+    festivalEndText: initialThemeState.festivalEndText,
+    userThemeColorName: initialThemeState.userThemeColorName, // 用户原主题色（节日覆盖前，节后恢复）
+    userThemeColorText: initialThemeState.userThemeColorText,
     pendingReferralCode: '', // 分享落地携带的邀请码，自动登录时使用（仅新用户首次注册生效）
   },
 
@@ -482,23 +489,32 @@ App({
   },
 
   getThemeState(): ThemeState {
-    const option = getThemeOption(this.globalData.themeColorName);
+    const baseColorName = this.globalData.festivalActive
+      ? this.globalData.userThemeColorName
+      : this.globalData.themeColorName;
     return {
       theme: this.globalData.theme,
       onDark: this.globalData.onDark,
       themeColorName: this.globalData.themeColorName,
       themeColor: this.globalData.themeColor,
-      themeColorText: option ? option.name : '',
-      themeIndex: getThemeIndex(this.globalData.themeColorName),
+      themeColorText: this.globalData.themeColorText,
+      themeIndex: getThemeIndex(baseColorName),
       rootBackgroundColor: this.globalData.rootBackgroundColor,
       settingThemeType: this.globalData.settingThemeType,
       settingThemeManualValue: this.globalData.settingThemeManualValue,
       randomThemeFlag: this.globalData.randomThemeFlag,
       isVip: isVipUser(this.globalData.user),
+      festivalActive: this.globalData.festivalActive,
+      festivalKey: this.globalData.festivalKey,
+      festivalName: this.globalData.festivalName,
+      festivalEndText: this.globalData.festivalEndText,
+      userThemeColorName: this.globalData.userThemeColorName,
+      userThemeColorText: this.globalData.userThemeColorText,
     };
   },
 
-  // 从 Storage 重算主题状态并广播；checkDailyRandom=true 时同时推进「每日随机」跨天轮换
+  // 从 Storage 重算主题状态并广播；checkDailyRandom=true 时同时推进「每日随机」跨天轮换；
+  // buildThemeState 每次按当前日期重新解析节日覆盖层（跨天 onShow 调用即自动进入/退出节日主题）
   refreshThemeState(checkDailyRandom = false): ThemeState {
     const prefs = readThemePrefs();
     let colorName = prefs.colorName;
@@ -530,10 +546,17 @@ App({
     this.globalData.onDark = state.onDark;
     this.globalData.themeColorName = state.themeColorName;
     this.globalData.themeColor = state.themeColor;
+    this.globalData.themeColorText = state.themeColorText || '';
     this.globalData.rootBackgroundColor = state.rootBackgroundColor;
     this.globalData.settingThemeType = state.settingThemeType;
     this.globalData.settingThemeManualValue = state.settingThemeManualValue;
     this.globalData.randomThemeFlag = state.randomThemeFlag;
+    this.globalData.festivalActive = state.festivalActive === true;
+    this.globalData.festivalKey = state.festivalKey || '';
+    this.globalData.festivalName = state.festivalName || '';
+    this.globalData.festivalEndText = state.festivalEndText || '';
+    this.globalData.userThemeColorName = state.userThemeColorName || state.themeColorName;
+    this.globalData.userThemeColorText = state.userThemeColorText || state.themeColorText || '';
     try {
       wx.setStorageSync('yt_theme', state.theme);
     } catch {
@@ -656,10 +679,17 @@ export type AppInstance = WechatMiniprogram.App.Instance<{
     onDark: boolean;
     themeColorName: string;
     themeColor: string;
+    themeColorText: string;
     rootBackgroundColor: string;
     settingThemeType: ThemeSettingType;
     settingThemeManualValue: ThemeMode;
     randomThemeFlag: boolean;
+    festivalActive: boolean;
+    festivalKey: string;
+    festivalName: string;
+    festivalEndText: string;
+    userThemeColorName: string;
+    userThemeColorText: string;
     pendingReferralCode: string;
   };
   loginWithRole: (role: 'user' | 'merchant' | 'admin', referralCode?: string, silent?: boolean, isCancelled?: () => boolean) => Promise<void>;

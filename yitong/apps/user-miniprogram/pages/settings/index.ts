@@ -5,6 +5,9 @@ Page({
   data: {
     ...themePageInitData(),
     themeName: '左牵黄',
+    festivalActive: false,
+    festivalName: '',
+    themeEntryName: '左牵黄',
   },
 
   themeUnsubscribe: null as (() => void) | null,
@@ -19,6 +22,9 @@ Page({
         themeColor: state.themeColor,
         rootBackgroundColor: state.rootBackgroundColor,
         themeName: state.themeColorText,
+        festivalActive: state.festivalActive,
+        festivalName: state.festivalName,
+        themeEntryName: state.festivalActive ? state.festivalName : state.themeColorText,
       });
     });
   },
