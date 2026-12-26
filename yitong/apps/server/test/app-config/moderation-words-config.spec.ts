@@ -26,8 +26,10 @@ describe('P21-05 内容安全词库配置', () => {
     return { service, prisma };
   }
 
+  const platformAccess = { adminId: 'a', openid: 'o', adminTypeId: 't', adminTypeName: '平台管理员', isPlatform: true, allCommunities: true, communityIds: [], permissions: [] } as never;
+  const accessService = { assertPlatform: jest.fn(), audit: jest.fn(async () => undefined) };
   function buildAdmin(prisma: Record<string, unknown>) {
-    return new AdminService(prisma as never, {} as never, {} as never, {} as never, {} as never);
+    return new AdminService(prisma as never, {} as never, {} as never, {} as never, accessService as never);
   }
 
   it('读取归一化：缺失/脏值返回空词库', () => {
@@ -124,7 +126,7 @@ describe('P21-05 内容安全词库配置', () => {
     const prisma = { appConfig: { findMany: jest.fn().mockResolvedValue([]) } };
     const admin = buildAdmin(prisma);
 
-    await expect(admin.getSettings()).resolves.toEqual(
+    await expect(admin.getSettings(platformAccess)).resolves.toEqual(
       expect.arrayContaining([
         expect.objectContaining({ key: MODERATION_BLOCKED_WORDS_KEY, value: '' }),
         expect.objectContaining({ key: MODERATION_ALLOWED_WORDS_KEY, value: '' }),
@@ -145,7 +147,7 @@ describe('P21-05 内容安全词库配置', () => {
         ]),
       },
     });
-    await expect(clean.getSettings()).resolves.toEqual(
+    await expect(clean.getSettings(platformAccess)).resolves.toEqual(
       expect.arrayContaining([
         expect.objectContaining({ key: MODERATION_BLOCKED_WORDS_KEY, value: '代考\n加微信' }),
         expect.objectContaining({ key: MODERATION_ALLOWED_WORDS_KEY, value: '' }),
@@ -159,7 +161,7 @@ describe('P21-05 内容安全词库配置', () => {
         ]),
       },
     });
-    await expect(dirty.getSettings()).resolves.toEqual(
+    await expect(dirty.getSettings(platformAccess)).resolves.toEqual(
       expect.arrayContaining([
         expect.objectContaining({ key: MODERATION_BLOCKED_WORDS_KEY, value: '' }),
       ]),
@@ -177,7 +179,7 @@ describe('P21-05 内容安全词库配置', () => {
     };
     const admin = buildAdmin(prisma);
 
-    await admin.updateSetting(key, ` 代考 , 加微信\n刷单 `, 'admin-openid');
+    await admin.updateSetting(key, ` 代考 , 加微信\n刷单 `, 'admin-openid', platformAccess);
     expect(prisma.appConfig.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { key },
@@ -190,7 +192,7 @@ describe('P21-05 内容安全词库配置', () => {
     );
 
     prisma.appConfig.upsert.mockClear();
-    await admin.updateSetting(key, '   ', 'admin-openid');
+    await admin.updateSetting(key, '   ', 'admin-openid', platformAccess);
     expect(prisma.appConfig.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         create: expect.objectContaining({ key, value: '' }),
@@ -198,7 +200,7 @@ describe('P21-05 内容安全词库配置', () => {
     );
 
     prisma.appConfig.upsert.mockClear();
-    await expect(admin.updateSetting(key, '代考\n代考', 'admin-openid')).rejects.toMatchObject({
+    await expect(admin.updateSetting(key, '代考\n代考', 'admin-openid', platformAccess)).rejects.toMatchObject({
       bizCode: 40003,
     });
     expect(prisma.appConfig.upsert).not.toHaveBeenCalled();
@@ -210,7 +212,7 @@ describe('P21-05 内容安全词库配置', () => {
     const admin = buildAdmin(prisma);
 
     await expect(
-      admin.updateSetting(MODERATION_BLOCKED_WORDS_KEY, value, 'admin-openid'),
+      admin.updateSetting(MODERATION_BLOCKED_WORDS_KEY, value, 'admin-openid', platformAccess),
     ).rejects.toMatchObject({ bizCode: 40003, status: 400 });
     expect(prisma.appConfig.upsert).not.toHaveBeenCalled();
   });
@@ -224,11 +226,12 @@ describe('P21-05 内容安全词库配置', () => {
         MODERATION_ALLOWED_WORDS_KEY,
         '长'.repeat(MODERATION_MAX_WORD_LENGTH + 1),
         'admin-openid',
+        platformAccess,
       ),
     ).rejects.toMatchObject({ bizCode: 40003 });
     const tooMany = Array.from({ length: MODERATION_MAX_WORDS + 1 }, (_, i) => `w${i}`).join('\n');
     await expect(
-      admin.updateSetting(MODERATION_ALLOWED_WORDS_KEY, tooMany, 'admin-openid'),
+      admin.updateSetting(MODERATION_ALLOWED_WORDS_KEY, tooMany, 'admin-openid', platformAccess),
     ).rejects.toMatchObject({ bizCode: 40003 });
     expect(prisma.appConfig.upsert).not.toHaveBeenCalled();
   });
