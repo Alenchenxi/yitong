@@ -7,10 +7,12 @@ import {
   type CommunityVo,
 } from '../../../services/community';
 import { addHistory, getHistory, clearHistory } from '../../../utils/search-history';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 
 // 圈子搜索：历史搜索 + 结果列表；点结果 → 成员切换 / 非成员加入 → 回广场
 Page({
   data: {
+    ...themePageInitData(),
     q: '',
     loading: false,
     history: [] as string[],
@@ -18,10 +20,22 @@ Page({
     hasSearched: false,
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
+  onLoad() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
+  },
+
   onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
     this.setData({ history: getHistory() });
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   onInput(e: WechatMiniprogram.Input) {

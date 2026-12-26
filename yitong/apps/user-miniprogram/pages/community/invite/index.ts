@@ -1,5 +1,6 @@
 import { getCommunity, getCommunityInviteCode, type CommunityInviteCodeVo, type CommunityVo } from '../../../services/community';
 import { reportShareTask } from '../../../services/points';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 
 interface InvitePageData {
   community: CommunityVo | null;
@@ -11,6 +12,7 @@ interface InvitePageData {
 
 Page({
   data: {
+    ...themePageInitData(),
     community: null,
     imagePath: '',
     loading: true,
@@ -18,7 +20,10 @@ Page({
     error: '',
   } as InvitePageData,
 
+  themeUnsubscribe: null as (() => void) | null,
+
   onLoad(options: Record<string, string | undefined>) {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     wx.showShareMenu({
       menus: ['shareAppMessage', 'shareTimeline'],
     });
@@ -28,6 +33,15 @@ Page({
       return;
     }
     void this.load(id);
+  },
+
+  onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   async load(id: string) {

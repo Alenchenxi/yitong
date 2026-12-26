@@ -7,6 +7,7 @@ import {
   unbindAnonymousContentVisibility,
 } from '../../utils/anonymous-content';
 import { isSinglePageMode } from '../../utils/single-page';
+import { bindThemePage, themePageInitData } from '../../stores/theme';
 
 type MainTab = 'recommend' | 'latest' | 'hot' | 'follow' | 'nearby';
 
@@ -28,6 +29,7 @@ interface PageData {
 
 Page({
   data: {
+    ...themePageInitData(),
     posts: [],
     nextCursor: null,
     hasMore: true,
@@ -38,7 +40,10 @@ Page({
     singlePage: false, // 朋友圈单页模式（scene 1154）：展示兜底引导
   } as PageData,
 
+  themeUnsubscribe: null as (() => void) | null,
+
   onLoad() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
     bindAnonymousContentVisibility(this, (enabled) => {
       const changed = enabled !== this.data.anonymousContentEnabled;
@@ -49,6 +54,8 @@ Page({
 
   onUnload() {
     unbindAnonymousContentVisibility(this);
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   updateAnonymousContentVisibility(enabled: boolean) {
@@ -59,6 +66,7 @@ Page({
   },
 
   async onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     if (isSinglePageMode()) {
       this.setData({ singlePage: true });
       return;

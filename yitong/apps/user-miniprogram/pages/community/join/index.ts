@@ -1,17 +1,31 @@
 import type { AppInstance } from '../../../app';
 import { filterFeaturedCommunities, listCommunities, joinCommunity, type CommunityVo } from '../../../services/community';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 
 // 加入圈子页：未加入圈子的用户进广场时引导进入；点圈子直接加入并置为当前；顶部可创建圈子
 Page({
   data: {
+    ...themePageInitData(),
     circles: [] as CommunityVo[],
     loading: false,
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
+  onLoad() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
+  },
+
   async onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
     if (this.data.circles.length === 0) this.load();
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   async load() {

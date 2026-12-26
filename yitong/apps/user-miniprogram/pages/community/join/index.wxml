@@ -1,4 +1,4 @@
-<view class="page">
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
   <view class="head">
     <view class="head-title">选择一个圈子</view>
     <view class="head-sub">加入圈子，和同学一起玩</view>

@@ -2,14 +2,14 @@
 
 .page {
   min-height: 100vh;
-  background: var(--yt-bg, #f7f7f7);
+  background: var(--yt-bg);
   padding-bottom: 48rpx;
 }
 
 .tabs {
   display: flex;
-  background: #fff;
-  border-bottom: 1rpx solid #e5e6eb;
+  background: var(--yt-card);
+  border-bottom: 1rpx solid var(--yt-border);
   position: sticky;
   top: 0;
   z-index: 10;
@@ -19,11 +19,11 @@
   text-align: center;
   padding: 28rpx 0 24rpx;
   font-size: 28rpx;
-  color: #86909c;
+  color: var(--yt-text-sub);
   position: relative;
 }
 .tab.on {
-  color: #1d2129;
+  color: var(--yt-text-main);
   font-weight: 500;
 }
 .tab.on::after {
@@ -34,22 +34,22 @@
   bottom: 8rpx;
   width: 48rpx;
   height: 4rpx;
-  background: #f9c801;
+  background: var(--yt-primary);
   border-radius: 2rpx;
 }
 .tab .count {
   font-size: 22rpx;
-  color: #86909c;
+  color: var(--yt-text-sub);
   margin-left: 4rpx;
 }
 
 /* 卡片：与文档 UI 规范 §3 一致（背景白 + 16rpx 圆角 + 24rpx 内边距 + 1rpx 边框） */
 .card {
-  background: #fff;
+  background: var(--yt-card);
   border-radius: 16rpx;
   margin: 24rpx 32rpx;
   padding: 24rpx 32rpx;
-  border: 1rpx solid #e5e6eb;
+  border: 1rpx solid var(--yt-border);
   position: relative;
 }
 .card-title-row {
@@ -65,44 +65,44 @@
   white-space: nowrap;
   font-size: 30rpx;
   font-weight: 500;
-  color: #1d2129;
+  color: var(--yt-text-main);
 }
 .card-meta {
   margin-top: 8rpx;
   font-size: 24rpx;
-  color: #86909c;
+  color: var(--yt-text-sub);
 }
 .card-region {
   margin-top: 8rpx;
   font-size: 22rpx;
-  color: #c9cdd4;
+  color: var(--yt-text-weak);
 }
 .card-tip {
   margin-top: 16rpx;
   font-size: 24rpx;
-  color: #4e5969;
-  background: #fff7d1;
+  color: var(--yt-text-body);
+  background: var(--yt-primary-lighter);
   border-radius: 8rpx;
   padding: 12rpx 16rpx;
 }
 
 .card-rejected {
-  border-color: #f53f3f;
+  border-color: var(--yt-danger);
 }
 .card-rejected .reject-reason {
   margin-top: 16rpx;
-  background: #ffeded;
-  border: 1rpx solid #f53f3f;
+  background: rgba(245, 63, 63, 0.12);
+  border: 1rpx solid var(--yt-danger);
   border-radius: 8rpx;
   padding: 16rpx;
 }
 .reject-label {
-  color: #f53f3f;
+  color: var(--yt-danger);
   font-size: 24rpx;
   font-weight: 500;
 }
 .reject-text {
-  color: #1d2129;
+  color: var(--yt-text-main);
   font-size: 26rpx;
   margin-left: 8rpx;
 }
@@ -114,35 +114,35 @@
 }
 .status-pending {
   background: rgba(255, 176, 32, 0.15);
-  color: #ffb020;
+  color: var(--yt-warning);
 }
 .status-rejected {
   background: rgba(245, 63, 63, 0.15);
-  color: #f53f3f;
+  color: var(--yt-danger);
 }
 
 /* 按钮：主按钮 88rpx / 圆角 12rpx（UI 规范 §6） */
 .btn-primary {
   height: 88rpx;
   border-radius: 12rpx;
-  background: #f9c801;
-  color: #1d2129;
+  background: var(--yt-primary);
+  color: var(--yt-text-main);
   font-size: 30rpx;
   font-weight: 500;
   border: none;
   margin-top: 24rpx;
 }
 .btn-primary[disabled] {
-  background: #f2f3f5;
-  color: #c9cdd4;
+  background: var(--yt-disabled-bg);
+  color: var(--yt-disabled-text);
 }
 .btn-secondary {
   height: 88rpx;
   border-radius: 12rpx;
-  background: #fff;
-  color: #1d2129;
+  background: var(--yt-card);
+  color: var(--yt-text-main);
   font-size: 30rpx;
-  border: 1rpx solid #e5e6eb;
+  border: 1rpx solid var(--yt-border);
   margin-top: 16rpx;
 }
 
@@ -153,6 +153,6 @@
 }
 .empty-text {
   font-size: 28rpx;
-  color: #86909c;
+  color: var(--yt-text-sub);
   margin-bottom: 48rpx;
 }

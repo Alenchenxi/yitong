@@ -8,11 +8,13 @@ import {
   leaveCommunity,
   type CommunityVo,
 } from '../../../services/community';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 
 // 圈子切换页：当前圈子头卡 + ···（退出圈子）+ 我的圈子 + 圈子广场/搜索/创建入口
 // 支持 onLoad?id= 预览非成员圈子（头卡显示「加入」按钮）
 Page({
   data: {
+    ...themePageInitData(),
     active: null as CommunityVo | null, // 当前圈子
     activeId: '',
     preview: null as CommunityVo | null, // 非成员预览（onLoad?id=）
@@ -20,15 +22,24 @@ Page({
     loading: false,
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
   onLoad(query: Record<string, string>) {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     const id = query?.id;
     if (id) this.loadPreview(id);
   },
 
   async onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
     await this.refresh();
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   // 非成员预览：头卡展示该圈子 + 「加入」按钮

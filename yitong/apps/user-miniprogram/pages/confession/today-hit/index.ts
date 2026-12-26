@@ -6,9 +6,11 @@ import {
   unbindAnonymousContentVisibility,
 } from '../../../utils/anonymous-content';
 import { isSinglePageMode } from '../../../utils/single-page';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 
 Page({
   data: {
+    ...themePageInitData(),
     posts: [] as PostVo[],
     page: 1,
     pageSize: 20,
@@ -19,7 +21,10 @@ Page({
     singlePage: false, // 朋友圈单页模式（scene 1154）：展示兜底引导
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
   async onLoad() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
     if (isSinglePageMode()) {
       this.setData({ singlePage: true });
@@ -37,8 +42,14 @@ Page({
     this._anonymousContentVisibilityReady = true;
   },
 
+  onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
+  },
+
   onUnload() {
     unbindAnonymousContentVisibility(this);
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   updateAnonymousContentVisibility(enabled: boolean) {

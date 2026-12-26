@@ -1,3 +1,4 @@
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
 <tab-page-header title="表白墙" back="{{true}}">
   <view slot="actions" class="topbar">
     <view class="search-box" bindtap="goSearch">
@@ -7,8 +8,6 @@
     <view class="publish-btn" bindtap="goCreate">发布</view>
   </view>
 </tab-page-header>
-
-<view class="page">
 
   <!-- 公告栏（运营位） -->
   <view class="announce-bar" wx:if="{{announcements.length > 0}}">

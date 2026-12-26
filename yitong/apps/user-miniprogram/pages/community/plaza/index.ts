@@ -6,6 +6,7 @@ import {
   joinCommunity,
   type CommunityVo,
 } from '../../../services/community';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 
 // 圈子广场：左侧类型列表（全部 + 校园/兴趣/生活/兼职）+ 右侧该类型圈子列表
 // 成员圈子点击 → 切换 + 回广场；非成员圈子 → 卡片内「加入」按钮
@@ -13,16 +14,29 @@ const CATEGORIES = ['全部', '校园', '兴趣', '生活', '兼职'];
 
 Page({
   data: {
+    ...themePageInitData(),
     categories: CATEGORIES,
     activeCategory: '全部',
     circles: [] as CommunityVo[],
     loading: false,
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
+  onLoad() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
+  },
+
   async onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
     await this.load();
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   async load() {

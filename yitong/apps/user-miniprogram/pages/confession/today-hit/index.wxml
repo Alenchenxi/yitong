@@ -1,4 +1,4 @@
-<view class="page">
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
   <view class="hint">⚡ 近 24 小时最热内容</view>
   <single-page-guide wx:if="{{singlePage}}" />
   <view class="list" wx:if="{{posts.length > 0}}">

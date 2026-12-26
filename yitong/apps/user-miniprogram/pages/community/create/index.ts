@@ -2,6 +2,7 @@ import type { AppInstance } from '../../../app';
 import { createCommunity } from '../../../services/community';
 import { uploadImage } from '../../../services/upload';
 import { chooseLocation } from '../../../utils/choose-location';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 
 // 圈子类型（与后端 COMMUNITY_CATEGORIES 对齐）
 const CATEGORIES = ['校园', '兴趣', '生活', '兼职'];
@@ -9,6 +10,7 @@ const CATEGORIES = ['校园', '兴趣', '生活', '兼职'];
 // 创建圈子：背景图/LOGO（可选）+ 名称 + 类型（必选）+ 所在地区 + 所在地点 + 简介（可选）
 Page({
   data: {
+    ...themePageInitData(),
     name: '',
     description: '',
     logo: '',
@@ -20,6 +22,21 @@ Page({
     uploading: false,
     backgroundUploading: false,
     submitting: false,
+  },
+
+  themeUnsubscribe: null as (() => void) | null,
+
+  onLoad() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
+  },
+
+  onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   onNameInput(e: WechatMiniprogram.Input) {

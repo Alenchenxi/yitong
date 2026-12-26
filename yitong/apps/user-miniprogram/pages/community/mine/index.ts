@@ -10,11 +10,13 @@ import {
   switchCommunity,
   type CommunityVo,
 } from '../../../services/community';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 
 type Tab = 'joined' | 'pending' | 'rejected';
 
 Page({
   data: {
+    ...themePageInitData(),
     tab: 'joined' as Tab,
     joined: [] as CommunityVo[],
     pending: [] as CommunityVo[],
@@ -23,7 +25,10 @@ Page({
     resubmittingId: '' as string,
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
   onLoad(query: Record<string, string>) {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     const t = query?.tab as Tab | undefined;
     if (t === 'joined' || t === 'pending' || t === 'rejected') {
       this.setData({ tab: t });
@@ -31,9 +36,15 @@ Page({
   },
 
   onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
     this.refresh();
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   async refresh() {
