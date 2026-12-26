@@ -26,14 +26,14 @@ assert.match(read('pages/party/index.ts'), /syncCustomTabBar\(this, '\/pages\/pa
 
 const squareWxml = read('pages/square/index.wxml');
 const squareTs = read('pages/square/index.ts');
-assert.match(squareWxml, /class="search-box"[\s\S]*bindtap="goSearch"/, '广场顶栏必须保留 TopSearchBar 搜索入口');
+assert.match(squareWxml, /class="nav-search"[\s\S]*bindtap="goSearch"/, '广场顶栏必须保留 TopSearchBar 搜索入口');
 assert.match(squareWxml, /search-hot-swiper/, '顶栏搜索框必须承载热搜词轮播');
-assert.match(squareWxml, /class="ten-bar"/, '广场必须包含十大横滑条/时光机入口');
-assert.match(squareWxml, /class="time-machine-entry"/, '广场必须包含时光机入口');
+assert.match(squareWxml, /class="top-ticker"/, '广场必须包含十大竖向 ticker');
+assert.match(squareWxml, /class="ticker-time-machine"/, '广场必须包含时光机入口');
 assert.match(squareWxml, /wx:for="\{\{hotTen\}\}"/, '十大横滑条必须遍历 hotTen');
 assert.match(squareWxml, /wx:for="\{\{tagClassifyList\}\}"/, '广场必须渲染动态话题标签 tagClassifyList');
 assert.match(squareWxml, /wx:for="\{\{subTagList\}\}"/, '广场必须支持话题子标签展开');
-assert.match(squareWxml, /class="banner-wrap"/, '广场必须保留 Banner');
+assert.match(squareWxml, /class="top-banner-box"/, '广场必须保留 Banner 宫格');
 assert.match(squareWxml, /<post-card/, '广场帖子流必须复用 post-card');
 assert.doesNotMatch(squareWxml, /class="filter-bar"/, '旧静态分区 chips 必须替换为动态话题标签');
 // WXML 表达式限制：不得出现方法调用

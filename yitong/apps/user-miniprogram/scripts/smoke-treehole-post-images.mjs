@@ -21,8 +21,8 @@ const detailWxml = read('pages/treehole/detail/index.wxml');
 
 assert.match(
   postTs,
-  /const MAX_IMAGE_COUNT = 3;/,
-  'treehole posts must allow at most three images',
+  /const MAX_IMAGE_COUNT = 9;/,
+  'treehole posts must allow at most nine images (P2-83 对齐表白墙九图)',
 );
 assert.match(
   postTs,
@@ -51,12 +51,12 @@ assert.match(
 );
 assert.match(
   postTs,
-  /await uploadImages\(this\.data\.imagePaths, 'anon'\)/,
+  /await uploadImages\(toUpload, 'anon'\)/,
   'images must use the anonymous upload namespace',
 );
 assert.match(
   postTs,
-  /createPost\(\{[\s\S]*images[\s\S]*\}\)/,
+  /const payload = \{[\s\S]*images[\s\S]*\};[\s\S]*await createPost\(payload\)/,
   'uploaded image URLs must be sent with the anonymous post',
 );
 assert.match(
@@ -156,6 +156,8 @@ const sandbox = {
           assert.equal(type, 'anon');
           return ['https://cdn/a.jpg', 'https://cdn/b.jpg'];
         },
+        uploadImage: async () => 'https://cdn/cover.jpg',
+        uploadVideo: async () => 'https://cdn/video.mp4',
       };
     }
     if (specifier === '../../../utils/anonymous-content') {
@@ -164,6 +166,22 @@ const sandbox = {
         requireAnonymousContentVisibility: async () => true,
         unbindAnonymousContentVisibility() {},
       };
+    }
+    if (specifier === '../../../stores/theme') {
+      return {
+        bindThemePage: () => () => {},
+        themePageInitData: () => ({
+          theme: 'light',
+          onDark: false,
+          themeColorName: 'yellow',
+          themeColor: '#F9C801',
+          themeColorText: '左牵黄',
+          rootBackgroundColor: '#F6F7FB',
+        }),
+      };
+    }
+    if (specifier === '../../../utils/choose-location') {
+      return { chooseLocation: async () => null };
     }
     return {};
   },
@@ -205,7 +223,7 @@ const page = {
 };
 
 pageDefinition.chooseImages.call(page);
-assert.equal(chooseOptions.count, 3);
+assert.equal(chooseOptions.count, 9);
 chooseOptions.success({
   tempFiles: [
     { tempFilePath: 'local-a', size: 1024 },
@@ -236,6 +254,7 @@ assert.deepEqual(JSON.parse(JSON.stringify(submittedPayload)), {
   content: '匿名图文动态',
   mood: '开心',
   images: ['https://cdn/a.jpg', 'https://cdn/b.jpg'],
+  visibility: 'PUBLIC',
 });
 assert.deepEqual(loadingTitles, ['上传图片...', '发布中...']);
 assert.equal(page.data.submitting, false);

@@ -90,6 +90,7 @@ function buildService(interactionError?: Error, transactionError?: Error) {
     community as never,
     publicationPolicy as never,
     new LocationService(),
+    { schedule: jest.fn().mockResolvedValue(undefined) } as never,
   );
   return {
     service,

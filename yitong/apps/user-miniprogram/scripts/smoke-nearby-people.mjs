@@ -31,12 +31,12 @@ assert.match(treeholeWxml, /data-tab="nearby"[^>]*>附近的人</, '树洞必须
 assert.match(treeholeWxml, /nearby-people[^>]*channel="treehole"/, '树洞必须使用匿名附近列表');
 assert.match(
   confessionWxml,
-  /wx:if="\{\{activeMainTab !== 'nearby'\}\}"[^>]*class="fab"/,
+  /wx:if="\{\{activeMainTab !== 'nearby' && !singlePage\}\}"[^>]*class="fab"/,
   '附近的人分类必须隐藏表白墙发布按钮',
 );
 assert.match(
   treeholeWxml,
-  /wx:if="\{\{activeTab !== 'nearby'\}\}"[^>]*class="fab"/,
+  /wx:if="\{\{activeTab !== 'nearby' && !singlePage\}\}"[^>]*class="fab"/,
   '附近的人分类必须隐藏树洞发布按钮',
 );
 
@@ -51,7 +51,6 @@ assert.match(nearbyWxml, /查看/, '列表必须提供查看按钮');
 assert.match(nearbyWxml, /附近可见/, '列表必须提供附近可见控制');
 
 for (const [name, styles] of [
-  ['圈子动态', squareWxss],
   ['表白墙', confessionWxss],
   ['树洞', treeholeWxss],
 ]) {

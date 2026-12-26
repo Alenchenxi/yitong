@@ -105,7 +105,11 @@ assert.match(read('pages/profile/index.wxml'), /wx:if="{{jobModuleEnabled}}"[^>]
 assert.match(read('pages/profile/index.wxml'), /wx:if="{{jobModuleEnabled}}"[^>]*bindtap="goResume"/, '我的简历入口必须由开关控制');
 assert.match(read('pages/favorites/index.wxml'), /wx:if="{{jobModuleEnabled}}"[^>]*data-tab="job_post"/, '收藏兼职 tab 必须由开关控制');
 assert.match(read('pages/favorites/index.ts'), /item\.targetType !== 'job_post'/, '收藏列表必须过滤兼职收藏');
-assert.match(read('pages/content-search/index.ts'), /jobOnly:\s*true/, '内容搜索兼职 tab 必须受开关过滤');
+assert.match(
+  read('pages/content-search/index.ts'),
+  /config\.kind === 'job' && !this\.data\.jobModuleEnabled/,
+  '内容搜索兼职 tab 必须按 kind 受开关过滤',
+);
 assert.match(read('components/admin-panels/ops/index.ts'), /updateAppSetting\('job\.enabled', next\)/, '管理端系统设置必须能写兼职板块开关');
 assert.match(read('components/admin-panels/ops/index.wxml'), /bindchange="toggleJobModule"/, '管理端系统设置必须有兼职板块开关 UI');
 

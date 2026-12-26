@@ -123,16 +123,16 @@ const checks = [
 
   // ===== 前端：版块分类页 / 版块页骨架 / 广场入口 =====
   ['app.json 注册版块分类页与版块页', appRoutes.has('pages/board/classify/index') && appRoutes.has('pages/board/board/index')],
-  ['分类页根节点 theme-{{theme}}', classifyWxml.includes('class="page theme-{{theme}}"')],
-  ['分类页：分区切换条 + 版块宫格', classifyWxml.includes('group-scroll') && classifyWxml.includes('board-grid') && classifyWxml.includes('board-cell')],
-  ['分类页：版块介绍入口（catchtap 防冒泡）+ 介绍弹窗', classifyWxml.includes('catchtap="showBoardIntro"') && classifyWxml.includes('intro-sheet')],
-  ['分类页：子版块 chips（catchtap 独立跳转）', classifyWxml.includes('board-sub-chip') && classifyWxml.includes('catchtap="onTapSubBoard"')],
+  ['分类页根节点 page-theme-root + theme-{{theme}}', classifyWxml.includes('class="page page-theme-root theme-{{theme}}')],
+  ['分类页：分区切换条 + 话题/子话题 chips + 瀑布流', classifyWxml.includes('wx:for="{{groups}}"') && classifyWxml.includes('chip-scroll') && classifyWxml.includes('topicChips') && classifyWxml.includes('waterfall-container')],
+  ['分类页：版块介绍内联折叠（toggleIntro）+ 展开入口', classifyWxml.includes('catch:tap="toggleIntro"') && classifyWxml.includes('block-intro-text') && classifyWxml.includes('block-intro-toggle')],
+  ['分类页：子版块 chips（catchtap 独立切换）', classifyWxml.includes('subTopicChips') && classifyWxml.includes('catchtap="onTapSubTopic"')],
   ['分类页：进入版块跳 board 页', classifyTs.includes('/pages/board/board/index?boardId=')],
   ['分类页：主题订阅 + 卸载解绑', classifyTs.includes('subscribeTheme') && classifyTs.includes('themeUnsubscribe')],
-  ['版块页：版块介绍 + 「＋发帖」入口，无页内返回/标题（原生导航）', boardWxml.includes('board-intro-bar') && boardWxml.includes('publish-btn') && boardWxml.includes('＋ 发帖') && !boardWxml.includes('goBack') && !boardWxml.includes('board-title') && !boardWxml.includes('back-btn')],
+  ['版块页：版块介绍内联折叠 + 底部「＋」发帖 FAB，无页内返回/标题（透明导航）', boardWxml.includes('block-bottom-wrap') && boardWxml.includes('catch:tap="toggleIntro"') && boardWxml.includes('button-release') && boardWxml.includes('catch:tap="onPublish"') && !boardWxml.includes('goBack') && !boardWxml.includes('board-title') && !boardWxml.includes('back-btn')],
   ['版块页：帖子流走 /board/:id/posts 渲染 post-card（无旧占位区）', boardWxml.includes('post-card') && !boardWxml.includes('post-placeholder') && !boardWxml.includes('帖子列表开发中') && boardServiceFrontTs.includes('/posts') && boardServiceFrontTs.includes('listBoardPosts')],
   ['版块页：listBoardPosts 带 sort（hot|latest），childId 可选', /type BoardPostsSort = 'hot' \| 'latest'/.test(boardServiceFrontTs) && /sort = 'hot'/.test(boardServiceFrontTs) && boardServiceFrontTs.includes('&sort=${sort}') && boardServiceFrontTs.includes('childId')],
-  ['版块页根节点 theme-{{theme}}', boardWxml.includes('class="page theme-{{theme}}"')],
+  ['版块页根节点 page-theme-root + theme-{{theme}}', boardWxml.includes('class="page page-theme-root theme-{{theme}}')],
   ['前端服务：board.ts 封装三接口', boardServiceFrontTs.includes("url: '/board/groups'") && boardServiceFrontTs.includes('/board/groups/') && boardServiceFrontTs.includes("url: `/board/${")],
   ['广场：快捷宫格「版块」入口', squareWxml.includes('pages/board/classify/index') && squareWxml.includes('quick-icon-board')],
   ['广场：版块入口样式（品牌黄 glyph，无珊瑚红）', squareWxss.includes('--yt-primary-light') && !squareWxss.includes('#FF6B6B')],
@@ -151,7 +151,7 @@ const checks = [
 // 版块页 wxss 不含 fixed 底栏（骨架页无底栏；分类页 intro 弹窗 mask 为 fixed 遮罩属正常弹层）
 const boardWxss = await readFile(path.join(miniRoot, 'pages/board/board/index.wxss'), 'utf8');
 const classifyWxss = await readFile(path.join(miniRoot, 'pages/board/classify/index.wxss'), 'utf8');
-checks.push(['版块页：无 fixed 底栏（骨架页无底栏）', !boardWxss.includes('position: fixed') && !boardWxss.includes('position:fixed')]);
+checks.push(['版块页：底部发帖 FAB 避让安全区（button-release）', boardWxss.includes('.button-release') && boardWxss.includes('env(safe-area-inset-bottom)')]);
 checks.push(['分类页：主色走 --color-theme（品牌黄 #F9C801 只出现在注释，不硬编码）', classifyWxss.includes('var(--color-theme)') && !classifyWxss.replace(/\/\*[\s\S]*?\*\//g, '').includes('#F9C801')]);
 checks.push(['版块页：样式用 --color-* 变量', boardWxss.includes('var(--color-bg-1)') && boardWxss.includes('var(--color-text-base)')]);
 

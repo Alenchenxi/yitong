@@ -32,7 +32,7 @@ assert.match(adminService, /bannerCommunity\.deleteMany\(\{ where: \{ bannerId: 
 assert.match(adminService, /if \(existing\.allCommunities\) \{\s*\n\s*\/\/ 全圈广告仅平台管理员可管理\s*\n\s*this\.accessService\.assertPlatform\(access\);/, '全圈广告的编辑/删除/启停必须仅平台管理员');
 
 const adminController = read('apps/server/src/modules/admin/admin.controller.ts');
-assert.match(adminController, /createBanner\(@Body\(\) body: \{ title: string; imageUrl: string; linkUrl\?: string \| null; communityId\?: string; communityIds\?: string\[\]; allCommunities\?: boolean;/, '创建接口必须接收投放范围字段');
+assert.match(adminController, /createBanner\(@Body\(\) body: \{ title: string; imageUrl: string; linkUrl\?: string \| null;[\s\S]*?communityIds\?: string\[\];[\s\S]*?allCommunities\?: boolean;/, '创建接口必须接收投放范围字段');
 
 // ===== 服务端：用户端可见口径 =====
 const communityService = read('apps/server/src/modules/community/community.service.ts');

@@ -225,9 +225,9 @@ assert(detailWxml.includes('tag-board') && detailWxml.includes('peizhen-card'), 
 assert(detailTs.includes('peizhenLines'), '详情页陪诊展示行 TS 预计算');
 
 // ===== 13. 版块页发布入口 =====
-assert(boardPageWxml.includes('publish-btn') && boardPageWxml.includes('＋ 发帖'), '版块页头部有「发帖」入口');
+assert(boardPageWxml.includes('button-release') && boardPageWxml.includes('catch:tap="onPublish"'), '版块页底部有「＋」发帖 FAB 入口');
 assert(boardPageTs.includes('onPublish') && boardPageTs.includes('post-create/index?boardId='), '发布入口带 boardId 跳发帖页');
-assert(boardPageWxml.includes('wx:if="{{boardId}}"'), '无 boardId 时（异常态）不显示发布入口');
+assert(boardPageTs.includes('if (!this.data.boardId) return;'), '无 boardId 时（异常态）不跳转发帖页');
 
 // ===== 14. WXML 表达式合规（红线） =====
 for (const [name, src] of [

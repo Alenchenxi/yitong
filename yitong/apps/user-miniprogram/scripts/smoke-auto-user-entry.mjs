@@ -46,6 +46,7 @@ const MODULES = {
   'services/auth-error': compiled('services/auth-error.ts'),
   'services/request': compiled('services/request.ts'),
   'stores/theme': compiled('stores/theme.ts'),
+  'stores/festival-theme': compiled('stores/festival-theme.ts'),
   'pages/role-select/index': compiled('pages/role-select/index.ts'),
 };
 
@@ -61,9 +62,13 @@ const STUBS = {
     fetchJobModuleVisibility: async () => false,
     fetchMpReleaseNotes: async () => [],
     persistMpReleaseNotes: () => {},
+    fetchFestivalThemeConfig: async () => ({ festivalThemeEnabled: true, forcedFestivalKey: '' }),
+    persistFestivalThemeConfig: () => {},
+    readFestivalThemeConfigCache: () => ({ festivalThemeEnabled: true, forcedFestivalKey: '' }),
   },
   'services/admin': { getAdminAccess: async () => null },
   'utils/update': { refreshUpdateModalLogs: () => {}, setupUpdateManager: () => {} },
+  'utils/single-page': { isSinglePageMode: () => false },
   'utils/anonymous-content': {
     bindAnonymousContentVisibility: (owner, listener) => { listener(false); },
     unbindAnonymousContentVisibility: () => {},
@@ -345,6 +350,16 @@ const noRoleSelect = (state, label) => {
     getJobModuleVisibility: async () => false,
     loginWithRole: async () => {},
     routeToRoleHome: () => {},
+    subscribeThemeState: (listener) => {
+      listener({
+        theme: 'light',
+        onDark: false,
+        themeColorName: 'yellow',
+        themeColor: '#F9C801',
+        rootBackgroundColor: '#F6F7FB',
+      });
+      return () => {};
+    },
   };
   const misPage = {
     ...misPageConfig,
@@ -363,6 +378,7 @@ const noRoleSelect = (state, label) => {
   // onShow 先于 onLoad 触发时同样只跳一次
   const misroutedShowFirst = createRuntime({ requestHandler: () => ({ code: 0, data: {} }) });
   misroutedShowFirst.load('pages/role-select/index');
+  misroutedShowFirst.state.app = misrouted.state.app;
   const showFirstConfig = misroutedShowFirst.state.page;
   const showFirstPage = {
     ...showFirstConfig,

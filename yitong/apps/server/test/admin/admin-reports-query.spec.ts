@@ -3,6 +3,7 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { AdminController } from '../../src/modules/admin/admin.controller';
 import { AdminService } from '../../src/modules/admin/admin.service';
+import { BoardAdminService } from '../../src/modules/admin/board-admin.service';
 import { DashboardService } from '../../src/modules/admin/dashboard.service';
 import { AdminGuard } from '../../src/modules/auth/admin.guard';
 
@@ -16,6 +17,7 @@ describe('GET /admin/reports query validation', () => {
       providers: [
         { provide: AdminService, useValue: { listReports } },
         { provide: DashboardService, useValue: {} },
+        { provide: BoardAdminService, useValue: {} },
       ],
     })
       .overrideGuard(AdminGuard)

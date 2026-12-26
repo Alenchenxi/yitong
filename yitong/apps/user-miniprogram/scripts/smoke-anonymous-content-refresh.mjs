@@ -104,7 +104,15 @@ const sandbox = {
         readJobModuleVisibilityCache: () => false,
         persistJobModuleVisibility: () => {},
         fetchJobModuleVisibility: async () => false,
+        fetchMpReleaseNotes: async () => [],
+        persistMpReleaseNotes: () => {},
+        fetchFestivalThemeConfig: async () => ({ festivalThemeEnabled: true, forcedFestivalKey: '' }),
+        persistFestivalThemeConfig: () => {},
+        readFestivalThemeConfigCache: () => ({ festivalThemeEnabled: true, forcedFestivalKey: '' }),
       };
+    }
+    if (id === './utils/single-page') {
+      return { isSinglePageMode: () => false };
     }
     if (id === './services/admin') {
       return { getAdminAccess: async () => null };
@@ -113,6 +121,7 @@ const sandbox = {
       return {
         advanceDailyRandomIfNeeded: () => null,
         applyThemeChrome: () => {},
+        resolveFestivalSignature: (config) => JSON.stringify(config ?? {}),
         buildThemeState: () => ({
           theme: 'light',
           onDark: false,
@@ -125,6 +134,13 @@ const sandbox = {
           settingThemeManualValue: 'light',
           randomThemeFlag: false,
           isVip: true,
+          festivalActive: false,
+          festivalKey: '',
+          festivalName: '',
+          festivalEndText: '',
+          festivalForced: false,
+          userThemeColorName: 'yellow',
+          userThemeColorText: '左牵黄',
         }),
         getThemeIndex: () => 0,
         getThemeOption: () => undefined,

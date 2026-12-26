@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const template = readFileSync(resolve(root, 'pages/square/index.wxml'), 'utf8');
 
-assert.match(template, /class="search-box"[\s\S]*bindtap="goSearch"/u, '广场必须保留搜索框入口');
+assert.match(template, /class="nav-search"[\s\S]*bindtap="goSearch"/u, '广场必须保留搜索框入口');
 assert.doesNotMatch(template, /class="circle-switch"/u, '广场不得展示圈子切换按钮');
 assert.doesNotMatch(template, /goSwitch/u, '广场不得保留切换圈子事件处理');
 assert.doesNotMatch(template, /showCommunityMenu|hideCommunityMenu/u, '广场不得保留圈子菜单事件处理');

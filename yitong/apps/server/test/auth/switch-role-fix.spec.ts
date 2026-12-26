@@ -17,6 +17,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { Role, type User } from '@prisma/client';
 import { AuthService } from '../../src/modules/auth/auth.service';
 import { ReferralService } from '../../src/modules/referral/referral.service';
+import { ModerationService } from '../../src/modules/moderation/moderation.service';
 import { BizException } from '../../src/common/exceptions/biz.exception';
 import { PrismaService } from '../../src/prisma/prisma.service';
 
@@ -149,6 +150,10 @@ async function buildModule(prismaMock: PrismaMock): Promise<{
       {
         provide: ReferralService,
         useValue: { onUserRegistered: jest.fn().mockResolvedValue(undefined) },
+      },
+      {
+        provide: ModerationService,
+        useValue: { checkText: jest.fn().mockResolvedValue(undefined), checkImage: jest.fn().mockResolvedValue(undefined) },
       },
     ],
   }).compile();

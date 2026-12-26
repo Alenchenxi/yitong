@@ -154,6 +154,24 @@ const jobModule = {
   cancelInterviewInvitation: async () => ({}),
   parseTencentMeeting: async () => ({}),
   sendInterviewInvitation: async () => ({}),
+  respondJobConversationExchange: async () => ({}),
+  respondInterviewInvitation: async () => ({}),
+  sendJobConversationExchange: async () => ({}),
+};
+const themeModule = {
+  bindThemePage: () => () => undefined,
+  themePageInitData: () => ({
+    theme: 'light',
+    onDark: false,
+    themeColorName: 'yellow',
+    themeColor: '#F9C801',
+    themeColorText: '左牵黄',
+    rootBackgroundColor: '#F6F7FB',
+  }),
+};
+const jobModuleGuard = {
+  bindJobModulePageGuard: () => undefined,
+  requireJobModuleVisibility: async () => true,
 };
 const imModule = {
   connectIm: async () => undefined,
@@ -172,6 +190,8 @@ vm.runInNewContext(compiledChat, {
   require(specifier) {
     if (specifier === '../../../services/job') return jobModule;
     if (specifier === '../../../services/im') return imModule;
+    if (specifier === '../../../stores/theme') return themeModule;
+    if (specifier === '../../../utils/job-module') return jobModuleGuard;
     if (specifier === './meeting-form') return helperModule.exports;
     throw new Error(`unexpected module: ${specifier}`);
   },

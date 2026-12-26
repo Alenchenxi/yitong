@@ -56,8 +56,7 @@ assert(
   '发布入口维护自定义岗位类型并传给创建页',
 );
 assert(
-  schema.includes('customCategory String?') &&
-    schema.includes('@map("custom_category")'),
+  /customCategory\s+String\?\s+@map\("custom_category"\)/.test(schema),
   'JobPost 持久化自定义岗位类型',
 );
 assert(

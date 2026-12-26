@@ -242,12 +242,10 @@ check('人民币赞赏前端入口已移除（无 ¥ 档位 / 不可退款 / wx.
 check('弹层打开隐藏底部输入栏（原生 input 穿透规避）', /!singlePage && !likersVisible && !admireSheetVisible/.test(detailWxml));
 check('赞赏样式（admire-wall/admire-preset/rw-avatar/c-admire）', /\.admire-wall \{/.test(detailWxss) && /\.admire-preset \{/.test(detailWxss) && /\.rw-avatar \{/.test(detailWxss) && /\.c-admire \{/.test(detailWxss));
 
-console.log('== 11. 管理端 ops 面板（历史档位配置保留不破坏） ==');
-check('ops 面板加 reward sub-tab（赞赏价）', /reward: '赞赏价'/.test(opsTs) && /'reward',/.test(opsTs));
-check('ops 加载赞赏档位', /getRewardPlans\(\)/.test(opsTs));
-check('ops 改价（saveRewardPrice + 60004 口径 >0 校验）', /saveRewardPrice[\s\S]*?请输入大于 0 的赞赏价/.test(opsTs));
-check('ops 启停（toggleRewardPlan）', /toggleRewardPlan/.test(opsTs) && /updateRewardPlan\(code, \{ enabled: !enabled \}\)/.test(opsTs));
-check('ops wxml：赞赏价区块（列表 + 编辑行 + 启停按钮）', /sub === 'reward'/.test(opsWxml) && /editingRewardCode/.test(opsWxml) && /toggleRewardPlan/.test(opsWxml));
+console.log('== 11. 管理端 ops 面板（P7 人民币赞赏下线：前端档位配置已移除，后端历史接口保留） ==');
+check('ops 面板已移除 reward sub-tab（赞赏价）', !/reward: '赞赏价'/.test(opsTs) && !/'reward',/.test(opsTs));
+check('ops 不再加载/改价/启停人民币赞赏档位', !/getRewardPlans\(|saveRewardPrice|toggleRewardPlan/.test(opsTs));
+check('ops wxml 已移除赞赏价区块（列表 + 编辑行 + 启停按钮）', !/sub === 'reward'/.test(opsWxml) && !/editingRewardCode/.test(opsWxml) && !/toggleRewardPlan/.test(opsWxml));
 
 console.log('== 11.5 独立赞赏墙页 ==');
 check('app.json 注册 pages/post-detail/admire-wall', appRoutes.has('pages/post-detail/admire-wall'));
@@ -263,7 +261,6 @@ const rewardWxmlBlocks = [
   ['P7 赞赏墙块', detailWxml.match(/<!-- P7 人品赞赏墙：[\s\S]*?\n\s*<!-- P1-10 作者操作/)?.[0] ?? ''],
   ['P7 赞赏弹层', detailWxml.match(/<!-- P7 人品赞赏半屏弹层[\s\S]*?\n\s*<!-- P2-81/)?.[0] ?? ''],
   ['P7 赞赏墙页', admineWallWxml],
-  ['ops 赞赏价区块', opsWxml.match(/<!-- 赞赏价（P0-32[\s\S]*?\n\s*<!-- 广告位 Banner/)?.[0] ?? ''],
 ];
 for (const [name, block] of rewardWxmlBlocks) {
   check(`提取到 WXML 块：${name}`, block.length > 0);

@@ -39,7 +39,7 @@ for (const relativePath of pageStyles) {
 
   assert.match(
     fabRule,
-    /bottom:\s*var\(--yt-fab-bottom\);/u,
+    /bottom:\s*(?:var\(--yt-fab-bottom\)|calc\(var\(--yt-fab-bottom\)\s*\+[^;]+\));/u,
     `${relativePath} 的创建按钮必须完整避让 custom tabBar、安全区和视觉间距`,
   );
 }

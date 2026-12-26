@@ -361,6 +361,7 @@ describe('广场平台内容可见性', () => {
       {} as never,
       { resolveFeedCommunityId: jest.fn().mockResolvedValue('community_current') } as never,
       publication,
+      {} as never,
     );
 
     const result = await service.feed('viewer', null, { limit: 10, sort: 'latest' });
@@ -411,6 +412,7 @@ describe('广场平台内容可见性', () => {
         ]),
       } as never,
       new PublicationPolicyService(prisma as never),
+      {} as never,
     );
 
     await expect(service.todayHit('viewer', null, { limit: 10 })).resolves.toEqual({ list: [] });
