@@ -67,6 +67,9 @@ const adminPage = read('pages/admin/index.ts');
 assert.match(adminPage, /visibleTabs\(access\)/);
 assert.match(adminPage, /access\.isPlatform/);
 assert.match(adminPage, /'community\.review'/);
+// P22-04 跑腿 tab：仅 errand.manage（平台管理员默认）可见
+assert.match(adminPage, /key: 'errand'/);
+assert.match(adminPage, /tab\.key === 'errand'\)\s*return can\(access, 'errand\.manage'\)/);
 
 const usersPanel = read('components/admin-panels/users/index.ts');
 assert.match(usersPanel, /access\.isPlatform && can\('admin_type\.manage'\)/);

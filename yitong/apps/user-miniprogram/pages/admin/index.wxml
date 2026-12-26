@@ -18,6 +18,15 @@
         bind:lockscroll="onPanelLockScroll"
       ></review-panel>
     </view>
+    <view hidden="{{activeTab !== 'errand'}}">
+      <errand-panel
+        wx:if="{{loaded.errand}}"
+        id="panel-errand"
+        params="{{tabParams.errand}}"
+        bind:switchtab="onPanelSwitchTab"
+        bind:lockscroll="onPanelLockScroll"
+      ></errand-panel>
+    </view>
     <view hidden="{{activeTab !== 'ops'}}">
       <ops-panel
         wx:if="{{loaded.ops}}"

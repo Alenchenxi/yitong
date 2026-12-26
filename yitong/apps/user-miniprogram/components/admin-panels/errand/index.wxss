@@ -1,0 +1,167 @@
+@import "../admin-common.wxss";
+
+/* 列式列表项（内容独占一行，操作按钮另起一行均分） */
+.adm-item--column {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12rpx;
+}
+.adm-item--column .adm-item-main { width: 100%; }
+.adm-item--column .adm-item-actions {
+  align-items: center;
+  flex-wrap: nowrap;
+}
+.adm-errand-btn {
+  flex: 1;
+  margin: 0;
+  min-width: 0;
+  white-space: nowrap;
+  font-size: 24rpx;
+  padding: 0 12rpx;
+  line-height: 2;
+}
+.adm-errand-btn + .adm-errand-btn { margin-left: 12rpx; }
+.adm-errand-gap { margin-left: 8rpx; }
+
+/* 主色按钮（走主题主色变量，兼容暗色） */
+.adm-errand-primary {
+  background-color: var(--yt-primary);
+  color: var(--yt-text-main);
+}
+
+/* 订单详情弹层（root-portal；宽高含 padding、内容裁切、列表可收缩） */
+.adm-dialog {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 100;
+}
+.adm-dialog-mask {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background-color: rgba(0, 0, 0, 0.5);
+}
+.adm-dialog-panel {
+  position: absolute;
+  top: 8%;
+  bottom: 8%;
+  left: 5%;
+  right: 5%;
+  background-color: var(--yt-card);
+  border-radius: 16rpx;
+  padding: 24rpx;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+.adm-dialog-title {
+  font-size: 32rpx;
+  font-weight: 600;
+  color: var(--yt-text-main);
+  margin-bottom: 16rpx;
+  flex-shrink: 0;
+  word-break: break-all;
+}
+.adm-dialog-list {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+.adm-dialog-footer {
+  display: flex;
+  gap: 16rpx;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  padding-top: 16rpx;
+  flex-shrink: 0;
+}
+.adm-detail-section-title {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--yt-text-main);
+  margin: 20rpx 0 4rpx;
+}
+.adm-errand-section { display: block; }
+.adm-detail-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+  padding: 14rpx 0;
+  border-bottom: 1rpx solid var(--yt-border);
+}
+.adm-detail-row .adm-status { align-self: flex-start; }
+.adm-detail-status-line {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+.adm-detail-label { font-size: 22rpx; color: var(--yt-text-sub); }
+.adm-detail-content {
+  font-size: 28rpx;
+  color: var(--yt-text-main);
+  line-height: 1.6;
+  word-break: break-all;
+  white-space: pre-wrap;
+}
+.adm-errand-image-group { margin-bottom: 12rpx; }
+.adm-detail-images {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8rpx;
+  padding: 10rpx 0 14rpx;
+}
+.adm-detail-image {
+  width: 100%;
+  height: 200rpx;
+  border-radius: 8rpx;
+  background: var(--yt-disabled-bg);
+}
+
+/* 计价配置表单 */
+.adm-errand-price-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+.adm-errand-price-label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.adm-errand-price-name { font-size: 26rpx; color: var(--yt-text-main); }
+.adm-errand-price-unit { font-size: 22rpx; color: var(--yt-text-sub); }
+.adm-errand-price-input {
+  width: 220rpx;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  border: 1rpx solid var(--yt-border);
+  border-radius: 12rpx;
+  padding: 12rpx 16rpx;
+  font-size: 28rpx;
+  background: var(--yt-bg);
+  color: var(--yt-text-main);
+  text-align: right;
+}
+.adm-errand-price-hint {
+  font-size: 22rpx;
+  color: var(--yt-text-sub);
+  line-height: 1.6;
+}
+.adm-errand-form-actions {
+  display: flex;
+  gap: 16rpx;
+  margin-top: 8rpx;
+}
+
+/* root-portal 弹层脱离宿主主题根变量，暗色下 primary-dark 文字改浅色 */
+.adm-dialog.theme-dark { --yt-primary-dark: var(--yt-text-main); }

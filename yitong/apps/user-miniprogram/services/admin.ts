@@ -861,3 +861,269 @@ export function updateHotSearchBusinessAdmin(id: string, isBusiness: boolean) {
     data: { isBusiness },
   });
 }
+
+// ===== P22-04 跑腿管理（权限 errand.manage：订单下架 / 关单审核 / 跑者资格 / 计价规则） =====
+export type AdminErrandState =
+  | 'PENDING_PAY'
+  | 'WAITING_TAKE'
+  | 'WAITING_PICKUP'
+  | 'DELIVERING'
+  | 'WAITING_CONFIRM'
+  | 'COMPLETED'
+  | 'CANCELLED'
+  | 'CLOSE_AUDIT';
+export type AdminErrandType = 'ERRAND' | 'HELP';
+export type AdminErrandCargoType = 'express' | 'takeout' | 'other';
+export type AdminErrandRunnerStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'DISABLED';
+export type AdminErrandRunnerAction = 'APPROVE' | 'REJECT' | 'DISABLE' | 'ENABLE';
+
+export interface AdminErrandUserVo {
+  id: string;
+  nickname: string;
+  avatarUrl: string | null;
+}
+
+export interface AdminErrandCargo {
+  type: AdminErrandCargoType;
+  express?: {
+    small?: { count?: number } | null;
+    medium?: { count?: number } | null;
+    large?: { count?: number } | null;
+  } | null;
+  takeout?: { count?: number } | null;
+  other?: { desc?: string } | null;
+  weight?: number;
+}
+
+export interface AdminErrandDeliveryRequirement {
+  gender?: number;
+  upstairs?: number;
+  elevator?: number;
+  floors?: string;
+}
+
+export interface AdminErrandAddressSnapshot {
+  username?: string;
+  gender?: number;
+  phone?: string;
+  addressName?: string;
+  address?: string;
+  detail?: string;
+  latitude?: number | null;
+  longitude?: number | null;
+}
+
+export interface AdminErrandPrivateInfo {
+  content?: string;
+  images?: string[];
+}
+
+export interface AdminErrandPriceItem {
+  key: string;
+  name: string;
+  value: string;
+}
+
+export interface AdminErrandPricingSnapshot {
+  type: AdminErrandType;
+  distance: number;
+  distanceKm: string;
+  initPrice: string;
+  cargoPrice: string;
+  distancePrice: string;
+  floorPrice: string;
+  weightPrice: string;
+  timePrice: string;
+  bounty: string;
+  totalPrice: string;
+  totalFen: number;
+  runnerIncomeFen: number;
+  runnerIncome: string;
+  priceList: AdminErrandPriceItem[];
+}
+
+export interface AdminErrandOrderVo {
+  id: string;
+  orderNo: string;
+  type: AdminErrandType;
+  typeText: string;
+  state: AdminErrandState;
+  stateText: string;
+  stateCode: number;
+  authorId: string;
+  runnerId: string | null;
+  author: AdminErrandUserVo | null;
+  runner: AdminErrandUserVo | null;
+  cargo: AdminErrandCargo | null;
+  deliveryRequirement: AdminErrandDeliveryRequirement | null;
+  startPoint: AdminErrandAddressSnapshot | null;
+  endPoint: AdminErrandAddressSnapshot | null;
+  amount: string;
+  bounty: string;
+  summary: string;
+  expireAt: string | null;
+  takenAt: string | null;
+  finishTime: string | null;
+  cancelReason: string | null;
+  closeReason: string | null;
+  takenDownAt: string | null;
+  takenDownReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+  // 仅详情接口返回的完整审核字段
+  runnerIncome?: string;
+  pricing?: AdminErrandPricingSnapshot | null;
+  remark?: string | null;
+  privateInfo?: AdminErrandPrivateInfo | null;
+  expiredHour?: number;
+  paidAt?: string | null;
+  pickUpImage?: string | null;
+  pickUpTime?: string | null;
+  deliveryImage?: string | null;
+  deliveryTime?: string | null;
+  cancelTime?: string | null;
+  closeImage?: string | null;
+  closePrevState?: AdminErrandState | null;
+  closedBy?: string | null;
+  closeReviewNote?: string | null;
+  paymentOrderId?: string | null;
+  settled?: boolean;
+  settledAt?: string | null;
+  takenDownBy?: string | null;
+}
+
+export interface AdminErrandOrderActionResult extends AdminErrandOrderVo {
+  refundStatus?: string | null;
+  refundDetailStatus?: string | null;
+}
+
+export interface AdminErrandOrderPageVo {
+  list: AdminErrandOrderVo[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface AdminErrandOrderListQuery {
+  state?: string;
+  keyword?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export function listErrandOrdersAdmin(query: AdminErrandOrderListQuery = {}): Promise<AdminErrandOrderPageVo> {
+  const params: string[] = [];
+  if (query.state) params.push(`state=${encodeURIComponent(query.state)}`);
+  if (query.keyword) params.push(`keyword=${encodeURIComponent(query.keyword)}`);
+  if (query.page !== undefined) params.push(`page=${query.page}`);
+  if (query.pageSize !== undefined) params.push(`pageSize=${query.pageSize}`);
+  return request<AdminErrandOrderPageVo>({
+    url: `/admin/errand/orders${params.length ? `?${params.join('&')}` : ''}`,
+  });
+}
+
+export function getErrandOrderAdmin(id: string): Promise<AdminErrandOrderVo> {
+  return request<AdminErrandOrderVo>({ url: `/admin/errand/orders/${encodeURIComponent(id)}` });
+}
+
+export function takedownErrandOrderAdmin(id: string, reason: string): Promise<AdminErrandOrderActionResult> {
+  return request<AdminErrandOrderActionResult>({
+    url: `/admin/errand/orders/${encodeURIComponent(id)}/takedown`,
+    method: 'POST',
+    data: { reason },
+  });
+}
+
+export function reviewErrandCloseAdmin(
+  id: string,
+  approve: boolean,
+  note?: string,
+): Promise<AdminErrandOrderActionResult> {
+  return request<AdminErrandOrderActionResult>({
+    url: `/admin/errand/orders/${encodeURIComponent(id)}/close-review`,
+    method: 'POST',
+    data: { approve, note },
+  });
+}
+
+export interface AdminErrandRunnerVo {
+  id: string;
+  userId: string;
+  realName: string;
+  phone: string;
+  studentNo: string | null;
+  status: AdminErrandRunnerStatus;
+  enabled: boolean;
+  agreementVersion: string;
+  agreementOutdated: boolean;
+  agreedAt: string;
+  reviewNote: string | null;
+  createdAt: string;
+  updatedAt: string;
+  user?: AdminErrandUserVo;
+}
+
+export interface AdminErrandRunnerPageVo {
+  list: AdminErrandRunnerVo[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface AdminErrandRunnerListQuery {
+  status?: string;
+  keyword?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export function listErrandRunnersAdmin(query: AdminErrandRunnerListQuery = {}): Promise<AdminErrandRunnerPageVo> {
+  const params: string[] = [];
+  if (query.status) params.push(`status=${encodeURIComponent(query.status)}`);
+  if (query.keyword) params.push(`keyword=${encodeURIComponent(query.keyword)}`);
+  if (query.page !== undefined) params.push(`page=${query.page}`);
+  if (query.pageSize !== undefined) params.push(`pageSize=${query.pageSize}`);
+  return request<AdminErrandRunnerPageVo>({
+    url: `/admin/errand/runners${params.length ? `?${params.join('&')}` : ''}`,
+  });
+}
+
+export function reviewErrandRunnerAdmin(
+  id: string,
+  action: AdminErrandRunnerAction,
+  note?: string,
+): Promise<AdminErrandRunnerVo> {
+  return request<AdminErrandRunnerVo>({
+    url: `/admin/errand/runners/${encodeURIComponent(id)}/review`,
+    method: 'POST',
+    data: { action, note },
+  });
+}
+
+export interface AdminErrandPricingRules {
+  initPrice: number;
+  freeDistanceMeters: number;
+  perKmPrice: number;
+  cargoTypeFee: { express: number; takeout: number; other: number };
+  parcelFee: { small: number; medium: number; large: number };
+  takeoutFeePerItem: number;
+  freeWeightKg: number;
+  perKgPrice: number;
+  floorPricePerFloor: number;
+  specialTimeFee: number;
+  specialTimeStart: number;
+  specialTimeEnd: number;
+  platformFeeRate: number;
+}
+
+export function getErrandPricingAdmin(): Promise<AdminErrandPricingRules> {
+  return request<AdminErrandPricingRules>({ url: '/admin/errand/pricing' });
+}
+
+export function updateErrandPricingAdmin(rules: AdminErrandPricingRules): Promise<AdminErrandPricingRules> {
+  return request<AdminErrandPricingRules>({
+    url: '/admin/errand/pricing',
+    method: 'PUT',
+    data: rules as unknown as Record<string, unknown>,
+  });
+}

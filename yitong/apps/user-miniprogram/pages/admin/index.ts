@@ -2,17 +2,18 @@ import type { AppInstance } from '../../app';
 import type { AdminAccessVo } from '../../services/admin';
 import { bindThemePage, themePageInitData } from '../../stores/theme';
 
-// 管理 shell 5 tab：看板 / 审核 / 运营 / 用户 / 我的，默认落「看板」
+// 管理 shell 6 tab：看板 / 审核 / 跑腿 / 运营 / 用户 / 我的，默认落「看板」
 const ADMIN_TABS = [
   { key: 'dashboard', label: '看板', iconPath: '/assets/tabbar/a-dashboard.png', selectedIconPath: '/assets/tabbar/a-dashboard-active.png' },
   { key: 'review', label: '审核', iconPath: '/assets/tabbar/a-review.png', selectedIconPath: '/assets/tabbar/a-review-active.png' },
+  { key: 'errand', label: '跑腿', iconPath: '/assets/tabbar/a-ops.png', selectedIconPath: '/assets/tabbar/a-ops-active.png' },
   { key: 'ops', label: '运营', iconPath: '/assets/tabbar/a-ops.png', selectedIconPath: '/assets/tabbar/a-ops-active.png' },
   { key: 'users', label: '用户', iconPath: '/assets/tabbar/a-users.png', selectedIconPath: '/assets/tabbar/a-users-active.png' },
   { key: 'profile', label: '我的', iconPath: '/assets/tabbar/a-profile.png', selectedIconPath: '/assets/tabbar/a-profile-active.png' },
 ] as const;
 type AdminTab = (typeof ADMIN_TABS)[number];
 
-const TAB_KEYS = ['dashboard', 'review', 'ops', 'users', 'profile'] as const;
+const TAB_KEYS = ['dashboard', 'review', 'errand', 'ops', 'users', 'profile'] as const;
 const DEFAULT_TAB = 'dashboard';
 
 function can(access: AdminAccessVo, ...permissions: string[]) {
@@ -26,6 +27,7 @@ function visibleTabs(access: AdminAccessVo) {
     if (tab.key === 'review') {
       return can(access, 'merchant.review', 'content.moderate', 'report.manage');
     }
+    if (tab.key === 'errand') return can(access, 'errand.manage');
     if (tab.key === 'ops') {
       return can(
         access,
@@ -62,6 +64,7 @@ Page({
     tabParams: {
       dashboard: {},
       review: {},
+      errand: {},
       ops: {},
       users: {},
       profile: {},
