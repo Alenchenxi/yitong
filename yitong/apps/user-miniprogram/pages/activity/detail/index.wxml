@@ -1,5 +1,6 @@
 <wxs src="../../../utils/format.wxs" module="fmt" />
-<view wx:if="{{detail}}" class="page">
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+<block wx:if="{{detail}}">
   <view class="cover-wrap" bindtap="onPreviewCover">
     <image class="cover" src="{{detail.coverImage}}" mode="aspectFill" />
     <view class="cover-hint">点击查看大图</view>
@@ -113,5 +114,6 @@
       <view class="footer-main footer-disabled">报名已截止</view>
     </block>
   </view>
-</view>
+</block>
 <view wx:elif="{{!loading}}" class="yt-empty">活动不存在或不可见</view>
+</view>

@@ -6,8 +6,8 @@
 }
 
 .readonly-tip {
-  background: #fff7d1;
-  color: #c59a00;
+  background: var(--yt-primary-light);
+  color: var(--yt-primary-dark);
   font-size: 24rpx;
   text-align: center;
   padding: 12rpx;
@@ -34,7 +34,7 @@
   width: 64rpx;
   height: 64rpx;
   border-radius: 50%;
-  background: #f5f6f8;
+  background: var(--color-bg-2);
   flex-shrink: 0;
 }
 
@@ -44,21 +44,21 @@
 
 .nick {
   font-size: 22rpx;
-  color: #86909c;
+  color: var(--yt-text-sub);
   margin-bottom: 6rpx;
 }
 
 .bubble {
-  background: #ffffff;
+  background: var(--yt-card);
   border-radius: 4rpx 16rpx 16rpx 16rpx;
   padding: 16rpx 20rpx;
   font-size: 28rpx;
-  color: #1d2129;
+  color: var(--yt-text-main);
   word-break: break-all;
 }
 
 .mine .bubble {
-  background: #f9c801;
+  background: var(--yt-primary);
   border-radius: 16rpx 4rpx 16rpx 16rpx;
 }
 
@@ -66,21 +66,21 @@
   display: flex;
   gap: 16rpx;
   padding: 16rpx 24rpx calc(16rpx + env(safe-area-inset-bottom));
-  background: #ffffff;
-  border-top: 1rpx solid #e5e6eb;
+  background: var(--yt-card);
+  border-top: 1rpx solid var(--yt-border);
 }
 
 .chat-input {
   flex: 1;
-  background: #f5f6f8;
+  background: var(--color-bg-2);
   border-radius: 999rpx;
   padding: 16rpx 28rpx;
   font-size: 28rpx;
 }
 
 .send-btn {
-  background: #f9c801;
-  color: #1d2129;
+  background: var(--yt-primary);
+  color: var(--yt-text-main);
   font-size: 28rpx;
   font-weight: 600;
   border-radius: 999rpx;

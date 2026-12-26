@@ -73,14 +73,14 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4rpx 16rpx rgba(249, 200, 1, 0.4);
+  box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.18);
   z-index: 20;
 }
 .fab-plus { font-size: 48rpx; color: var(--yt-text-main); font-weight: 300; line-height: 1; }
 
 .tabs {
   display: flex;
-  background: #ffffff;
+  background: var(--yt-card);
   padding: 0 12rpx 8rpx;
 }
 
@@ -88,13 +88,13 @@
   flex: 1;
   text-align: center;
   font-size: 28rpx;
-  color: #86909c;
+  color: var(--yt-text-sub);
   padding: 16rpx 0;
   position: relative;
 }
 
 .tab-active {
-  color: #1d2129;
+  color: var(--yt-text-main);
   font-weight: 600;
 }
 
@@ -107,7 +107,7 @@
   width: 40rpx;
   height: 6rpx;
   border-radius: 3rpx;
-  background: #f9c801;
+  background: var(--yt-primary);
 }
 
 .list {
@@ -146,7 +146,7 @@
 .act-title {
   font-size: 30rpx;
   font-weight: 600;
-  color: #1d2129;
+  color: var(--yt-text-main);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -155,8 +155,8 @@
 
 .act-status {
   font-size: 22rpx;
-  color: #c59a00;
-  background: #fff7d1;
+  color: var(--yt-primary-dark);
+  background: var(--yt-primary-light);
   border-radius: 999rpx;
   padding: 4rpx 12rpx;
   flex-shrink: 0;
@@ -164,7 +164,7 @@
 
 .act-summary {
   font-size: 24rpx;
-  color: #86909c;
+  color: var(--yt-text-sub);
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -176,11 +176,11 @@
   align-items: center;
   gap: 8rpx;
   font-size: 24rpx;
-  color: #4e5969;
+  color: var(--yt-text-body);
 }
 
 .act-dot {
-  color: #e5e6eb;
+  color: var(--yt-border);
 }
 
 .act-counts {
@@ -188,13 +188,13 @@
   align-items: center;
   gap: 8rpx;
   font-size: 22rpx;
-  color: #86909c;
+  color: var(--yt-text-sub);
 }
 
 .act-scope {
   margin-left: auto;
   font-size: 22rpx;
-  color: #c59a00;
+  color: var(--yt-primary-dark);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

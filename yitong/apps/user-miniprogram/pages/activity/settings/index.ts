@@ -5,10 +5,12 @@ import {
   type ActivityDetailVo,
 } from '../../../services/activity';
 import { searchUsers, type UserSearchItem } from '../../../services/confession';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 
 // 活动设置（仅发起人）：活动管理员管理 + 转让发起人，自报名管理页独立成页（2026-11-24）
 Page({
   data: {
+    ...themePageInitData(),
     id: '',
     detail: null as ActivityDetailVo | null,
     adminList: [] as UserSearchItem[],
@@ -19,12 +21,21 @@ Page({
     transferTarget: null as UserSearchItem | null,
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
   onLoad(query: Record<string, string>) {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     this.setData({ id: query.id ?? '' });
   },
 
   onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     void this.load();
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   async load() {

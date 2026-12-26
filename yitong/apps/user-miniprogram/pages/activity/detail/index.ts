@@ -8,6 +8,7 @@ import {
   type ActivityDetailVo,
 } from '../../../services/activity';
 import { requestActivityRemindSubscribe } from '../../../services/subscribe-message';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 
 const STATUS_TEXT: Record<string, string> = {
   PUBLISHED: '报名中',
@@ -35,6 +36,7 @@ interface LinkSegment {
 
 Page({
   data: {
+    ...themePageInitData(),
     id: '',
     loading: true,
     detail: null as ActivityDetailVo | null,
@@ -47,12 +49,21 @@ Page({
     managing: false,
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
   onLoad(query: Record<string, string>) {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     this.setData({ id: query.id ?? '' });
   },
 
   onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     void this.reload();
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   async reload() {

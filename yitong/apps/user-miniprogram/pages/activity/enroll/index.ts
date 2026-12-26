@@ -7,9 +7,11 @@ import {
 } from '../../../services/activity';
 import { uploadImage } from '../../../services/upload';
 import { requestActivityRemindSubscribe } from '../../../services/subscribe-message';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 
 Page({
   data: {
+    ...themePageInitData(),
     id: '',
     detail: null as ActivityDetailVo | null,
     values: {} as ActivityFormData,
@@ -18,11 +20,20 @@ Page({
     isModify: false,
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
   onLoad(query: Record<string, string>) {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     this.setData({ id: query.id ?? '' });
   },
 
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
+  },
+
   async onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     if (!this.data.id || this.data.detail) return;
     try {
       const detail = await activityDetail(this.data.id);

@@ -1,4 +1,5 @@
 import { myActivities, setInterest, type ActivityListVo } from '../../../services/activity';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 
 const TABS: Array<{ key: string; label: string }> = [
   { key: 'enrolled', label: '已报名' },
@@ -21,14 +22,27 @@ const STATUS_TEXT: Record<string, string> = {
 
 Page({
   data: {
+    ...themePageInitData(),
     tabs: TABS,
     activeTab: 'enrolled',
     list: [] as Array<ActivityListVo & { statusText: string }>,
     loading: false,
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
+  onLoad() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
+  },
+
   onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     void this.reload();
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   switchTab(e: WechatMiniprogram.TouchEvent) {

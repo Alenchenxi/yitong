@@ -19,20 +19,20 @@
   display: block;
   font-size: 32rpx;
   font-weight: 600;
-  color: #1d2129;
+  color: var(--yt-text-main);
 }
 
 .tip-sub {
   display: block;
   font-size: 24rpx;
-  color: #86909c;
+  color: var(--yt-text-sub);
   margin-top: 8rpx;
 }
 
 .tip-warn {
   display: block;
   font-size: 24rpx;
-  color: #ffb020;
+  color: var(--yt-warning);
   margin-top: 8rpx;
 }
 
@@ -42,7 +42,7 @@
 
 .field {
   padding: 20rpx 0;
-  border-bottom: 1rpx solid #f5f6f8;
+  border-bottom: 1rpx solid var(--color-bg-2);
 }
 
 .field:last-child {
@@ -51,31 +51,31 @@
 
 .field-label {
   font-size: 28rpx;
-  color: #1d2129;
+  color: var(--yt-text-main);
   font-weight: 500;
   margin-bottom: 16rpx;
 }
 
 .field-input {
-  background: #f5f6f8;
+  background: var(--color-bg-2);
   border-radius: 12rpx;
   padding: 20rpx 24rpx;
   font-size: 28rpx;
-  color: #1d2129;
+  color: var(--yt-text-main);
 }
 
 .field-picker {
-  color: #4e5969;
+  color: var(--yt-text-body);
 }
 
 .field-textarea {
   width: 100%;
   box-sizing: border-box;
-  background: #f5f6f8;
+  background: var(--color-bg-2);
   border-radius: 12rpx;
   padding: 20rpx 24rpx;
   font-size: 28rpx;
-  color: #1d2129;
+  color: var(--yt-text-main);
   min-height: 160rpx;
 }
 
@@ -87,15 +87,15 @@
 
 .chip {
   font-size: 26rpx;
-  color: #4e5969;
-  background: #f5f6f8;
+  color: var(--yt-text-body);
+  background: var(--color-bg-2);
   border-radius: 999rpx;
   padding: 12rpx 28rpx;
 }
 
 .chip-on {
-  color: #c59a00;
-  background: #fff7d1;
+  color: var(--yt-primary-dark);
+  background: var(--yt-primary-light);
   font-weight: 600;
 }
 
@@ -110,7 +110,7 @@
   width: 180rpx;
   height: 180rpx;
   border-radius: 12rpx;
-  background: #f5f6f8;
+  background: var(--color-bg-2);
 }
 
 .img-del {
@@ -122,7 +122,7 @@
   line-height: 40rpx;
   text-align: center;
   background: rgba(0, 0, 0, 0.5);
-  color: #ffffff;
+  color: #FFFFFF;
   border-radius: 0 12rpx 0 12rpx;
   font-size: 22rpx;
 }
@@ -130,28 +130,28 @@
 .img-add {
   width: 180rpx;
   height: 180rpx;
-  border: 2rpx dashed #e5e6eb;
+  border: 2rpx dashed var(--yt-border);
   border-radius: 12rpx;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 48rpx;
-  color: #86909c;
+  color: var(--yt-text-sub);
 }
 
 .footer {
   flex-shrink: 0;
   padding: 16rpx 24rpx calc(16rpx + env(safe-area-inset-bottom));
-  background: #ffffff;
-  border-top: 1rpx solid #e5e6eb;
+  background: var(--yt-card);
+  border-top: 1rpx solid var(--yt-border);
 }
 
 .footer-main {
   height: 88rpx;
   line-height: 88rpx;
   text-align: center;
-  background: #f9c801;
-  color: #1d2129;
+  background: var(--yt-primary);
+  color: var(--yt-text-main);
   font-size: 30rpx;
   font-weight: 600;
   border-radius: 12rpx;

@@ -1,4 +1,5 @@
 import { activityDetail, listReminders, remindActivity, type ActivityDetailVo } from '../../../services/activity';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 
 const KIND_TEXT: Record<string, string> = {
   AUTO_3D: '自动·前三天',
@@ -40,6 +41,7 @@ const PAGE_SIZE = 500; // 服务端上限；超过则翻页拉全量（分组计
 
 Page({
   data: {
+    ...themePageInitData(),
     id: '',
     detail: null as ActivityDetailVo | null,
     groups: [] as ReminderGroup[],
@@ -48,12 +50,21 @@ Page({
     activeGroup: null as ReminderGroup | null,
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
   onLoad(query: Record<string, string>) {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     this.setData({ id: query.id ?? '' });
   },
 
   onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     void this.reload();
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   async reload() {

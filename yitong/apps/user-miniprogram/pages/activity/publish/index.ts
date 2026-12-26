@@ -17,6 +17,7 @@ import { getActiveCommunity } from '../../../services/community';
 import { getSocietyDetail, getSocietyList } from '../../../services/society';
 import { uploadImage } from '../../../services/upload';
 import { chooseLocation } from '../../../utils/choose-location';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 
 const FIELD_TYPES: Array<{ value: ActivityFormField['type']; label: string }> = [
   { value: 'text', label: '单行文本' },
@@ -97,6 +98,7 @@ function joinIso(date: string, time: string): string | undefined {
 
 Page({
   data: {
+    ...themePageInitData(),
     id: '',
     editing: null as ActivityDetailVo | null,
     form: { ...EMPTY_FORM },
@@ -125,7 +127,10 @@ Page({
     submitting: false,
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
   async onLoad(query: Record<string, string>) {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     // 发布范围：走 /activities/publish-scope 服务端口径（adminAccess 仅 admin 角色可刷新，用户角色下不可靠）
     try {
       const scope = await getActivityPublishScope();
@@ -194,9 +199,15 @@ Page({
   },
 
   async onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     // 连接列表每次显示时刷新：从「管理飞书连接」新建返回后 picker 才能看到新连接
     const conns = await listLarkConnections().catch(() => []);
     this.setData({ connections: conns });
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   async loadDetail(id: string) {

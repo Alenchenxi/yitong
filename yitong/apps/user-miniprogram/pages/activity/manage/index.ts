@@ -8,6 +8,7 @@ import {
   type ActivityDetailVo,
   type ActivityEnrollmentVo,
 } from '../../../services/activity';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 
 const QUEUE_TABS: Array<{ key: string; label: string }> = [
   { key: 'PENDING_REVIEW', label: '待审核' },
@@ -21,6 +22,7 @@ const QUEUE_TABS: Array<{ key: string; label: string }> = [
 
 Page({
   data: {
+    ...themePageInitData(),
     id: '',
     detail: null as ActivityDetailVo | null,
     tabs: QUEUE_TABS,
@@ -42,12 +44,21 @@ Page({
     submitting: false,
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
   onLoad(query: Record<string, string>) {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     this.setData({ id: query.id ?? '' });
   },
 
   onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     void this.reload();
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   onReachBottom() {

@@ -1,4 +1,5 @@
 import { getActivityPublishScope, listActivities, type ActivityListVo } from '../../services/activity';
+import { bindThemePage, themePageInitData } from '../../stores/theme';
 
 const STATUS_TABS: Array<{ key: string; label: string; value?: string }> = [
   { key: 'open', label: '可报名' },
@@ -24,6 +25,7 @@ const FORMAT_TEXT: Record<string, string> = {
 
 Page({
   data: {
+    ...themePageInitData(),
     tabs: STATUS_TABS,
     activeTab: 'open',
     list: [] as Array<ActivityListVo & { statusText: string; formatText: string; timeText: string }>,
@@ -33,6 +35,11 @@ Page({
   },
 
   rawList: [] as Array<ActivityListVo & { statusText: string; formatText: string; timeText: string }>,
+  themeUnsubscribe: null as (() => void) | null,
+
+  onLoad() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
+  },
 
   onSearchInput(e: WechatMiniprogram.Input) {
     this.setData({ searchKey: e.detail.value });
@@ -52,6 +59,7 @@ Page({
   },
 
   async onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     // 发布入口按角色显示：仅圈管理员/平台管理员可见（服务端 publish-scope 同源口径）；每次显示刷新，角色变更切回即生效
     getActivityPublishScope()
       .then((scope) => this.setData({ canPublish: scope.platform || scope.communities.length > 0 }))
@@ -60,6 +68,11 @@ Page({
     // 冷启动上新弹窗（组件自带冷启动门闩，前后台切换不重复）
     const arrivals = this.selectComponent('#activityArrivals') as unknown as { maybeShow: () => void } | null;
     arrivals?.maybeShow?.();
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   async onPullDownRefresh() {

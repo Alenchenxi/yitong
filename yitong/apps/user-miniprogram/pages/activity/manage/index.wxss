@@ -1,6 +1,6 @@
 /* 报名管理：队列 tab + 参与人卡 + 资料弹层（UI设计规范 §6.5/§6.4） */
 .tabs {
-  background: #ffffff;
+  background: var(--yt-card);
   white-space: nowrap;
 }
 
@@ -11,14 +11,14 @@
 
 .tab {
   font-size: 28rpx;
-  color: #86909c;
+  color: var(--yt-text-sub);
   padding: 16rpx 24rpx;
   position: relative;
   flex-shrink: 0;
 }
 
 .tab-active {
-  color: #1d2129;
+  color: var(--yt-text-main);
   font-weight: 600;
 }
 
@@ -31,13 +31,13 @@
   width: 40rpx;
   height: 6rpx;
   border-radius: 3rpx;
-  background: #f9c801;
+  background: var(--yt-primary);
 }
 
 .tab-badge {
   margin-left: 6rpx;
   font-size: 20rpx;
-  color: #f53f3f;
+  color: var(--yt-danger);
 }
 
 .list {
@@ -58,7 +58,7 @@
   width: 80rpx;
   height: 80rpx;
   border-radius: 50%;
-  background: #f5f6f8;
+  background: var(--color-bg-2);
   flex-shrink: 0;
 }
 
@@ -70,12 +70,12 @@
 .item-name {
   font-size: 28rpx;
   font-weight: 600;
-  color: #1d2129;
+  color: var(--yt-text-main);
 }
 
 .item-sub {
   font-size: 22rpx;
-  color: #86909c;
+  color: var(--yt-text-sub);
   margin-top: 4rpx;
 }
 
@@ -84,32 +84,32 @@
   gap: 16rpx;
   margin-top: 16rpx;
   padding-top: 16rpx;
-  border-top: 1rpx solid #f5f6f8;
+  border-top: 1rpx solid var(--color-bg-2);
 }
 
 .op {
   font-size: 26rpx;
-  color: #4e5969;
-  background: #f5f6f8;
+  color: var(--yt-text-body);
+  background: var(--color-bg-2);
   border-radius: 12rpx;
   padding: 12rpx 28rpx;
 }
 
 .op-primary {
-  color: #c59a00;
-  background: #fff7d1;
+  color: var(--yt-primary-dark);
+  background: var(--yt-primary-light);
   font-weight: 600;
 }
 
 .op-danger {
-  color: #f53f3f;
-  background: #fff1f0;
+  color: var(--yt-danger);
+  background: rgba(245, 63, 63, 0.12);
 }
 
 .mask {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.45);
+  background: var(--color-mask);
   z-index: 200;
   display: flex;
   align-items: center;
@@ -120,7 +120,7 @@
   width: 640rpx;
   max-height: 70vh;
   overflow-y: auto;
-  background: #ffffff;
+  background: var(--yt-card);
   border-radius: 20rpx;
   padding: 32rpx 24rpx;
   box-sizing: border-box;
@@ -129,14 +129,14 @@
 .sheet-title {
   font-size: 32rpx;
   font-weight: 600;
-  color: #1d2129;
+  color: var(--yt-text-main);
   margin-bottom: 20rpx;
   text-align: center;
 }
 
 .sheet-warn {
   font-size: 24rpx;
-  color: #ffb020;
+  color: var(--yt-warning);
   margin: 16rpx 0;
 }
 
@@ -144,14 +144,14 @@
   display: flex;
   gap: 16rpx;
   padding: 12rpx 0;
-  border-bottom: 1rpx solid #f5f6f8;
+  border-bottom: 1rpx solid var(--color-bg-2);
 }
 
 .kv-k {
   flex-shrink: 0;
   width: 180rpx;
   font-size: 24rpx;
-  color: #86909c;
+  color: var(--yt-text-sub);
   word-break: break-all;
 }
 
@@ -159,14 +159,14 @@
   flex: 1;
   min-width: 0;
   font-size: 26rpx;
-  color: #1d2129;
+  color: var(--yt-text-main);
   word-break: break-all;
 }
 
 .sheet-input {
   width: 100%;
   box-sizing: border-box;
-  background: #f5f6f8;
+  background: var(--color-bg-2);
   border-radius: 12rpx;
   padding: 20rpx;
   font-size: 28rpx;
@@ -186,26 +186,26 @@
   text-align: center;
   border-radius: 12rpx;
   font-size: 28rpx;
-  border: 1rpx solid #e5e6eb;
-  color: #4e5969;
+  border: 1rpx solid var(--yt-border);
+  color: var(--yt-text-body);
 }
 
 .sheet-btn-primary {
-  background: #f9c801;
+  background: var(--yt-primary);
   border: none;
-  color: #1d2129;
+  color: var(--yt-text-main);
   font-weight: 600;
 }
 
 .sheet-btn-danger {
-  background: #f53f3f;
+  background: var(--yt-danger);
   border: none;
-  color: #ffffff;
+  color: var(--yt-card);
 }
 
 .sheet-close {
   margin-top: 24rpx;
   text-align: center;
   font-size: 26rpx;
-  color: #86909c;
+  color: var(--yt-text-sub);
 }

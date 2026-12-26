@@ -10,7 +10,7 @@
 .section-title {
   font-size: 30rpx;
   font-weight: 600;
-  color: #1d2129;
+  color: var(--yt-text-main);
   margin-bottom: 20rpx;
 }
 
@@ -20,22 +20,22 @@
 
 .field-label {
   font-size: 26rpx;
-  color: #4e5969;
+  color: var(--yt-text-body);
   margin-bottom: 12rpx;
 }
 
 .field-hint {
   font-size: 22rpx;
-  color: #86909c;
+  color: var(--yt-text-sub);
   margin-bottom: 12rpx;
 }
 
 .field-input {
-  background: #f5f6f8;
+  background: var(--color-bg-2);
   border-radius: 12rpx;
   padding: 20rpx 24rpx;
   font-size: 28rpx;
-  color: #1d2129;
+  color: var(--yt-text-main);
 }
 
 .admin-chips {
@@ -48,15 +48,15 @@
 .admin-chip {
   display: flex;
   align-items: center;
-  background: #fff7d1;
-  color: #1d2129;
+  background: var(--yt-primary-light);
+  color: var(--yt-text-main);
   font-size: 24rpx;
   border-radius: 24rpx;
   padding: 8rpx 20rpx;
 }
 
 .admin-chip-x {
-  color: #4e5969;
+  color: var(--yt-text-body);
   font-size: 24rpx;
   margin-left: 12rpx;
   padding: 0 4rpx;
@@ -74,8 +74,8 @@
 
 .user-search-btn {
   font-size: 26rpx;
-  color: #c59a00;
-  background: #fff7d1;
+  color: var(--yt-primary-dark);
+  background: var(--yt-primary-light);
   border-radius: 12rpx;
   padding: 16rpx 28rpx;
 }
@@ -84,7 +84,7 @@
   display: flex;
   align-items: center;
   padding: 16rpx 8rpx;
-  border-bottom: 1rpx solid #f5f6f8;
+  border-bottom: 1rpx solid var(--color-bg-2);
 }
 
 .user-result-avatar {
@@ -92,24 +92,24 @@
   height: 56rpx;
   border-radius: 50%;
   margin-right: 16rpx;
-  background: #f5f6f8;
+  background: var(--color-bg-2);
 }
 
 .user-result-name {
   flex: 1;
   font-size: 28rpx;
-  color: #1d2129;
+  color: var(--yt-text-main);
 }
 
 .user-result-add {
   font-size: 24rpx;
-  color: #c59a00;
+  color: var(--yt-primary-dark);
 }
 
 .transfer-target {
   font-size: 26rpx;
-  color: #1d2129;
-  background: #fff7d1;
+  color: var(--yt-text-main);
+  background: var(--yt-primary-light);
   border-radius: 12rpx;
   padding: 12rpx 20rpx;
   margin-bottom: 12rpx;
@@ -118,16 +118,16 @@
 .ff-add-btn {
   margin-top: 12rpx;
   text-align: center;
-  background: #f5f6f8;
-  color: #4e5969;
+  background: var(--color-bg-2);
+  color: var(--yt-text-body);
   font-size: 26rpx;
   border-radius: 12rpx;
   padding: 16rpx 0;
 }
 
 .ff-danger {
-  color: #f53f3f;
-  background: #ffece8;
+  color: var(--yt-danger);
+  background: rgba(245, 63, 63, 0.12);
 }
 
 /* 搜索结果列表：限高可滚动，不随结果数无限撑高页面 */

@@ -1,6 +1,6 @@
 /* 我的活动：横向分组 tab + 活动卡（UI设计规范 §6.5） */
 .tabs {
-  background: #ffffff;
+  background: var(--yt-card);
   white-space: nowrap;
 }
 
@@ -11,14 +11,14 @@
 
 .tab {
   font-size: 28rpx;
-  color: #86909c;
+  color: var(--yt-text-sub);
   padding: 16rpx 24rpx;
   position: relative;
   flex-shrink: 0;
 }
 
 .tab-active {
-  color: #1d2129;
+  color: var(--yt-text-main);
   font-weight: 600;
 }
 
@@ -31,7 +31,7 @@
   width: 40rpx;
   height: 6rpx;
   border-radius: 3rpx;
-  background: #f9c801;
+  background: var(--yt-primary);
 }
 
 .list {
@@ -69,7 +69,7 @@
 .my-title {
   font-size: 28rpx;
   font-weight: 600;
-  color: #1d2129;
+  color: var(--yt-text-main);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -79,23 +79,23 @@
 .my-status {
   flex-shrink: 0;
   font-size: 22rpx;
-  color: #c59a00;
-  background: #fff7d1;
+  color: var(--yt-primary-dark);
+  background: var(--yt-primary-light);
   border-radius: 999rpx;
   padding: 4rpx 12rpx;
 }
 
 .my-meta {
   font-size: 24rpx;
-  color: #86909c;
+  color: var(--yt-text-sub);
   margin-top: 12rpx;
 }
 
 .my-restore {
   margin-top: 16rpx;
   font-size: 24rpx;
-  color: #2f80ed;
+  color: var(--color-text-link);
   text-align: center;
-  border-top: 1rpx solid #f5f6f8;
+  border-top: 1rpx solid var(--color-bg-2);
   padding-top: 16rpx;
 }

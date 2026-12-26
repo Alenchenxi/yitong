@@ -1,5 +1,6 @@
 import type { AppInstance } from '../../../app';
 import { activityDetail, listChatMessages, sendChatMessage, type ActivityDetailVo } from '../../../services/activity';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 
 interface ChatMsg {
   id: string;
@@ -14,6 +15,7 @@ interface ChatMsg {
 // 活动群聊：HTTP 轮询（3s）拉最新消息；发送走服务端（含只读守卫 + 内容审核）
 Page({
   data: {
+    ...themePageInitData(),
     id: '',
     detail: null as ActivityDetailVo | null,
     messages: [] as ChatMsg[],
@@ -24,12 +26,16 @@ Page({
     scrollInto: '',
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
   onLoad(query: Record<string, string>) {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     const app = getApp<AppInstance>();
     this.setData({ id: query.id ?? '', myUid: app.globalData.user?.id ?? '' });
   },
 
   async onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     await this.reloadDetail();
     if (!this.data.readonly) await this.pull();
     this.startPolling();
@@ -41,6 +47,8 @@ Page({
 
   onUnload() {
     this.stopPolling();
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   pollingTimer: 0,

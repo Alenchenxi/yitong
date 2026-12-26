@@ -13,6 +13,7 @@ import {
   type ActivityDetailVo,
   type LarkConnectionVo,
 } from '../../../services/activity';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
 
 const STATUS_TEXT: Record<string, string> = {
   PENDING: '待同步',
@@ -22,6 +23,7 @@ const STATUS_TEXT: Record<string, string> = {
 
 Page({
   data: {
+    ...themePageInitData(),
     activityId: '',
     connections: [] as LarkConnectionVo[],
     syncRecords: [] as Array<{ id: string; userNickname: string; status: string; statusText: string; attempts: number; lastError: string | null; updatedAt: string }>,
@@ -47,12 +49,21 @@ Page({
     resolvingCfg: false,
   },
 
+  themeUnsubscribe: null as (() => void) | null,
+
   onLoad(query: Record<string, string>) {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     this.setData({ activityId: query.activityId ?? '' });
   },
 
   onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     void this.reload();
+  },
+
+  onUnload() {
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
   },
 
   async reload() {

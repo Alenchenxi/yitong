@@ -6,7 +6,8 @@
   };
 </wxs>
 
-<view wx:if="{{detail}}" class="page">
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+<block wx:if="{{detail}}">
   <!-- 布局根治穿透：内容区收进 scroll-view 内滚，底栏退出 fixed 悬浮——几何上永不重叠 -->
   <scroll-view class="page-body" scroll-y>
   <view class="yt-card tip">
@@ -100,4 +101,5 @@
   <view class="footer">
     <view class="footer-main {{submitting ? 'footer-disabled' : ''}}" bindtap="onSubmit">{{isModify ? '提交修改' : '提交报名'}}</view>
   </view>
+</block>
 </view>

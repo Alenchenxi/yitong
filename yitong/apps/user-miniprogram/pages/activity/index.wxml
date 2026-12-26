@@ -1,3 +1,4 @@
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
 <tab-page-header title="活动">
   <view slot="actions" class="topbar">
     <input
@@ -64,4 +65,5 @@
 
   <activity-arrivals id="activityArrivals" />
   <custom-tab-bar />
+</view>
 </view>

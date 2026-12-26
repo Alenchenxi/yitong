@@ -10,7 +10,7 @@
 
 <!-- 布局根治穿透：内容区收进 scroll-view 内滚，底栏退出 fixed 悬浮——内容与底栏几何上永不重叠，
      原生 input/textarea 的占位与已输入文字都物理上不可能出现在底栏后方（Windows 工具无同层渲染） -->
-<view class="page">
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
   <scroll-view class="page-body" scroll-y>
   <view class="yt-card section">
     <view class="section-title">基础信息</view>
