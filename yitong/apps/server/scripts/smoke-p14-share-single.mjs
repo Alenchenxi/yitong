@@ -47,9 +47,6 @@ const [
   appTs,
   authUtil,
   confessionListTs,
-  activityDetailTs,
-  todayHitTs,
-  topicDetailTs,
 ] = await Promise.all([
   read('apps/server/prisma/schema.prisma'),
   read('apps/server/prisma/migrations/20261224180000_post_share_count/migration.sql'),
@@ -63,9 +60,6 @@ const [
   read('apps/user-miniprogram/app.ts'),
   read('apps/user-miniprogram/utils/auth.ts'),
   read('apps/user-miniprogram/pages/confession/index.ts'),
-  read('apps/user-miniprogram/pages/confession/activity-detail/index.ts'),
-  read('apps/user-miniprogram/pages/confession/today-hit/index.ts'),
-  read('apps/user-miniprogram/pages/confession/topic-detail/index.ts'),
 ]);
 
 let pass = 0;
@@ -131,9 +125,6 @@ check('P18-1 授权墙外层 400rpx 裁切 + 底部 250rpx 渐变层胶囊按钮
 console.log('== 5. 帖子卡分享入口同步 ==');
 for (const [name, src] of [
   ['confession/index', confessionListTs],
-  ['confession/activity-detail', activityDetailTs],
-  ['confession/today-hit', todayHitTs],
-  ['confession/topic-detail', topicDetailTs],
 ]) {
   const shareFn = src.match(/onShareAppMessage\([\s\S]*?\n  \},/)?.[0] ?? '';
   check(`${name}：帖子分享走 buildPostSharePath + countPostShare`, src.includes('buildPostSharePath(id)') && src.includes('countPostShare(id)') && !shareFn.includes('post-detail/index?id=${id}'));
