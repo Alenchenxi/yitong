@@ -144,12 +144,11 @@ check(
   ),
 );
 check(
-  '发帖四处入口（创建/异步图片审核通过/草稿私密转公开/定时转公开）均挂载 schedulePostPublished',
-  (confessionService.match(/schedulePostPublished\?\.\(/g) ?? []).length === 4 &&
+  '发帖三处入口（创建/异步图片审核通过/草稿私密转公开）均挂载 schedulePostPublished（P24-01 已移除定时发布）',
+  (confessionService.match(/schedulePostPublished\?\.\(/g) ?? []).length === 3 &&
     /createPost[\s\S]*?schedulePostPublished/.test(confessionService) &&
     /onMediaCheckApproved[\s\S]*?schedulePostPublished/.test(confessionService) &&
-    /updated\.visibility === 'PUBLIC'[\s\S]*?schedulePostPublished/.test(confessionService) &&
-    /published \+= 1[\s\S]*?schedulePostPublished/.test(confessionService),
+    /updated\.visibility === 'PUBLIC'[\s\S]*?schedulePostPublished/.test(confessionService),
 );
 check(
   '发帖关键词订阅链路保留（SubscriptionNotifyService + subscription_word 不回归）',

@@ -335,7 +335,17 @@ App({
   captureLaunchReferralCode() {
     try {
       const options = wx.getLaunchOptionsSync?.();
-      const referralCode = (options?.query as Record<string, string | undefined> | undefined)?.referralCode;
+      const query = options?.query as Record<string, string | undefined> | undefined;
+      let referralCode = query?.referralCode;
+      // P24-04 邀请海报小程序码：scene=r=<code>（可能 URL 编码）
+      if (!referralCode && typeof query?.scene === 'string' && query.scene) {
+        let decoded = query.scene;
+        try { decoded = decodeURIComponent(query.scene); } catch { /* 保留原始 */ }
+        for (const part of decoded.split('&')) {
+          const idx = part.indexOf('=');
+          if (idx > 0 && part.slice(0, idx) === 'r') referralCode = part.slice(idx + 1);
+        }
+      }
       if (typeof referralCode === 'string' && referralCode) {
         this.globalData.pendingReferralCode = referralCode;
       }
