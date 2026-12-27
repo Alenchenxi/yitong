@@ -49,9 +49,11 @@ for (const pattern of [
 ]) {
   assert.match(controller, pattern, `后端缺少管理接口：${pattern}`);
 }
+// P25：关联帖子查看改走管理端列表接口（含草稿/各状态，分页+搜索），不再依赖前台只读接口
+assert.match(controller, /@Get\('activity-topics\/:id\/posts'\)/, '活动专题关联帖子管理端列表接口');
+assert.match(controller, /@Get\('topics\/:id\/posts'\)/, '话题关联帖子管理端列表接口');
 const confessionController = readServer('src/modules/confession/confession.controller.ts');
-assert.match(confessionController, /@Get\('activity-topics\/:id'\)/, '活动专题关联帖子查看依据前台只读接口');
-assert.match(confessionController, /@Get\('topics\/:id'\)/, '话题关联帖子查看依据前台只读接口');
+assert.match(confessionController, /@Get\('activity-topics\/:id'\)/, '前台专题详情保留');
 
 // ===== services/admin.ts：已有封装核对 + 新增封装 =====
 const adminService = read('services/admin.ts');
@@ -66,13 +68,13 @@ assert.match(adminService, /url: `\/admin\/activity-topics\/\$\{id\}\/posts`/);
 assert.match(adminService, /export function removeActivityTopicPostAdmin\(/);
 assert.match(adminService, /url: `\/admin\/activity-topics\/\$\{id\}\/posts\/\$\{postId\}`,?[\s\S]{0,40}?method: 'DELETE'/);
 assert.match(adminService, /export function listActivityTopicPostsAdmin\(/);
-assert.match(adminService, /url: `\/activity-topics\/\$\{id\}`/);
+assert.match(adminService, /url: `\/admin\/activity-topics\/\$\{id\}\/posts\?page=\$\{page\}&pageSize=\$\{pageSize\}/);
 assert.match(adminService, /export function updateTopicAdmin\(/);
 assert.match(adminService, /url: `\/admin\/topics\/\$\{id\}`, method: 'PUT'/);
 assert.match(adminService, /export function setPostTopicAdmin\(/);
 assert.match(adminService, /url: `\/admin\/posts\/\$\{postId\}\/topic`,?[\s\S]{0,40}?method: 'POST'/);
 assert.match(adminService, /export function listTopicPostsAdmin\(/);
-assert.match(adminService, /url: `\/topics\/\$\{id\}\?page=\$\{page\}&pageSize=\$\{pageSize\}`/);
+assert.match(adminService, /url: `\/admin\/topics\/\$\{id\}\/posts\?page=\$\{page\}&pageSize=\$\{pageSize\}/);
 
 // ===== ops/index.ts：结构与方法 =====
 const ops = read('components/admin-panels/ops/index.ts');
@@ -103,7 +105,9 @@ assert.match(ops, /saveAct\(\)[\s\S]*?updateActivityTopicAdmin/);
 assert.match(ops, /toggleActLinks\(e: WechatMiniprogram\.TouchEvent\)/);
 assert.match(ops, /addActLinkPost\(\)[\s\S]*?addActivityTopicPostAdmin\(topicId, postId, sortOrder\)/);
 assert.match(ops, /removeActLinkPost\(e: WechatMiniprogram\.TouchEvent\)[\s\S]*?removeActivityTopicPostAdmin/);
-assert.match(ops, /listActivityTopicPostsAdmin\(item\.id\)/);
+assert.match(ops, /listActivityTopicPostsAdmin\(item\.id, page, 20, this\.data\.actLinkKeyword\)/);
+assert.match(ops, /loadMoreActLinks\(\)/);
+assert.match(ops, /searchActLinks\(\)/);
 
 // 话题编辑 + 关联帖子
 assert.match(ops, /toggleTopicStatus\(e: WechatMiniprogram\.TouchEvent\)/);
@@ -113,8 +117,9 @@ assert.match(ops, /saveTopic\(\)[\s\S]*?updateTopicAdmin/);
 assert.match(ops, /toggleTopicLinks\(e: WechatMiniprogram\.TouchEvent\)/);
 assert.match(ops, /addTopicLinkPost\(\)[\s\S]*?setPostTopicAdmin\(postId, topicId\)/);
 assert.match(ops, /removeTopicLinkPost\(e: WechatMiniprogram\.TouchEvent\)[\s\S]*?setPostTopicAdmin\(postId, null\)/);
-assert.match(ops, /listTopicPostsAdmin\(item\.id, page, 20\)/);
+assert.match(ops, /listTopicPostsAdmin\(item\.id, page, 20, this\.data\.topicLinkKeyword\)/);
 assert.match(ops, /loadMoreTopicLinks\(\)/);
+assert.match(ops, /searchTopicLinks\(\)/);
 
 // 既有功能保持
 for (const method of [
@@ -175,7 +180,9 @@ for (const field of ['editingActTitle', 'editingActDesc', 'editingActCover', 'ed
 }
 assert.match(actBlock, /actStatusOptions\[editingActStatusIndex\]\.label/);
 assert.match(actBlock, /wx:for="\{\{actLinkPosts\}\}"/);
-assert.match(actBlock, /草稿专题暂不展示关联帖子/);
+assert.match(actBlock, /含草稿\/待审\/已拒绝\/已删除/);
+assert.match(actBlock, /bindtap="searchActLinks"/);
+assert.match(actBlock, /bindtap="loadMoreActLinks"/);
 
 // 话题：启停/编辑/关联帖子
 const topicBlock = wxml.slice(wxml.indexOf("sub === 'topic'"), wxml.indexOf("sub === 'tags'"));
@@ -194,7 +201,8 @@ for (const field of ['editingTopicName', 'editingTopicDesc', 'editingTopicCover'
 assert.match(topicBlock, /topicStatusOptions\[editingTopicStatusIndex\]\.label/);
 assert.match(topicBlock, /wx:for="\{\{topicLinkPosts\}\}"/);
 assert.match(topicBlock, /topicLinkPosts\.length < topicLinkTotal/);
-assert.match(topicBlock, /草稿话题暂不展示关联帖子/);
+assert.match(topicBlock, /含草稿\/待审\/已拒绝\/已删除/);
+assert.match(topicBlock, /bindtap="searchTopicLinks"/);
 
 // ===== ops/index.wxss：主题 token =====
 const wxss = read('components/admin-panels/ops/index.wxss');

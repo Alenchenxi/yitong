@@ -929,6 +929,63 @@ export class ConfessionService {
     return !!link;
   }
 
+  // P25 管理员删帖/删评审计：平台管理员写 AdminAuditLog（action=post.delete/comment.delete）；社团管理员写 ModerationRecord（留痕不阻断删除）
+  private async auditAdminContentDelete(
+    uid: string,
+    targetType: 'post' | 'comment',
+    targetId: string,
+    postMeta?: { publisherScope?: PublicationScope | string | null; communityId?: string | null } | null,
+  ): Promise<void> {
+    try {
+      const isPlatform = await this.publicationPolicy.isPlatformUser(uid);
+      if (isPlatform) {
+        let actorOpenid: string | null = null;
+        let actorAdminId: string | null = null;
+        try {
+          const user = await this.prisma.user.findUnique({ where: { id: uid }, select: { openid: true } });
+          actorOpenid = user?.openid ?? null;
+          if (actorOpenid) {
+            const admin = await this.prisma.adminUser.findUnique({
+              where: { openid: actorOpenid },
+              select: { id: true },
+            });
+            actorAdminId = admin?.id ?? null;
+          }
+        } catch {
+          /* 审计补全失败不阻断删除 */
+        }
+        await this.prisma.adminAuditLog.create({
+          data: {
+            actorAdminId,
+            actorOpenid,
+            action: `${targetType}.delete`,
+            targetType,
+            targetId,
+            details: { via: 'platform_admin' },
+          },
+        });
+      } else {
+        await this.prisma.moderationRecord.create({
+          data: {
+            targetType,
+            targetId,
+            targetPublisherScope: (postMeta?.publisherScope as PublicationScope | undefined) ?? null,
+            targetCommunityId: postMeta?.communityId ?? null,
+            reason: targetType === 'post' ? '社团管理员删除帖子' : '社团管理员删除评论',
+            status: 'APPROVED',
+            reviewerId: uid,
+            result: '社团管理员删除',
+            resolvedAt: new Date(),
+          },
+        });
+      }
+    } catch (e) {
+      this.logger.warn(
+        `audit admin ${targetType} delete failed: ${e instanceof Error ? e.message : String(e)}`,
+      );
+    }
+  }
+
   // P1-10 帖子软删（作者本人；P24-05 扩展：平台管理员或帖子所属社团管理员；deletedAt=now；listMyPosts 仍可见；getPost/listFeed/getCircle 不可见）
   async deletePost(uid: string, postId: string) {
     const post = await this.prisma.post.findFirst({
@@ -942,6 +999,7 @@ export class ConfessionService {
       if (!(await this.canManagePostContent(uid, postId))) {
         throw new BizException(10003, '只有作者可删除', HttpStatus.FORBIDDEN);
       }
+      await this.auditAdminContentDelete(uid, 'post', postId, post);
     } else {
       await this.publicationPolicy.assertOwnerCanManage(uid, post.publisherScope);
       await this.publicationPolicy.assertCommunityInteractionAllowed(uid, post.communityId);
@@ -2172,7 +2230,13 @@ export class ConfessionService {
   async deleteComment(uid: string, commentId: string): Promise<{ deleted: boolean }> {
     const comment = await this.prisma.comment.findFirst({
       where: { id: commentId },
-      select: { id: true, authorId: true, deletedAt: true, postId: true },
+      select: {
+        id: true,
+        authorId: true,
+        deletedAt: true,
+        postId: true,
+        post: { select: { publisherScope: true, communityId: true } },
+      },
     });
     if (!comment) throw new BizException(20005, '评论不存在', HttpStatus.NOT_FOUND);
     if (comment.authorId !== uid && !(await this.canManagePostContent(uid, comment.postId))) {
@@ -2183,6 +2247,9 @@ export class ConfessionService {
       where: { id: commentId },
       data: { deletedAt: new Date(), pinned: false, pinSource: null },
     });
+    if (comment.authorId !== uid) {
+      await this.auditAdminContentDelete(uid, 'comment', commentId, comment.post);
+    }
     return { deleted: true };
   }
 

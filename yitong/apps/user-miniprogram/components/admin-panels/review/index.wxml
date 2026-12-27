@@ -278,6 +278,96 @@ module.exports = {
     <view class="adm-empty" wx:if="{{!loading && jobs.length === 0}}">{{jobSource ? '当前筛选下暂无岗位' : '暂无岗位'}}</view>
   </block>
 
+  <!-- P25 图片审核任务（mediaCheckAsync v2）：列表/详情/人工通过/驳回；不展示 openid/result 敏感字段 -->
+  <block wx:if="{{sub === 'media'}}">
+    <view class="adm-filter">
+      <view wx:for="{{mediaStatusOptions}}" wx:key="value" class="adm-filter-btn {{mediaStatus === item.value ? 'on' : ''}}" data-s="{{item.value}}" bindtap="switchMediaStatus">{{item.label}}</view>
+    </view>
+    <view class="adm-filter">
+      <view wx:for="{{mediaBizOptions}}" wx:key="value" class="adm-filter-btn {{mediaBizType === item.value ? 'on' : ''}}" data-b="{{item.value}}" bindtap="switchMediaBizType">{{item.label}}</view>
+      <button class="adm-action-btn" size="mini" bindtap="refreshMediaChecks">刷新</button>
+    </view>
+    <view class="adm-item adm-item--column" wx:for="{{mediaChecks}}" wx:key="id">
+      <view class="adm-item-main">
+        <view class="adm-item-title">{{item.bizType === 'anon_post' ? '秘密校园帖' : '表白墙帖'}} · {{item.type === 'voice' ? '语音' : '图片'}}</view>
+        <view class="adm-item-sub"><text class="adm-status {{st.mediaCls(item.status)}}">{{st.mediaText(item.status)}}</text> · {{fmt.dateTime(item.createdAt)}} · 业务 ID {{item.bizId}}</view>
+      </view>
+      <view class="adm-item-actions">
+        <button class="adm-action-btn" size="mini" data-id="{{item.id}}" bindtap="openMediaDetail">查看</button>
+        <button wx:if="{{item.status === 'PENDING' || item.status === 'FAILED' || item.status === 'EXPIRED'}}" class="adm-action-btn" size="mini" data-id="{{item.id}}" data-action="approve" bindtap="resolveMediaTap">通过</button>
+        <button wx:if="{{item.status === 'PENDING' || item.status === 'FAILED' || item.status === 'EXPIRED'}}" class="adm-action-btn" size="mini" type="warn" data-id="{{item.id}}" data-action="reject" bindtap="resolveMediaTap">驳回</button>
+      </view>
+    </view>
+    <view class="adm-loadmore" wx:if="{{mediaHasMore}}" bindtap="loadMoreMediaChecks">{{loadingMore ? '加载中…' : '加载更多'}}</view>
+    <view class="adm-empty" wx:if="{{!loading && mediaChecks.length === 0}}">暂无图片审核任务</view>
+
+    <root-portal wx:if="{{mediaDetail}}">
+    <view class="adm-dialog theme-{{theme}} theme-color-{{themeColorName}}">
+      <view class="adm-dialog-mask" catchtouchmove="noop" bindtap="closeMediaDetail" />
+      <view class="adm-dialog-panel" catchtouchmove="noop">
+        <view class="adm-dialog-title">审核任务详情 · {{mediaDetail.bizType === 'anon_post' ? '秘密校园帖' : '表白墙帖'}}</view>
+        <scroll-view scroll-y class="adm-dialog-list" enhanced show-scrollbar="{{false}}">
+          <view class="adm-detail-row">
+            <text class="adm-detail-label">任务状态</text>
+            <view class="adm-detail-status-line">
+              <text class="adm-status {{st.mediaCls(mediaDetail.status)}}">{{st.mediaText(mediaDetail.status)}}</text>
+              <text wx:if="{{mediaDetail.suggest}}" class="adm-status adm-status--neutral">结果：{{mediaDetail.suggest}}</text>
+            </view>
+          </view>
+          <view wx:if="{{mediaDetail.type === 'image' && (mediaDetail.mediaUrl || mediaDetail.url)}}" class="adm-detail-images">
+            <image class="adm-detail-image" src="{{mediaDetail.mediaUrl || mediaDetail.url}}" mode="aspectFill" bindtap="previewMediaImage" />
+          </view>
+          <view class="adm-detail-row" wx:if="{{mediaDetail.type === 'voice'}}">
+            <text class="adm-detail-label">语音链接</text>
+            <text class="adm-detail-content">{{mediaDetail.mediaUrl || mediaDetail.url || '—'}}</text>
+          </view>
+          <view class="adm-detail-row">
+            <text class="adm-detail-label">业务类型</text>
+            <text class="adm-detail-content">{{mediaDetail.bizType === 'anon_post' ? '秘密校园帖' : '表白墙帖'}}（{{mediaDetail.bizType}}）</text>
+          </view>
+          <view class="adm-detail-row">
+            <text class="adm-detail-label">业务 ID</text>
+            <text class="adm-detail-content">{{mediaDetail.bizId}}</text>
+          </view>
+          <view class="adm-detail-row">
+            <text class="adm-detail-label">素材类型</text>
+            <text class="adm-detail-content">{{mediaDetail.type === 'voice' ? '语音' : '图片'}}</text>
+          </view>
+          <view class="adm-detail-row">
+            <text class="adm-detail-label">trace_id</text>
+            <text class="adm-detail-content">{{mediaDetail.traceId}}</text>
+          </view>
+          <view class="adm-detail-row">
+            <text class="adm-detail-label">审核结果码</text>
+            <text class="adm-detail-content">{{mediaDetail.errno === null ? '—' : mediaDetail.errno}}</text>
+          </view>
+          <view class="adm-detail-row">
+            <text class="adm-detail-label">重试次数</text>
+            <text class="adm-detail-content">{{mediaDetail.retryCount}}</text>
+          </view>
+          <view class="adm-detail-row">
+            <text class="adm-detail-label">创建时间</text>
+            <text class="adm-detail-content">{{fmt.dateTime(mediaDetail.createdAt)}}</text>
+          </view>
+          <view class="adm-detail-row">
+            <text class="adm-detail-label">更新时间</text>
+            <text class="adm-detail-content">{{fmt.dateTime(mediaDetail.updatedAt)}}</text>
+          </view>
+          <view class="adm-detail-row">
+            <text class="adm-detail-label">过期时间</text>
+            <text class="adm-detail-content">{{fmt.dateTime(mediaDetail.expireAt)}}</text>
+          </view>
+        </scroll-view>
+        <view class="adm-dialog-footer">
+          <button wx:if="{{mediaDetail.status === 'PENDING' || mediaDetail.status === 'FAILED' || mediaDetail.status === 'EXPIRED'}}" class="adm-action-btn" size="mini" loading="{{mediaBusy}}" disabled="{{mediaBusy}}" data-id="{{mediaDetail.id}}" data-action="approve" bindtap="resolveMediaTap">通过</button>
+          <button wx:if="{{mediaDetail.status === 'PENDING' || mediaDetail.status === 'FAILED' || mediaDetail.status === 'EXPIRED'}}" class="adm-action-btn" size="mini" type="warn" loading="{{mediaBusy}}" disabled="{{mediaBusy}}" data-id="{{mediaDetail.id}}" data-action="reject" bindtap="resolveMediaTap">驳回</button>
+          <button class="adm-action-btn" size="mini" bindtap="closeMediaDetail">关闭</button>
+        </view>
+      </view>
+    </view>
+    </root-portal>
+  </block>
+
   <!-- 审核内容只读详情弹层（表白墙 / 树洞 / 岗位 / 评论 / 商家通用；不写浏览数、不返回敏感标识） -->
   <root-portal wx:if="{{contentDetail}}">
   <view class="adm-dialog theme-{{theme}} theme-color-{{themeColorName}}">

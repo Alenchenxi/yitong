@@ -43,4 +43,52 @@ function jobText(status) {
   return JOB_MAP[s] || MAP[s] || status || '';
 }
 
-module.exports = { cls: cls, text: text, jobText: jobText };
+// P25 关联帖子状态文案（草稿/私密优先，其次审核状态；已软删标已删除）
+function linkedPostText(visibility, status, deletedAt) {
+  if (deletedAt) return '已删除';
+  var v = (visibility || '').toUpperCase();
+  if (v === 'DRAFT') return '草稿';
+  if (v === 'PRIVATE') return '私密';
+  var s = (status || '').toUpperCase();
+  if (s === 'APPROVED') return '已通过';
+  if (s === 'PENDING') return '待审核';
+  if (s === 'REJECTED') return '已拒绝';
+  return status || '';
+}
+
+function linkedPostCls(visibility, status, deletedAt) {
+  if (deletedAt) return 'adm-status--rejected';
+  var v = (visibility || '').toUpperCase();
+  if (v === 'DRAFT' || v === 'PRIVATE') return 'adm-status--neutral';
+  return cls(status);
+}
+
+// P25 mediaCheckAsync 任务状态（PENDING/APPROVED/RISKY/FAILED/EXPIRED）
+var MEDIA_MAP = {
+  PENDING: '待人工审核',
+  APPROVED: '已通过',
+  RISKY: '已驳回',
+  FAILED: '审核失败',
+  EXPIRED: '已超时'
+};
+function mediaText(status) {
+  var s = (status || '').toUpperCase();
+  return MEDIA_MAP[s] || status || '';
+}
+function mediaCls(status) {
+  var s = (status || '').toUpperCase();
+  if (s === 'PENDING') return 'adm-status--pending';
+  if (s === 'APPROVED') return 'adm-status--approved';
+  if (s === 'RISKY' || s === 'FAILED' || s === 'EXPIRED') return 'adm-status--rejected';
+  return 'adm-status--neutral';
+}
+
+module.exports = {
+  cls: cls,
+  text: text,
+  jobText: jobText,
+  linkedPostText: linkedPostText,
+  linkedPostCls: linkedPostCls,
+  mediaText: mediaText,
+  mediaCls: mediaCls
+};

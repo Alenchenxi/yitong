@@ -62,6 +62,13 @@ import {
   ADMIN_PERMISSION_CATALOG,
   normalizeAdminPermissionCodes,
 } from './admin-permissions';
+import {
+  defaultTrendPinnedConfig,
+  normalizeTrendPinnedConfig,
+  TREND_PINNED_KEY,
+  validateTrendPinnedConfigInput,
+  type TrendPinnedConfig,
+} from './trend-pinned.config';
 import type {
   CreateAdminTypeDto,
   UpdateAdminAssignmentDto,
@@ -2647,6 +2654,138 @@ export class AdminService {
     return { topicId: id, postId, removed: true };
   }
 
+  // P25 管理端关联帖子列表（不依赖前台只读：包含草稿/私密/各审核状态；分页 + 关键词搜索内容/帖子 ID）
+  private static readonly ADMIN_LINKED_POST_SELECT = {
+    id: true,
+    content: true,
+    status: true,
+    visibility: true,
+    pinned: true,
+    featured: true,
+    deletedAt: true,
+    createdAt: true,
+    author: { select: { nickname: true } },
+    community: { select: { name: true } },
+  } satisfies Prisma.PostSelect;
+
+  private toAdminLinkedPostVo(
+    p: Prisma.PostGetPayload<{ select: typeof AdminService.ADMIN_LINKED_POST_SELECT }>,
+    sortOrder?: number,
+  ) {
+    return {
+      id: p.id,
+      content: p.content,
+      authorNickname: p.author?.nickname ?? '',
+      communityName: p.community?.name ?? '',
+      status: p.status,
+      visibility: p.visibility,
+      pinned: p.pinned,
+      featured: p.featured,
+      deletedAt: p.deletedAt ? p.deletedAt.toISOString() : null,
+      createdAt: p.createdAt.toISOString(),
+      ...(sortOrder !== undefined ? { sortOrder } : {}),
+    };
+  }
+
+  private linkedPostKeywordWhere(keyword?: string): Prisma.PostWhereInput | null {
+    const kw = keyword?.trim();
+    if (!kw) return null;
+    return {
+      OR: [
+        { content: { contains: kw, mode: 'insensitive' } },
+        { id: kw },
+      ],
+    };
+  }
+
+  async listActivityTopicPostsAdmin(
+    id: string,
+    query: { page?: number; pageSize?: number; keyword?: string } = {},
+  ) {
+    const topic = await this.prisma.activityTopic.findUnique({ where: { id } });
+    if (!topic) throw new BizException(20001, '活动专题不存在', HttpStatus.NOT_FOUND);
+    const page = Math.max(1, Number(query.page) || 1);
+    const pageSize = Math.min(100, Math.max(1, Number(query.pageSize) || 20));
+    const postWhere = this.linkedPostKeywordWhere(query.keyword);
+    const where: Prisma.ActivityTopicPostWhereInput = {
+      topicId: id,
+      ...(postWhere ? { post: postWhere } : {}),
+    };
+    const [links, total] = await Promise.all([
+      this.prisma.activityTopicPost.findMany({
+        where,
+        orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        include: { post: { select: AdminService.ADMIN_LINKED_POST_SELECT } },
+      }),
+      this.prisma.activityTopicPost.count({ where }),
+    ]);
+    return {
+      topic: {
+        id: topic.id,
+        title: topic.title,
+        coverUrl: topic.coverUrl,
+        description: topic.description,
+        status: topic.status,
+        sortOrder: topic.sortOrder,
+        createdAt: topic.createdAt.toISOString(),
+        updatedAt: topic.updatedAt.toISOString(),
+      },
+      posts: {
+        list: links
+          .filter((l) => l.post)
+          .map((l) => this.toAdminLinkedPostVo(l.post, l.sortOrder)),
+        total,
+        page,
+        pageSize,
+      },
+    };
+  }
+
+  async listTopicPostsAdmin(
+    id: string,
+    query: { page?: number; pageSize?: number; keyword?: string } = {},
+  ) {
+    const topic = await this.prisma.topic.findUnique({ where: { id } });
+    if (!topic) throw new BizException(20001, '话题不存在', HttpStatus.NOT_FOUND);
+    const page = Math.max(1, Number(query.page) || 1);
+    const pageSize = Math.min(100, Math.max(1, Number(query.pageSize) || 20));
+    const postWhere = this.linkedPostKeywordWhere(query.keyword);
+    const where: Prisma.PostWhereInput = {
+      topicId: id,
+      ...(postWhere ?? {}),
+    };
+    const [rows, total] = await Promise.all([
+      this.prisma.post.findMany({
+        where,
+        orderBy: [{ pinned: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        select: AdminService.ADMIN_LINKED_POST_SELECT,
+      }),
+      this.prisma.post.count({ where }),
+    ]);
+    return {
+      topic: {
+        id: topic.id,
+        name: topic.name,
+        description: topic.description,
+        coverUrl: topic.coverUrl,
+        status: topic.status,
+        sortOrder: topic.sortOrder,
+        postCount: total,
+        createdAt: topic.createdAt.toISOString(),
+      },
+      posts: {
+        list: rows.map((p) => this.toAdminLinkedPostVo(p)),
+        total,
+        page,
+        pageSize,
+      },
+    };
+  }
+
   // ===== P2-04 话题管理 =====
   async listTopicsAll() {
     return this.prisma.topic.findMany({ orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }] });
@@ -3458,7 +3597,10 @@ export class AdminService {
     await this.accessService.assertCommunity(access, id);
     const existing = await this.prisma.community.findUnique({ where: { id } });
     if (!existing || existing.deletedAt) throw new BizException(80010, '圈子不存在', HttpStatus.NOT_FOUND);
-    const updated = await this.prisma.community.update({ where: { id }, data: { status: CommunityStatus.DISABLED } });
+    const updated = await this.prisma.community.update({
+      where: { id },
+      data: { status: CommunityStatus.DISABLED, rejectReason: null },
+    });
     this.confession.invalidateFeedCache(); // 圈子禁用 → 清表白墙 feed 缓存（communityId 作用域内容即时隐藏）
     await this.accessService.audit(access, 'community.disable', 'community', id);
     return updated;
@@ -3469,7 +3611,7 @@ export class AdminService {
     if (!existing || existing.deletedAt) throw new BizException(80010, '圈子不存在', HttpStatus.NOT_FOUND);
     const result = await this.prisma.community.updateMany({
       where: { id, status: CommunityStatus.DISABLED, deletedAt: null },
-      data: { status: CommunityStatus.ACTIVE },
+      data: { status: CommunityStatus.ACTIVE, rejectReason: null },
     });
     if (result.count !== 1) {
       throw new BizException(40004, '圈子状态已变化，请刷新后重试', HttpStatus.CONFLICT);
@@ -3624,6 +3766,7 @@ export class AdminService {
     PARTY_CONFIG_KEYS.LEAVE_FREE_HOURS,
     PARTY_CONFIG_KEYS.BANNER_URL,
     PARTY_CONFIG_KEYS.BANNER_TITLE,
+    TREND_PINNED_KEY,
   ] as const;
 
   private static readonly PARTY_NUMERIC_DEFAULTS: Record<string, { value: number; min: number; max: number; label: string }> = {
@@ -3643,6 +3786,8 @@ export class AdminService {
       const partyNumeric = AdminService.PARTY_NUMERIC_DEFAULTS[key];
       const defaultValue = partyNumeric
         ? partyNumeric.value
+        : key === TREND_PINNED_KEY
+          ? defaultTrendPinnedConfig()
         : key === TUTOR_SYNC_BATCH_SIZE_KEY
           ? TUTOR_SYNC_DEFAULT_BATCH_SIZE
           : key === TUTOR_SYNC_ENABLED_KEY
@@ -3670,6 +3815,8 @@ export class AdminService {
         ? (typeof row?.value === 'number' && Number.isInteger(row.value) && row.value >= partyNumeric.min
             ? row.value
             : defaultValue)
+        : key === TREND_PINNED_KEY
+          ? normalizeTrendPinnedConfig(row?.value)
         : key === TUTOR_SYNC_BATCH_SIZE_KEY
           ? (parseTutorSyncBatchSize(row?.value) ?? defaultValue)
           : key === MP_RELEASE_NOTES_KEY
@@ -3731,8 +3878,11 @@ export class AdminService {
     if (!(AdminService.APP_CONFIG_KEYS as readonly string[]).includes(key)) {
       throw new BizException(40004, `不支持的配置项: ${key}`, HttpStatus.BAD_REQUEST);
     }
-    let normalizedValue: boolean | number | string;
-    if (key === MP_RELEASE_NOTES_KEY) {
+    let normalizedValue: boolean | number | string | TrendPinnedConfig;
+    if (key === TREND_PINNED_KEY) {
+      // P25 趋势榜单运营置顶：JSON { topics, activities, communities } 字符串 ID 数组（校验结构/上限）
+      normalizedValue = validateTrendPinnedConfigInput(value);
+    } else if (key === MP_RELEASE_NOTES_KEY) {
       // P2-79 版本更新说明：字符串（trim 后非空且 ≤300 字；空串=清空说明，用户端弹窗回退通用文案）
       if (typeof value !== 'string') {
         throw new BizException(40003, '版本更新说明必须为字符串', HttpStatus.BAD_REQUEST);

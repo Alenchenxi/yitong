@@ -357,6 +357,51 @@ export function getAdminCommentDetail(id: string) {
   return request<AdminCommentDetailVo>({ url: `/admin/comments/${id}` });
 }
 
+// ===== P23-06/P25 异步图片审核任务（mediaCheckAsync v2）管理端 =====
+export type AdminMediaCheckStatus = 'PENDING' | 'APPROVED' | 'RISKY' | 'FAILED' | 'EXPIRED';
+export type AdminMediaCheckBizType = 'post' | 'anon_post';
+export interface AdminMediaCheckTaskVo {
+  id: string;
+  traceId: string;
+  type: 'image' | 'voice';
+  url: string | null;
+  mediaUrl: string;
+  status: AdminMediaCheckStatus;
+  suggest: string | null;
+  errno: number | null;
+  bizType: AdminMediaCheckBizType;
+  bizId: string;
+  retryCount: number;
+  expireAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+export function listMediaChecksAdmin(params: {
+  status?: AdminMediaCheckStatus | '';
+  bizType?: AdminMediaCheckBizType | '';
+  page?: number;
+  pageSize?: number;
+}) {
+  const qs: string[] = [];
+  if (params.status) qs.push(`status=${encodeURIComponent(params.status)}`);
+  if (params.bizType) qs.push(`bizType=${encodeURIComponent(params.bizType)}`);
+  qs.push(`page=${params.page ?? 1}`);
+  qs.push(`pageSize=${params.pageSize ?? 20}`);
+  return request<{
+    list: AdminMediaCheckTaskVo[];
+    total: number;
+    page: number;
+    pageSize: number;
+  }>({ url: `/admin/media-checks?${qs.join('&')}` });
+}
+export function resolveMediaCheckAdmin(id: string, action: 'approve' | 'reject', reason?: string) {
+  return request<{ id: string; status: AdminMediaCheckStatus; effect: string }>({
+    url: `/admin/media-checks/${id}/resolve`,
+    method: 'POST',
+    data: { action, reason },
+  });
+}
+
 // ===== P2-03 活动专题 =====
 export interface ActivityTopicVo {
   id: string;
@@ -382,11 +427,18 @@ export function updateActivityTopicAdmin(
 export function deleteActivityTopic(id: string) {
   return request({ url: `/admin/activity-topics/${id}`, method: 'DELETE' });
 }
-// P23-02 活动专题关联帖子：添加/移除（管理端接口）+ 查看（复用用户端只读接口，仅 PUBLISHED 专题可读）
+// P23-02 活动专题关联帖子：添加/移除（管理端接口）+ 查看（P25 改走管理端列表接口，含草稿/各状态，分页+搜索）
 export interface AdminTopicLinkedPostVo {
   id: string;
   content: string;
   authorNickname?: string;
+  communityName?: string;
+  status?: string;
+  visibility?: string;
+  pinned?: boolean;
+  featured?: boolean;
+  deletedAt?: string | null;
+  sortOrder?: number;
   createdAt: string;
 }
 export function addActivityTopicPostAdmin(id: string, postId: string, sortOrder = 0) {
@@ -402,9 +454,13 @@ export function removeActivityTopicPostAdmin(id: string, postId: string) {
     method: 'DELETE',
   });
 }
-export function listActivityTopicPostsAdmin(id: string) {
-  return request<{ topic: ActivityTopicVo; posts: AdminTopicLinkedPostVo[] }>({
-    url: `/activity-topics/${id}`,
+export function listActivityTopicPostsAdmin(id: string, page = 1, pageSize = 20, keyword = '') {
+  const kw = keyword.trim();
+  return request<{
+    topic: ActivityTopicVo;
+    posts: { list: AdminTopicLinkedPostVo[]; total: number; page: number; pageSize: number };
+  }>({
+    url: `/admin/activity-topics/${id}/posts?page=${page}&pageSize=${pageSize}${kw ? `&keyword=${encodeURIComponent(kw)}` : ''}`,
   });
 }
 
@@ -433,7 +489,7 @@ export function updateTopicAdmin(
 export function deleteTopic(id: string) {
   return request({ url: `/admin/topics/${id}`, method: 'DELETE' });
 }
-// P23-02 话题关联帖子：帖子归入/移出话题（setPostTopic）；查看复用用户端话题详情分页接口（仅 PUBLISHED 可读）
+// P23-02 话题关联帖子：帖子归入/移出话题（setPostTopic）；P25 查看改走管理端列表接口（含草稿/各状态，分页+搜索）
 export function setPostTopicAdmin(postId: string, topicId: string | null) {
   return request<{ postId: string; topicId: string | null }>({
     url: `/admin/posts/${postId}/topic`,
@@ -441,12 +497,13 @@ export function setPostTopicAdmin(postId: string, topicId: string | null) {
     data: { topicId },
   });
 }
-export function listTopicPostsAdmin(id: string, page = 1, pageSize = 20) {
+export function listTopicPostsAdmin(id: string, page = 1, pageSize = 20, keyword = '') {
+  const kw = keyword.trim();
   return request<{
     topic: { id: string; name: string; postCount: number };
     posts: { list: AdminTopicLinkedPostVo[]; total: number; page: number; pageSize: number };
   }>({
-    url: `/topics/${id}?page=${page}&pageSize=${pageSize}`,
+    url: `/admin/topics/${id}/posts?page=${page}&pageSize=${pageSize}${kw ? `&keyword=${encodeURIComponent(kw)}` : ''}`,
   });
 }
 

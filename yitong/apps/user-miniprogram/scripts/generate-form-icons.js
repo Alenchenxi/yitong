@@ -10,11 +10,11 @@ const SIZE = 64;
 const OUT_DIR = path.join(__dirname, '..', 'assets', 'icons');
 const ICON_SRC = path.join(__dirname, '..', '..', '..', 'node_modules', '@tabler', 'icons', 'icons', 'outline');
 
+// P25 同步现有资源：form-plus 已删除（assets/icons 仅保留与现有 UI 一致的 4 个图标）
 const ICONS = [
   { file: 'form-up', icon: 'arrow-up' },
   { file: 'form-down', icon: 'arrow-down' },
   { file: 'form-trash', icon: 'trash' },
-  { file: 'form-plus', icon: 'plus' },
   { file: 'form-required', icon: 'asterisk' },
 ];
 

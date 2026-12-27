@@ -602,6 +602,23 @@ export class AdminController {
   ) {
     return ok(await this.admin.removeTopicPost(id, postId, (req as AuthenticatedRequest).adminAccess!));
   }
+  // P25 管理端关联帖子列表（含草稿/私密/各审核状态，分页 + 搜索，不依赖前台只读接口）
+  @Get('activity-topics/:id/posts')
+  @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
+  async listActivityTopicPostsAdmin(
+    @Param('id') id: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+    @Query('keyword') keyword?: string,
+  ) {
+    return ok(
+      await this.admin.listActivityTopicPostsAdmin(id, {
+        page: Math.max(1, Number(page) || 1),
+        pageSize: Math.min(100, Math.max(1, Number(pageSize) || 20)),
+        keyword,
+      }),
+    );
+  }
 
   // ===== P2-04 话题管理 =====
   @Get('topics')
@@ -640,6 +657,23 @@ export class AdminController {
   ) {
     return ok(
       await this.admin.setPostTopic(id, body.topicId ?? null, (req as AuthenticatedRequest).adminAccess!),
+    );
+  }
+  // P25 话题关联帖子管理列表（含草稿/私密/各审核状态，分页 + 搜索，不依赖前台只读接口）
+  @Get('topics/:id/posts')
+  @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
+  async listTopicPostsAdmin(
+    @Param('id') id: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+    @Query('keyword') keyword?: string,
+  ) {
+    return ok(
+      await this.admin.listTopicPostsAdmin(id, {
+        page: Math.max(1, Number(page) || 1),
+        pageSize: Math.min(100, Math.max(1, Number(pageSize) || 20)),
+        keyword,
+      }),
     );
   }
 

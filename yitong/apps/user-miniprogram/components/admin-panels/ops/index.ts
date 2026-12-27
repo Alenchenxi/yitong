@@ -171,6 +171,35 @@ function parseModerationWordInput(raw: string, label: string): ModerationWordPar
   return { words, error: '' };
 }
 
+// P25 趋势榜单运营置顶：与后端 trend-pinned.config.ts 校验口径一致（三组 ID 列表，每组最多 20 个、单个最多 64 字符）
+const TREND_PINNED_MAX_ITEMS = 20;
+const TREND_PINNED_MAX_ID_LENGTH = 64;
+const TREND_PINNED_SEPARATOR = /[\r\n,，;；、]+/;
+function parseTrendPinnedIds(raw: string, label: string): { ids: string[]; error: string } {
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  for (const part of raw.split(TREND_PINNED_SEPARATOR)) {
+    const id = part.trim();
+    if (!id) continue;
+    if (id.length > TREND_PINNED_MAX_ID_LENGTH) {
+      return { ids: [], error: `${label}单个 ID 最多 ${TREND_PINNED_MAX_ID_LENGTH} 字符` };
+    }
+    if (seen.has(id)) continue;
+    seen.add(id);
+    ids.push(id);
+    if (ids.length > TREND_PINNED_MAX_ITEMS) {
+      return { ids: [], error: `${label}最多 ${TREND_PINNED_MAX_ITEMS} 项` };
+    }
+  }
+  return { ids, error: '' };
+}
+function readStringArray(raw: unknown, key: string): string[] {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return [];
+  const value = (raw as Record<string, unknown>)[key];
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0).map((item) => item.trim());
+}
+
 Component({
   options: {
     addGlobalClass: true,
@@ -228,6 +257,9 @@ Component({
     actLinkTitle: '',
     actLinkStatus: 'DRAFT' as TopicStatusValue,
     actLinkPosts: [] as AdminTopicLinkedPostVo[],
+    actLinkPage: 0,
+    actLinkTotal: 0,
+    actLinkKeyword: '',
     actLinkLoading: false,
     actNewPostId: '',
     actNewPostSort: '',
@@ -252,6 +284,7 @@ Component({
     topicLinkPosts: [] as AdminTopicLinkedPostVo[],
     topicLinkPage: 0,
     topicLinkTotal: 0,
+    topicLinkKeyword: '',
     topicLinkLoading: false,
     topicNewPostId: '',
     topicPostBusy: false,
@@ -377,6 +410,12 @@ Component({
     festivalForcedLabel: '跟随日期自动',
     festivalForcedOptions: FESTIVAL_FORCED_OPTIONS,
     savingFestivalForced: false,
+    // P25 趋势榜单运营置顶（hot.trend_pinned：topics/activities/communities 三组 ID 列表）
+    trendPinnedTopics: '',
+    trendPinnedActivities: '',
+    trendPinnedCommunities: '',
+    trendPinnedConfirmed: { topics: '', activities: '', communities: '' },
+    savingTrendPinned: false,
     loadRequestId: 0,
     loading: false,
   },
@@ -458,6 +497,7 @@ Component({
           || this.data.savingTutorSync || this.data.savingMpReleaseNotes
           || this.data.togglingFestivalTheme || this.data.savingFestivalForced
           || this.data.savingModerationWords
+          || this.data.savingTrendPinned
         )
       ) {
         return;
@@ -556,6 +596,18 @@ Component({
             typeof blockedWordsSetting?.value === 'string' ? blockedWordsSetting.value : '';
           const normalizedAllowedWords =
             typeof allowedWordsSetting?.value === 'string' ? allowedWordsSetting.value : '';
+          // P25 趋势置顶：后端返回对象（兼容历史字符串 JSON）
+          let trendPinnedRaw: unknown = cfgList.find((item) => item.key === 'hot.trend_pinned')?.value;
+          if (typeof trendPinnedRaw === 'string') {
+            try {
+              trendPinnedRaw = JSON.parse(trendPinnedRaw);
+            } catch {
+              trendPinnedRaw = null;
+            }
+          }
+          const trendTopics = readStringArray(trendPinnedRaw, 'topics').join('\n');
+          const trendActivities = readStringArray(trendPinnedRaw, 'activities').join('\n');
+          const trendCommunities = readStringArray(trendPinnedRaw, 'communities').join('\n');
           const normalizedFestivalEnabled = festivalEnabledSetting?.value !== false;
           const festivalForcedRaw =
             typeof festivalForcedSetting?.value === 'string' ? festivalForcedSetting.value.trim() : '';
@@ -580,6 +632,14 @@ Component({
             blockedWordsConfirmed: normalizedBlockedWords,
             allowedWords: normalizedAllowedWords,
             allowedWordsConfirmed: normalizedAllowedWords,
+            trendPinnedTopics: trendTopics,
+            trendPinnedActivities: trendActivities,
+            trendPinnedCommunities: trendCommunities,
+            trendPinnedConfirmed: {
+              topics: trendTopics,
+              activities: trendActivities,
+              communities: trendCommunities,
+            },
             appSettingsLoaded: true,
           });
         }
@@ -774,10 +834,13 @@ Component({
         actLinkTitle: item.title,
         actLinkStatus: item.status === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT',
         actLinkPosts: [],
+        actLinkPage: 0,
+        actLinkTotal: 0,
+        actLinkKeyword: '',
         actNewPostId: '',
         actNewPostSort: '',
       });
-      void this.loadActLinks(item);
+      void this.loadActLinks(item, true);
     },
     closeActLinks() {
       this.setData({
@@ -785,22 +848,48 @@ Component({
         actLinkTitle: '',
         actLinkStatus: 'DRAFT' as TopicStatusValue,
         actLinkPosts: [],
+        actLinkPage: 0,
+        actLinkTotal: 0,
+        actLinkKeyword: '',
         actNewPostId: '',
         actNewPostSort: '',
       });
     },
-    async loadActLinks(item: ActivityTopicVo) {
-      if (item.status !== 'PUBLISHED' || this.data.actLinkLoading) return;
+    // P25 改用管理端列表接口：含草稿/各审核状态，分页 + 关键词搜索，草稿专题也可查看
+    async loadActLinks(item: ActivityTopicVo, reset: boolean) {
+      if (this.data.actLinkLoading) return;
+      const page = reset ? 1 : this.data.actLinkPage + 1;
       this.setData({ actLinkLoading: true });
       try {
-        const res = await listActivityTopicPostsAdmin(item.id);
+        const res = await listActivityTopicPostsAdmin(item.id, page, 20, this.data.actLinkKeyword);
         if (this.data.actLinkId !== item.id) return;
-        this.setData({ actLinkPosts: res.posts });
+        const list = res.posts.list ?? [];
+        const merged = reset ? list : [...this.data.actLinkPosts, ...list];
+        this.setData({
+          actLinkPosts: merged,
+          actLinkPage: page,
+          actLinkTotal: res.posts.total ?? merged.length,
+        });
       } catch {
-        if (this.data.actLinkId === item.id) this.setData({ actLinkPosts: [] });
+        if (reset && this.data.actLinkId === item.id) {
+          this.setData({ actLinkPosts: [], actLinkPage: 0, actLinkTotal: 0 });
+        }
       } finally {
         this.setData({ actLinkLoading: false });
       }
+    },
+    loadMoreActLinks() {
+      const item = this.data.activityTopics.find((t) => t.id === this.data.actLinkId);
+      if (!item || this.data.actLinkLoading) return;
+      void this.loadActLinks(item, false);
+    },
+    onActLinkKeywordInput(e: WechatMiniprogram.Input) {
+      this.setData({ actLinkKeyword: e.detail.value });
+    },
+    searchActLinks() {
+      const item = this.data.activityTopics.find((t) => t.id === this.data.actLinkId);
+      if (!item || this.data.actLinkLoading) return;
+      void this.loadActLinks(item, true);
     },
     onActNewPostInput(e: WechatMiniprogram.Input) {
       const field = e.currentTarget.dataset.field as 'actNewPostId' | 'actNewPostSort';
@@ -826,7 +915,7 @@ Component({
         wx.showToast({ title: '已添加关联帖子', icon: 'success' });
         this.setData({ actNewPostId: '', actNewPostSort: '' });
         const item = this.data.activityTopics.find((t) => t.id === topicId);
-        if (item) await this.loadActLinks(item);
+        if (item) await this.loadActLinks(item, true);
       } catch {
         /* toast */
       } finally {
@@ -841,7 +930,10 @@ Component({
       try {
         await removeActivityTopicPostAdmin(topicId, postId);
         wx.showToast({ title: '已移除关联', icon: 'success' });
-        this.setData({ actLinkPosts: this.data.actLinkPosts.filter((p) => p.id !== postId) });
+        this.setData({
+          actLinkPosts: this.data.actLinkPosts.filter((p) => p.id !== postId),
+          actLinkTotal: Math.max(0, this.data.actLinkTotal - 1),
+        });
       } catch {
         /* toast */
       } finally {
@@ -995,6 +1087,7 @@ Component({
         topicLinkPosts: [],
         topicLinkPage: 0,
         topicLinkTotal: 0,
+        topicLinkKeyword: '',
         topicNewPostId: '',
       });
       void this.loadTopicLinks(item, true);
@@ -1007,15 +1100,17 @@ Component({
         topicLinkPosts: [],
         topicLinkPage: 0,
         topicLinkTotal: 0,
+        topicLinkKeyword: '',
         topicNewPostId: '',
       });
     },
+    // P25 改用管理端列表接口：含草稿/各审核状态，分页 + 关键词搜索，草稿话题也可查看
     async loadTopicLinks(item: TopicVo, reset: boolean) {
-      if (item.status !== 'PUBLISHED' || this.data.topicLinkLoading) return;
+      if (this.data.topicLinkLoading) return;
       const page = reset ? 1 : this.data.topicLinkPage + 1;
       this.setData({ topicLinkLoading: true });
       try {
-        const res = await listTopicPostsAdmin(item.id, page, 20);
+        const res = await listTopicPostsAdmin(item.id, page, 20, this.data.topicLinkKeyword);
         if (this.data.topicLinkId !== item.id) return;
         const list = res.posts.list ?? [];
         const merged = reset ? list : [...this.data.topicLinkPosts, ...list];
@@ -1036,6 +1131,14 @@ Component({
       const item = this.data.topics.find((t) => t.id === this.data.topicLinkId);
       if (!item || this.data.topicLinkLoading) return;
       void this.loadTopicLinks(item, false);
+    },
+    onTopicLinkKeywordInput(e: WechatMiniprogram.Input) {
+      this.setData({ topicLinkKeyword: e.detail.value });
+    },
+    searchTopicLinks() {
+      const item = this.data.topics.find((t) => t.id === this.data.topicLinkId);
+      if (!item || this.data.topicLinkLoading) return;
+      void this.loadTopicLinks(item, true);
     },
     onTopicNewPostInput(e: WechatMiniprogram.Input) {
       this.setData({ topicNewPostId: e.detail.value });
@@ -2131,6 +2234,61 @@ Component({
         });
       } finally {
         this.setData({ savingFestivalForced: false });
+      }
+    },
+    // ===== P25 趋势榜单运营置顶（系统设置 → hot.trend_pinned）=====
+    onTrendPinnedInput(e: WechatMiniprogram.Input) {
+      const field = e.currentTarget.dataset.field as
+        | 'trendPinnedTopics'
+        | 'trendPinnedActivities'
+        | 'trendPinnedCommunities';
+      this.setData({ [field]: e.detail.value } as Record<string, string>);
+    },
+    async saveTrendPinned() {
+      if (this.data.loading || !this.data.appSettingsLoaded || this.data.savingTrendPinned) return;
+      const topicsParsed = parseTrendPinnedIds(this.data.trendPinnedTopics, '话题');
+      if (topicsParsed.error) {
+        wx.showToast({ title: topicsParsed.error, icon: 'none' });
+        return;
+      }
+      const activitiesParsed = parseTrendPinnedIds(this.data.trendPinnedActivities, '活动');
+      if (activitiesParsed.error) {
+        wx.showToast({ title: activitiesParsed.error, icon: 'none' });
+        return;
+      }
+      const communitiesParsed = parseTrendPinnedIds(this.data.trendPinnedCommunities, '圈子');
+      if (communitiesParsed.error) {
+        wx.showToast({ title: communitiesParsed.error, icon: 'none' });
+        return;
+      }
+      const previous = this.data.trendPinnedConfirmed;
+      this.setData({ savingTrendPinned: true });
+      try {
+        await updateAppSetting('hot.trend_pinned', {
+          topics: topicsParsed.ids,
+          activities: activitiesParsed.ids,
+          communities: communitiesParsed.ids,
+        });
+        const nextConfirmed = {
+          topics: topicsParsed.ids.join('\n'),
+          activities: activitiesParsed.ids.join('\n'),
+          communities: communitiesParsed.ids.join('\n'),
+        };
+        wx.showToast({ title: '趋势置顶已保存', icon: 'success' });
+        this.setData({
+          trendPinnedTopics: nextConfirmed.topics,
+          trendPinnedActivities: nextConfirmed.activities,
+          trendPinnedCommunities: nextConfirmed.communities,
+          trendPinnedConfirmed: nextConfirmed,
+        });
+      } catch {
+        this.setData({
+          trendPinnedTopics: previous.topics,
+          trendPinnedActivities: previous.activities,
+          trendPinnedCommunities: previous.communities,
+        });
+      } finally {
+        this.setData({ savingTrendPinned: false });
       }
     },
   },

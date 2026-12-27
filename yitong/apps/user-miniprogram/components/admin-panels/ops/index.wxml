@@ -52,27 +52,31 @@
     </view>
     <view class="adm-empty" wx:if="{{activityTopics.length === 0}}">暂无专题</view>
 
-    <!-- P23-02 活动专题关联帖子（按专题展开） -->
+    <!-- P23-02 活动专题关联帖子（按专题展开；P25 改走管理端列表接口：含草稿/各审核状态，分页+搜索） -->
     <view class="adm-form" wx:if="{{actLinkId}}">
-      <view class="adm-section-title" style="margin:0">关联帖子 · {{actLinkTitle}}</view>
-      <view class="adm-banner-hint">仅展示已发布专题中「已通过且公开」的帖子（最多 50 条）；草稿专题需先发布后查看</view>
+      <view class="adm-section-title" style="margin:0">关联帖子 · {{actLinkTitle}}（{{actLinkTotal}}）</view>
+      <view class="adm-banner-hint">展示该专题全部关联帖子（含草稿/待审/已拒绝/已删除，草稿专题也可查看）</view>
       <view class="adm-link-add">
         <input class="adm-input" placeholder="帖子 ID（必填）" value="{{actNewPostId}}" data-field="actNewPostId" bindinput="onActNewPostInput" />
         <input class="adm-input adm-link-sort" placeholder="排序" type="number" value="{{actNewPostSort}}" data-field="actNewPostSort" bindinput="onActNewPostInput" />
         <button size="mini" class="adm-btn--primary" loading="{{actPostBusy}}" disabled="{{actPostBusy}}" bindtap="addActLinkPost">添加</button>
       </view>
-      <view class="adm-empty" wx:if="{{actLinkStatus !== 'PUBLISHED'}}">草稿专题暂不展示关联帖子，发布后可查看</view>
-      <view class="adm-empty" wx:elif="{{actLinkLoading}}">加载中…</view>
+      <view class="adm-search">
+        <input class="adm-search-input" placeholder="搜索帖子内容或帖子 ID" value="{{actLinkKeyword}}" bindinput="onActLinkKeywordInput" bindconfirm="searchActLinks" />
+        <button class="adm-action-btn" size="mini" bindtap="searchActLinks">搜索</button>
+      </view>
+      <view class="adm-empty" wx:if="{{actLinkLoading && actLinkPosts.length === 0}}">加载中…</view>
       <view class="adm-empty" wx:elif="{{actLinkPosts.length === 0}}">暂无关联帖子</view>
       <view class="adm-link-item" wx:for="{{actLinkPosts}}" wx:key="id">
         <view class="adm-item-main">
           <text class="adm-item-title">{{item.content}}</text>
-          <text class="adm-item-sub">{{item.authorNickname || '匿名用户'}} · {{fmt.dateTime(item.createdAt)}} · {{item.id}}</text>
+          <text class="adm-item-sub"><text class="adm-status {{st.linkedPostCls(item.visibility, item.status, item.deletedAt)}}">{{st.linkedPostText(item.visibility, item.status, item.deletedAt)}}</text> · {{item.authorNickname || '匿名用户'}} · {{fmt.dateTime(item.createdAt)}} · {{item.id}}</text>
         </view>
         <view class="adm-item-actions">
           <button size="mini" type="warn" disabled="{{actPostBusy}}" data-postid="{{item.id}}" bindtap="removeActLinkPost">移除</button>
         </view>
       </view>
+      <button wx:if="{{actLinkPosts.length < actLinkTotal}}" size="mini" loading="{{actLinkLoading}}" disabled="{{actLinkLoading}}" bindtap="loadMoreActLinks">加载更多（{{actLinkPosts.length}}/{{actLinkTotal}}）</button>
       <view class="adm-search">
         <button size="mini" bindtap="closeActLinks">收起关联帖子</button>
       </view>
@@ -122,21 +126,24 @@
     </view>
     <view class="adm-empty" wx:if="{{topics.length === 0}}">暂无话题</view>
 
-    <!-- P23-02 话题关联帖子（按话题展开） -->
+    <!-- P23-02 话题关联帖子（按话题展开；P25 改走管理端列表接口：含草稿/各审核状态，分页+搜索） -->
     <view class="adm-form" wx:if="{{topicLinkId}}">
       <view class="adm-section-title" style="margin:0">关联帖子 · #{{topicLinkName}}（{{topicLinkTotal}}）</view>
-      <view class="adm-banner-hint">仅展示已发布话题中「已通过且公开」的帖子；草稿话题需先发布后查看</view>
+      <view class="adm-banner-hint">展示该话题全部关联帖子（含草稿/待审/已拒绝/已删除，草稿话题也可查看）</view>
       <view class="adm-link-add">
         <input class="adm-input" placeholder="帖子 ID（必填）" value="{{topicNewPostId}}" bindinput="onTopicNewPostInput" />
         <button size="mini" class="adm-btn--primary" loading="{{topicPostBusy}}" disabled="{{topicPostBusy}}" bindtap="addTopicLinkPost">加入话题</button>
       </view>
-      <view class="adm-empty" wx:if="{{topicLinkStatus !== 'PUBLISHED'}}">草稿话题暂不展示关联帖子，发布后可查看</view>
-      <view class="adm-empty" wx:elif="{{topicLinkLoading && topicLinkPosts.length === 0}}">加载中…</view>
+      <view class="adm-search">
+        <input class="adm-search-input" placeholder="搜索帖子内容或帖子 ID" value="{{topicLinkKeyword}}" bindinput="onTopicLinkKeywordInput" bindconfirm="searchTopicLinks" />
+        <button class="adm-action-btn" size="mini" bindtap="searchTopicLinks">搜索</button>
+      </view>
+      <view class="adm-empty" wx:if="{{topicLinkLoading && topicLinkPosts.length === 0}}">加载中…</view>
       <view class="adm-empty" wx:elif="{{topicLinkPosts.length === 0}}">暂无关联帖子</view>
       <view class="adm-link-item" wx:for="{{topicLinkPosts}}" wx:key="id">
         <view class="adm-item-main">
           <text class="adm-item-title">{{item.content}}</text>
-          <text class="adm-item-sub">{{item.authorNickname || '匿名用户'}} · {{fmt.dateTime(item.createdAt)}} · {{item.id}}</text>
+          <text class="adm-item-sub"><text class="adm-status {{st.linkedPostCls(item.visibility, item.status, item.deletedAt)}}">{{st.linkedPostText(item.visibility, item.status, item.deletedAt)}}</text> · {{item.authorNickname || '匿名用户'}} · {{fmt.dateTime(item.createdAt)}} · {{item.id}}</text>
         </view>
         <view class="adm-item-actions">
           <button size="mini" type="warn" disabled="{{topicPostBusy}}" data-postid="{{item.id}}" bindtap="removeTopicLinkPost">移出</button>
@@ -624,6 +631,25 @@
       </view>
       <textarea class="adm-textarea" placeholder="每行一个白名单词（可留空）" value="{{allowedWords}}" maxlength="20000" auto-height disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes || togglingFestivalTheme || savingFestivalForced || savingModerationWords}}" bindinput="onAllowedWordsInput" />
       <button class="yt-btn-primary" loading="{{savingModerationWords}}" disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes || togglingFestivalTheme || savingFestivalForced || savingModerationWords}}" bindtap="saveModerationWords">保存词库</button>
+    </view>
+    <view class="adm-section-title">趋势榜单置顶</view>
+    <view class="adm-form">
+      <view class="adm-item-main">
+        <text class="adm-item-title">话题置顶 ID</text>
+        <text class="adm-item-sub">每行一个（也支持逗号分隔），按顺序排在热榜话题最前；每组最多 20 个、单个 ID 最多 64 字符</text>
+      </view>
+      <textarea class="adm-textarea" placeholder="话题 ID，每行一个" value="{{trendPinnedTopics}}" maxlength="1500" auto-height disabled="{{loading || !appSettingsLoaded || savingTrendPinned}}" data-field="trendPinnedTopics" bindinput="onTrendPinnedInput" />
+      <view class="adm-item-main">
+        <text class="adm-item-title">活动置顶 ID</text>
+        <text class="adm-item-sub">每行一个，按顺序排在热榜活动最前</text>
+      </view>
+      <textarea class="adm-textarea" placeholder="活动 ID，每行一个" value="{{trendPinnedActivities}}" maxlength="1500" auto-height disabled="{{loading || !appSettingsLoaded || savingTrendPinned}}" data-field="trendPinnedActivities" bindinput="onTrendPinnedInput" />
+      <view class="adm-item-main">
+        <text class="adm-item-title">圈子置顶 ID</text>
+        <text class="adm-item-sub">每行一个，按顺序排在热榜圈子最前</text>
+      </view>
+      <textarea class="adm-textarea" placeholder="圈子 ID，每行一个" value="{{trendPinnedCommunities}}" maxlength="1500" auto-height disabled="{{loading || !appSettingsLoaded || savingTrendPinned}}" data-field="trendPinnedCommunities" bindinput="onTrendPinnedInput" />
+      <button class="yt-btn-primary" loading="{{savingTrendPinned}}" disabled="{{loading || !appSettingsLoaded || savingTrendPinned}}" bindtap="saveTrendPinned">保存趋势置顶</button>
     </view>
     </block>
   </block>

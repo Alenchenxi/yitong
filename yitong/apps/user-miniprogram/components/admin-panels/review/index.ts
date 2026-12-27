@@ -30,6 +30,8 @@ import {
   getAdminJobPostDetail,
   getAdminCommentDetail,
   getAdminMerchantDetail,
+  listMediaChecksAdmin,
+  resolveMediaCheckAdmin,
   type AdminQueueVo,
   type AdminPostVo,
   type AdminAnonPostVo,
@@ -45,6 +47,9 @@ import {
   type AdminJobPostDetailVo,
   type AdminCommentDetailVo,
   type AdminMerchantDetailVo,
+  type AdminMediaCheckTaskVo,
+  type AdminMediaCheckStatus,
+  type AdminMediaCheckBizType,
 } from '../../../services/admin';
 import {
   JOB_CATEGORY_LABELS,
@@ -57,8 +62,8 @@ import { bindThemePage, themePageInitData } from '../../../stores/theme';
 // root-portal 脱离页面主题根节点，弹层需自行挂主题类才能拿到当前主题变量
 const themeUnsubscribers = new WeakMap<object, () => void>();
 
-type Sub = 'merchant' | 'posts' | 'anon' | 'comments' | 'reports' | 'jobs';
-const SUBS: Sub[] = ['merchant', 'posts', 'anon', 'comments', 'reports', 'jobs'];
+type Sub = 'merchant' | 'posts' | 'anon' | 'comments' | 'reports' | 'jobs' | 'media';
+const SUBS: Sub[] = ['merchant', 'posts', 'anon', 'comments', 'reports', 'jobs', 'media'];
 // P2-95 举报目标类型中文映射（详情弹层展示用）
 const REPORT_TYPE_TEXT: Record<string, string> = {
   post: '表白墙帖',
@@ -79,7 +84,23 @@ const SUB_LABELS: Record<Sub, string> = {
   comments: '评论',
   reports: '举报处理',
   jobs: '岗位',
+  media: '图片审核',
 };
+
+// P25 mediaCheckAsync 任务状态筛选（与后端 MEDIA_CHECK_STATUSES 同构）
+const MEDIA_STATUS_OPTIONS: Array<{ value: '' | AdminMediaCheckStatus; label: string }> = [
+  { value: '', label: '全部' },
+  { value: 'PENDING', label: '待审核' },
+  { value: 'APPROVED', label: '已通过' },
+  { value: 'RISKY', label: '已驳回' },
+  { value: 'FAILED', label: '失败' },
+  { value: 'EXPIRED', label: '超时' },
+];
+const MEDIA_BIZ_OPTIONS: Array<{ value: '' | AdminMediaCheckBizType; label: string }> = [
+  { value: '', label: '全部业务' },
+  { value: 'post', label: '表白墙帖' },
+  { value: 'anon_post', label: '秘密校园帖' },
+];
 
 // 审核内容只读详情弹层（表白墙 / 树洞 / 岗位 / 评论 / 商家）
 type ContentDetailKind = 'post' | 'anon' | 'job' | 'comment' | 'merchant';
@@ -455,6 +476,16 @@ Component({
       { value: 'LOCAL', label: '兼职' },
     ] as Array<{ value: '' | AdminJobSource; label: string }>,
     jobScopeOptions: [] as Array<{ scope: AdminModerationScope; label: string }>,
+    // P25 图片审核任务（mediaCheckAsync）
+    mediaChecks: [] as AdminMediaCheckTaskVo[],
+    mediaPage: 0,
+    mediaHasMore: false,
+    mediaStatus: '' as '' | AdminMediaCheckStatus,
+    mediaBizType: '' as '' | AdminMediaCheckBizType,
+    mediaStatusOptions: MEDIA_STATUS_OPTIONS,
+    mediaBizOptions: MEDIA_BIZ_OPTIONS,
+    mediaDetail: null as AdminMediaCheckTaskVo | null,
+    mediaBusy: false,
     loading: false,
     loadingMore: false,
     requestVersion: 0,
@@ -493,7 +524,7 @@ Component({
       });
       const sub = allowedSubs.includes(this.data.sub) ? this.data.sub : allowedSubs[0];
       if (!sub) return;
-      if (this.data.contentDetail || this.data.reportDetail) this.triggerEvent('lockscroll', { locked: false });
+      if (this.data.contentDetail || this.data.reportDetail || this.data.mediaDetail) this.triggerEvent('lockscroll', { locked: false });
       this.setData({
         allowedSubs,
         sub,
@@ -567,6 +598,7 @@ Component({
       else if (sub === 'comments') this.loadMoreComments();
       else if (sub === 'reports') this.loadMoreReports();
       else if (sub === 'jobs') this.loadMoreJobs();
+      else if (sub === 'media') this.loadMoreMediaChecks();
     },
 
     onPanelPullDown() {
@@ -604,6 +636,8 @@ Component({
           ]);
         } else if (sub === 'jobs') {
           await this.loadJobs(false, requestVersion);
+        } else if (sub === 'media') {
+          await this.loadMediaChecks(false, requestVersion);
         }
       } catch {
         /* toast */
@@ -1028,11 +1062,12 @@ Component({
 
     // ===== 审核内容只读详情（查看按钮 → 详情弹层）=====
     closedContentDetailPatch() {
-      if (this.data.contentDetail) this.triggerEvent('lockscroll', { locked: false });
+      if (this.data.contentDetail || this.data.mediaDetail) this.triggerEvent('lockscroll', { locked: false });
       return {
         contentDetail: null as ContentDetailView | null,
         contentDetailLoading: false,
         contentDetailRequestVersion: this.data.contentDetailRequestVersion + 1,
+        mediaDetail: null as AdminMediaCheckTaskVo | null,
       };
     },
 
@@ -1080,6 +1115,93 @@ Component({
       const urls = this.data.contentDetail?.images ?? [];
       if (!current || urls.length === 0) return;
       wx.previewImage({ urls, current });
+    },
+
+    // ===== P25 图片审核任务（GET /admin/media-checks + POST /:id/resolve）=====
+    async loadMediaChecks(append: boolean, requestVersion?: number) {
+      const activeRequestVersion = requestVersion ?? this.beginRequest();
+      const page = append ? this.data.mediaPage + 1 : 1;
+      const r = await listMediaChecksAdmin({
+        status: this.data.mediaStatus,
+        bizType: this.data.mediaBizType,
+        page,
+        pageSize: 20,
+      });
+      if (!this.isCurrentRequest(activeRequestVersion)) return;
+      const mediaChecks = append ? [...this.data.mediaChecks, ...r.list] : r.list;
+      this.setData({ mediaChecks, mediaPage: page, mediaHasMore: mediaChecks.length < r.total });
+    },
+    loadMoreMediaChecks() {
+      if (!this.data.mediaHasMore || this.data.loading || this.data.loadingMore) return;
+      const requestVersion = this.beginRequest();
+      this.setData({ loadingMore: true });
+      void this.loadMediaChecks(true, requestVersion).finally(() => {
+        if (this.isCurrentRequest(requestVersion)) this.setData({ loadingMore: false });
+      });
+    },
+    switchMediaStatus(e: WechatMiniprogram.TouchEvent) {
+      const s = e.currentTarget.dataset.s as '' | AdminMediaCheckStatus;
+      this.setData({ mediaStatus: s, mediaChecks: [], mediaPage: 0, mediaHasMore: false, ...this.closedContentDetailPatch() });
+      void this.loadMediaChecks(false);
+    },
+    switchMediaBizType(e: WechatMiniprogram.TouchEvent) {
+      const b = e.currentTarget.dataset.b as '' | AdminMediaCheckBizType;
+      this.setData({ mediaBizType: b, mediaChecks: [], mediaPage: 0, mediaHasMore: false, ...this.closedContentDetailPatch() });
+      void this.loadMediaChecks(false);
+    },
+    refreshMediaChecks() {
+      if (this.data.loading) return;
+      void this.loadMediaChecks(false);
+    },
+    openMediaDetail(e: WechatMiniprogram.TouchEvent) {
+      const id = e.currentTarget.dataset.id as string;
+      if (!id) return;
+      const task = this.data.mediaChecks.find((item) => item.id === id);
+      if (!task) return;
+      this.setData({ mediaDetail: task });
+      this.triggerEvent('lockscroll', { locked: true });
+    },
+    closeMediaDetail() {
+      this.triggerEvent('lockscroll', { locked: false });
+      this.setData({ mediaDetail: null });
+    },
+    previewMediaImage() {
+      const task = this.data.mediaDetail;
+      const url = task?.mediaUrl || task?.url || '';
+      if (!url) return;
+      wx.previewImage({ urls: [url], current: url });
+    },
+    resolveMediaTap(e: WechatMiniprogram.TouchEvent) {
+      const { id, action } = e.currentTarget.dataset as { id?: string; action?: 'approve' | 'reject' };
+      if (!id || !action || this.data.mediaBusy) return;
+      const isApprove = action === 'approve';
+      wx.showModal({
+        title: isApprove ? '人工通过' : '人工驳回',
+        editable: true,
+        placeholderText: isApprove ? '通过理由（可选）' : '驳回理由（可选）',
+        success: async (r) => {
+          if (!r.confirm) return;
+          const reason = (r.content || '').trim();
+          if (reason.length > 200) {
+            wx.showToast({ title: '理由最多 200 字', icon: 'none' });
+            return;
+          }
+          this.setData({ mediaBusy: true });
+          try {
+            await resolveMediaCheckAdmin(id, action, reason || undefined);
+            wx.showToast({ title: isApprove ? '已通过' : '已驳回', icon: 'success' });
+            if (this.data.mediaDetail?.id === id) {
+              this.triggerEvent('lockscroll', { locked: false });
+              this.setData({ mediaDetail: null });
+            }
+            await this.loadMediaChecks(false);
+          } catch {
+            /* 失败 toast 已在 request 内弹出 */
+          } finally {
+            this.setData({ mediaBusy: false });
+          }
+        },
+      });
     },
 
     noop() {},

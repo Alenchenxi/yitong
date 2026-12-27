@@ -12,13 +12,14 @@ const OUT_DIR = path.join(__dirname, '..', 'assets', 'tabbar');
 const ICON_SRC = path.join(__dirname, '..', '..', '..', 'node_modules', '@tabler', 'icons', 'icons', 'outline');
 
 // 文件名 -> Tabler outline 图标名（三端 15 个 tab；user/users 跨端复用同形）
+// P25 同步现有资源：activity/confession/treehole/job 仅单态（无 -active.png 现有资源），不再生成未使用的 4 个 -active 文件
 const ICONS = [
   // 用户端（文件名沿用旧名，直接覆盖，app.json tabBar 路径不变）
   { file: 'square', icon: 'compass' },
-  { file: 'confession', icon: 'heart' },
-  { file: 'treehole', icon: 'moon-stars' },
-  { file: 'job', icon: 'briefcase' },
-  { file: 'activity', icon: 'calendar-event' },
+  { file: 'confession', icon: 'heart', single: true },
+  { file: 'treehole', icon: 'moon-stars', single: true },
+  { file: 'job', icon: 'briefcase', single: true },
+  { file: 'activity', icon: 'calendar-event', single: true },
   { file: 'profile', icon: 'user' },
   // 商家端
   { file: 'm-candidates', icon: 'users' },
@@ -55,10 +56,13 @@ async function render(iconName, color, outFile) {
 (async () => {
   fs.mkdirSync(OUT_DIR, { recursive: true });
   let n = 0;
-  for (const { file, icon } of ICONS) {
+  for (const { file, icon, single } of ICONS) {
     await render(icon, COLOR_NORMAL, path.join(OUT_DIR, `${file}.png`));
-    await render(icon, COLOR_ACTIVE, path.join(OUT_DIR, `${file}-active.png`));
-    n += 2;
+    n += 1;
+    if (!single) {
+      await render(icon, COLOR_ACTIVE, path.join(OUT_DIR, `${file}-active.png`));
+      n += 1;
+    }
   }
   console.log(`generated ${n} icons in ${OUT_DIR}`);
 })().catch((e) => {
