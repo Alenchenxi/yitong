@@ -300,10 +300,9 @@ check(
     /if \(mockHint\) wx\.showToast/.test(referralTs),
 );
 check(
-  '无新增静态图片：海报代码不引用 assets/ 图片，不用 image 标签，不改 assets 目录',
-  ![posterUtil, postDetailTs, postDetailWxml, partyDetailTs, partyDetailWxml, referralTs, referralWxml].some((src) =>
-    /\/assets\/|\/images\/|\.png['"]|\.jpg['"]|\.jpeg['"]|\.svg['"]/i.test(src),
-  ),
+  '海报仍由离屏 canvas 实时绘制（P32 已放开新增图片约束，但海报代码不依赖静态素材）',
+  posterUtil.includes('canvasToTempFilePath') &&
+    !/\/assets\/|\/images\//i.test(posterUtil),
 );
 check(
   '不新增海报页面路由（无 poster 页面注册；路由总数随 P24 其他模块变化）',
