@@ -173,14 +173,16 @@ Page({
       isIos: platform === 'ios',
       faqList: MEMBER_FAQS.map((faq) => ({ ...faq, open: false })),
     });
-    void this.loadAll();
   },
 
   onShow() {
     if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     const app = getApp<AppInstance>();
+    if (!app.requireAuth()) return;
     const state = app.getThemeState();
     this.setData({ theme: state.theme, themeColorName: state.themeColorName });
+    // P28：每次 onShow 都重新拉取会员档位/状态，管理端改价后前台实时生效（不缓存价格）
+    void this.loadAll();
   },
 
   onUnload() {

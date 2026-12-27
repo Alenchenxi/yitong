@@ -4,7 +4,9 @@ import { Cron } from '@nestjs/schedule';
 import {
   JobDuration,
   type BoostPlan,
+  type BottleRechargePackage,
   type PricingConfig,
+  type VipPlan,
 } from '@prisma/client';
 import { BizException } from '../../common/exceptions/biz.exception';
 import { WxXPayService } from '../../common/wx/wx-xpay.service';
@@ -29,7 +31,44 @@ export function boostPropIdFor(code: string, priceFen: number): string {
   return `bt_${suffix || 'x'}_p${priceFen}`;
 }
 
-export function yuanToFen(price: PricingConfig['price']): number {
+// 漂流瓶充值套餐道具 ID：BEAN_1@1元 -> bp_bean1_p100（分），价格变更 => 新 ID（官方无道具改/删 API）
+export function bottlePropIdFor(code: string, priceFen: number): string {
+  return encodePropId('bp', code, priceFen);
+}
+
+// 会员档位道具 ID：VIP_MONTH@30元 -> vp_vipmonth_p3000（分），价格变更 => 新 ID
+export function vipPropIdFor(code: string, priceFen: number): string {
+  return encodePropId('vp', code, priceFen);
+}
+
+// 官方限制：道具 ID 长度 ≤20，仅字母/数字/_/-
+const XPAY_PROP_ID_MAX_LEN = 20;
+
+// 超长 code 截断时的短摘要（djb2 base36），避免不同 code 截断后撞 ID
+function shortCodeHash(code: string): string {
+  let h = 5381;
+  for (let i = 0; i < code.length; i += 1) {
+    h = ((h << 5) + h + code.charCodeAt(i)) >>> 0;
+  }
+  return h.toString(36).slice(-4).padStart(4, '0');
+}
+
+function encodePropId(prefix: 'bp' | 'vp', code: string, priceFen: number): string {
+  const sanitized = code.toLowerCase().replace(/[^a-z0-9]/g, '') || 'x';
+  const priceSuffix = `_p${Math.round(priceFen)}`;
+  const direct = `${prefix}_${sanitized}${priceSuffix}`;
+  if (direct.length <= XPAY_PROP_ID_MAX_LEN) return direct;
+  // 超长：截断 code 段并追加 code 摘要，保证 ≤20 且不同 code 不撞 ID
+  const hash = shortCodeHash(code);
+  const maxCodeLen =
+    XPAY_PROP_ID_MAX_LEN - prefix.length - 1 - 1 - hash.length - priceSuffix.length;
+  if (maxCodeLen < 1) {
+    throw new Error(`XPAY 道具 ID 超长（上限 ${XPAY_PROP_ID_MAX_LEN} 字符）: ${direct}`);
+  }
+  return `${prefix}_${sanitized.slice(0, maxCodeLen)}_${hash}${priceSuffix}`;
+}
+
+export function yuanToFen(price: { toString(): string }): number {
   return Math.round(Number(price.toString()) * 100);
 }
 
@@ -89,12 +128,16 @@ export class XpayPropSyncService implements OnModuleInit {
     void Promise.all([
       this.prisma.pricingConfig.findMany(),
       this.prisma.boostPlan.findMany(),
+      this.prisma.bottleRechargePackage.findMany(),
+      this.prisma.vipPlan.findMany(),
     ])
-      .then(([pricings, plans]) =>
+      .then(([pricings, plans, packages, vipPlans]) =>
         Promise.all(
           [
             ...pricings.map((c) => this.pricingRow(c)),
             ...plans.map((p) => this.boostRow(p)),
+            ...packages.map((p) => this.bottleRow(p)),
+            ...vipPlans.map((p) => this.vipRow(p)),
           ].map((row) => this.beginRow(row).catch(() => {})),
         ),
       )
@@ -105,13 +148,17 @@ export class XpayPropSyncService implements OnModuleInit {
   @Cron('20 * * * * *')
   async syncTick(): Promise<void> {
     if (!this.wxXPay.isReady()) return;
-    const [pricings, plans] = await Promise.all([
+    const [pricings, plans, packages, vipPlans] = await Promise.all([
       this.prisma.pricingConfig.findMany({ where: { xpayPropStatus: 'SYNCING' } }),
       this.prisma.boostPlan.findMany({ where: { xpayPropStatus: 'SYNCING' } }),
+      this.prisma.bottleRechargePackage.findMany({ where: { xpayPropStatus: 'SYNCING' } }),
+      this.prisma.vipPlan.findMany({ where: { xpayPropStatus: 'SYNCING' } }),
     ]);
     const rows = [
       ...pricings.map((c) => this.pricingRow(c)),
       ...plans.map((p) => this.boostRow(p)),
+      ...packages.map((p) => this.bottleRow(p)),
+      ...vipPlans.map((p) => this.vipRow(p)),
     ];
     for (const row of rows) {
       try {
@@ -177,6 +224,68 @@ export class XpayPropSyncService implements OnModuleInit {
     };
   }
 
+  // 漂流瓶充值套餐复用道具图；会员档位优先独立图，缺失时回落 WX_XPAY_PROP_IMAGE_URL
+  private bottleItemUrl(): { itemUrl: string; imageEnv: string } {
+    return {
+      itemUrl: (this.config.get<string>('WX_XPAY_PROP_IMAGE_URL') ?? '').trim(),
+      imageEnv: 'WX_XPAY_PROP_IMAGE_URL',
+    };
+  }
+
+  private vipItemUrl(): { itemUrl: string; imageEnv: string } {
+    const vip = (this.config.get<string>('WX_XPAY_VIP_PROP_IMAGE_URL') ?? '').trim();
+    if (vip) return { itemUrl: vip, imageEnv: 'WX_XPAY_VIP_PROP_IMAGE_URL' };
+    const fallback = (this.config.get<string>('WX_XPAY_PROP_IMAGE_URL') ?? '').trim();
+    return {
+      itemUrl: fallback,
+      imageEnv: fallback
+        ? 'WX_XPAY_PROP_IMAGE_URL'
+        : 'WX_XPAY_VIP_PROP_IMAGE_URL（或回落 WX_XPAY_PROP_IMAGE_URL）',
+    };
+  }
+
+  private bottleRow(pkg: BottleRechargePackage): PropSyncRow {
+    const { itemUrl, imageEnv } = this.bottleItemUrl();
+    return {
+      key: pkg.code,
+      id: pkg.id,
+      target: bottlePropIdFor(pkg.code, yuanToFen(pkg.price)),
+      propName: pkg.name,
+      propRemark: `漂流瓶充值${pkg.name}（价格变更自动生成，请勿在后台手动删除）`,
+      itemUrl,
+      imageEnv,
+      snapshot: {
+        xpayProductId: pkg.xpayProductId,
+        xpayPropStatus: pkg.xpayPropStatus,
+        xpaySyncStep: pkg.xpaySyncStep,
+        xpaySyncStartedAt: pkg.xpaySyncStartedAt,
+        xpayPublishedAt: pkg.xpayPublishedAt,
+      },
+      update: (data) => this.prisma.bottleRechargePackage.update({ where: { id: pkg.id }, data }),
+    };
+  }
+
+  private vipRow(plan: VipPlan): PropSyncRow {
+    const { itemUrl, imageEnv } = this.vipItemUrl();
+    return {
+      key: plan.code,
+      id: plan.id,
+      target: vipPropIdFor(plan.code, yuanToFen(plan.price)),
+      propName: plan.name,
+      propRemark: `会员${plan.name}（${plan.days}天，价格变更自动生成，请勿在后台手动删除）`,
+      itemUrl,
+      imageEnv,
+      snapshot: {
+        xpayProductId: plan.xpayProductId,
+        xpayPropStatus: plan.xpayPropStatus,
+        xpaySyncStep: plan.xpaySyncStep,
+        xpaySyncStartedAt: plan.xpaySyncStartedAt,
+        xpayPublishedAt: plan.xpayPublishedAt,
+      },
+      update: (data) => this.prisma.vipPlan.update({ where: { id: plan.id }, data }),
+    };
+  }
+
   // ===== 公开入口（签名稳定：payment.service / admin.service 调用点不变） =====
 
   // 岗位发布档位：确保道具可支付，未生效抛 50008 并顺带触发同步重试
@@ -189,6 +298,16 @@ export class XpayPropSyncService implements OnModuleInit {
     return this.assertRowReadyOrThrow(this.boostRow(plan));
   }
 
+  // 漂流瓶充值套餐：语义同上（未 READY 抛 50008 并顺带触发同步重试）
+  assertBottlePropReadyOrThrow(pkg: BottleRechargePackage): string {
+    return this.assertRowReadyOrThrow(this.bottleRow(pkg));
+  }
+
+  // 会员档位：语义同上
+  assertVipPropReadyOrThrow(plan: VipPlan): string {
+    return this.assertRowReadyOrThrow(this.vipRow(plan));
+  }
+
   // 启动一次同步（幂等）：岗位发布档位
   async beginSync(pricing: PricingConfig): Promise<void> {
     return this.beginRow(this.pricingRow(pricing));
@@ -197,6 +316,16 @@ export class XpayPropSyncService implements OnModuleInit {
   // 启动一次同步（幂等）：推广档位
   async beginSyncBoostPlan(plan: BoostPlan): Promise<void> {
     return this.beginRow(this.boostRow(plan));
+  }
+
+  // 启动一次同步（幂等）：漂流瓶充值套餐
+  async beginSyncBottlePackage(pkg: BottleRechargePackage): Promise<void> {
+    return this.beginRow(this.bottleRow(pkg));
+  }
+
+  // 启动一次同步（幂等）：会员档位
+  async beginSyncVipPlan(plan: VipPlan): Promise<void> {
+    return this.beginRow(this.vipRow(plan));
   }
 
   // ===== 状态机（表无关） =====

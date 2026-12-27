@@ -321,6 +321,9 @@ check('支付服务：BOTTLE_RECHARGE XPAY 下单（金额服务端算/套餐不
   paymentService.includes('PayChannel.XPAY') &&
   paymentService.includes("'微信虚拟支付凭证未配置，无法发起支付'") &&
   paymentService.includes("'充值套餐不存在或已下架'"));
+check('支付服务：BOTTLE_RECHARGE 真实 XPAY 走 assertBottlePropReadyOrThrow 道具守卫（P28）',
+  /createBottleRechargeOrder[\s\S]*?assertBottlePropReadyOrThrow\(pkg\)[\s\S]*?buildGoodsPayParams\([\s\S]*?productId/.test(paymentService) &&
+  !paymentService.includes('bottle_${pkg.code.toLowerCase()}'));
 check('支付服务：履约事务内 PAID + creditRechargePackageTx 幂等入账；XPAY 反查 openid 支持 BOTTLE_RECHARGE',
   /if \(order\.scene === PayScene\.BOTTLE_RECHARGE\) \{[\s\S]*?creditRechargePackageTx/.test(paymentService) &&
   /order\.scene === PayScene\.BOTTLE_RECHARGE/.test(paymentService.slice(paymentService.indexOf('private async getXpayUserOpenid'), paymentService.indexOf('private async startChannelRefund'))));

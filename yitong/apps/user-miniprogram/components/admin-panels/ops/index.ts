@@ -31,6 +31,10 @@ import {
   updatePricing,
   getBoostPlans,
   updateBoostPlanPrice,
+  getBottlePackagesAdmin,
+  updateBottlePackageAdmin,
+  getVipPlansAdmin,
+  updateVipPlanAdmin,
   listBannersAdmin,
   createBannerAdmin,
   updateBannerAdmin,
@@ -60,6 +64,8 @@ import {
   type AdminJobPostVo,
   type PricingVo,
   type BoostPlanVo,
+  type BottlePackageAdminVo,
+  type VipPlanAdminVo,
   type AdminBannerVo,
   type AdminCommunityVo,
 } from '../../../services/admin';
@@ -80,6 +86,8 @@ type Sub =
   | 'jobs'
   | 'pricing'
   | 'boost'
+  | 'bottle'
+  | 'vip'
   | 'banner'
   | 'board'
   | 'community'
@@ -93,6 +101,8 @@ const SUBS: Sub[] = [
   'jobs',
   'pricing',
   'boost',
+  'bottle',
+  'vip',
   'banner',
   'board',
   'community',
@@ -107,12 +117,39 @@ const SUB_LABELS: Record<Sub, string> = {
   jobs: '岗位精品',
   pricing: '岗位单价',
   boost: '推广价',
+  bottle: '充值套餐',
+  vip: '会员档位',
   banner: '广告位',
   board: '版块',
   community: '圈子',
   hot: '热搜词',
   settings: '系统设置',
 };
+
+// P28 虚拟支付档位：XPAY 道具同步状态展示文案 + 样式类（WXML 不能调方法，TS 预计算）
+type XpaySyncView = { xpayStatusText: string; xpayStatusCls: string };
+type BottlePackageView = BottlePackageAdminVo & XpaySyncView & { kindText: string };
+type VipPlanView = VipPlanAdminVo & XpaySyncView;
+
+function xpaySyncView(status: string | null): XpaySyncView {
+  if (status === 'READY') return { xpayStatusText: '已生效', xpayStatusCls: 'adm-status--approved' };
+  if (status === 'SYNCING') return { xpayStatusText: '同步中', xpayStatusCls: 'adm-status--pending' };
+  if (status === 'FAILED') return { xpayStatusText: '失败', xpayStatusCls: 'adm-status--rejected' };
+  return { xpayStatusText: '未同步', xpayStatusCls: 'adm-status--neutral' };
+}
+
+function bottleKindText(kind: string): string {
+  if (kind === 'VIP') return '会员';
+  if (kind === 'FLY_CARD') return '飞行卡';
+  return '校园豆';
+}
+
+function parseNonNegInt(raw: string): number | null {
+  const t = raw.trim();
+  if (t === '') return 0;
+  const n = Number(t);
+  return Number.isInteger(n) && n >= 0 ? n : null;
+}
 
 // P23-02 活动专题/话题编辑状态选项（与后端 update 接口 PUBLISHED / DRAFT 同构）
 type TopicStatusValue = 'PUBLISHED' | 'DRAFT';
@@ -311,6 +348,32 @@ Component({
     boostPlans: [] as BoostPlanVo[],
     editingBoostCode: '',
     editingBoostPrice: '',
+    // P28 充值套餐
+    bottlePackages: [] as BottlePackageView[],
+    editingBottleCode: '',
+    bfName: '',
+    bfPrice: '',
+    bfBeans: '',
+    bfTempBeans: '',
+    bfFlyCards: '',
+    bfVipDays: '',
+    bfBonusBeans: '',
+    bfSortOrder: '',
+    bfEnabled: true,
+    savingBottle: false,
+    // P28 会员档位
+    vipPlans: [] as VipPlanView[],
+    editingVipCode: '',
+    vfName: '',
+    vfDays: '',
+    vfPrice: '',
+    vfBonusBeans: '',
+    vfTag: '',
+    vfDescription: '',
+    vfSortOrder: '',
+    vfAutoRenew: false,
+    vfEnabled: true,
+    savingVip: false,
     // 广告位 Banner
     banners: [] as (AdminBannerVo & { targetDesc: string; targetTypeLabel: string })[],
     bnTitle: '',
@@ -486,6 +549,8 @@ Component({
       const sub = this.data.sub;
       if (sub === 'settings' && this.data.settingsDenied) return;
       if (sub === 'hot' && this.data.hotTogglingId) return;
+      if (sub === 'bottle' && this.data.savingBottle) return;
+      if (sub === 'vip' && this.data.savingVip) return;
       if (
         sub === 'settings'
         && (
@@ -523,6 +588,20 @@ Component({
           commit({ pricing: await getPricing() });
         } else if (sub === 'boost') {
           commit({ boostPlans: await getBoostPlans() });
+        } else if (sub === 'bottle') {
+          const list = await getBottlePackagesAdmin();
+          commit({
+            bottlePackages: list.map((p) => ({
+              ...p,
+              kindText: bottleKindText(p.kind),
+              ...xpaySyncView(p.xpayPropStatus),
+            })),
+          });
+        } else if (sub === 'vip') {
+          const list = await getVipPlansAdmin();
+          commit({
+            vipPlans: list.map((p) => ({ ...p, ...xpaySyncView(p.xpayPropStatus) })),
+          });
         } else if (sub === 'banner') {
           const [banners, communities] = await Promise.all([
             listBannersAdmin(),
@@ -1345,6 +1424,184 @@ Component({
     },
     cancelEditBoost() {
       this.setData({ editingBoostCode: '', editingBoostPrice: '' });
+    },
+
+    // ===== P28 充值套餐（漂流瓶 BottleRechargePackage） =====
+    refreshBottlePackages() {
+      void this.load();
+    },
+    startEditBottle(e: WechatMiniprogram.TouchEvent) {
+      const code = e.currentTarget.dataset.code as string;
+      const item = this.data.bottlePackages.find((p) => p.code === code);
+      if (!item) return;
+      this.setData({
+        editingBottleCode: code,
+        bfName: item.name,
+        bfPrice: item.price,
+        bfBeans: String(item.beans),
+        bfTempBeans: String(item.tempBeans),
+        bfFlyCards: String(item.flyCards),
+        bfVipDays: String(item.vipDays),
+        bfBonusBeans: String(item.bonusBeans),
+        bfSortOrder: String(item.sortOrder),
+        bfEnabled: item.enabled,
+      });
+    },
+    onBottleEditInput(e: WechatMiniprogram.Input) {
+      const field = e.currentTarget.dataset.field as
+        | 'bfName' | 'bfPrice' | 'bfBeans' | 'bfTempBeans' | 'bfFlyCards'
+        | 'bfVipDays' | 'bfBonusBeans' | 'bfSortOrder';
+      if (!field) return;
+      this.setData({ [field]: e.detail.value } as Record<string, string>);
+    },
+    onBottleEnabledChange(e: WechatMiniprogram.SwitchChange) {
+      this.setData({ bfEnabled: e.detail.value });
+    },
+    cancelEditBottle() {
+      this.setData({ editingBottleCode: '' });
+    },
+    async saveBottlePackage() {
+      const code = this.data.editingBottleCode;
+      if (!code || this.data.savingBottle) return;
+      const old = this.data.bottlePackages.find((p) => p.code === code);
+      const name = this.data.bfName.trim();
+      if (!name) {
+        wx.showToast({ title: '请输入套餐名称', icon: 'none' });
+        return;
+      }
+      const price = Number(this.data.bfPrice);
+      if (!Number.isFinite(price) || price <= 0 || Math.abs(Math.round(price * 100) - price * 100) > 1e-6) {
+        wx.showToast({ title: '价格需大于 0 且最多两位小数', icon: 'none' });
+        return;
+      }
+      const beans = parseNonNegInt(this.data.bfBeans);
+      const tempBeans = parseNonNegInt(this.data.bfTempBeans);
+      const flyCards = parseNonNegInt(this.data.bfFlyCards);
+      const vipDays = parseNonNegInt(this.data.bfVipDays);
+      const bonusBeans = parseNonNegInt(this.data.bfBonusBeans);
+      const sortOrder = parseNonNegInt(this.data.bfSortOrder);
+      if (
+        beans === null || tempBeans === null || flyCards === null
+        || vipDays === null || bonusBeans === null || sortOrder === null
+      ) {
+        wx.showToast({ title: '数量/排序须为非负整数', icon: 'none' });
+        return;
+      }
+      const priceChanged = !!old && Math.round(Number(old.price) * 100) !== Math.round(price * 100);
+      this.setData({ savingBottle: true });
+      try {
+        await updateBottlePackageAdmin(code, {
+          price,
+          name,
+          enabled: this.data.bfEnabled,
+          beans,
+          tempBeans,
+          flyCards,
+          vipDays,
+          bonusBeans,
+          sortOrder,
+        });
+        wx.showToast({
+          title: priceChanged ? '已触发新道具同步，约15分钟后生效' : '已保存',
+          icon: 'none',
+        });
+        // 先解除 saving 标记，否则 load() 的保存中守卫会拦截本次刷新
+        this.setData({ editingBottleCode: '', savingBottle: false });
+        await this.load();
+      } catch {
+        /* request 已提示 */
+      } finally {
+        this.setData({ savingBottle: false });
+      }
+    },
+
+    // ===== P28 会员档位（VipPlan） =====
+    refreshVipPlans() {
+      void this.load();
+    },
+    startEditVip(e: WechatMiniprogram.TouchEvent) {
+      const code = e.currentTarget.dataset.code as string;
+      const item = this.data.vipPlans.find((p) => p.code === code);
+      if (!item) return;
+      this.setData({
+        editingVipCode: code,
+        vfName: item.name,
+        vfDays: String(item.days),
+        vfPrice: item.price,
+        vfBonusBeans: String(item.bonusBeans),
+        vfTag: item.tag || '',
+        vfDescription: item.description || '',
+        vfSortOrder: String(item.sortOrder),
+        vfAutoRenew: item.autoRenew,
+        vfEnabled: item.enabled,
+      });
+    },
+    onVipEditInput(e: WechatMiniprogram.Input) {
+      const field = e.currentTarget.dataset.field as
+        | 'vfName' | 'vfDays' | 'vfPrice' | 'vfBonusBeans' | 'vfTag' | 'vfDescription' | 'vfSortOrder';
+      if (!field) return;
+      this.setData({ [field]: e.detail.value } as Record<string, string>);
+    },
+    onVipAutoRenewChange(e: WechatMiniprogram.SwitchChange) {
+      this.setData({ vfAutoRenew: e.detail.value });
+    },
+    onVipEnabledChange(e: WechatMiniprogram.SwitchChange) {
+      this.setData({ vfEnabled: e.detail.value });
+    },
+    cancelEditVip() {
+      this.setData({ editingVipCode: '' });
+    },
+    async saveVipPlan() {
+      const code = this.data.editingVipCode;
+      if (!code || this.data.savingVip) return;
+      const old = this.data.vipPlans.find((p) => p.code === code);
+      const name = this.data.vfName.trim();
+      if (!name) {
+        wx.showToast({ title: '请输入档位名称', icon: 'none' });
+        return;
+      }
+      const price = Number(this.data.vfPrice);
+      if (!Number.isFinite(price) || price <= 0 || Math.abs(Math.round(price * 100) - price * 100) > 1e-6) {
+        wx.showToast({ title: '价格需大于 0 且最多两位小数', icon: 'none' });
+        return;
+      }
+      const daysRaw = Number(this.data.vfDays);
+      if (!Number.isInteger(daysRaw) || daysRaw <= 0) {
+        wx.showToast({ title: '天数须为正整数', icon: 'none' });
+        return;
+      }
+      const bonusBeans = parseNonNegInt(this.data.vfBonusBeans);
+      const sortOrder = parseNonNegInt(this.data.vfSortOrder);
+      if (bonusBeans === null || sortOrder === null) {
+        wx.showToast({ title: '赠豆/排序须为非负整数', icon: 'none' });
+        return;
+      }
+      const priceChanged = !!old && Math.round(Number(old.price) * 100) !== Math.round(price * 100);
+      this.setData({ savingVip: true });
+      try {
+        await updateVipPlanAdmin(code, {
+          price,
+          name,
+          days: daysRaw,
+          bonusBeans,
+          tag: this.data.vfTag.trim(),
+          description: this.data.vfDescription.trim(),
+          autoRenew: this.data.vfAutoRenew,
+          enabled: this.data.vfEnabled,
+          sortOrder,
+        });
+        wx.showToast({
+          title: priceChanged ? '已触发新道具同步，约15分钟后生效' : '已保存',
+          icon: 'none',
+        });
+        // 先解除 saving 标记，否则 load() 的保存中守卫会拦截本次刷新
+        this.setData({ editingVipCode: '', savingVip: false });
+        await this.load();
+      } catch {
+        /* request 已提示 */
+      } finally {
+        this.setData({ savingVip: false });
+      }
     },
 
     // ===== 广告位 Banner =====

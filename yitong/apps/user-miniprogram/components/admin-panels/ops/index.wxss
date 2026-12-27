@@ -62,6 +62,14 @@
   flex-shrink: 0;
 }
 
+/* P28 虚拟支付档位编辑表单（充值套餐 / 会员档位） */
+.adm-toolbar-row { display: flex; justify-content: flex-end; margin-bottom: 12rpx; }
+.adm-form-title { font-size: 28rpx; font-weight: 600; color: var(--yt-text-main); }
+.adm-field-label { font-size: 24rpx; color: var(--yt-text-sub); }
+.adm-form-grid { display: flex; flex-wrap: wrap; gap: 12rpx; }
+.adm-form-cell { width: calc(50% - 6rpx); display: flex; flex-direction: column; gap: 8rpx; }
+.adm-switch-row { display: flex; align-items: center; justify-content: space-between; font-size: 26rpx; color: var(--yt-text-main); }
+
 /* P23-02 专题/话题关联帖子（添加行 + 帖子行） */
 .adm-link-add { display: flex; align-items: center; gap: 12rpx; }
 .adm-link-add .adm-input { flex: 1; min-width: 0; }

@@ -10,6 +10,8 @@ import { BatchMerchantDto } from './dto/batch-merchant.dto';
 import { UpdateBoostPlanPriceDto } from './dto/update-boost-plan-price.dto';
 import { UpdateRewardPlanDto } from './dto/update-reward-plan.dto';
 import { UpdatePricingDto } from './dto/update-pricing.dto';
+import { UpdateBottlePackageDto } from './dto/update-bottle-package.dto';
+import { UpdateVipPlanDto } from './dto/update-vip-plan.dto';
 import { CreateAnonTagDto, UpdateAnonTagDto } from './dto/anon-tag.dto';
 import { ResolveReportDto } from './dto/resolve-report.dto';
 import { CreateAdminDto } from './dto/create-admin.dto';
@@ -510,6 +512,39 @@ export class AdminController {
     @Req() req: Request,
   ) {
     return ok(await this.admin.updateBoostPlanPrice(code, dto, (req as AuthenticatedRequest).adminAccess!));
+  }
+
+  // P28 虚拟支付档位：漂流瓶充值套餐 / 会员档位 列表 + 编辑（改价触发 XPAY 道具自动同步）
+  @Get('bottle-packages')
+  @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
+  async getBottlePackages() {
+    return ok(await this.admin.getBottlePackages());
+  }
+
+  @Put('bottle-packages/:code')
+  @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
+  async updateBottlePackage(
+    @Param('code') code: string,
+    @Body() dto: UpdateBottlePackageDto,
+    @Req() req: Request,
+  ) {
+    return ok(await this.admin.updateBottlePackage(code, dto, (req as AuthenticatedRequest).adminAccess!));
+  }
+
+  @Get('vip-plans')
+  @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
+  async getVipPlans() {
+    return ok(await this.admin.getVipPlans());
+  }
+
+  @Put('vip-plans/:code')
+  @RequireAdminPermission(ADMIN_PERMISSIONS.GLOBAL_OPERATIONS)
+  async updateVipPlan(
+    @Param('code') code: string,
+    @Body() dto: UpdateVipPlanDto,
+    @Req() req: Request,
+  ) {
+    return ok(await this.admin.updateVipPlan(code, dto, (req as AuthenticatedRequest).adminAccess!));
   }
 
   // P0-32 帖子赞赏档位：列表 + 改价/启停（改价只影响新订单；V3 实付无道具同步延迟）

@@ -2593,7 +2593,13 @@ model BottleRechargePackage {
   flyCards      Int               @default(0) @map("fly_cards")
   vipDays       Int               @default(0) @map("vip_days")
   bonusBeans    Int               @default(0) @map("bonus_beans")
-  xpayProductId String?           @map("xpay_product_id")
+  // P28 XPAY 道具自动同步状态（与 PricingConfig 同构）：改价后自动上传+发布编码价格的新道具（bp_bean6_p600）
+  xpayProductId     String?   @map("xpay_product_id") // 当前生效/同步中的道具 ID（null=从未同步）
+  xpayPropStatus    String?   @map("xpay_prop_status") // SYNCING / READY / FAILED
+  xpaySyncStep      String?   @map("xpay_sync_step") // SYNCING 时进度：UPLOAD / PUBLISH
+  xpaySyncStartedAt DateTime? @map("xpay_sync_started_at")
+  xpayPublishedAt   DateTime? @map("xpay_published_at") // 发布任务确认成功时间（生效期起点）
+  xpaySyncError     String?   @map("xpay_sync_error") // 最近一次失败原因（排查用）
   sortOrder     Int               @default(0) @map("sort_order")
   enabled       Boolean           @default(true)
   createdAt     DateTime          @default(now()) @map("created_at")
@@ -2732,7 +2738,13 @@ model VipPlan {
   bonusBeans    Int      @default(0) @map("bonus_beans")
   tag           String?
   description   String?
-  xpayProductId String?  @map("xpay_product_id")
+  // P28 XPAY 道具自动同步状态（与 PricingConfig 同构）：改价后自动上传+发布编码价格的新道具（vp_vipmonth_p3000）
+  xpayProductId     String?   @map("xpay_product_id")
+  xpayPropStatus    String?   @map("xpay_prop_status") // SYNCING / READY / FAILED
+  xpaySyncStep      String?   @map("xpay_sync_step") // UPLOAD / PUBLISH
+  xpaySyncStartedAt DateTime? @map("xpay_sync_started_at")
+  xpayPublishedAt   DateTime? @map("xpay_published_at")
+  xpaySyncError     String?   @map("xpay_sync_error")
   autoRenew     Boolean  @default(false) @map("auto_renew")
   sortOrder     Int      @default(0) @map("sort_order")
   enabled       Boolean  @default(true)

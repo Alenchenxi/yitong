@@ -30,6 +30,9 @@ import {
 import type { UpdateBoostPlanPriceDto } from './dto/update-boost-plan-price.dto';
 import type { UpdateRewardPlanDto } from './dto/update-reward-plan.dto';
 import type { UpdatePricingDto } from './dto/update-pricing.dto';
+import type { UpdateBottlePackageDto } from './dto/update-bottle-package.dto';
+import type { UpdateVipPlanDto } from './dto/update-vip-plan.dto';
+import { MEMBER_ERROR_CODES } from '../member/member.constants';
 import {
   ANONYMOUS_CONTENT_ENABLED_KEY,
   FESTIVAL_THEME_ENABLED_KEY,
@@ -2502,6 +2505,208 @@ export class AdminService {
     }
     await this.auditIfAccess(access, 'boost_plan.update', 'boost_plan', code, { price: dto.price });
     return { code, price: dto.price.toString() };
+  }
+
+  // ===== P28 虚拟支付档位：漂流瓶充值套餐 / 会员档位（改价触发 XPAY 道具自动同步） =====
+
+  // 价格校验：>0 且 0.01 元步进（价格编码进道具 ID，分必须为整数）
+  private assertYuanPrice(price: number, label: string): void {
+    if (!Number.isFinite(price) || price <= 0) {
+      throw new BizException(60004, `${label}必须大于 0`, HttpStatus.BAD_REQUEST);
+    }
+    if (Math.abs(Math.round(price * 100) - price * 100) > 1e-6) {
+      throw new BizException(60004, `${label}最多支持两位小数（0.01 元步进）`, HttpStatus.BAD_REQUEST);
+    }
+  }
+
+  private bottlePackageVo(p: {
+    code: string;
+    name: string;
+    kind: unknown;
+    price: { toString(): string };
+    beans: number;
+    tempBeans: number;
+    flyCards: number;
+    vipDays: number;
+    bonusBeans: number;
+    sortOrder: number;
+    enabled: boolean;
+    xpayProductId: string | null;
+    xpayPropStatus: string | null;
+    xpaySyncStep: string | null;
+    xpaySyncError: string | null;
+    xpayPublishedAt: Date | null;
+    updatedAt?: Date;
+  }) {
+    return {
+      code: p.code,
+      name: p.name,
+      kind: p.kind,
+      price: p.price.toString(),
+      beans: p.beans,
+      tempBeans: p.tempBeans,
+      flyCards: p.flyCards,
+      vipDays: p.vipDays,
+      bonusBeans: p.bonusBeans,
+      sortOrder: p.sortOrder,
+      enabled: p.enabled,
+      xpayProductId: p.xpayProductId,
+      xpayPropStatus: p.xpayPropStatus,
+      xpaySyncStep: p.xpaySyncStep,
+      xpaySyncError: p.xpaySyncError,
+      xpayPublishedAt: p.xpayPublishedAt ? p.xpayPublishedAt.toISOString() : null,
+      updatedAt: p.updatedAt ? p.updatedAt.toISOString() : null,
+    };
+  }
+
+  private vipPlanVo(p: {
+    code: string;
+    name: string;
+    days: number;
+    price: { toString(): string };
+    bonusBeans: number;
+    tag: string | null;
+    description: string | null;
+    autoRenew: boolean;
+    sortOrder: number;
+    enabled: boolean;
+    xpayProductId: string | null;
+    xpayPropStatus: string | null;
+    xpaySyncStep: string | null;
+    xpaySyncError: string | null;
+    xpayPublishedAt: Date | null;
+    updatedAt?: Date;
+  }) {
+    return {
+      code: p.code,
+      name: p.name,
+      days: p.days,
+      price: p.price.toString(),
+      bonusBeans: p.bonusBeans,
+      tag: p.tag,
+      description: p.description,
+      autoRenew: p.autoRenew,
+      sortOrder: p.sortOrder,
+      enabled: p.enabled,
+      xpayProductId: p.xpayProductId,
+      xpayPropStatus: p.xpayPropStatus,
+      xpaySyncStep: p.xpaySyncStep,
+      xpaySyncError: p.xpaySyncError,
+      xpayPublishedAt: p.xpayPublishedAt ? p.xpayPublishedAt.toISOString() : null,
+      updatedAt: p.updatedAt ? p.updatedAt.toISOString() : null,
+    };
+  }
+
+  async getBottlePackages() {
+    const list = await this.prisma.bottleRechargePackage.findMany({
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+    });
+    return list.map((p) => this.bottlePackageVo(p));
+  }
+
+  async updateBottlePackage(code: string, dto: UpdateBottlePackageDto, access?: AdminAccessContext) {
+    const existing = await this.prisma.bottleRechargePackage.findUnique({ where: { code } });
+    if (!existing) throw new BizException(50014, '充值套餐不存在或已下架', HttpStatus.NOT_FOUND);
+    this.assertYuanPrice(dto.price, '充值套餐价格');
+    const name = dto.name !== undefined ? dto.name.trim() : undefined;
+    if (name !== undefined && !name) {
+      throw new BizException(60004, '套餐名称不能为空', HttpStatus.BAD_REQUEST);
+    }
+    const saved = await this.prisma.bottleRechargePackage.update({
+      where: { code },
+      data: {
+        price: dto.price,
+        ...(name !== undefined ? { name } : {}),
+        ...(dto.enabled !== undefined ? { enabled: dto.enabled } : {}),
+        ...(dto.beans !== undefined ? { beans: dto.beans } : {}),
+        ...(dto.tempBeans !== undefined ? { tempBeans: dto.tempBeans } : {}),
+        ...(dto.flyCards !== undefined ? { flyCards: dto.flyCards } : {}),
+        ...(dto.vipDays !== undefined ? { vipDays: dto.vipDays } : {}),
+        ...(dto.bonusBeans !== undefined ? { bonusBeans: dto.bonusBeans } : {}),
+        ...(dto.sortOrder !== undefined ? { sortOrder: dto.sortOrder } : {}),
+      },
+    });
+    const priceChanged =
+      Math.round(Number(existing.price.toString()) * 100) !== Math.round(dto.price * 100);
+    // 价格变更或尚未同步成功时触发道具上传+发布；不阻塞管理端响应，失败由同步服务落状态
+    if (
+      this.xpayPropSync &&
+      (priceChanged
+        || saved.xpayPropStatus === null
+        || saved.xpayPropStatus === 'FAILED'
+        || !saved.xpayProductId)
+    ) {
+      void this.xpayPropSync.beginSyncBottlePackage(saved).catch(() => {});
+    }
+    await this.auditIfAccess(access, 'bottle_package.update', 'bottle_package', code, {
+      price: dto.price,
+      ...(name !== undefined ? { name } : {}),
+      ...(dto.enabled !== undefined ? { enabled: dto.enabled } : {}),
+      ...(dto.beans !== undefined ? { beans: dto.beans } : {}),
+      ...(dto.tempBeans !== undefined ? { tempBeans: dto.tempBeans } : {}),
+      ...(dto.flyCards !== undefined ? { flyCards: dto.flyCards } : {}),
+      ...(dto.vipDays !== undefined ? { vipDays: dto.vipDays } : {}),
+      ...(dto.bonusBeans !== undefined ? { bonusBeans: dto.bonusBeans } : {}),
+      ...(dto.sortOrder !== undefined ? { sortOrder: dto.sortOrder } : {}),
+    });
+    return this.bottlePackageVo(saved);
+  }
+
+  async getVipPlans() {
+    const list = await this.prisma.vipPlan.findMany({
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+    });
+    return list.map((p) => this.vipPlanVo(p));
+  }
+
+  async updateVipPlan(code: string, dto: UpdateVipPlanDto, access?: AdminAccessContext) {
+    const existing = await this.prisma.vipPlan.findUnique({ where: { code } });
+    if (!existing) {
+      throw new BizException(MEMBER_ERROR_CODES.PLAN_NOT_FOUND, '会员档位不存在或已下架', HttpStatus.NOT_FOUND);
+    }
+    this.assertYuanPrice(dto.price, '会员档位价格');
+    const name = dto.name !== undefined ? dto.name.trim() : undefined;
+    if (name !== undefined && !name) {
+      throw new BizException(60004, '会员档位名称不能为空', HttpStatus.BAD_REQUEST);
+    }
+    const saved = await this.prisma.vipPlan.update({
+      where: { code },
+      data: {
+        price: dto.price,
+        ...(name !== undefined ? { name } : {}),
+        ...(dto.days !== undefined ? { days: dto.days } : {}),
+        ...(dto.bonusBeans !== undefined ? { bonusBeans: dto.bonusBeans } : {}),
+        ...(dto.tag !== undefined ? { tag: dto.tag.trim() || null } : {}),
+        ...(dto.description !== undefined ? { description: dto.description.trim() || null } : {}),
+        ...(dto.autoRenew !== undefined ? { autoRenew: dto.autoRenew } : {}),
+        ...(dto.enabled !== undefined ? { enabled: dto.enabled } : {}),
+        ...(dto.sortOrder !== undefined ? { sortOrder: dto.sortOrder } : {}),
+      },
+    });
+    const priceChanged =
+      Math.round(Number(existing.price.toString()) * 100) !== Math.round(dto.price * 100);
+    // 价格变更或尚未同步成功时触发道具上传+发布；不阻塞管理端响应，失败由同步服务落状态
+    if (
+      this.xpayPropSync &&
+      (priceChanged
+        || saved.xpayPropStatus === null
+        || saved.xpayPropStatus === 'FAILED'
+        || !saved.xpayProductId)
+    ) {
+      void this.xpayPropSync.beginSyncVipPlan(saved).catch(() => {});
+    }
+    await this.auditIfAccess(access, 'vip_plan.update', 'vip_plan', code, {
+      price: dto.price,
+      ...(name !== undefined ? { name } : {}),
+      ...(dto.days !== undefined ? { days: dto.days } : {}),
+      ...(dto.bonusBeans !== undefined ? { bonusBeans: dto.bonusBeans } : {}),
+      ...(dto.tag !== undefined ? { tag: dto.tag.trim() || null } : {}),
+      ...(dto.description !== undefined ? { description: dto.description.trim() || null } : {}),
+      ...(dto.autoRenew !== undefined ? { autoRenew: dto.autoRenew } : {}),
+      ...(dto.enabled !== undefined ? { enabled: dto.enabled } : {}),
+      ...(dto.sortOrder !== undefined ? { sortOrder: dto.sortOrder } : {}),
+    });
+    return this.vipPlanVo(saved);
   }
 
   // ===== P0-32 帖子赞赏档位（列表 + 改价 + 启停）=====

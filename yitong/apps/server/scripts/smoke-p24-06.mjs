@@ -104,7 +104,7 @@ assert.match(memberConstants, /resolveEffectiveCosmetics[\s\S]*?isVip \|\| !skin
 assert.match(paymentService, /async createMemberVipOrder\(uid: string, dto: CreateMemberVipOrderDto\)/, 'PaymentService.createMemberVipOrder');
 assert.match(paymentService, /createMemberVipOrder[\s\S]*?scene: PayScene\.MEMBER_VIP[\s\S]*?channel: PayChannel\.XPAY[\s\S]*?vipPlanCode: plan\.code/, '会员下单：MEMBER_VIP + XPAY + 服务端档位价');
 assert.match(paymentService, /createMemberVipOrder[\s\S]*?!this\.wxXPay\.isReady\(\)[\s\S]*?process\.env\.NODE_ENV === 'production'[\s\S]*?90003/, '会员下单：dev mock / prod 缺凭证 90003 fail-closed');
-assert.match(paymentService, /createMemberVipOrder[\s\S]*?buildGoodsPayParams\([\s\S]*?productId,[\s\S]*?member_/, '会员真实虚拟支付参数');
+assert.match(paymentService, /createMemberVipOrder[\s\S]*?assertVipPropReadyOrThrow\(plan\)[\s\S]*?buildGoodsPayParams\([\s\S]*?productId:\s*propId[\s\S]*?sessionKey/, '会员真实虚拟支付参数（P28 道具守卫给出 productId）');
 assert.match(paymentService, /if \(order\.scene === PayScene\.MEMBER_VIP\) \{[\s\S]*?applyMemberVipTx\(tx, \{ orderId, userId, planCode \}\)/, '履约事务：MEMBER_VIP 调用 applyMemberVipTx');
 assert.match(paymentService, /NotificationType\.MEMBER_PURCHASED[\s\S]*?targetType: 'member_vip'/, '支付成功通知 MEMBER_PURCHASED');
 assert.match(paymentService, /if \(order\.scene === PayScene\.MEMBER_VIP\) \{\s*throw new BizException\(50013/, '会员订单拒绝自助退款 50013');

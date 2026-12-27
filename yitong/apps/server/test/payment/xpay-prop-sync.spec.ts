@@ -1,9 +1,17 @@
-import { JobDuration, type BoostPlan, type PricingConfig } from '@prisma/client';
+import {
+  JobDuration,
+  type BoostPlan,
+  type BottleRechargePackage,
+  type PricingConfig,
+  type VipPlan,
+} from '@prisma/client';
 import { BizException } from '../../src/common/exceptions/biz.exception';
 import {
   XPAY_PRICE_SWITCHING_CODE,
   XpayPropSyncService,
   boostPropIdFor,
+  bottlePropIdFor,
+  vipPropIdFor,
   xpayPropIdFor,
   yuanToFen,
 } from '../../src/modules/payment/xpay-prop-sync.service';
@@ -45,10 +53,59 @@ function makePricing(overrides: Partial<Record<string, unknown>> = {}): PricingC
   } as unknown as PricingConfig;
 }
 
-function createDeps(overrides: { imageForBoost?: string } = {}) {
+function makeBottlePkg(overrides: Partial<Record<string, unknown>> = {}): BottleRechargePackage {
+  return {
+    id: 'pkg_bean_6',
+    code: 'BEAN_6',
+    name: '60 校园豆',
+    kind: 'BEAN',
+    price: { toString: () => '6.00' },
+    beans: 60,
+    tempBeans: 0,
+    flyCards: 0,
+    vipDays: 0,
+    bonusBeans: 0,
+    xpayProductId: null,
+    xpayPropStatus: null,
+    xpaySyncStep: null,
+    xpaySyncStartedAt: null,
+    xpayPublishedAt: null,
+    xpaySyncError: null,
+    sortOrder: 20,
+    enabled: true,
+    ...overrides,
+  } as unknown as BottleRechargePackage;
+}
+
+function makeVipPlan(overrides: Partial<Record<string, unknown>> = {}): VipPlan {
+  return {
+    id: 'vip_plan_month',
+    code: 'VIP_MONTH',
+    name: '月卡会员',
+    days: 30,
+    price: { toString: () => '30.00' },
+    bonusBeans: 300,
+    tag: '热门',
+    description: '30 天会员权益 + 300 校园豆',
+    xpayProductId: null,
+    xpayPropStatus: null,
+    xpaySyncStep: null,
+    xpaySyncStartedAt: null,
+    xpayPublishedAt: null,
+    xpaySyncError: null,
+    autoRenew: true,
+    sortOrder: 10,
+    enabled: true,
+    ...overrides,
+  } as unknown as VipPlan;
+}
+
+function createDeps(overrides: { imageForBoost?: string; imageForVip?: string; imageForProp?: string } = {}) {
   const prisma = {
     pricingConfig: { findMany: jest.fn().mockResolvedValue([]), update: jest.fn().mockResolvedValue({}) },
     boostPlan: { findMany: jest.fn().mockResolvedValue([]), update: jest.fn().mockResolvedValue({}) },
+    bottleRechargePackage: { findMany: jest.fn().mockResolvedValue([]), update: jest.fn().mockResolvedValue({}) },
+    vipPlan: { findMany: jest.fn().mockResolvedValue([]), update: jest.fn().mockResolvedValue({}) },
   };
   const wxXPay = {
     isReady: jest.fn(() => true),
@@ -58,11 +115,18 @@ function createDeps(overrides: { imageForBoost?: string } = {}) {
     queryPublishGoods: jest.fn(),
   };
   const config = {
-    get: jest.fn((key: string) =>
-      key === 'WX_XPAY_BOOST_PROP_IMAGE_URL'
-        ? (overrides.imageForBoost ?? 'https://cdn.example.com/boost.png')
-        : 'https://cdn.example.com/job.png',
-    ),
+    get: jest.fn((key: string) => {
+      if (key === 'WX_XPAY_BOOST_PROP_IMAGE_URL') {
+        return overrides.imageForBoost ?? 'https://cdn.example.com/boost.png';
+      }
+      if (key === 'WX_XPAY_VIP_PROP_IMAGE_URL') {
+        return overrides.imageForVip ?? '';
+      }
+      if (key === 'WX_XPAY_PROP_IMAGE_URL') {
+        return overrides.imageForProp ?? 'https://cdn.example.com/job.png';
+      }
+      return '';
+    }),
   };
   const service = new XpayPropSyncService(prisma as never, config as never, wxXPay as never);
   return { prisma, wxXPay, config, service };
@@ -215,12 +279,14 @@ describe('XPAY 道具同步（双表泛化）', () => {
     });
   });
 
-  describe('cron 双表轮询', () => {
-    it('syncTick 同时按 SYNCING 查两张表', async () => {
+  describe('cron 四表轮询', () => {
+    it('syncTick 同时按 SYNCING 查四张表', async () => {
       const d = createDeps();
       await d.service.syncTick();
       expect(d.prisma.pricingConfig.findMany).toHaveBeenCalledWith({ where: { xpayPropStatus: 'SYNCING' } });
       expect(d.prisma.boostPlan.findMany).toHaveBeenCalledWith({ where: { xpayPropStatus: 'SYNCING' } });
+      expect(d.prisma.bottleRechargePackage.findMany).toHaveBeenCalledWith({ where: { xpayPropStatus: 'SYNCING' } });
+      expect(d.prisma.vipPlan.findMany).toHaveBeenCalledWith({ where: { xpayPropStatus: 'SYNCING' } });
     });
 
     it('轮询撞 268490012 不置 FAILED（等下一轮）', async () => {
@@ -258,6 +324,212 @@ describe('XPAY 道具同步（双表泛化）', () => {
           where: { id: 'pc_1' },
           data: expect.objectContaining({
             xpayProductId: 'jp_d30_p9000',
+            xpayPropStatus: 'SYNCING',
+            xpaySyncStep: 'UPLOAD',
+          }),
+        }),
+      );
+    });
+  });
+
+  describe('P28 漂流瓶套餐 / 会员档位道具 ID', () => {
+    it('bottlePropIdFor：编码示例与 ≤20 字符', () => {
+      expect(bottlePropIdFor('BEAN_1', 100)).toBe('bp_bean1_p100');
+      expect(bottlePropIdFor('BEAN_TEMP_6', 600)).toBe('bp_beantemp6_p600');
+      expect(bottlePropIdFor('FLY_CARD_1', 600)).toBe('bp_flycard1_p600');
+      expect(bottlePropIdFor('VIP_YEAR', 36500)).toBe('bp_vipyear_p36500');
+      for (const code of ['BEAN_1', 'BEAN_TEMP_6', 'FLY_CARD_1', 'VIP_MONTH', 'VIP_YEAR']) {
+        const id = bottlePropIdFor(code, 36500);
+        expect(id.length).toBeLessThanOrEqual(20);
+        expect(id).toMatch(/^[a-z0-9_-]+$/);
+      }
+    });
+
+    it('vipPropIdFor：VIP_MONTH/VIP_QUARTER/VIP_YEAR 编码与 ≤20 字符', () => {
+      expect(vipPropIdFor('VIP_MONTH', 3000)).toBe('vp_vipmonth_p3000');
+      expect(vipPropIdFor('VIP_QUARTER', 8800)).toBe('vp_vipquarter_p8800');
+      expect(vipPropIdFor('VIP_YEAR', 36500)).toBe('vp_vipyear_p36500');
+      expect(vipPropIdFor('VIP_YEAR', 36500).length).toBeLessThanOrEqual(20);
+    });
+
+    it('超长 code：截断后 ≤20 且不同 code 不撞 ID', () => {
+      const a = bottlePropIdFor('VERY_LONG_PACKAGE_CODE_ALPHA', 129900);
+      const b = bottlePropIdFor('VERY_LONG_PACKAGE_CODE_BETA', 129900);
+      expect(a.length).toBeLessThanOrEqual(20);
+      expect(b.length).toBeLessThanOrEqual(20);
+      expect(a).not.toBe(b);
+      expect(a).not.toBe(bottlePropIdFor('VERY_LONG_PACKAGE_CODE_ALPHA', 129901));
+      expect(vipPropIdFor('VIP_SPECIAL_ANNIVERSARY_PLAN', 99900).length).toBeLessThanOrEqual(20);
+    });
+  });
+
+  describe('P28 漂流瓶套餐行（bottleRow）', () => {
+    it('beginSyncBottlePackage：未同步写 SYNCING/UPLOAD 并上传道具（名称/价格/图片 env）', async () => {
+      const d = createDeps();
+      await d.service.beginSyncBottlePackage(makeBottlePkg());
+      expect(d.prisma.bottleRechargePackage.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'pkg_bean_6' },
+          data: expect.objectContaining({
+            xpayProductId: 'bp_bean6_p600',
+            xpayPropStatus: 'SYNCING',
+            xpaySyncStep: 'UPLOAD',
+          }),
+        }),
+      );
+      expect(d.wxXPay.startUploadGoods).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: 'bp_bean6_p600',
+          name: '60 校园豆',
+          priceFen: 600,
+          itemUrl: 'https://cdn.example.com/job.png',
+        }),
+      );
+    });
+
+    it('beginSyncBottlePackage：缺 WX_XPAY_PROP_IMAGE_URL 直接 FAILED 并点名 env', async () => {
+      const d = createDeps({ imageForProp: '' });
+      await d.service.beginSyncBottlePackage(makeBottlePkg());
+      expect(d.prisma.bottleRechargePackage.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            xpayPropStatus: 'FAILED',
+            xpaySyncError: expect.stringContaining('WX_XPAY_PROP_IMAGE_URL'),
+          }),
+        }),
+      );
+      expect(d.wxXPay.startUploadGoods).not.toHaveBeenCalled();
+    });
+
+    it('assertBottlePropReadyOrThrow：READY 过缓冲放行；未就绪抛 50008 并触发同步', async () => {
+      const d = createDeps();
+      expect(
+        d.service.assertBottlePropReadyOrThrow(
+          makeBottlePkg({ xpayProductId: 'bp_bean6_p600', xpayPropStatus: 'READY', xpayPublishedAt: minsAgo(16) }),
+        ),
+      ).toBe('bp_bean6_p600');
+      expect(() => d.service.assertBottlePropReadyOrThrow(makeBottlePkg())).toThrow(BizException);
+      await Promise.resolve();
+      expect(d.prisma.bottleRechargePackage.update).toHaveBeenCalled();
+    });
+
+    it('syncTick：bottle 行 PUBLISH 成功 -> READY；写回 bottle_recharge_packages', async () => {
+      const d = createDeps();
+      d.prisma.bottleRechargePackage.findMany.mockResolvedValue([
+        makeBottlePkg({
+          xpayProductId: 'bp_bean6_p600',
+          xpayPropStatus: 'SYNCING',
+          xpaySyncStep: 'PUBLISH',
+          xpaySyncStartedAt: minsAgo(1),
+        }),
+      ]);
+      d.wxXPay.queryPublishGoods.mockResolvedValue({ status: 2, items: [{ id: 'bp_bean6_p600', publishStatus: 2 }] });
+      await d.service.syncTick();
+      expect(d.prisma.bottleRechargePackage.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'pkg_bean_6' },
+          data: expect.objectContaining({ xpayPropStatus: 'READY', xpaySyncStep: null }),
+        }),
+      );
+    });
+  });
+
+  describe('P28 会员档位行（vipRow）', () => {
+    it('beginSyncVipPlan：优先用 WX_XPAY_VIP_PROP_IMAGE_URL，ID 为 vp_vipmonth_p3000', async () => {
+      const d = createDeps({ imageForVip: 'https://cdn.example.com/vip.png' });
+      await d.service.beginSyncVipPlan(makeVipPlan());
+      expect(d.prisma.vipPlan.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'vip_plan_month' },
+          data: expect.objectContaining({
+            xpayProductId: 'vp_vipmonth_p3000',
+            xpayPropStatus: 'SYNCING',
+            xpaySyncStep: 'UPLOAD',
+          }),
+        }),
+      );
+      expect(d.wxXPay.startUploadGoods).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: 'vp_vipmonth_p3000',
+          name: '月卡会员',
+          priceFen: 3000,
+          itemUrl: 'https://cdn.example.com/vip.png',
+        }),
+      );
+    });
+
+    it('beginSyncVipPlan：VIP 图缺失回落 WX_XPAY_PROP_IMAGE_URL', async () => {
+      const d = createDeps({ imageForVip: '', imageForProp: 'https://cdn.example.com/job.png' });
+      await d.service.beginSyncVipPlan(makeVipPlan());
+      expect(d.wxXPay.startUploadGoods).toHaveBeenCalledWith(
+        expect.objectContaining({ itemUrl: 'https://cdn.example.com/job.png' }),
+      );
+    });
+
+    it('beginSyncVipPlan：两张图都缺失 -> FAILED 且错误点名 env', async () => {
+      const d = createDeps({ imageForVip: '', imageForProp: '' });
+      await d.service.beginSyncVipPlan(makeVipPlan());
+      expect(d.prisma.vipPlan.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            xpayPropStatus: 'FAILED',
+            xpaySyncError: expect.stringContaining('WX_XPAY_VIP_PROP_IMAGE_URL'),
+          }),
+        }),
+      );
+      expect(d.wxXPay.startUploadGoods).not.toHaveBeenCalled();
+    });
+
+    it('assertVipPropReadyOrThrow：READY 过缓冲放行；未就绪抛 50008', () => {
+      const d = createDeps();
+      expect(
+        d.service.assertVipPropReadyOrThrow(
+          makeVipPlan({ xpayProductId: 'vp_vipmonth_p3000', xpayPropStatus: 'READY', xpayPublishedAt: minsAgo(20) }),
+        ),
+      ).toBe('vp_vipmonth_p3000');
+      let err: BizException | undefined;
+      try {
+        d.service.assertVipPropReadyOrThrow(makeVipPlan());
+      } catch (e) {
+        err = e as BizException;
+      }
+      expect(err?.bizCode).toBe(XPAY_PRICE_SWITCHING_CODE);
+    });
+
+    it('syncTick：vip 行 UPLOAD 成功 -> 转 PUBLISH 并启动发布', async () => {
+      const d = createDeps();
+      d.prisma.vipPlan.findMany.mockResolvedValue([
+        makeVipPlan({
+          xpayProductId: 'vp_vipmonth_p3000',
+          xpayPropStatus: 'SYNCING',
+          xpaySyncStep: 'UPLOAD',
+          xpaySyncStartedAt: minsAgo(1),
+        }),
+      ]);
+      d.wxXPay.queryUploadGoods.mockResolvedValue({ status: 2, items: [{ id: 'vp_vipmonth_p3000', uploadStatus: 2 }] });
+      await d.service.syncTick();
+      expect(d.wxXPay.startPublishGoods).toHaveBeenCalledWith('vp_vipmonth_p3000');
+      expect(d.prisma.vipPlan.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ xpaySyncStep: 'PUBLISH' }) }),
+      );
+    });
+
+    it('syncTick：同步中价格又变（ID 漂移）-> 从头重跑新 ID', async () => {
+      const d = createDeps();
+      d.prisma.vipPlan.findMany.mockResolvedValue([
+        makeVipPlan({
+          price: { toString: () => '39.00' },
+          xpayProductId: 'vp_vipmonth_p3000',
+          xpayPropStatus: 'SYNCING',
+          xpaySyncStep: 'PUBLISH',
+          xpaySyncStartedAt: minsAgo(1),
+        }),
+      ]);
+      await d.service.syncTick();
+      expect(d.prisma.vipPlan.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            xpayProductId: 'vp_vipmonth_p3900',
             xpayPropStatus: 'SYNCING',
             xpaySyncStep: 'UPLOAD',
           }),

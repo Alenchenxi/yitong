@@ -89,6 +89,80 @@ export function updateBoostPlanPrice(code: string, price: number) {
   return request({ url: `/admin/boost-plans/${code}`, method: 'PUT', data: { price } });
 }
 
+// ===== P28 虚拟支付档位：漂流瓶充值套餐 / 会员档位（改价后端自动触发 XPAY 道具同步） =====
+export interface BottlePackageAdminVo {
+  code: string;
+  name: string;
+  kind: string;
+  price: string;
+  beans: number;
+  tempBeans: number;
+  flyCards: number;
+  vipDays: number;
+  bonusBeans: number;
+  sortOrder: number;
+  enabled: boolean;
+  xpayProductId: string | null;
+  xpayPropStatus: string | null;
+  xpaySyncStep: string | null;
+  xpaySyncError: string | null;
+  xpayPublishedAt: string | null;
+  updatedAt: string | null;
+}
+export type UpdateBottlePackagePayload = {
+  price: number;
+  name?: string;
+  enabled?: boolean;
+  beans?: number;
+  tempBeans?: number;
+  flyCards?: number;
+  vipDays?: number;
+  bonusBeans?: number;
+  sortOrder?: number;
+};
+export function getBottlePackagesAdmin() {
+  return request<BottlePackageAdminVo[]>({ url: '/admin/bottle-packages' });
+}
+export function updateBottlePackageAdmin(code: string, data: UpdateBottlePackagePayload) {
+  return request<BottlePackageAdminVo>({ url: `/admin/bottle-packages/${code}`, method: 'PUT', data });
+}
+
+export interface VipPlanAdminVo {
+  code: string;
+  name: string;
+  days: number;
+  price: string;
+  bonusBeans: number;
+  tag: string | null;
+  description: string | null;
+  autoRenew: boolean;
+  sortOrder: number;
+  enabled: boolean;
+  xpayProductId: string | null;
+  xpayPropStatus: string | null;
+  xpaySyncStep: string | null;
+  xpaySyncError: string | null;
+  xpayPublishedAt: string | null;
+  updatedAt: string | null;
+}
+export type UpdateVipPlanPayload = {
+  price: number;
+  name?: string;
+  days?: number;
+  bonusBeans?: number;
+  tag?: string;
+  description?: string;
+  autoRenew?: boolean;
+  enabled?: boolean;
+  sortOrder?: number;
+};
+export function getVipPlansAdmin() {
+  return request<VipPlanAdminVo[]>({ url: '/admin/vip-plans' });
+}
+export function updateVipPlanAdmin(code: string, data: UpdateVipPlanPayload) {
+  return request<VipPlanAdminVo>({ url: `/admin/vip-plans/${code}`, method: 'PUT', data });
+}
+
 export interface DashboardStats {
   overview: {
     totalUsers: number;

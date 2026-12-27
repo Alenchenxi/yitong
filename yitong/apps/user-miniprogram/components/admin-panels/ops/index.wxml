@@ -274,6 +274,96 @@
     </view>
   </block>
 
+  <!-- P28 充值套餐（漂流瓶虚拟支付档位） -->
+  <block wx:if="{{sub === 'bottle'}}">
+    <view class="adm-section-title">漂流瓶充值套餐（改价后自动同步微信 XPAY 道具，约 15 分钟生效）</view>
+    <view class="adm-toolbar-row">
+      <button size="mini" disabled="{{loading}}" bindtap="refreshBottlePackages">刷新同步状态</button>
+    </view>
+    <view class="adm-item" wx:for="{{bottlePackages}}" wx:key="code">
+      <view class="adm-item-main">
+        <text class="adm-item-title">{{item.name}}（{{item.code}}）</text>
+        <text class="adm-item-sub">{{item.kindText}} · ¥{{item.price}} · 豆{{item.beans}} / 临时豆{{item.tempBeans}} / 飞行卡{{item.flyCards}} / 会员{{item.vipDays}}天 / 赠豆{{item.bonusBeans}} · 排序 {{item.sortOrder}}</text>
+        <text class="adm-item-sub"><text class="adm-status {{item.enabled ? 'adm-status--approved' : 'adm-status--neutral'}}">{{item.enabled ? '启用' : '停用'}}</text> · <text class="adm-status {{item.xpayStatusCls}}">道具{{item.xpayStatusText}}</text></text>
+        <text class="adm-item-sub" wx:if="{{item.xpayPropStatus === 'FAILED' && item.xpaySyncError}}">同步失败：{{item.xpaySyncError}}</text>
+      </view>
+      <view class="adm-item-actions">
+        <button wx:if="{{editingBottleCode !== item.code}}" size="mini" data-code="{{item.code}}" bindtap="startEditBottle">编辑</button>
+      </view>
+    </view>
+    <view class="adm-empty" wx:if="{{bottlePackages.length === 0}}">暂无充值套餐</view>
+    <view class="adm-form" wx:if="{{editingBottleCode}}">
+      <view class="adm-form-title">编辑充值套餐：{{editingBottleCode}}</view>
+      <text class="adm-field-label">名称</text>
+      <input class="adm-input" value="{{bfName}}" data-field="bfName" bindinput="onBottleEditInput" maxlength="50" />
+      <text class="adm-field-label">价格（元，0.01 步进）</text>
+      <input class="adm-input" type="digit" value="{{bfPrice}}" data-field="bfPrice" bindinput="onBottleEditInput" />
+      <view class="adm-form-grid">
+        <view class="adm-form-cell"><text class="adm-field-label">校园豆</text><input class="adm-input" type="number" value="{{bfBeans}}" data-field="bfBeans" bindinput="onBottleEditInput" /></view>
+        <view class="adm-form-cell"><text class="adm-field-label">临时豆</text><input class="adm-input" type="number" value="{{bfTempBeans}}" data-field="bfTempBeans" bindinput="onBottleEditInput" /></view>
+        <view class="adm-form-cell"><text class="adm-field-label">飞行卡</text><input class="adm-input" type="number" value="{{bfFlyCards}}" data-field="bfFlyCards" bindinput="onBottleEditInput" /></view>
+        <view class="adm-form-cell"><text class="adm-field-label">会员天数</text><input class="adm-input" type="number" value="{{bfVipDays}}" data-field="bfVipDays" bindinput="onBottleEditInput" /></view>
+        <view class="adm-form-cell"><text class="adm-field-label">赠豆</text><input class="adm-input" type="number" value="{{bfBonusBeans}}" data-field="bfBonusBeans" bindinput="onBottleEditInput" /></view>
+        <view class="adm-form-cell"><text class="adm-field-label">排序</text><input class="adm-input" type="number" value="{{bfSortOrder}}" data-field="bfSortOrder" bindinput="onBottleEditInput" /></view>
+      </view>
+      <view class="adm-switch-row">
+        <text>启用</text>
+        <switch checked="{{bfEnabled}}" color="{{themeColor}}" bindchange="onBottleEnabledChange" />
+      </view>
+      <view class="adm-edit-row">
+        <button size="mini" class="adm-btn--primary" disabled="{{savingBottle}}" bindtap="saveBottlePackage">{{savingBottle ? '保存中…' : '保存'}}</button>
+        <button size="mini" disabled="{{savingBottle}}" bindtap="cancelEditBottle">取消</button>
+      </view>
+    </view>
+  </block>
+
+  <!-- P28 会员档位（VipPlan） -->
+  <block wx:if="{{sub === 'vip'}}">
+    <view class="adm-section-title">会员档位（改价后自动同步微信 XPAY 道具，约 15 分钟生效）</view>
+    <view class="adm-toolbar-row">
+      <button size="mini" disabled="{{loading}}" bindtap="refreshVipPlans">刷新同步状态</button>
+    </view>
+    <view class="adm-item" wx:for="{{vipPlans}}" wx:key="code">
+      <view class="adm-item-main">
+        <text class="adm-item-title">{{item.name}}（{{item.code}}）</text>
+        <text class="adm-item-sub">{{item.days}} 天 · ¥{{item.price}} · 赠豆{{item.bonusBeans}} · 排序 {{item.sortOrder}}<text wx:if="{{item.tag}}"> · {{item.tag}}</text></text>
+        <text class="adm-item-sub"><text class="adm-status {{item.enabled ? 'adm-status--approved' : 'adm-status--neutral'}}">{{item.enabled ? '启用' : '停用'}}</text> · <text class="adm-status {{item.autoRenew ? 'adm-status--published' : 'adm-status--neutral'}}">{{item.autoRenew ? '可自动续费' : '仅单次购买'}}</text> · <text class="adm-status {{item.xpayStatusCls}}">道具{{item.xpayStatusText}}</text></text>
+        <text class="adm-item-sub" wx:if="{{item.xpayPropStatus === 'FAILED' && item.xpaySyncError}}">同步失败：{{item.xpaySyncError}}</text>
+      </view>
+      <view class="adm-item-actions">
+        <button wx:if="{{editingVipCode !== item.code}}" size="mini" data-code="{{item.code}}" bindtap="startEditVip">编辑</button>
+      </view>
+    </view>
+    <view class="adm-empty" wx:if="{{vipPlans.length === 0}}">暂无会员档位</view>
+    <view class="adm-form" wx:if="{{editingVipCode}}">
+      <view class="adm-form-title">编辑会员档位：{{editingVipCode}}</view>
+      <text class="adm-field-label">名称</text>
+      <input class="adm-input" value="{{vfName}}" data-field="vfName" bindinput="onVipEditInput" maxlength="50" />
+      <text class="adm-field-label">价格（元，0.01 步进）</text>
+      <input class="adm-input" type="digit" value="{{vfPrice}}" data-field="vfPrice" bindinput="onVipEditInput" />
+      <view class="adm-form-grid">
+        <view class="adm-form-cell"><text class="adm-field-label">天数</text><input class="adm-input" type="number" value="{{vfDays}}" data-field="vfDays" bindinput="onVipEditInput" /></view>
+        <view class="adm-form-cell"><text class="adm-field-label">赠豆</text><input class="adm-input" type="number" value="{{vfBonusBeans}}" data-field="vfBonusBeans" bindinput="onVipEditInput" /></view>
+        <view class="adm-form-cell"><text class="adm-field-label">排序</text><input class="adm-input" type="number" value="{{vfSortOrder}}" data-field="vfSortOrder" bindinput="onVipEditInput" /></view>
+        <view class="adm-form-cell"><text class="adm-field-label">标签</text><input class="adm-input" value="{{vfTag}}" data-field="vfTag" bindinput="onVipEditInput" maxlength="30" /></view>
+      </view>
+      <text class="adm-field-label">描述</text>
+      <textarea class="adm-textarea" value="{{vfDescription}}" data-field="vfDescription" bindinput="onVipEditInput" maxlength="200" auto-height />
+      <view class="adm-switch-row">
+        <text>自动续费选项（可签约自动续费）</text>
+        <switch checked="{{vfAutoRenew}}" color="{{themeColor}}" bindchange="onVipAutoRenewChange" />
+      </view>
+      <view class="adm-switch-row">
+        <text>启用</text>
+        <switch checked="{{vfEnabled}}" color="{{themeColor}}" bindchange="onVipEnabledChange" />
+      </view>
+      <view class="adm-edit-row">
+        <button size="mini" class="adm-btn--primary" disabled="{{savingVip}}" bindtap="saveVipPlan">{{savingVip ? '保存中…' : '保存'}}</button>
+        <button size="mini" disabled="{{savingVip}}" bindtap="cancelEditVip">取消</button>
+      </view>
+    </view>
+  </block>
+
   <!-- 广告位 Banner -->
   <block wx:if="{{sub === 'banner'}}">
     <view class="adm-section-title">新建广告位</view>

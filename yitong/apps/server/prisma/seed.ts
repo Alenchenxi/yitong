@@ -1,4 +1,4 @@
-import { JobDuration, PrismaClient } from '@prisma/client';
+import { BottlePackageKind, JobDuration, PrismaClient } from '@prisma/client';
 import {
   ADMIN_PERMISSION_CATALOG,
   COMMUNITY_ADMIN_DEFAULT_PERMISSIONS,
@@ -208,6 +208,69 @@ async function main() {
   }
   // eslint-disable-next-line no-console
   console.log('seed: reward plans ensured (REWARD_1=1, REWARD_5=5, REWARD_10=10)');
+
+  // P28 漂流瓶充值套餐默认数据（与 20261227100000_p24_bottle_full 迁移 seed 一致；仅补齐缺失，不覆盖已有改价）
+  const DEFAULT_BOTTLE_PACKAGES: Array<{
+    id: string;
+    code: string;
+    name: string;
+    kind: BottlePackageKind;
+    price: number;
+    beans: number;
+    tempBeans: number;
+    flyCards: number;
+    vipDays: number;
+    bonusBeans: number;
+    sortOrder: number;
+  }> = [
+    { id: 'pkg_bean_1', code: 'BEAN_1', name: '10 校园豆', kind: BottlePackageKind.BEAN, price: 1, beans: 10, tempBeans: 0, flyCards: 0, vipDays: 0, bonusBeans: 0, sortOrder: 10 },
+    { id: 'pkg_bean_6', code: 'BEAN_6', name: '60 校园豆', kind: BottlePackageKind.BEAN, price: 6, beans: 60, tempBeans: 0, flyCards: 0, vipDays: 0, bonusBeans: 0, sortOrder: 20 },
+    { id: 'pkg_bean_30', code: 'BEAN_30', name: '300 校园豆', kind: BottlePackageKind.BEAN, price: 30, beans: 300, tempBeans: 0, flyCards: 0, vipDays: 0, bonusBeans: 0, sortOrder: 30 },
+    { id: 'pkg_bean_98', code: 'BEAN_98', name: '1100 校园豆（加赠 120）', kind: BottlePackageKind.BEAN, price: 98, beans: 980, tempBeans: 0, flyCards: 0, vipDays: 0, bonusBeans: 120, sortOrder: 40 },
+    { id: 'pkg_bean_temp_6', code: 'BEAN_TEMP_6', name: '80 限时豆（次日 4:00 过期）', kind: BottlePackageKind.BEAN, price: 6, beans: 0, tempBeans: 80, flyCards: 0, vipDays: 0, bonusBeans: 0, sortOrder: 50 },
+    { id: 'pkg_vip_month', code: 'VIP_MONTH', name: '月卡会员 +300 豆', kind: BottlePackageKind.VIP, price: 30, beans: 300, tempBeans: 0, flyCards: 0, vipDays: 30, bonusBeans: 0, sortOrder: 60 },
+    { id: 'pkg_vip_year', code: 'VIP_YEAR', name: '年卡会员 365 天 +3650 豆', kind: BottlePackageKind.VIP, price: 365, beans: 3650, tempBeans: 0, flyCards: 0, vipDays: 365, bonusBeans: 0, sortOrder: 70 },
+    { id: 'pkg_fly_1', code: 'FLY_CARD_1', name: '飞行卡 1 张', kind: BottlePackageKind.FLY_CARD, price: 6, beans: 0, tempBeans: 0, flyCards: 1, vipDays: 0, bonusBeans: 0, sortOrder: 80 },
+    { id: 'pkg_fly_5', code: 'FLY_CARD_5', name: '飞行卡 5 张', kind: BottlePackageKind.FLY_CARD, price: 25, beans: 0, tempBeans: 0, flyCards: 5, vipDays: 0, bonusBeans: 0, sortOrder: 90 },
+  ];
+  let bottlePkgCreated = 0;
+  for (const p of DEFAULT_BOTTLE_PACKAGES) {
+    const exists = await prisma.bottleRechargePackage.findUnique({ where: { code: p.code } });
+    if (!exists) {
+      await prisma.bottleRechargePackage.create({ data: p });
+      bottlePkgCreated += 1;
+    }
+  }
+  // eslint-disable-next-line no-console
+  console.log(`seed: ${bottlePkgCreated}/${DEFAULT_BOTTLE_PACKAGES.length} bottle recharge packages ensured`);
+
+  // P28 会员档位默认数据（与 20261227110000_p24_member_vip 迁移 seed 一致；仅补齐缺失，不覆盖已有改价）
+  const DEFAULT_VIP_PLANS: Array<{
+    id: string;
+    code: string;
+    name: string;
+    days: number;
+    price: number;
+    bonusBeans: number;
+    tag: string;
+    description: string;
+    autoRenew: boolean;
+    sortOrder: number;
+  }> = [
+    { id: 'vip_plan_month', code: 'VIP_MONTH', name: '月卡会员', days: 30, price: 30, bonusBeans: 300, tag: '热门', description: '30 天会员权益 + 300 校园豆', autoRenew: true, sortOrder: 10 },
+    { id: 'vip_plan_quarter', code: 'VIP_QUARTER', name: '季卡会员', days: 90, price: 88, bonusBeans: 900, tag: '立省 2 元', description: '90 天会员权益 + 900 校园豆', autoRenew: true, sortOrder: 20 },
+    { id: 'vip_plan_year', code: 'VIP_YEAR', name: '年卡会员', days: 365, price: 365, bonusBeans: 3650, tag: '超值', description: '365 天会员权益 + 3650 校园豆', autoRenew: true, sortOrder: 30 },
+  ];
+  let vipPlanCreated = 0;
+  for (const p of DEFAULT_VIP_PLANS) {
+    const exists = await prisma.vipPlan.findUnique({ where: { code: p.code } });
+    if (!exists) {
+      await prisma.vipPlan.create({ data: p });
+      vipPlanCreated += 1;
+    }
+  }
+  // eslint-disable-next-line no-console
+  console.log(`seed: ${vipPlanCreated}/${DEFAULT_VIP_PLANS.length} vip plans ensured`);
 
   // P1-13 树洞标签库种子（个性 / 兴趣 / 心情 三类；幂等：category+name 查重）
   const DEFAULT_ANON_TAGS: Array<{ category: string; name: string; sortOrder: number }> = [

@@ -288,7 +288,7 @@ describe('P24-06 会员服务：状态/档位/装扮门槛/到期提醒', () => 
   });
 });
 
-function makePaymentService(overrides: { prisma?: Record<string, any>; wxXPay?: Record<string, any> } = {}) {
+function makePaymentService(overrides: { prisma?: Record<string, any>; wxXPay?: Record<string, any>; xpayPropSync?: Record<string, any> } = {}) {
   const prisma: Record<string, any> = {
     paymentOrder: {
       findUnique: jest.fn(),
@@ -307,19 +307,24 @@ function makePaymentService(overrides: { prisma?: Record<string, any>; wxXPay?: 
     buildGoodsPayParams: jest.fn().mockReturnValue({ signData: 's', paySig: 'p', signature: 'x', mode: 'short_series_goods' }),
     ...(overrides.wxXPay ?? {}),
   };
+  const xpayPropSync: Record<string, any> = {
+    assertBottlePropReadyOrThrow: jest.fn().mockReturnValue('bp_bean6_p600'),
+    assertVipPropReadyOrThrow: jest.fn().mockReturnValue('vp_vipmonth_p3000'),
+    ...(overrides.xpayPropSync ?? {}),
+  };
   const notification = { create: jest.fn().mockResolvedValue({}) };
   const service = new PaymentService(
     prisma as never,
     { get: jest.fn() } as never,
     { isReady: jest.fn().mockReturnValue(false) } as never,
     wxXPay as never,
-    {} as never,
+    xpayPropSync as never,
     notification as never,
     {} as never,
     { invalidateFeedCache: jest.fn() } as never,
     {} as never,
   );
-  return { service, prisma, wxXPay, notification };
+  return { service, prisma, wxXPay, xpayPropSync, notification };
 }
 
 const memberOrder = (overrides: Record<string, unknown> = {}) => ({
@@ -370,8 +375,8 @@ describe('P24-06 会员下单与支付通道', () => {
     }
   });
 
-  it('真实 XPAY：缺少 openid / sessionKey 抛 90003；齐全时返回 virtualPayParams', async () => {
-    const { service, prisma, wxXPay } = makePaymentService({ wxXPay: { isReady: jest.fn().mockReturnValue(true) } });
+  it('真实 XPAY：缺少 openid / sessionKey 抛 90003；齐全时返回 virtualPayParams（productId 来自 XpayPropSync 守卫）', async () => {
+    const { service, prisma, wxXPay, xpayPropSync } = makePaymentService({ wxXPay: { isReady: jest.fn().mockReturnValue(true) } });
     prisma.vipPlan.findUnique.mockResolvedValue(PLAN_MONTH);
     prisma.paymentOrder.findFirst.mockResolvedValue(null);
     prisma.paymentOrder.create.mockResolvedValue(memberOrder());
@@ -380,10 +385,59 @@ describe('P24-06 会员下单与支付通道', () => {
 
     prisma.user.findUnique.mockResolvedValue({ openid: 'op', sessionKey: 'sk' });
     const res = await service.createMemberVipOrder('u1', { planCode: 'VIP_MONTH' });
+    expect(xpayPropSync.assertVipPropReadyOrThrow).toHaveBeenCalledWith(PLAN_MONTH);
     expect(res.mock).toBe(false);
     expect(res.virtualPayParams).toBeTruthy();
     expect(wxXPay.buildGoodsPayParams).toHaveBeenCalledWith(
-      expect.objectContaining({ outTradeNo: 'o_member', goodsPriceFen: 3000, productId: 'member_vip_month', sessionKey: 'sk' }),
+      expect.objectContaining({ outTradeNo: 'o_member', goodsPriceFen: 3000, productId: 'vp_vipmonth_p3000', sessionKey: 'sk' }),
+    );
+  });
+
+  it('真实 XPAY：档位道具未 READY 抛 50008 且不关闭/建单', async () => {
+    const { service, prisma } = makePaymentService({
+      wxXPay: { isReady: jest.fn().mockReturnValue(true) },
+      xpayPropSync: {
+        assertVipPropReadyOrThrow: jest.fn(() => {
+          throw new BizException(50008, '当前支付人数过多，请稍后重试', 409);
+        }),
+      },
+    });
+    prisma.vipPlan.findUnique.mockResolvedValue(PLAN_MONTH);
+    await expectBizError(() => service.createMemberVipOrder('u1', { planCode: 'VIP_MONTH' }), 50008);
+    expect(prisma.paymentOrder.updateMany).not.toHaveBeenCalled();
+    expect(prisma.paymentOrder.create).not.toHaveBeenCalled();
+  });
+
+  it('改价后旧价 PENDING 单不再复用：置 CLOSED 且 pendingWhere 带当前档位价', async () => {
+    const { service, prisma } = makePaymentService();
+    prisma.vipPlan.findUnique.mockResolvedValue(PLAN_MONTH);
+    prisma.paymentOrder.findFirst.mockResolvedValue(null);
+    prisma.paymentOrder.create.mockResolvedValue(memberOrder());
+    prisma.paymentOrder.findUnique.mockResolvedValue(memberOrder({ status: PayStatus.PAID }));
+    jest.spyOn(service, 'fulfillOrder').mockResolvedValue(undefined);
+    await service.createMemberVipOrder('u1', { planCode: 'VIP_MONTH' });
+    expect(prisma.paymentOrder.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          scene: PayScene.MEMBER_VIP,
+          userId: 'u1',
+          vipPlanCode: 'VIP_MONTH',
+          status: PayStatus.PENDING,
+          amount: { not: PLAN_MONTH.price },
+        }),
+        data: { status: PayStatus.CLOSED },
+      }),
+    );
+    expect(prisma.paymentOrder.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          scene: PayScene.MEMBER_VIP,
+          userId: 'u1',
+          vipPlanCode: 'VIP_MONTH',
+          amount: PLAN_MONTH.price,
+          status: PayStatus.PENDING,
+        }),
+      }),
     );
   });
 

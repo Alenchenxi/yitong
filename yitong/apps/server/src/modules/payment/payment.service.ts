@@ -698,10 +698,24 @@ export class PaymentService {
     if (!pkg || !pkg.enabled) {
       throw new BizException(50014, '充值套餐不存在或已下架', HttpStatus.NOT_FOUND);
     }
+    // P28 道具守卫：真实 XPAY 下单前要求当前档位道具已生效（未 READY 抛 50008 并顺带触发同步重试）
+    const propId = this.wxXPay.isReady() ? this.xpayPropSync.assertBottlePropReadyOrThrow(pkg) : '';
+    // 改价后旧价 PENDING 单不再复用（置 CLOSED，避免用旧价/旧道具 ID 下单；历史订单保留）
+    await this.prisma.paymentOrder.updateMany({
+      where: {
+        scene: PayScene.BOTTLE_RECHARGE,
+        userId: uid,
+        bottlePackageCode: pkg.code,
+        status: PayStatus.PENDING,
+        amount: { not: pkg.price },
+      },
+      data: { status: PayStatus.CLOSED },
+    });
     const pendingWhere = {
       scene: PayScene.BOTTLE_RECHARGE,
       userId: uid,
       bottlePackageCode: pkg.code,
+      amount: pkg.price,
       status: PayStatus.PENDING,
     } as const;
     let order = await this.prisma.paymentOrder.findFirst({
@@ -762,11 +776,10 @@ export class PaymentService {
       throw new BizException(90003, '微信登录态已过期，请退出小程序重新进入后再支付', HttpStatus.SERVICE_UNAVAILABLE);
     }
     const amountInFen = Math.round(Number(order.amount.toString()) * 100);
-    const productId = pkg.xpayProductId?.trim() || `bottle_${pkg.code.toLowerCase()}`;
     const virtualPayParams = this.wxXPay.buildGoodsPayParams({
       outTradeNo: order.id,
       goodsPriceFen: amountInFen,
-      productId,
+      productId: propId,
       sessionKey: user.sessionKey,
     });
     return {
@@ -785,10 +798,24 @@ export class PaymentService {
     if (!plan || !plan.enabled) {
       throw new BizException(MEMBER_ERROR_CODES.PLAN_NOT_FOUND, '会员档位不存在或已下架', HttpStatus.NOT_FOUND);
     }
+    // P28 道具守卫：真实 XPAY 下单前要求当前档位道具已生效（未 READY 抛 50008 并顺带触发同步重试）
+    const propId = this.wxXPay.isReady() ? this.xpayPropSync.assertVipPropReadyOrThrow(plan) : '';
+    // 改价后旧价 PENDING 单不再复用（置 CLOSED，避免用旧价/旧道具 ID 下单；历史订单保留）
+    await this.prisma.paymentOrder.updateMany({
+      where: {
+        scene: PayScene.MEMBER_VIP,
+        userId: uid,
+        vipPlanCode: plan.code,
+        status: PayStatus.PENDING,
+        amount: { not: plan.price },
+      },
+      data: { status: PayStatus.CLOSED },
+    });
     const pendingWhere = {
       scene: PayScene.MEMBER_VIP,
       userId: uid,
       vipPlanCode: plan.code,
+      amount: plan.price,
       status: PayStatus.PENDING,
     } as const;
     let order = await this.prisma.paymentOrder.findFirst({
@@ -842,11 +869,10 @@ export class PaymentService {
       throw new BizException(90003, '微信登录态已过期，请退出小程序重新进入后再支付', HttpStatus.SERVICE_UNAVAILABLE);
     }
     const amountInFen = Math.round(Number(order.amount.toString()) * 100);
-    const productId = plan.xpayProductId?.trim() || `member_${plan.code.toLowerCase()}`;
     const virtualPayParams = this.wxXPay.buildGoodsPayParams({
       outTradeNo: order.id,
       goodsPriceFen: amountInFen,
-      productId,
+      productId: propId,
       sessionKey: user.sessionKey,
     });
     return {

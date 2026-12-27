@@ -252,6 +252,7 @@ describe('P24-03 钱包事务：扣豆/临时豆/幂等/兑换/充值入账', ()
 function makePaymentService(overrides: {
   prisma?: Record<string, any>;
   wxXPay?: Record<string, any>;
+  xpayPropSync?: Record<string, any>;
 } = {}) {
   const prisma: Record<string, any> = {
     paymentOrder: {
@@ -271,19 +272,24 @@ function makePaymentService(overrides: {
     buildGoodsPayParams: jest.fn().mockReturnValue({ signData: 's', paySig: 'p', signature: 'x', mode: 'short_series_goods' }),
     ...(overrides.wxXPay ?? {}),
   };
+  const xpayPropSync: Record<string, any> = {
+    assertBottlePropReadyOrThrow: jest.fn().mockReturnValue('bp_bean6_p600'),
+    assertVipPropReadyOrThrow: jest.fn().mockReturnValue('vp_vipmonth_p3000'),
+    ...(overrides.xpayPropSync ?? {}),
+  };
   const notification = { create: jest.fn().mockResolvedValue({}) };
   const service = new PaymentService(
     prisma as never,
     { get: jest.fn() } as never,
     { isReady: jest.fn().mockReturnValue(false) } as never,
     wxXPay as never,
-    {} as never,
+    xpayPropSync as never,
     notification as never,
     {} as never,
     { invalidateFeedCache: jest.fn() } as never,
     {} as never,
   );
-  return { service, prisma, wxXPay, notification };
+  return { service, prisma, wxXPay, xpayPropSync, notification };
 }
 
 const pkgBean6 = {
@@ -354,9 +360,9 @@ describe('P24-03 充值下单与履约（BOTTLE_RECHARGE）', () => {
     await expectBizError(() => service.createBottleRechargeOrder('u1', { packageCode: 'NOPE' }), 50014);
   });
 
-  it('真实 XPAY 路径：复用 PENDING 订单并返回虚拟支付参数（productId 由套餐推导）', async () => {
+  it('真实 XPAY 路径：复用同价 PENDING 订单并返回虚拟支付参数（productId 由 XpayPropSync 守卫给出）', async () => {
     const existing = bottleOrder({ id: 'o_existing' });
-    const { service, prisma, wxXPay } = makePaymentService({
+    const { service, prisma, wxXPay, xpayPropSync } = makePaymentService({
       wxXPay: { isReady: jest.fn().mockReturnValue(true) },
     });
     prisma.bottleRechargePackage.findUnique.mockResolvedValue(pkgBean6);
@@ -365,12 +371,52 @@ describe('P24-03 充值下单与履约（BOTTLE_RECHARGE）', () => {
 
     const res = await service.createBottleRechargeOrder('u1', { packageCode: 'BEAN_6' });
 
+    expect(xpayPropSync.assertBottlePropReadyOrThrow).toHaveBeenCalledWith(pkgBean6);
+    // 改价后旧价 PENDING 单先被关闭，只复用同价 PENDING 单
+    expect(prisma.paymentOrder.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          scene: PayScene.BOTTLE_RECHARGE,
+          userId: 'u1',
+          bottlePackageCode: 'BEAN_6',
+          status: PayStatus.PENDING,
+          amount: { not: pkgBean6.price },
+        }),
+        data: { status: PayStatus.CLOSED },
+      }),
+    );
+    expect(prisma.paymentOrder.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          scene: PayScene.BOTTLE_RECHARGE,
+          userId: 'u1',
+          bottlePackageCode: 'BEAN_6',
+          amount: pkgBean6.price,
+          status: PayStatus.PENDING,
+        }),
+      }),
+    );
     expect(prisma.paymentOrder.create).not.toHaveBeenCalled();
     expect(wxXPay.buildGoodsPayParams).toHaveBeenCalledWith(
-      expect.objectContaining({ outTradeNo: 'o_existing', goodsPriceFen: 600, productId: 'bottle_bean_6', sessionKey: 'sk' }),
+      expect.objectContaining({ outTradeNo: 'o_existing', goodsPriceFen: 600, productId: 'bp_bean6_p600', sessionKey: 'sk' }),
     );
     expect(res).toMatchObject({ orderId: 'o_existing', status: PayStatus.PENDING, mock: false });
     expect(res.virtualPayParams).toBeTruthy();
+  });
+
+  it('真实 XPAY 道具未 READY：抛 50008 且不建单/不关闭订单', async () => {
+    const { service, prisma } = makePaymentService({
+      wxXPay: { isReady: jest.fn().mockReturnValue(true) },
+      xpayPropSync: {
+        assertBottlePropReadyOrThrow: jest.fn(() => {
+          throw new BizException(50008, '当前支付人数过多，请稍后重试', HttpStatus.CONFLICT);
+        }),
+      },
+    });
+    prisma.bottleRechargePackage.findUnique.mockResolvedValue(pkgBean6);
+    await expectBizError(() => service.createBottleRechargeOrder('u1', { packageCode: 'BEAN_6' }), 50008);
+    expect(prisma.paymentOrder.updateMany).not.toHaveBeenCalled();
+    expect(prisma.paymentOrder.create).not.toHaveBeenCalled();
   });
 
   it('履约：事务内置 PAID + 钱包入账；重放幂等不重复加豆', async () => {
