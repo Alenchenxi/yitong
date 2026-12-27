@@ -23,11 +23,11 @@ export type MediaCheckBizType = (typeof MEDIA_CHECK_BIZ_TYPES)[number];
 
 export const MEDIA_CHECK_BIZ_TYPE_LABELS: Readonly<Record<string, string>> = {
   post: '表白墙帖子',
-  anon_post: '树洞帖子',
+  anon_post: '秘密校园帖子',
   post_edit: '表白墙帖子编辑',
-  anon_post_edit: '树洞帖子编辑',
+  anon_post_edit: '秘密校园帖子编辑',
   post_comment: '表白墙评论',
-  anon_comment: '树洞评论',
+  anon_comment: '秘密校园评论',
   party: '攒局',
   party_comment: '攒局评论',
   activity: '活动',

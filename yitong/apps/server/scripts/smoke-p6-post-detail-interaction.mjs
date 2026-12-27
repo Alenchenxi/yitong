@@ -98,7 +98,7 @@ console.log('== 3. 服务端：排序 / 图片 / 软删 / 置顶 / 举报 ==');
 check('listComments 接收 sort（默认 hot）', /async listComments\([\s\S]*?sort: CommentSort = 'hot'/.test(confessionService));
 check('三种排序 orderBy（time_asc / time_desc / hot 热度）', /sort === 'time_asc'[\s\S]*?createdAt: 'asc'[\s\S]*?sort === 'time_desc'[\s\S]*?createdAt: 'desc'[\s\S]*?likeCount: 'desc'/.test(confessionService));
 check('createComment 空内容+无图拒绝 20004', /!dto\.content\.trim\(\) && !image[\s\S]*?20004/.test(confessionService));
-check('createComment 评论图片走 checkImage', /if \(image\) \{[\s\S]*?checkImage\(image\)/.test(confessionService));
+check('createComment 评论图片走 checkImage（同步）/异步提交（开关开）', /if \(image && !asyncImageCheck\) \{[\s\S]*?checkImage\(image\)/.test(confessionService) && /submitMediaChecksForBiz/.test(confessionService));
 check('createComment 评论文字走 checkText（带 openid）', /this\.moderation\.checkText\(dto\.content, openid\)/.test(confessionService));
 check('createComment 写入 image', /data: \{ postId, authorId: uid, content: dto\.content, image, parentId, replyToUserId \}/.test(confessionService));
 check('软删评论不可回复（deletedAt: null 过滤）', /where: \{ id: dto\.parentId, postId, deletedAt: null \}/.test(confessionService) && /where: \{ id: replyToId, postId, deletedAt: null \}/.test(confessionService));
