@@ -78,7 +78,7 @@ const sandbox = {
       return { getAnonymousToken: async () => {} };
     }
     if (id === './services/im') {
-      return { onSubscriptionWord: () => () => {} };
+      return { onSubscriptionWord: () => () => {}, onRealtimePush: () => () => {} };
     }
     if (id === './utils/update') {
       return { refreshUpdateModalLogs: () => {}, setupUpdateManager: () => {} };

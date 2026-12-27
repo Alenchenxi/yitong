@@ -26,7 +26,7 @@ const registered = [
 ];
 assert.equal(mainPages.length, 9, '主包保持 9 页');
 assert.equal(subpackages.length, 39, '分包数保持 39（新增路由落在既有目录）');
-assert.equal(registered.length, 125, '总路由数 125（119 + 兼职浏览历史 1 + 版块贡献榜/媒体流 2 + P24-05 社团 2 + P24-06 会员中心 1）');
+assert.equal(registered.length, 135, '总路由数 135（含 P24-03 漂流瓶完整版 10 页与 P24-06 会员中心）');
 assert.ok(registered.includes('pages/job/history/index'), 'app.json 注册 pages/job/history/index');
 assert.ok(registered.includes('pages/board/leaderboard/index'), 'app.json 注册 pages/board/leaderboard/index');
 assert.ok(registered.includes('pages/board/stream/index'), 'app.json 注册 pages/board/stream/index');
@@ -206,7 +206,7 @@ for (const rel of [
   'scripts/smoke-p23-04-frontend.mjs',
   'scripts/smoke-p24-04-frontend.mjs',
 ]) {
-  assert.match(read(miniRoot, rel), /registered\.length, 125/, `${rel} 总路由数断言同步为 125`);
+  assert.match(read(miniRoot, rel), /registered\.length, 135/, `${rel} 总路由数断言同步为 135`);
 }
 assert.match(read(miniRoot, 'scripts/smoke-job-module-visibility.mjs'), /'pages\/job\/history\/index\.ts'/, '兼职开关 smoke 覆盖浏览历史页');
 
