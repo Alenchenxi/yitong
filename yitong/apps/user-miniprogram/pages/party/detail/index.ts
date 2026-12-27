@@ -31,7 +31,18 @@ import {
   type PartySeatVo,
 } from '../../../services/party';
 import { uploadImage } from '../../../services/upload';
+import { getSharePosterQrcode } from '../../../services/confession';
 import { reportShareTask } from '../../../services/points';
+import {
+  drawPartyPoster,
+  planPartyPosterHeight,
+  resolvePosterCanvas,
+  resolvePosterPalette,
+  resolvePosterQrFile,
+  showPosterActionSheet,
+  type PartyPosterInput,
+  type PosterHost,
+} from '../../../utils/poster';
 import type { ReportSheetInstance, ReportSubmitDetail } from '../../../services/report';
 
 interface CardDisplay extends PartyProfileCardVo {
@@ -72,6 +83,33 @@ function genderSymbolOf(gender: string | null | undefined): string {
   if (gender === 'male') return '♂';
   if (gender === 'female') return '♀';
   return '';
+}
+
+// P24-04 小程序码 scene：y=<partyId>（兼容 id/partyId），URL 解码后取值
+function parsePartyScene(scene?: string): string {
+  if (!scene) return '';
+  let raw = scene;
+  try {
+    raw = decodeURIComponent(scene);
+  } catch {
+    raw = scene;
+  }
+  const match = /^(?:y|id|partyId)=([A-Za-z0-9_-]{1,28})$/.exec(raw);
+  return match ? match[1] ?? '' : '';
+}
+
+function buildPartyPosterInput(d: PartyDetailVo, stateText: string): PartyPosterInput {
+  return {
+    content: d.content,
+    images: d.images ?? [],
+    tagName: d.tagName,
+    locationName: d.locationName,
+    memberCount: d.memberCount,
+    total: d.total,
+    hostName: d.hostCard?.nickname ?? '',
+    hostAvatarUrl: d.hostCard?.avatarUrl ?? null,
+    stateText: stateText || '',
+  };
 }
 
 Page({
@@ -115,6 +153,8 @@ Page({
     showMini: false,
     showOperation: false,
     reportSheetVisible: false, // P13：举报弹层打开时隐藏底部原生输入区
+    posterCanvasWidth: 375, // P24-04 攒局分享海报离屏画布
+    posterCanvasHeight: 500,
   },
 
   themeUnsubscribe: null as (() => void) | null,
@@ -123,10 +163,12 @@ Page({
   pollTimer: 0 as unknown as number,
   wsHandler: null as ((m: WsMessage) => void) | null,
   pendingHostCard: false,
+  posterBusy: false,
 
   onLoad(query: Record<string, string>) {
     this.themeUnsubscribe = bindThemePage(this);
-    const id = query.id || query.partyId || '';
+    // P24-04 小程序码扫描进入时 scene 为 y=<partyId>（URL 编码），与 id/partyId 兼容
+    const id = query.id || query.partyId || parsePartyScene(query.scene) || '';
     const tab = query.tab === 'private' ? 'private' : 'public';
     this.pendingHostCard = query.hostCard === '1';
     this.setData({ id, tab });
@@ -878,6 +920,45 @@ Page({
   },
 
   // ===== 分享 =====
+
+  // P24-04 攒局长图海报：文字/图片/主题/地点/人数/局长/品牌/小程序码
+  async onOpenPoster() {
+    const d = this.data.detail;
+    if (!d || this.posterBusy) return;
+    this.posterBusy = true;
+    wx.showLoading({ title: '海报生成中', mask: true });
+    let mockHint = '';
+    try {
+      const qr = await getSharePosterQrcode('party', this.data.id).catch(() => null);
+      if (qr?.mock) mockHint = qr.hint || '开发环境未配置小程序码，已用搜索引导替代';
+      const qrPath = await resolvePosterQrFile(`party-${d.id}`, qr);
+      const palette = resolvePosterPalette(this.data.themeColor, this.data.onDark);
+      const input = buildPartyPosterInput(d, this.data.stateText);
+      const size = resolvePosterCanvas(planPartyPosterHeight(input));
+      await new Promise<void>((resolve) => {
+        this.setData({ posterCanvasWidth: size.width, posterCanvasHeight: size.height }, () => resolve());
+      });
+      const path = await drawPartyPoster(
+        {
+          canvasId: 'partyPoster',
+          host: this as unknown as PosterHost,
+          width: size.width,
+          height: size.height,
+          palette,
+          qrPath,
+        },
+        input,
+      );
+      wx.hideLoading();
+      if (mockHint) wx.showToast({ title: mockHint, icon: 'none' });
+      showPosterActionSheet(path);
+    } catch {
+      wx.hideLoading();
+      wx.showToast({ title: '海报生成失败，请重试', icon: 'none' });
+    } finally {
+      this.posterBusy = false;
+    }
+  },
 
   onShareAppMessage() {
     void reportShareTask('miniprogram').catch(() => undefined);

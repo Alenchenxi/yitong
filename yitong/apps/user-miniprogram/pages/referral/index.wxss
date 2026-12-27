@@ -6,6 +6,19 @@
 .hint { font-size: 22rpx; color: var(--yt-text-weak); margin-bottom: 24rpx; }
 .copy-btn { background: var(--yt-primary) !important; color: var(--yt-text-main) !important; font-size: 28rpx; border-radius: 40rpx; margin-bottom: 16rpx; }
 .share-btn { background: var(--yt-card) !important; color: var(--yt-primary-dark) !important; font-size: 28rpx; border-radius: 40rpx; border: 1rpx solid var(--yt-primary); }
+.poster-btn { margin-top: 16rpx; }
+.invite-tip-card { text-align: center; background: var(--yt-primary-light); }
+.invite-tip-title { font-size: 26rpx; color: var(--yt-text-main); }
+.invite-tip-code { font-size: 48rpx; font-weight: 700; color: var(--yt-primary-dark); letter-spacing: 6rpx; margin: 12rpx 0; }
+.invite-tip-hint { font-size: 22rpx; color: var(--yt-text-sub); margin-bottom: 20rpx; }
+/* P24-04 邀请海报离屏画布（不可见且不拦截点击） */
+.poster-canvas {
+  position: fixed;
+  left: -9999px;
+  top: 0;
+  opacity: 0;
+  pointer-events: none;
+}
 .stats-card { text-align: center; }
 .stats-num { font-size: 56rpx; font-weight: 700; color: var(--yt-primary-dark); }
 .stats-label { font-size: 24rpx; color: var(--yt-text-sub); margin-top: 8rpx; }

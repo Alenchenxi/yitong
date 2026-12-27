@@ -390,6 +390,31 @@ export function countPostShare(id: string) {
   return request<ShareCountResult>({ url: `/posts/${id}/share`, method: 'POST', silent: true });
 }
 
+// P24-04 分享海报小程序码（白名单场景：post / party / referral）
+// 后端校验目标可见性；scene 仅编码 postId / partyId / 当前用户邀请码，不含作者真实 uid。
+export interface SharePosterQrcodeVo {
+  type: 'post' | 'party' | 'referral';
+  page: string;
+  scene: string;
+  available: boolean;
+  mock: boolean;
+  imageBase64: string | null;
+  mimeType: 'image/png' | null;
+  hint: string;
+}
+
+export function getSharePosterQrcode(
+  type: 'post' | 'party' | 'referral',
+  targetId?: string,
+): Promise<SharePosterQrcodeVo> {
+  return request<SharePosterQrcodeVo>({
+    url: '/share/poster/qrcode',
+    method: 'POST',
+    data: targetId ? { type, targetId } : { type },
+    silent: true,
+  });
+}
+
 // P14 分享来源参数：对齐逆向分享带 snsId + shareFrom=openid（无 share_token/public_info）
 export function getShareFromOpenid(): string {
   try {

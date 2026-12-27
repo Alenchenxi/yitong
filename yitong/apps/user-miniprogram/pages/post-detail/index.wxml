@@ -1,5 +1,7 @@
 <view class="page-theme-root post-detail-root theme-{{theme}} theme-color-{{themeColorName}}">
 <single-page-guide wx:if="{{singlePageGuide}}" />
+<!-- P24-04 分享海报离屏画布（尺寸由 TS 动态设置，不可见且不拦截点击） -->
+<canvas canvas-id="postPoster" class="poster-canvas" width="{{posterCanvasWidth}}" height="{{posterCanvasHeight}}" style="width: {{posterCanvasWidth}}px; height: {{posterCanvasHeight}}px;"></canvas>
 <!-- P0-31 分享深链进入已删除/下架帖：明确状态页（20003） -->
 <view class="not-found" wx:if="{{notFound}}">
   <view class="not-found-title">帖子不存在或已被删除</view>
@@ -48,6 +50,7 @@
       </block>
       <view class="header-right">
         <view class="follow-btn {{post.following ? 'followed' : ''}}" wx:if="{{!post.isAnonymous}}" catchtap="onFollow">{{post.following ? '已关注' : '关注'}}</view>
+        <text class="poster-link" wx:if="{{!singlePage}}" catchtap="onOpenPoster">海报</text>
         <text class="report-link" catchtap="onReport">举报</text>
       </view>
     </view>

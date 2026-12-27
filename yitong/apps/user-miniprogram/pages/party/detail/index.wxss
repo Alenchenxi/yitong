@@ -613,6 +613,33 @@ page {
   border: none;
 }
 
+/* P24-04 攒局海报入口（与分享按钮同宽同款，无新增图标） */
+.action-poster {
+  flex: none;
+  width: 140rpx;
+  background: var(--color-theme, #f9c801);
+  color: #1d2129;
+  font-size: 28rpx;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: none;
+}
+
+.theme-dark .action-poster {
+  color: #f4e4b8;
+}
+
+/* P24-04 攒局分享海报离屏画布（不可见且不拦截点击） */
+.poster-canvas {
+  position: fixed;
+  left: -9999px;
+  top: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* ===== 贴顶标签（公开讨论 / 局内私聊） ===== */
 .tabs-row {
   position: sticky;

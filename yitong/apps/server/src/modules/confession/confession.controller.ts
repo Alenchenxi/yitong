@@ -26,7 +26,9 @@ import { ReportDto } from './dto/report.dto';
 import { SearchPostsQueryDto } from './dto/search-posts-query.dto';
 import { SearchTagsQueryDto } from './dto/search-tags-query.dto';
 import { SearchUsersQueryDto } from './dto/search-users-query.dto';
+import { SharePosterQrDto } from './dto/share-poster.dto';
 import { UpdateTradeStatusDto } from './dto/trade-status.dto';
+import { SharePosterService } from './share-poster.service';
 
 // 路由无统一前缀：/circles 与 /posts 直挂 /api/v1（与 API 规范 §6.2 对齐）
 // 重要：NestJS 按方法声明顺序匹配路由。`/posts/:id` 是动态段，凡静态段（feed/mine/search 等）
@@ -36,6 +38,7 @@ export class ConfessionController {
   constructor(
     private readonly confession: ConfessionService,
     private readonly appConfig: AppConfigService,
+    private readonly sharePoster: SharePosterService,
   ) {}
 
   @Get('circles')
@@ -182,6 +185,22 @@ export class ConfessionController {
   @Post('posts/:id/share')
   async sharePost(@Param('id') id: string) {
     return ok(await this.confession.incrementShareCount(id));
+  }
+
+  // P24-04 帖子分享海报小程序码（公开帖免登录可生成；scene 仅编码 postId，匿名帖不泄露作者真实 uid）
+  @Public()
+  @Throttle({ default: { ttl: 60_000, limit: 20 } }) // 小程序码 20/min
+  @Post('posts/:id/poster-qrcode')
+  async postPosterQrcode(@Param('id') id: string) {
+    return ok(await this.sharePoster.getPostQrcode(id));
+  }
+
+  // P24-04 分享海报小程序码（白名单场景：post 公开帖 / party 攒局 / referral 当前用户邀请码）
+  @Throttle({ default: { ttl: 60_000, limit: 20 } }) // 小程序码 20/min
+  @Post('share/poster/qrcode')
+  async sharePosterQrcode(@Body() dto: SharePosterQrDto, @Req() req: Request) {
+    const uid = (req as AuthenticatedRequest).user?.uid ?? '';
+    return ok(await this.sharePoster.getQrcode(uid, dto));
   }
 
   @Get('posts/:id')

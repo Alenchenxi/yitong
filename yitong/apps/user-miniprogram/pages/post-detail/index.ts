@@ -24,6 +24,7 @@ import {
   type RecentAdmirerVo,
   getSharePost,
   countPostShare,
+  getSharePosterQrcode,
   buildPostSharePath,
   buildPostShareQuery,
 } from '../../services/confession';
@@ -41,6 +42,16 @@ import { toggleFollow } from '../../services/follow';
 import { uploadImage } from '../../services/upload';
 import { formatTime } from '../../utils/auth';
 import { isSinglePageMode } from '../../utils/single-page';
+import {
+  drawPostPoster,
+  planPostPosterHeight,
+  resolvePosterCanvas,
+  resolvePosterPalette,
+  resolvePosterQrFile,
+  showPosterActionSheet,
+  type PostPosterInput,
+  type PosterHost,
+} from '../../utils/poster';
 import type { ReportSheetInstance, ReportSubmitDetail } from '../../services/report';
 
 // P0-30 陪诊信息小卡：TS 预计算展示行（WXML 无表达式，标签+值拼好整行透出）
@@ -134,8 +145,11 @@ interface ReplyState {
 
 interface PageData {
   theme: 'light' | 'dark'; // P4 主题骨架：根节点 theme-{{theme}} 驱动 --color-* / --yt-* 变量
+  onDark: boolean;
   themeColorName: string;
   themeColor: string;
+  posterCanvasWidth: number; // P24-04 离屏海报画布（按 windowWidth 换算 px）
+  posterCanvasHeight: number;
   bodyScrollTop: number; // 几何隔离骨架：scroll-view 内滚位置（锚点定位走 scroll-top）
   post: PostVoView | null;
   commentList: CommentView[];
@@ -316,6 +330,42 @@ function buildShareActionText(count: number): string {
   return count > 0 ? formatCount(count) : '分享';
 }
 
+// P24-04 小程序码 scene：p=<postId>（兼容历史 snsId=<postId>），URL 解码后取值
+function parsePostScene(scene?: string): string {
+  if (!scene) return '';
+  let raw = scene;
+  try {
+    raw = decodeURIComponent(scene);
+  } catch {
+    raw = scene;
+  }
+  const match = /^(?:p|snsId)=([A-Za-z0-9_-]{1,28})$/.exec(raw);
+  return match ? match[1] ?? '' : '';
+}
+
+// P24-04 海报输入：匿名帖传空头像，海报只展示匿名昵称+主题色首字头像
+function buildPostPosterInput(p: PostVoView): PostPosterInput {
+  return {
+    content: p.content,
+    images: p.images ?? [],
+    videoUrl: p.videoUrl,
+    videoCover: p.videoCover,
+    vote: p.vote
+      ? {
+          title: p.vote.title,
+          totalText: p.vote.totalText,
+          options: p.vote.options.map((o) => ({ text: o.text, percentText: o.percentText })),
+        }
+      : null,
+    boardName: p.boardName,
+    tags: p.tags ?? [],
+    authorName: p.authorNickname,
+    authorAvatarUrl: p.isAnonymous ? null : p.authorAvatarUrl,
+    isAnonymous: p.isAnonymous,
+    timeText: p.timeText,
+  };
+}
+
 // P7 人品赞赏操作/汇总文案（WXML 零表达式，TS 预计算）
 function buildAdmireActionText(total: number, admired: boolean): string {
   if (total <= 0) return '赞赏';
@@ -356,8 +406,11 @@ function toCommentView(c: CommentVo, postAuthorId = ''): CommentView {
 Page({
   data: {
     theme: 'light' as 'light' | 'dark',
+    onDark: false,
     themeColorName: 'yellow',
     themeColor: '#F9C801',
+    posterCanvasWidth: 375,
+    posterCanvasHeight: 500,
     bodyScrollTop: 0,
     post: null,
     commentList: [],
@@ -410,6 +463,7 @@ Page({
   } as PageData,
 
   postId: '',
+  posterBusy: false, // P24-04 海报生成中防连点
   anchorCommentId: '',
   shareFrom: '', // P14 分享来源 openid（分享参数 shareFrom，仅单页公开接口透传）
   themeUnsubscribe: null as (() => void) | null,
@@ -448,34 +502,41 @@ Page({
     }
   },
 
-  onLoad(options: { id?: string; snsId?: string; shareFrom?: string; focus?: string; commentId?: string }) {
+  onLoad(options: { id?: string; snsId?: string; scene?: string; shareFrom?: string; focus?: string; commentId?: string }) {
     wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
     const app = getApp<AppInstance>();
     // P4 主题骨架：跟随全局主题（切主题广播实时刷新）
     this.themeUnsubscribe = app.subscribeTheme((theme) => {
       const themeState = app.getThemeState();
-      this.setData({ theme, themeColorName: themeState.themeColorName, themeColor: themeState.themeColor });
+      this.setData({
+        theme,
+        onDark: themeState.onDark,
+        themeColorName: themeState.themeColorName,
+        themeColor: themeState.themeColor,
+      });
       app.syncThemeChrome();
     });
     // P14 保留既有 id= 链接兼容，同时接受分享新参数 snsId（+shareFrom=openid）
     const postId = options?.id || options?.snsId || '';
+    // P24-04 小程序码扫描进入时 scene 为 p=<postId>（URL 编码），与 id/snsId 兼容
+    const resolvedPostId = postId || parsePostScene(options?.scene) || '';
     this.shareFrom = options?.shareFrom ?? '';
     if (isSinglePageMode()) {
       // P14 朋友圈单页模式（scene 1154）：未登录只读拉正文，评论≥3 时展示授权墙
       this.setData({ singlePage: true });
-      if (!postId) {
+      if (!resolvedPostId) {
         this.setData({ singlePageGuide: true });
         return;
       }
-      this.postId = postId;
+      this.postId = resolvedPostId;
       void this.loadShare();
       return;
     }
-    if (!postId) {
+    if (!resolvedPostId) {
       wx.showToast({ title: '参数错误', icon: 'none' });
       return;
     }
-    this.postId = postId;
+    this.postId = resolvedPostId;
     this.requestedSort = this.data.commentSort;
     if (options.focus === '1') {
       this.setData({ focus: true });
@@ -1670,6 +1731,46 @@ Page({
   onReport() {
     if (this.guardSinglePage()) return;
     this.openReportSheet('举报', { type: 'post' });
+  },
+
+  // P24-04 帖子长图分享海报：文字/多图/视频封面/投票/版块/作者/品牌/小程序码（匿名帖仅用匿名名+首字头像）
+  async onOpenPoster() {
+    if (this.guardSinglePage()) return;
+    const p = this.data.post;
+    if (!p || this.posterBusy) return;
+    this.posterBusy = true;
+    wx.showLoading({ title: '海报生成中', mask: true });
+    let mockHint = '';
+    try {
+      const qr = await getSharePosterQrcode('post', p.id).catch(() => null);
+      if (qr?.mock) mockHint = qr.hint || '开发环境未配置小程序码，已用搜索引导替代';
+      const qrPath = await resolvePosterQrFile(`post-${p.id}`, qr);
+      const palette = resolvePosterPalette(this.data.themeColor, this.data.onDark);
+      const input = buildPostPosterInput(p);
+      const size = resolvePosterCanvas(planPostPosterHeight(input));
+      await new Promise<void>((resolve) => {
+        this.setData({ posterCanvasWidth: size.width, posterCanvasHeight: size.height }, () => resolve());
+      });
+      const path = await drawPostPoster(
+        {
+          canvasId: 'postPoster',
+          host: this as unknown as PosterHost,
+          width: size.width,
+          height: size.height,
+          palette,
+          qrPath,
+        },
+        input,
+      );
+      wx.hideLoading();
+      if (mockHint) wx.showToast({ title: mockHint, icon: 'none' });
+      showPosterActionSheet(path);
+    } catch {
+      wx.hideLoading();
+      wx.showToast({ title: '海报生成失败，请重试', icon: 'none' });
+    } finally {
+      this.posterBusy = false;
+    }
   },
 
   // P0-31 分享标题带上下文：{作者昵称}：{内容前 20 字}（匿名帖 authorNickname 即匿名昵称）；

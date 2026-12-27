@@ -87,7 +87,17 @@
 }
 .time { font-size: 24rpx; color: var(--yt-text-sub); margin-top: 6rpx; display: flex; align-items: center; flex-wrap: wrap; }
 .header-right { display: flex; align-items: center; gap: 16rpx; flex-shrink: 0; margin-left: 16rpx; }
+.poster-link { color: var(--yt-primary-dark); font-size: 24rpx; padding: 8rpx 4rpx; }
 .report-link { color: var(--yt-text-weak); font-size: 24rpx; padding: 8rpx 4rpx; }
+
+/* P24-04 帖子分享海报离屏画布（不可见且不拦截点击） */
+.poster-canvas {
+  position: fixed;
+  left: -9999px;
+  top: 0;
+  opacity: 0;
+  pointer-events: none;
+}
 .follow-btn { padding: 8rpx 24rpx; border-radius: 999rpx; background: var(--yt-primary); color: var(--yt-text-main); font-size: 24rpx; font-weight: 600; }
 .follow-btn.followed { background: var(--yt-disabled-bg); color: var(--yt-text-sub); font-weight: 400; }
 

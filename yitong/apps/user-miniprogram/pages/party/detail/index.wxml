@@ -1,4 +1,6 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <!-- P24-04 攒局分享海报离屏画布（尺寸由 TS 动态设置，不可见且不拦截点击） -->
+  <canvas canvas-id="partyPoster" class="poster-canvas" width="{{posterCanvasWidth}}" height="{{posterCanvasHeight}}" style="width: {{posterCanvasWidth}}px; height: {{posterCanvasHeight}}px;"></canvas>
   <scroll-view
     class="page-body"
     scroll-y
@@ -122,6 +124,7 @@
           <view wx:if="{{detail.flags.canRefresh && detail.missingTotal > 0}}" class="action-btn action-primary action-wide" bindtap="onRefresh">擦亮</view>
           <view wx:if="{{detail.flags.canStart && detail.missingTotal <= 0}}" class="action-btn action-primary action-wide" bindtap="onStart">开始</view>
           <view wx:if="{{detail.flags.canExit}}" class="action-btn action-danger action-wide" bindtap="onExit">退局</view>
+          <view class="action-btn action-poster" bindtap="onOpenPoster">海报</view>
           <button class="action-btn action-share" open-type="share">分享</button>
         </view>
       </view>
