@@ -1,6 +1,8 @@
 import type { AppInstance } from '../../../app';
 import { bindThemePage, themePageInitData } from '../../../stores/theme';
 import {
+  ERRAND_AGREEMENT_SECTIONS,
+  ERRAND_AGREEMENT_TITLE,
   formatErrandTime,
   getErrandActiveCount,
   listMyErrand,
@@ -105,6 +107,10 @@ Page({
     loadingMore: false,
     loaded: false,
     error: false,
+    // P30 服务协议 / 联系客服入口（对齐详情页，不造假外部协议页）
+    agreementExpanded: false,
+    agreementTitle: ERRAND_AGREEMENT_TITLE,
+    agreementSections: ERRAND_AGREEMENT_SECTIONS,
   },
 
   themeUnsubscribe: null as (() => void) | null,
@@ -223,5 +229,14 @@ Page({
     const id = e.currentTarget.dataset.id as string;
     if (!id) return;
     wx.navigateTo({ url: `/pages/errand/detail/index?id=${encodeURIComponent(id)}` });
+  },
+
+  toggleAgreement() {
+    this.setData({ agreementExpanded: !this.data.agreementExpanded });
+  },
+
+  // 联系客服：复用现有意见反馈/客服工单入口（/pages/feedback/index → POST /support/tickets）
+  goSupport() {
+    wx.navigateTo({ url: '/pages/feedback/index' });
   },
 });

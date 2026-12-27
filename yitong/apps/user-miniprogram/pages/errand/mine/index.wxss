@@ -237,3 +237,45 @@
   font-size: 24rpx;
   color: var(--color-text-disabled);
 }
+
+/* P30 服务协议 / 联系客服入口（文案复用 services/errand.ts，客服复用意见反馈工单） */
+.service-card {
+  margin: 8rpx 24rpx 40rpx;
+  padding: 24rpx;
+  border-radius: 20rpx;
+  background: var(--color-bg-1);
+  border: 1rpx solid var(--color-border);
+}
+
+.service-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
+}
+
+.service-link {
+  font-size: 26rpx;
+  color: var(--color-text-link);
+}
+
+.agreement-box {
+  margin-top: 20rpx;
+  padding: 20rpx;
+  border-radius: 12rpx;
+  background: var(--color-bg-2);
+}
+
+.agreement-title {
+  margin-bottom: 12rpx;
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--color-text-base);
+}
+
+.agreement-line {
+  margin-top: 8rpx;
+  font-size: 24rpx;
+  line-height: 38rpx;
+  color: var(--color-text-desc);
+}

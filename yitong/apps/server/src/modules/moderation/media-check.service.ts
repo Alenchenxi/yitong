@@ -3,6 +3,7 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import {
   ActivityEnrollmentStatus,
   ActivityStatus,
+  CredentialStatus,
   DriftBottleStatus,
   MediaCheckStatus,
   MediaCheckTask,
@@ -574,6 +575,45 @@ export class MediaCheckService {
             title: '漂流瓶 · 图片未通过审核',
             content: '你的漂流瓶图片未通过内容审核，该瓶子已下架',
             targetType: 'drift-bottle',
+            targetId: bizId,
+          });
+          return true;
+        }
+        case 'credential': {
+          const credential = await this.prisma.studentCredential.findUnique({
+            where: { id: bizId },
+            select: { userId: true, status: true },
+          });
+          if (!credential) return false;
+          const changed = await this.prisma.studentCredential.updateMany({
+            where: {
+              id: bizId,
+              status: { in: [CredentialStatus.PENDING, CredentialStatus.APPROVED] },
+            },
+            data: {
+              status: CredentialStatus.REJECTED,
+              reason: '证件图片未通过内容审核',
+              reviewedAt: new Date(),
+            },
+          });
+          if (changed.count === 0) return false;
+          // 若认证此前已通过，同步撤销学生认证标记，避免已驳回证件仍保持已认证状态
+          if (credential.status === CredentialStatus.APPROVED) {
+            await this.prisma.user
+              .updateMany({
+                where: { id: credential.userId, studentVerified: true },
+                data: { studentVerified: false },
+              })
+              .catch((e: unknown) =>
+                this.logger.warn(
+                  `mediaCheck credential revoke verified failed user=${credential.userId}: ${e instanceof Error ? e.message : String(e)}`,
+                ),
+              );
+          }
+          await this.notifyOwner(credential.userId, {
+            title: '证件认证 · 图片未通过审核',
+            content: '你的学生证件认证图片未通过内容审核，认证已被驳回，请更换图片后重新提交',
+            targetType: 'credential',
             targetId: bizId,
           });
           return true;

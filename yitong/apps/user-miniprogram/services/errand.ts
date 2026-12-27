@@ -1,6 +1,17 @@
 import { request } from './request';
 import { uploadImage } from './upload';
 
+// P26-W3 / P30 跑腿服务协议：静态说明（对齐实际下单/接单/取货/确认/退款流程，不造假外部协议页）
+// 详情页与「我的跑腿」页共用同一份文案
+export const ERRAND_AGREEMENT_TITLE = '校园跑腿服务协议';
+export const ERRAND_AGREEMENT_SECTIONS: string[] = [
+  '1. 发单与支付：填写物品、起终点地址与配送要求后在线支付，支付成功后订单进入任务大厅等待接单员接单。',
+  '2. 接单与配送：接单员接单后按约定取货，并在取货与送达时上传凭证照片；发单人与接单员应如实沟通物品与地址信息。',
+  '3. 确认与结算：送达后由发单人确认完成，平台按下单时计价规则结算接单员酬金（平台服务费率见订单金额）。',
+  '4. 取消与退款：待接单订单超时未接单将自动取消并原路退款；接单后如需取消，需发起申请关闭订单并由平台审核处理。',
+  '5. 争议处理：如遇物品损坏、送错或线下纠纷，请保留订单号与凭证照片，通过「联系客服」提交反馈工单，平台将协助核实处理。',
+];
+
 // P22-04 校园跑腿 API（对齐后端 /api/v1/errand 与逆向 packagesPao）
 export type ErrandType = 'ERRAND' | 'HELP';
 export type ErrandCargoType = 'express' | 'takeout' | 'other';

@@ -17,6 +17,7 @@ export const MEDIA_CHECK_BIZ_TYPES = [
   'chat_message',
   'user_profile',
   'drift_bottle',
+  'credential',
 ] as const;
 
 export type MediaCheckBizType = (typeof MEDIA_CHECK_BIZ_TYPES)[number];
@@ -37,4 +38,5 @@ export const MEDIA_CHECK_BIZ_TYPE_LABELS: Readonly<Record<string, string>> = {
   chat_message: '聊天消息',
   user_profile: '用户资料',
   drift_bottle: '漂流瓶',
+  credential: '学生证件认证',
 };

@@ -80,11 +80,14 @@ export class CredentialService {
     if (!realName || !studentNo || !imageUrl) {
       throw new BizException(40000, '请完整填写证件认证信息', HttpStatus.BAD_REQUEST);
     }
-    // 内容安全红线：先取 openid 再 checkText；图片走同步 checkImage（v1 接口）
+    // 内容安全红线：先取 openid 再 checkText；P30 图片按开关决定异步先发后审或同步 checkImage（v1 接口）
+    const asyncImageCheck = this.moderation?.isImageAsyncEnabled?.() === true;
     if (this.moderation) {
       const text = [realName, studentNo, school].filter(Boolean).join('\n');
       await this.moderation.checkText(text, user.openid);
-      await this.moderation.checkImage(imageUrl);
+      if (!asyncImageCheck) {
+        await this.moderation.checkImage(imageUrl);
+      }
     }
     const created = await this.prisma.studentCredential.create({
       data: {
@@ -96,6 +99,17 @@ export class CredentialService {
         status: 'PENDING',
       },
     });
+    if (asyncImageCheck && this.moderation) {
+      void Promise.resolve(
+        this.moderation.submitMediaChecksForBiz?.({
+          bizType: 'credential',
+          bizId: created.id,
+          openid: user.openid,
+          mediaUrls: [imageUrl],
+          type: 'image',
+        }),
+      ).catch(() => undefined);
+    }
     return this.toVo(created);
   }
 

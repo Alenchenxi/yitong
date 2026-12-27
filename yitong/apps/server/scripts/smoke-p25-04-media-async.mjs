@@ -51,6 +51,7 @@ const [
   confessionService,
   treeholeService,
   jobService,
+  credentialService,
 ] = await Promise.all([
   read('src/modules/moderation/media-check.constants.ts'),
   read('src/modules/moderation/moderation.service.ts'),
@@ -68,6 +69,7 @@ const [
   read('src/modules/confession/confession.service.ts'),
   read('src/modules/treehole/treehole.service.ts'),
   read('src/modules/job/job.service.ts'),
+  read('src/modules/auth/credential.service.ts'),
 ]);
 
 // ===== 通用提交 =====
@@ -174,6 +176,16 @@ check('treehole：编辑图/评论图接入 anon_post_edit / anon_comment；发�
   treeholeService.includes("bizType: 'anon_post',"));
 check('job 模块无 checkImage 调用点（不新增无图片入口；仅文字审核）',
   !jobService.includes('checkImage'));
+check('credential：证件图接入 credential，开关开启走异步提交、关闭回退同步 checkImage',
+  credentialService.includes('isImageAsyncEnabled?.() === true') &&
+  credentialService.includes("bizType: 'credential'") &&
+  credentialService.includes('await this.moderation.checkImage(imageUrl)'));
+check('credential：RISKY 自动处置置 REJECTED + 原因 + 通知本人 + 写审计',
+  mediaCheckService.includes("case 'credential':") &&
+  mediaCheckService.includes('证件图片未通过内容审核') &&
+  mediaCheckService.includes("targetType: 'credential'") &&
+  constants.includes("'credential'") &&
+  constants.includes("credential: '学生证件认证'"));
 
 console.log(`\nP25-04 media-async smoke: ${pass} passed, ${fail} failed`);
 if (fail > 0) process.exit(1);

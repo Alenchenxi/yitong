@@ -69,4 +69,16 @@
     <view wx:elif="{{hasMore}}" class="more-text">上拉加载更多</view>
     <view wx:elif="{{list.length}}" class="more-text">没有更多了</view>
   </view>
+
+  <!-- P30 服务协议 / 联系客服入口（对齐详情页；协议为页内折叠说明，客服复用意见反馈工单） -->
+  <view class="service-card">
+    <view class="service-links">
+      <text class="service-link" bindtap="toggleAgreement">服务协议 {{agreementExpanded ? '收起' : '查看'}}</text>
+      <text class="service-link" bindtap="goSupport">联系客服</text>
+    </view>
+    <view wx:if="{{agreementExpanded}}" class="agreement-box">
+      <view class="agreement-title">{{agreementTitle}}</view>
+      <view class="agreement-line" wx:for="{{agreementSections}}" wx:key="*this">{{item}}</view>
+    </view>
+  </view>
 </view>

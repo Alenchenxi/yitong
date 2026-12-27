@@ -1171,9 +1171,16 @@ export class PartyService {
     throw new BizException(...PARTY_ERR.NO_PERMISSION);
   }
 
-  async listSupplements(uid: string, id: string): Promise<PartySupplementVo[]> {
-    const party = await this.prisma.party.findUnique({ where: { id }, select: { id: true } });
+  async listSupplements(_uid: string, id: string): Promise<PartySupplementVo[]> {
+    // P30 可见性/权限校验：与详情同口径（存在性；补充列表对已解散攒局不可读）
+    const party = await this.prisma.party.findUnique({
+      where: { id },
+      select: { id: true, state: true },
+    });
     if (!party) throw new BizException(...PARTY_ERR.NOT_FOUND, HttpStatus.NOT_FOUND);
+    if (party.state === PartyState.DISBANDED) {
+      throw new BizException(...PARTY_ERR.STATE_INVALID);
+    }
     const rows = await this.prisma.partySupplement.findMany({
       where: { partyId: id },
       include: { author: { select: { id: true, nickname: true, avatarUrl: true } } },

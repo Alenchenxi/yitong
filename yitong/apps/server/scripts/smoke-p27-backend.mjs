@@ -94,6 +94,7 @@ ok(/if \(q\.merchantId\) where\.merchantId = q\.merchantId/.test(jobSvc), 'listP
 ok(jobSvc.includes('total: merchantTotal'), '按商家查询返回 total 计数');
 ok(jobSvc.includes('phoneAuth: dto.phoneAuth === true'), '报名落库 phoneAuth');
 ok(jobSvc.includes('phoneAuth: a.phoneAuth === true'), '报名 VO 返回 phoneAuth');
+ok(/async listSupplements[\s\S]*?party\.state === PartyState\.DISBANDED[\s\S]*?PARTY_ERR\.STATE_INVALID[\s\S]*?partySupplement\.findMany/.test(partySvc), '攒局补充列表校验存在性与解散状态');
 
 // ===== 5. 学生证件认证 =====
 const credCtl = read('src/modules/auth/credential.controller.ts');

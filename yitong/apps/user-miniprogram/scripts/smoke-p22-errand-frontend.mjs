@@ -215,6 +215,13 @@ assert.match(detailWxml, /平台服务费[\s\S]*?\{\{platformFeeText\}\}/, '详�
 assert.match(detailWxml, /bindtap="toggleAgreement"[^>]*>服务协议/, '详情页提供服务协议入口');
 assert.match(detailWxml, /bindtap="goSupport">联系客服/, '详情页提供联系客服入口');
 assert.match(detailTs, /goSupport\(\)\s*\{[\s\S]*?\/pages\/feedback\/index/, '联系客服复用意见反馈工单入口');
+// P30：跑腿「我的」页补齐服务协议 / 联系客服入口（复用同一协议文案与反馈工单）
+const mineWxml = read('pages/errand/mine/index.wxml');
+const mineTs = read('pages/errand/mine/index.ts');
+assert.match(mineWxml, /bindtap="toggleAgreement"[^>]*>服务协议/, '我的跑腿页提供服务协议入口');
+assert.match(mineWxml, /bindtap="goSupport">联系客服/, '我的跑腿页提供联系客服入口');
+assert.match(mineTs, /ERRAND_AGREEMENT_SECTIONS[\s\S]*?ERRAND_AGREEMENT_TITLE/, '我的跑腿页复用统一协议文案');
+assert.match(mineTs, /goSupport\(\)\s*\{[\s\S]*?\/pages\/feedback\/index/, '我的跑腿页联系客服复用意见反馈工单入口');
 assert.match(homeWxml, /catchtap="onQuickTake"/, '列表卡提供快捷接单（catchtap 阻止冒泡）');
 assert.match(homeWxml, /catchtap="onQuickView"/, '列表卡提供快捷查看（catchtap 阻止冒泡）');
 assert.match(homeTs, /showTake:\s*!card\.isAuthor && !card\.isRunner && card\.state === 'WAITING_TAKE'/, '列表卡按角色/状态展示接单快捷操作');
