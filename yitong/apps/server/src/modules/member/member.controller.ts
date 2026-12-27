@@ -3,7 +3,7 @@ import type { Request } from 'express';
 import { ok } from '../../common/dto/api-response';
 import { Public } from '../auth/public.decorator';
 import type { AuthenticatedRequest } from '../auth/types';
-import { CreateMemberVipOrderDto, SaveCosmeticsDto } from './member.dto';
+import { CreateMemberVipOrderDto, DisableMemberAutoRenewDto, EnableMemberAutoRenewDto, SaveCosmeticsDto } from './member.dto';
 import { MemberService } from './member.service';
 
 // P24-06 会员体系：档位/状态/下单/购买记录/聊天装扮（真实登录态，响应不含 openid）
@@ -49,6 +49,25 @@ export class MemberController {
   async saveCosmetics(@Body() dto: SaveCosmeticsDto, @Req() req: Request) {
     const uid = (req as AuthenticatedRequest).user!.uid;
     return ok(await this.member.saveCosmetics(uid, dto));
+  }
+
+  // P25 会员自动续费（连续包月/季/年）：状态 / 开启（委托代扣签约）/ 关闭
+  @Get('auto-renew')
+  async autoRenew(@Req() req: Request) {
+    const uid = (req as AuthenticatedRequest).user!.uid;
+    return ok(await this.member.getAutoRenew(uid));
+  }
+
+  @Post('auto-renew/enable')
+  async enableAutoRenew(@Body() dto: EnableMemberAutoRenewDto, @Req() req: Request) {
+    const uid = (req as AuthenticatedRequest).user!.uid;
+    return ok(await this.member.enableAutoRenew(uid, dto));
+  }
+
+  @Post('auto-renew/disable')
+  async disableAutoRenew(@Body() dto: DisableMemberAutoRenewDto, @Req() req: Request) {
+    const uid = (req as AuthenticatedRequest).user!.uid;
+    return ok(await this.member.disableAutoRenew(uid, dto));
   }
 }
 

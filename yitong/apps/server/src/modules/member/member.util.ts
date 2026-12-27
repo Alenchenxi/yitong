@@ -1,5 +1,11 @@
 import { HttpStatus } from '@nestjs/common';
-import { BottleWalletAsset, BottleWalletSource, Prisma } from '@prisma/client';
+import {
+  BottleWalletAsset,
+  BottleWalletSource,
+  MemberAutoRenewStatus,
+  MemberRenewStatus,
+  Prisma,
+} from '@prisma/client';
 import { BizException } from '../../common/exceptions/biz.exception';
 import { creditBeansTx, loadWalletTx } from '../drift-bottle/bottle-wallet.util';
 import { BOTTLE_FULL_ERROR_CODES } from '../drift-bottle/drift-bottle.constants';
@@ -170,4 +176,52 @@ export async function reverseMemberVipTx(
   } else {
     await tx.user.update({ where: { id: params.userId }, data: { vipExpireAt: new Date(nextMs) } });
   }
+}
+
+// P25 自动续费订单退款回滚（平台侧自动退款触发，在 reverseMemberVipTx 之后调用）：
+// 续费记录置 REFUNDED；合同按回滚后剩余会员期重算下次扣款日，已无有效期则自动关闭合同避免立即再次扣款。
+export async function reverseMemberRenewTx(
+  tx: Prisma.TransactionClient,
+  params: { orderId: string; renewRecordId?: string | null; now?: Date },
+): Promise<void> {
+  const now = params.now ?? new Date();
+  const record = params.renewRecordId
+    ? await tx.memberRenewRecord.findUnique({ where: { id: params.renewRecordId } })
+    : await tx.memberRenewRecord.findFirst({
+        where: { orderId: params.orderId },
+        orderBy: { createdAt: 'desc' },
+      });
+  if (!record || record.status === MemberRenewStatus.REFUNDED) return;
+  await tx.memberRenewRecord.update({
+    where: { id: record.id },
+    data: {
+      status: MemberRenewStatus.REFUNDED,
+      failureReason: `续费订单退款回滚：${params.orderId}`.slice(0, 500),
+      nextRetryAt: null,
+    },
+  });
+  const contract = await tx.memberAutoRenewContract.findUnique({ where: { id: record.contractId } });
+  if (!contract || contract.status !== MemberAutoRenewStatus.ACTIVE) return;
+  const user = await tx.user.findUnique({
+    where: { id: record.userId },
+    select: { vipExpireAt: true },
+  });
+  const expireAt = user?.vipExpireAt ?? null;
+  if (expireAt && expireAt.getTime() > now.getTime()) {
+    await tx.memberAutoRenewContract.update({
+      where: { id: contract.id },
+      data: { nextChargeAt: expireAt },
+    });
+    return;
+  }
+  await tx.memberAutoRenewContract.update({
+    where: { id: contract.id },
+    data: {
+      status: MemberAutoRenewStatus.CANCELLED,
+      cancelledAt: now,
+      cancelReason: 'renewal_refunded',
+      nextChargeAt: null,
+      nextRetryAt: null,
+    },
+  });
 }

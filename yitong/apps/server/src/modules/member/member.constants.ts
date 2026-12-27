@@ -5,6 +5,21 @@ export const MEMBER_ERROR_CODES = {
   PLAN_NOT_FOUND: 56001,
   VIP_ONLY_COSMETIC: 56002,
   COSMETIC_INVALID: 56003,
+  // P25 自动续费：档位不支持自动续费 / 合同状态异常或扣款失败
+  AUTO_RENEW_PLAN_UNSUPPORTED: 56004,
+  AUTO_RENEW_CHARGE_FAILED: 56005,
+} as const;
+
+// P25 会员自动续费规则常量
+export const MEMBER_AUTO_RENEW_RULES = {
+  // 到期前提前多少小时进入扣款窗口（到期前 1 天检查/扣款，覆盖「到期前/到期日续费」）
+  ADVANCE_HOURS: 24,
+  // 单个周期最大扣款尝试次数（1 次首扣 + 2 次重试）
+  MAX_ATTEMPTS: 3,
+  // 重试退避（小时）：第 1 次失败后 6h、第 2 次失败后 24h
+  RETRY_BACKOFF_HOURS: [6, 24] as const,
+  // 扣款失败通知文案
+  RETRY_EXHAUSTED_TEXT: '自动续费已停止，当前会员到期后将不再自动扣款',
 } as const;
 
 export interface MemberBenefit {

@@ -88,6 +88,8 @@ model User {
   bottleWalletLogs            BottleWalletLog[]
   qiuboCode                   QiuBoCode?
   vipCosmetic                 UserVipCosmetic?
+  vipAutoRenew                MemberAutoRenewContract?
+  vipRenewRecords             MemberRenewRecord[]
 
   @@index([activeCommunityId])
   @@map("users")
@@ -1362,6 +1364,10 @@ model PaymentOrder {
   bottlePackageCode  String?      @map("bottle_package_code")
   // P24-06 会员体系：VipPlan.code 快照
   vipPlanCode        String?      @map("vip_plan_code")
+  // P25 会员连续包月/自动续费：委托代扣续费订单标记 + 关联签约合同/续费记录
+  autoRenew          Boolean      @default(false) @map("auto_renew")
+  renewContractId    String?      @map("renew_contract_id")
+  renewRecordId      String?      @map("renew_record_id")
   amount             Decimal      @db.Decimal(10, 2)
   wxPrepayId         String?      @map("wx_prepay_id")
   status             PayStatus    @default(PENDING)
@@ -1381,6 +1387,8 @@ model PaymentOrder {
 
   @@index([status, refundStatus, refundRetryAt, createdAt], map: "payment_orders_refund_retry_queue_idx")
   @@index([errandOrderId])
+  @@index([renewContractId])
+  @@index([renewRecordId])
   @@map("payment_orders")
 }
 
@@ -2659,4 +2667,76 @@ model UserVipCosmetic {
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("user_vip_cosmetics")
+}
+
+// ===== P25 会员连续包月 / 自动续费（微信支付委托代扣签约 + 续费记录）=====
+// 签约合同：每个用户最多一份当前合同（userId 唯一）；关闭/重签复用同一行（保留历史续费记录）。
+// 续费记录：按「合同 + 周期」幂等（contractId + cycleKey 唯一），一次周期可含多次扣款尝试（attempt）。
+// 会员到期回落仍由 User.vipLevel / User.vipExpireAt 决定（isVipActive），不自动续费时到期即回落非会员。
+enum MemberAutoRenewStatus {
+  ACTIVE
+  CANCELLED
+  EXHAUSTED
+}
+
+enum MemberRenewStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  CANCELLED
+  REFUNDED
+}
+
+model MemberAutoRenewContract {
+  id                String                @id @default(cuid())
+  userId            String                @unique @map("user_id")
+  planCode          String                @map("plan_code")
+  status            MemberAutoRenewStatus @default(ACTIVE)
+  channel           String                @default("WXPAY_CONTRACT")
+  contractNo        String                @unique @map("contract_no")
+  wxContractId      String?               @map("wx_contract_id")
+  signedAt          DateTime              @default(now()) @map("signed_at")
+  cancelledAt       DateTime?             @map("cancelled_at")
+  cancelReason      String?               @map("cancel_reason")
+  nextChargeAt      DateTime?             @map("next_charge_at")
+  retryCount        Int                   @default(0) @map("retry_count")
+  nextRetryAt       DateTime?             @map("next_retry_at")
+  lastFailureAt     DateTime?             @map("last_failure_at")
+  lastFailureReason String?               @map("last_failure_reason")
+  lastOrderId       String?               @map("last_order_id")
+  createdAt         DateTime              @default(now()) @map("created_at")
+  updatedAt         DateTime              @updatedAt @map("updated_at")
+  user              User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  renewRecords      MemberRenewRecord[]
+
+  @@index([status, nextChargeAt])
+  @@index([status, nextRetryAt])
+  @@map("member_auto_renew_contracts")
+}
+
+model MemberRenewRecord {
+  id            String              @id @default(cuid())
+  contractId    String              @map("contract_id")
+  userId        String              @map("user_id")
+  planCode      String              @map("plan_code")
+  cycleKey      String              @map("cycle_key")
+  orderId       String?             @map("order_id")
+  amount        Decimal             @db.Decimal(10, 2)
+  status        MemberRenewStatus   @default(PENDING)
+  attempt       Int                 @default(1)
+  scheduledFor  DateTime            @map("scheduled_for")
+  chargedAt     DateTime?           @map("charged_at")
+  failedAt      DateTime?           @map("failed_at")
+  failureReason String?             @map("failure_reason")
+  nextRetryAt   DateTime?           @map("next_retry_at")
+  createdAt     DateTime            @default(now()) @map("created_at")
+  updatedAt     DateTime            @updatedAt @map("updated_at")
+  contract      MemberAutoRenewContract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  user          User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([contractId, cycleKey])
+  @@index([status, nextRetryAt])
+  @@index([userId, createdAt])
+  @@index([orderId])
+  @@map("member_renew_records")
 }

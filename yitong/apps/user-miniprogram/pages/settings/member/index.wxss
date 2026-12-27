@@ -150,6 +150,135 @@
   font-size: 20rpx;
   font-weight: 700;
 }
+/* P25 自动续费卡片（平台主题 token，无新增图片） */
+.autorenew-card {
+  background: var(--color-bg-1);
+  border-radius: 24rpx;
+  padding: 26rpx 26rpx 22rpx;
+  margin-bottom: 28rpx;
+  border: 2rpx solid var(--color-border);
+}
+.ar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12rpx;
+}
+.ar-title {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: var(--color-text-base);
+}
+.ar-switch {
+  position: relative;
+  width: 84rpx;
+  height: 46rpx;
+  border-radius: 23rpx;
+  background: var(--color-bg-2);
+  border: 2rpx solid var(--color-border);
+  box-sizing: border-box;
+  transition: background 0.2s ease;
+  flex-shrink: 0;
+}
+.ar-switch-dot {
+  position: absolute;
+  left: 4rpx;
+  top: 4rpx;
+  width: 34rpx;
+  height: 34rpx;
+  border-radius: 50%;
+  background: var(--color-bg-1);
+  box-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.18);
+  transition: transform 0.2s ease;
+}
+.ar-switch.ar-switch-on {
+  background: var(--yt-primary, #f9c801);
+  border-color: var(--yt-primary, #f9c801);
+}
+.ar-switch.ar-switch-on .ar-switch-dot {
+  transform: translateX(38rpx);
+  background: var(--yt-text-main, #1d2129);
+}
+.ar-status-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 10rpx;
+}
+.ar-status-on {
+  padding: 2rpx 14rpx;
+  border-radius: 18rpx;
+  background: var(--yt-primary, #f9c801);
+  color: var(--yt-text-main, #1d2129);
+  font-size: 22rpx;
+  font-weight: 600;
+  margin-right: 12rpx;
+}
+.ar-status-desc {
+  font-size: 24rpx;
+  color: var(--color-text-desc);
+}
+.ar-line {
+  font-size: 24rpx;
+  line-height: 36rpx;
+  color: var(--color-text-base);
+  margin-bottom: 6rpx;
+}
+.ar-line.ar-warn {
+  color: var(--yt-danger, #e54d42);
+}
+.ar-desc {
+  font-size: 24rpx;
+  line-height: 36rpx;
+  color: var(--color-text-desc);
+  margin-bottom: 8rpx;
+}
+.ar-tip {
+  font-size: 22rpx;
+  line-height: 32rpx;
+  color: var(--color-text-disabled);
+  margin-top: 6rpx;
+}
+.ar-close-btn {
+  margin-top: 14rpx;
+  height: 60rpx;
+  line-height: 60rpx;
+  text-align: center;
+  border-radius: 30rpx;
+  border: 2rpx solid var(--color-border);
+  background: var(--color-bg-2);
+  color: var(--color-text-base);
+  font-size: 26rpx;
+}
+.ar-records {
+  margin-top: 18rpx;
+  padding-top: 14rpx;
+  border-top: 1rpx solid var(--color-border);
+}
+.ar-records-title {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--color-text-base);
+  margin-bottom: 8rpx;
+}
+.ar-record-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10rpx 0;
+  border-bottom: 1rpx solid var(--color-border);
+}
+.ar-record-row:last-child { border-bottom: none; }
+.ar-record-left { min-width: 0; flex: 1; }
+.ar-record-name { font-size: 24rpx; color: var(--color-text-base); }
+.ar-record-time { font-size: 20rpx; color: var(--color-text-disabled); margin-top: 4rpx; }
+.ar-record-status { font-size: 22rpx; margin-left: 12rpx; flex-shrink: 0; }
+.plan-ar {
+  margin-top: 6rpx;
+  font-size: 20rpx;
+  color: var(--color-text-link);
+  text-align: center;
+}
 .benefit-card, .order-card {
   background: var(--color-bg-1);
   border-radius: 24rpx;

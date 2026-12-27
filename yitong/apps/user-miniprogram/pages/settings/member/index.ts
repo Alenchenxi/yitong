@@ -5,11 +5,16 @@ import { bindThemePage, themePageInitData } from '../../../stores/theme';
 import { formatTime, updateCachedUser } from '../../../utils/auth';
 import {
   createMemberOrder,
+  disableMemberAutoRenew,
+  enableMemberAutoRenew,
+  getMemberAutoRenew,
   getMemberPlans,
   getMemberStatus,
   listMemberOrders,
+  type MemberAutoRenewStatusVo,
   type MemberBenefitVo,
   type MemberOrderVo,
+  type MemberRenewRecordVo,
   type VipPlanVo,
 } from '../../../services/member';
 import { syncOrderStatus, type VirtualPayParams } from '../../../services/payment';
@@ -23,11 +28,21 @@ interface PlanView {
   bonusText: string;
   tag: string;
   description: string;
+  autoRenew: boolean;
   selected: boolean;
 }
 
 interface OrderView {
   orderId: string;
+  planName: string;
+  amountText: string;
+  statusText: string;
+  statusClass: string;
+  timeText: string;
+}
+
+interface RenewRecordView {
+  id: string;
   planName: string;
   amountText: string;
   statusText: string;
@@ -43,6 +58,14 @@ const ORDER_STATUS_TEXT: Record<string, string> = {
   CLOSED: '已关闭',
 };
 
+const RENEW_STATUS_TEXT: Record<string, string> = {
+  PENDING: '扣款中',
+  SUCCESS: '续费成功',
+  FAILED: '扣款失败',
+  CANCELLED: '已取消',
+  REFUNDED: '已退款',
+};
+
 function toPlanView(plan: VipPlanVo, selectedCode: string): PlanView {
   const price = Number(plan.price) || 0;
   const perDay = plan.days > 0 ? (price / plan.days).toFixed(1) : '0';
@@ -55,6 +78,7 @@ function toPlanView(plan: VipPlanVo, selectedCode: string): PlanView {
     bonusText: plan.bonusBeans > 0 ? `赠 ${plan.bonusBeans} 校园豆` : '',
     tag: plan.tag || '',
     description: plan.description || `开通 ${plan.days} 天会员权益`,
+    autoRenew: !!plan.autoRenew,
     selected: plan.code === selectedCode,
   };
 }
@@ -81,6 +105,20 @@ Page({
     selectedPriceText: '',
     benefits: [] as MemberBenefitVo[],
     orders: [] as OrderView[],
+    autoRenewEnabled: false,
+    autoRenewStatus: 'NONE',
+    autoRenewPlanName: '',
+    autoRenewAmountText: '',
+    autoRenewDaysText: '',
+    autoRenewNextDate: '',
+    autoRenewFailureText: '',
+    autoRenewRetryText: '',
+    autoRenewRecords: [] as RenewRecordView[],
+    autoRenewBusy: false,
+    autoRenewMock: false,
+    autoRenewNotice: '开启即同意《自动续费服务协议》，由微信支付委托代扣在会员到期前自动扣款；可随时在本页关闭，关闭后当前会员到期不再续费。',
+    autoRenewIosTip: 'iOS 用户自动续费以微信支付签约页展示为准，可随时在本页关闭。',
+    isIos: false,
   },
 
   themeUnsubscribe: null as (() => void) | null,
@@ -90,7 +128,13 @@ Page({
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
     const state = app.getThemeState();
-    this.setData({ theme: state.theme, themeColorName: state.themeColorName });
+    let platform = '';
+    try {
+      platform = wx.getDeviceInfo ? wx.getDeviceInfo().platform : wx.getSystemInfoSync().platform;
+    } catch {
+      platform = '';
+    }
+    this.setData({ theme: state.theme, themeColorName: state.themeColorName, isIos: platform === 'ios' });
     void this.loadAll();
   },
 
@@ -108,10 +152,11 @@ Page({
 
   async loadAll() {
     try {
-      const [plansResp, status, ordersResp] = await Promise.all([
+      const [plansResp, status, ordersResp, autoResp] = await Promise.all([
         getMemberPlans(),
         getMemberStatus(),
         listMemberOrders(1, 10),
+        getMemberAutoRenew().catch(() => null),
       ]);
       const planNameMap: Record<string, string> = {};
       (plansResp.list || []).forEach((p) => {
@@ -134,6 +179,7 @@ Page({
           timeText: formatTime(o.createdAt),
         };
       });
+      const autoRenew = this.buildAutoRenewView(autoResp, planNameMap);
       this.setData({
         loading: false,
         nickname: status.nickname || '同学',
@@ -151,6 +197,7 @@ Page({
         selectedPlanName: selected ? `${selected.name} · ${selected.days}天` : '',
         selectedPriceText: selected ? selected.priceText : '',
         orders,
+        ...autoRenew,
       });
       // 同步登录缓存里的会员标识（个人主页/主题门槛即时生效）
       const app = getApp<AppInstance>();
@@ -171,6 +218,131 @@ Page({
       selectedPlanName: selected ? `${selected.name} · ${selected.days}天` : '',
       selectedPriceText: selected ? selected.priceText : '',
     });
+  },
+
+  buildAutoRenewView(auto: MemberAutoRenewStatusVo | null, planNameMap: Record<string, string>) {
+    if (!auto) {
+      return {
+        autoRenewEnabled: false,
+        autoRenewStatus: 'NONE',
+        autoRenewPlanName: '',
+        autoRenewAmountText: '',
+        autoRenewDaysText: '',
+        autoRenewNextDate: '',
+        autoRenewFailureText: '',
+        autoRenewRetryText: '',
+        autoRenewRecords: [] as RenewRecordView[],
+        autoRenewMock: false,
+      };
+    }
+    const records = (auto.records || []).map((r: MemberRenewRecordVo) => ({
+      id: r.id,
+      planName: planNameMap[r.planCode] || '会员续费',
+      amountText: `¥${r.amount}`,
+      statusText: RENEW_STATUS_TEXT[r.status] || r.status,
+      statusClass: r.status === 'SUCCESS' ? 'order-paid' : 'order-other',
+      timeText: formatTime(r.chargedAt || r.failedAt || r.scheduledFor || r.createdAt),
+    }));
+    return {
+      autoRenewEnabled: !!auto.enabled,
+      autoRenewStatus: auto.status || 'NONE',
+      autoRenewPlanName: auto.planName || (auto.planCode ? planNameMap[auto.planCode] || auto.planCode : ''),
+      autoRenewAmountText: auto.amount ? `¥${auto.amount}` : '',
+      autoRenewDaysText: auto.days ? `${auto.days} 天` : '',
+      autoRenewNextDate: auto.nextChargeDate || '',
+      autoRenewFailureText: auto.lastFailureReason ? `最近扣款失败：${auto.lastFailureReason}` : '',
+      autoRenewRetryText: auto.nextRetryAt ? `将于 ${formatTime(auto.nextRetryAt)} 自动重试` : '',
+      autoRenewRecords: records,
+      autoRenewMock: !!auto.mockMode,
+    };
+  },
+
+  onToggleAutoRenew() {
+    if (this.data.paying || this.data.autoRenewBusy) return;
+    if (this.data.autoRenewEnabled) {
+      this.onCloseAutoRenew();
+      return;
+    }
+    const plan = this.data.plans.find((p) => p.code === this.data.selectedPlanCode);
+    if (!plan) {
+      wx.showToast({ title: '请先选择套餐', icon: 'none' });
+      return;
+    }
+    if (!plan.autoRenew) {
+      wx.showModal({
+        title: '暂不支持自动续费',
+        content: '当前套餐暂不支持自动续费，请选择标有「可自动续费」的月卡/季卡/年卡',
+        showCancel: false,
+        confirmText: '我知道了',
+      });
+      return;
+    }
+    const content = this.data.isVip
+      ? `签约微信支付委托代扣后，当前会员将于 ${this.data.vipExpireDate || '到期日'} 到期，届时自动扣款 ${plan.priceText} 续费 ${plan.days} 天；可随时关闭，关闭后到期不再续费。`
+      : `签约微信支付委托代扣并立即扣首期 ${plan.priceText} 开通 ${plan.name}（${plan.days} 天），之后到期自动续费；可随时关闭，关闭后到期不再续费。`;
+    wx.showModal({
+      title: '开启自动续费',
+      content,
+      confirmText: '同意并开启',
+      cancelText: '取消',
+      success: (r) => {
+        if (r.confirm) void this.doEnableAutoRenew(plan.code);
+      },
+    });
+  },
+
+  async doEnableAutoRenew(planCode: string) {
+    if (this.data.autoRenewBusy) return;
+    this.setData({ autoRenewBusy: true });
+    try {
+      const res = await enableMemberAutoRenew(planCode);
+      if (res.charged) {
+        wx.showToast({ title: '已开通并开启自动续费', icon: 'success' });
+      } else if (res.failureReason) {
+        wx.showModal({
+          title: '已签约，首次扣款失败',
+          content: `${res.failureReason}，系统将自动重试，也可手动续费`,
+          showCancel: false,
+          confirmText: '我知道了',
+        });
+      } else {
+        wx.showToast({ title: '已开启自动续费', icon: 'success' });
+      }
+      await this.loadAll();
+    } catch (e) {
+      const msg = (e as { message?: string })?.message || '开启失败，请稍后重试';
+      wx.showModal({ title: '开启自动续费失败', content: msg, showCancel: false, confirmText: '我知道了' });
+    } finally {
+      this.setData({ autoRenewBusy: false });
+    }
+  },
+
+  onCloseAutoRenew() {
+    if (this.data.autoRenewBusy) return;
+    wx.showModal({
+      title: '关闭自动续费',
+      content: '关闭后当前会员到期将不再自动扣款，已开通的会员权益仍可使用至到期日。',
+      confirmText: '确认关闭',
+      cancelText: '再想想',
+      success: (r) => {
+        if (r.confirm) void this.doDisableAutoRenew();
+      },
+    });
+  },
+
+  async doDisableAutoRenew() {
+    if (this.data.autoRenewBusy) return;
+    this.setData({ autoRenewBusy: true });
+    try {
+      await disableMemberAutoRenew('user_closed');
+      wx.showToast({ title: '已关闭自动续费', icon: 'success' });
+      await this.loadAll();
+    } catch (e) {
+      const msg = (e as { message?: string })?.message || '关闭失败，请稍后重试';
+      wx.showModal({ title: '关闭自动续费失败', content: msg, showCancel: false, confirmText: '我知道了' });
+    } finally {
+      this.setData({ autoRenewBusy: false });
+    }
   },
 
   requestVirtualPay(params: VirtualPayParams): Promise<void> {

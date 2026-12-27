@@ -30,3 +30,19 @@ export class SaveCosmeticsDto {
   @MaxLength(40)
   title?: string;
 }
+
+// P25 开启会员自动续费（连续包月）：仅传档位 code，金额/天数/赠豆由服务端 VipPlan 决定
+export class EnableMemberAutoRenewDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(40)
+  planCode!: string;
+}
+
+// P25 关闭会员自动续费（可选原因，仅记录审计/排查）
+export class DisableMemberAutoRenewDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  reason?: string;
+}

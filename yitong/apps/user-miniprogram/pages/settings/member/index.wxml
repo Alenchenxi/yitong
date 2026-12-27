@@ -17,6 +17,40 @@
       </view>
     </view>
 
+    <!-- P25 连续包月 · 自动续费（委托代扣签约/关闭/下次续费日/续费记录） -->
+    <view class="autorenew-card">
+      <view class="ar-head">
+        <view class="ar-title">连续包月 · 自动续费</view>
+        <view class="ar-switch {{autoRenewEnabled ? 'ar-switch-on' : ''}}" bindtap="onToggleAutoRenew">
+          <view class="ar-switch-dot"></view>
+        </view>
+      </view>
+      <view wx:if="{{autoRenewEnabled}}">
+        <view class="ar-status-row">
+          <text class="ar-status-on">已开启</text>
+          <text class="ar-status-desc">{{autoRenewPlanName}} · {{autoRenewAmountText}} / {{autoRenewDaysText}}</text>
+        </view>
+        <view class="ar-line">下次续费日：{{autoRenewNextDate}}</view>
+        <view class="ar-line">到期前将自动扣款 {{autoRenewAmountText}} 续费 {{autoRenewDaysText}}，当前会员有效期至 {{vipExpireDate}}</view>
+        <view class="ar-line ar-warn" wx:if="{{autoRenewFailureText}}">{{autoRenewFailureText}}</view>
+        <view class="ar-line ar-warn" wx:if="{{autoRenewRetryText}}">{{autoRenewRetryText}}</view>
+        <view class="ar-close-btn" bindtap="onCloseAutoRenew">关闭自动续费</view>
+      </view>
+      <view class="ar-desc" wx:else>开启后，会员到期前/到期日自动扣款续费，可随时关闭；关闭后当前会员到期不再扣款。</view>
+      <view class="ar-tip">{{autoRenewNotice}}</view>
+      <view class="ar-tip" wx:if="{{isIos}}">{{autoRenewIosTip}}</view>
+      <view class="ar-records" wx:if="{{autoRenewRecords.length > 0}}">
+        <view class="ar-records-title">续费记录</view>
+        <view class="ar-record-row" wx:for="{{autoRenewRecords}}" wx:key="id">
+          <view class="ar-record-left">
+            <view class="ar-record-name">{{item.planName}} · {{item.amountText}}</view>
+            <view class="ar-record-time">{{item.timeText}}</view>
+          </view>
+          <view class="ar-record-status {{item.statusClass}}">{{item.statusText}}</view>
+        </view>
+      </view>
+    </view>
+
     <!-- 档位选择 -->
     <view class="section-title">选择套餐</view>
     <view class="plan-list">
@@ -32,6 +66,7 @@
         <view class="plan-price">{{item.priceText}}</view>
         <view class="plan-days">{{item.days}} 天</view>
         <view class="plan-bonus" wx:if="{{item.bonusText}}">{{item.bonusText}}</view>
+        <view class="plan-ar" wx:if="{{item.autoRenew}}">可自动续费</view>
         <view class="plan-check" wx:if="{{item.selected}}">✓</view>
       </view>
     </view>

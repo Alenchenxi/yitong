@@ -114,6 +114,11 @@ export const NotificationType = {
   MEMBER_PURCHASED: 'member_purchased',
   MEMBER_EXPIRING: 'member_expiring',
   MEMBER_EXPIRED: 'member_expired',
+  // P25 会员连续包月/自动续费：续费成功 / 扣款失败（含重试/停止）/ 开启 / 关闭
+  MEMBER_RENEWED: 'member_renewed',
+  MEMBER_RENEW_FAILED: 'member_renew_failed',
+  MEMBER_AUTO_RENEW_ON: 'member_auto_renew_on',
+  MEMBER_AUTO_RENEW_OFF: 'member_auto_renew_off',
 } as const;
 
 // ===== P24-02 实时推送帧契约 =====
@@ -154,6 +159,10 @@ export const REALTIME_PUSH_TYPE_MAP: Readonly<Record<string, RealtimePushType>> 
   bottle_unlock_request: 'notify',
   bottle_unlock_approved: 'notify',
   qiubo_received: 'notify',
+  member_renewed: 'notify',
+  member_renew_failed: 'notify',
+  member_auto_renew_on: 'notify',
+  member_auto_renew_off: 'notify',
 };
 
 export interface RealtimePushFrame {
@@ -596,6 +605,11 @@ export class NotificationService {
       'member_purchased',
       'member_expiring',
       'member_expired',
+      // P25 会员自动续费（订单分类）
+      'member_renewed',
+      'member_renew_failed',
+      'member_auto_renew_on',
+      'member_auto_renew_off',
     ],
     interact: [
       ...NotificationService.INTERACT_GROUP_TYPES.comment,

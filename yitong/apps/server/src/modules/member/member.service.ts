@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { PayScene } from '@prisma/client';
 import { BizException } from '../../common/exceptions/biz.exception';
@@ -20,7 +20,13 @@ import {
   normalizeCosmeticsRaw,
   resolveEffectiveCosmetics,
 } from './member.constants';
-import type { CreateMemberVipOrderDto, SaveCosmeticsDto } from './member.dto';
+import { MemberAutoRenewService } from './member-auto-renew.service';
+import type {
+  CreateMemberVipOrderDto,
+  DisableMemberAutoRenewDto,
+  EnableMemberAutoRenewDto,
+  SaveCosmeticsDto,
+} from './member.dto';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const EXPIRING_DAYS = 7; // 到期提示阈值：剩余 ≤7 天提示续费
@@ -38,7 +44,30 @@ export class MemberService {
     private readonly prisma: PrismaService,
     private readonly payment: PaymentService,
     private readonly notification: NotificationService,
+    @Optional() private readonly autoRenew?: MemberAutoRenewService,
   ) {}
+
+  private requireAutoRenew(): MemberAutoRenewService {
+    if (!this.autoRenew) {
+      throw new BizException(90003, '自动续费服务未初始化', HttpStatus.SERVICE_UNAVAILABLE);
+    }
+    return this.autoRenew;
+  }
+
+  // P25 获取会员自动续费状态/合同/续费记录
+  async getAutoRenew(uid: string) {
+    return this.requireAutoRenew().getStatus(uid);
+  }
+
+  // P25 开启自动续费（委托代扣签约；非会员/过期立即扣首期）
+  async enableAutoRenew(uid: string, dto: EnableMemberAutoRenewDto) {
+    return this.requireAutoRenew().enable(uid, dto.planCode);
+  }
+
+  // P25 关闭自动续费（关闭后不再续费，当前会员到期自然回落）
+  async disableAutoRenew(uid: string, dto: DisableMemberAutoRenewDto) {
+    return this.requireAutoRenew().disable(uid, dto.reason);
+  }
 
   // 会员档位 + 权益说明（GET /member/plans，只读目录）
   async getPlans() {

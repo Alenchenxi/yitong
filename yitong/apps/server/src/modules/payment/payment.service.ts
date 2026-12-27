@@ -31,7 +31,7 @@ import type { PublishJobDto } from './dto/payment.dto';
 import { creditRechargePackageTx, reverseRechargeTx } from '../drift-bottle/bottle-wallet.util';
 import { MEMBER_ERROR_CODES } from '../member/member.constants';
 import type { CreateMemberVipOrderDto } from '../member/member.dto';
-import { applyMemberVipTx, reverseMemberVipTx } from '../member/member.util';
+import { applyMemberVipTx, reverseMemberRenewTx, reverseMemberVipTx } from '../member/member.util';
 
 // 错误码 5xxxx 支付段（API §3）：50001 订单不存在 / 50002 订单已完成或无效 / 50003 金额不匹配 / 50004 单价未配置 / 50005 退款不可用 / 50006 推广档位不存在或已下架 / 50007 内容不可推广 / 50008 新道具未生效（对用户提示「当前支付人数过多，请稍后重试」）/ 50009 赞赏档位不存在或已下架（P0-32）/ 50010 赞赏不可自助退款（P0-32 返工：产品拍板「赞赏不可退」）/ 50011 人民币赞赏已下线（P7：改用人品赞赏）
 export const REWARD_DISCONTINUED_CODE = 50011;
@@ -2245,6 +2245,13 @@ export class PaymentService {
           userId: order.userId,
           planCode: order.vipPlanCode,
         });
+        // P25 自动续费订单退款：续费记录置 REFUNDED + 合同重算下次扣款日/无剩余会员期则关闭
+        if (order.autoRenew || order.renewRecordId || order.renewContractId) {
+          await reverseMemberRenewTx(tx, {
+            orderId: order.id,
+            renewRecordId: order.renewRecordId,
+          });
+        }
       }
       return;
     }
@@ -2354,6 +2361,9 @@ export class PaymentService {
       boostPlanId: order.boostPlanId,
       bottlePackageCode: order.bottlePackageCode,
       vipPlanCode: order.vipPlanCode,
+      autoRenew: order.autoRenew,
+      renewContractId: order.renewContractId,
+      renewRecordId: order.renewRecordId,
       amount: order.amount.toString(),
       status: order.status,
       paidAt: order.paidAt?.toISOString() ?? null,

@@ -5,12 +5,13 @@ import { PaymentController } from './payment.controller';
 import { RewardController } from './reward.controller';
 import { WxPushController } from './wx-push.controller';
 import { PaymentService } from './payment.service';
+import { WxAutoRenewService } from './wx-auto-renew.service';
 import { XpayPropSyncService } from './xpay-prop-sync.service';
 
 @Module({
   imports: [BoostModule, ConfessionModule],
   controllers: [PaymentController, RewardController, WxPushController],
-  providers: [PaymentService, XpayPropSyncService],
-  exports: [PaymentService, XpayPropSyncService],
+  providers: [PaymentService, XpayPropSyncService, WxAutoRenewService],
+  exports: [PaymentService, XpayPropSyncService, WxAutoRenewService],
 })
 export class PaymentModule {}

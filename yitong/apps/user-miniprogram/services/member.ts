@@ -142,3 +142,67 @@ export function saveMemberCosmetics(payload: Partial<ChatCosmeticsRaw>) {
     data: payload as Record<string, unknown>,
   });
 }
+
+// P25 会员连续包月/自动续费（委托代扣签约）
+export interface MemberRenewRecordVo {
+  id: string;
+  planCode: string;
+  amount: string;
+  status: 'PENDING' | 'SUCCESS' | 'FAILED' | 'CANCELLED' | 'REFUNDED';
+  attempt: number;
+  scheduledFor: string;
+  chargedAt: string | null;
+  failedAt: string | null;
+  failureReason: string | null;
+  createdAt: string;
+}
+
+export interface MemberAutoRenewStatusVo {
+  enabled: boolean;
+  status: 'NONE' | 'ACTIVE' | 'CANCELLED' | 'EXHAUSTED';
+  planCode: string | null;
+  planName: string | null;
+  amount: string | null;
+  days: number | null;
+  bonusBeans: number | null;
+  contractNo: string | null;
+  signedAt: string | null;
+  cancelledAt: string | null;
+  cancelReason: string | null;
+  nextChargeAt: string | null;
+  nextChargeDate: string | null;
+  retryCount: number;
+  nextRetryAt: string | null;
+  lastFailureReason: string | null;
+  lastOrderId: string | null;
+  mockMode: boolean;
+  records: MemberRenewRecordVo[];
+}
+
+export interface MemberAutoRenewEnableResp {
+  autoRenew: MemberAutoRenewStatusVo;
+  orderId: string | null;
+  charged: boolean;
+  failureReason: string | null;
+  mock: boolean;
+}
+
+export function getMemberAutoRenew() {
+  return request<MemberAutoRenewStatusVo>({ url: '/member/auto-renew' });
+}
+
+export function enableMemberAutoRenew(planCode: string) {
+  return request<MemberAutoRenewEnableResp>({
+    url: '/member/auto-renew/enable',
+    method: 'POST',
+    data: { planCode },
+  });
+}
+
+export function disableMemberAutoRenew(reason?: string) {
+  return request<MemberAutoRenewStatusVo>({
+    url: '/member/auto-renew/disable',
+    method: 'POST',
+    data: reason ? { reason } : {},
+  });
+}
