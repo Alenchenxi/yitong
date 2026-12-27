@@ -129,6 +129,88 @@
   }
 }
 
+.crush-banner {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin: 8rpx 32rpx 0;
+  padding: 24rpx 26rpx;
+  border-radius: 24rpx;
+  background: linear-gradient(135deg, var(--yt-primary), var(--yt-primary-dark));
+  color: var(--yt-text-main);
+  box-shadow: 0 8rpx 20rpx rgba(249, 200, 1, 0.28);
+}
+
+.crush-left {
+  flex: 1;
+  min-width: 0;
+}
+
+.crush-title {
+  font-size: 34rpx;
+  font-weight: 800;
+}
+
+.crush-sub {
+  margin-top: 6rpx;
+  font-size: 23rpx;
+  opacity: 0.85;
+  line-height: 1.4;
+}
+
+.crush-btn {
+  padding: 0 26rpx;
+  height: 64rpx;
+  line-height: 64rpx;
+  border-radius: 32rpx;
+  background: var(--yt-card);
+  color: var(--yt-text-main);
+  font-size: 26rpx;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.quick-grid {
+  display: flex;
+  gap: 14rpx;
+  padding: 20rpx 32rpx 0;
+}
+
+.quick-item {
+  position: relative;
+  flex: 1;
+  padding: 18rpx 6rpx;
+  border-radius: 20rpx;
+  background: var(--yt-card);
+  border: 1rpx solid var(--yt-border);
+  text-align: center;
+}
+
+.quick-emoji {
+  font-size: 40rpx;
+}
+
+.quick-name {
+  margin-top: 6rpx;
+  font-size: 23rpx;
+  color: var(--yt-text-body);
+}
+
+.quick-badge {
+  position: absolute;
+  right: 8rpx;
+  top: 8rpx;
+  min-width: 30rpx;
+  height: 30rpx;
+  line-height: 30rpx;
+  padding: 0 8rpx;
+  border-radius: 15rpx;
+  background: var(--yt-danger);
+  color: var(--yt-card);
+  font-size: 19rpx;
+  text-align: center;
+}
+
 .channel-row {
   display: flex;
   gap: 16rpx;

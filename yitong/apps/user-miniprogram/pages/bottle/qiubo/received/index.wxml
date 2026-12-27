@@ -1,0 +1,65 @@
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <view class="tabs">
+    <view class="tab {{tab === 'received' ? 'tab-on' : ''}}" data-tab="received" bindtap="switchTab">
+      收到的秋波 <text wx:if="{{unreadCount > 0}}" class="tab-badge">{{unreadCount}}</text>
+    </view>
+    <view class="tab {{tab === 'sent' ? 'tab-on' : ''}}" data-tab="sent" bindtap="switchTab">我发出的秋波</view>
+  </view>
+
+  <view class="content">
+    <block wx:if="{{tab === 'received'}}">
+      <view class="list" wx:if="{{received.length > 0}}">
+        <view class="item-card" wx:for="{{received}}" wx:key="id">
+          <view class="item-head">
+            <view class="item-avatar">{{item.fromAvatar}}</view>
+            <view class="item-from">
+              <view class="item-name">{{item.fromName}}</view>
+              <view class="item-meta">{{item.fromSchool}} {{item.fromMbti}}</view>
+            </view>
+            <view class="item-status">{{item.statusText}}</view>
+          </view>
+          <view class="item-content">{{item.content}}</view>
+          <view class="item-foot">
+            <text class="item-time">{{item.timeText}}</text>
+            <text class="item-action" data-id="{{item.id}}" bindtap="report">举报</text>
+          </view>
+        </view>
+      </view>
+      <view class="empty" wx:elif="{{loaded}}">
+        <view class="empty-emoji">💌</view>
+        <view class="empty-title">还没有收到秋波</view>
+        <view class="empty-tip">分享你的暗号，让同学来给你发秋波吧</view>
+        <view class="empty-actions">
+          <view class="ghost-btn" bindtap="goBack">我的暗号</view>
+          <view class="primary-btn" bindtap="goSend">去发秋波</view>
+        </view>
+      </view>
+      <view class="loading" wx:else>加载中…</view>
+    </block>
+
+    <block wx:else>
+      <view class="list" wx:if="{{sent.length > 0}}">
+        <view class="item-card" wx:for="{{sent}}" wx:key="id">
+          <view class="item-head">
+            <view class="item-name">我发出的秋波</view>
+            <view class="item-status">{{item.statusText}}</view>
+          </view>
+          <view class="item-content">{{item.content}}</view>
+          <view class="item-foot">
+            <text class="item-time">{{item.timeText}}</text>
+            <text wx:if="{{item.canWithdraw}}" class="item-action" data-id="{{item.id}}" bindtap="withdraw">撤回</text>
+          </view>
+        </view>
+      </view>
+      <view class="empty" wx:elif="{{loaded}}">
+        <view class="empty-emoji">📤</view>
+        <view class="empty-title">还没有发出秋波</view>
+        <view class="empty-tip">去给心动的人发一条秋波吧</view>
+        <view class="empty-actions">
+          <view class="primary-btn" bindtap="goSend">去发秋波</view>
+        </view>
+      </view>
+      <view class="loading" wx:else>加载中…</view>
+    </block>
+  </view>
+</view>

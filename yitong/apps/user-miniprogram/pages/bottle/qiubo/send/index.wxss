@@ -1,0 +1,144 @@
+.page {
+  height: 100vh;
+  background: var(--yt-bg);
+}
+
+.page-body {
+  height: 100vh;
+  padding: 24rpx;
+  box-sizing: border-box;
+}
+
+.hero-card {
+  padding: 30rpx 28rpx;
+  border-radius: 26rpx;
+  background: var(--yt-primary);
+  color: var(--yt-text-main);
+  box-shadow: 0 8rpx 20rpx rgba(249, 200, 1, 0.28);
+}
+
+.hero-title {
+  font-size: 36rpx;
+  font-weight: 800;
+}
+
+.hero-sub {
+  margin-top: 10rpx;
+  font-size: 25rpx;
+  opacity: 0.82;
+}
+
+.card {
+  margin-top: 22rpx;
+  padding: 26rpx;
+  border-radius: 24rpx;
+  background: var(--yt-card);
+  border: 1rpx solid var(--yt-border);
+}
+
+.card-title {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: var(--yt-text-main);
+  margin-bottom: 12rpx;
+}
+
+.field-label {
+  font-size: 27rpx;
+  font-weight: 600;
+  color: var(--yt-text-main);
+  margin-bottom: 12rpx;
+}
+
+.field-label.second {
+  margin-top: 28rpx;
+}
+
+.field-input {
+  height: 84rpx;
+  padding: 0 22rpx;
+  border-radius: 18rpx;
+  background: var(--yt-bg);
+  color: var(--yt-text-main);
+  font-size: 30rpx;
+}
+
+.field-ph {
+  color: var(--yt-text-weak);
+}
+
+.field-hint {
+  margin-top: 10rpx;
+  font-size: 23rpx;
+  color: var(--yt-text-sub);
+}
+
+.link-text {
+  color: var(--yt-primary-dark);
+}
+
+.content-input {
+  width: 100%;
+  height: 220rpx;
+  box-sizing: border-box;
+  padding: 20rpx;
+  border-radius: 18rpx;
+  background: var(--yt-bg);
+  color: var(--yt-text-main);
+  font-size: 28rpx;
+  line-height: 1.6;
+}
+
+.content-meta {
+  margin-top: 8rpx;
+  text-align: right;
+  font-size: 22rpx;
+  color: var(--yt-text-sub);
+}
+
+.cost-tip {
+  margin-top: 14rpx;
+  font-size: 24rpx;
+  color: var(--yt-text-sub);
+  line-height: 1.5;
+}
+
+.primary-btn {
+  margin-top: 22rpx;
+  height: 86rpx;
+  line-height: 86rpx;
+  text-align: center;
+  border-radius: 43rpx;
+  background: var(--yt-primary);
+  color: var(--yt-text-main);
+  font-size: 29rpx;
+  font-weight: 700;
+}
+
+.btn-disabled {
+  opacity: 0.5;
+}
+
+.tip-line {
+  margin-top: 10rpx;
+  font-size: 24rpx;
+  color: var(--yt-text-sub);
+  line-height: 1.55;
+}
+
+.link-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 20rpx;
+  font-size: 26rpx;
+  color: var(--yt-text-body);
+}
+
+.link-arrow {
+  color: var(--yt-text-sub);
+}
+
+.footer-space {
+  height: 60rpx;
+}

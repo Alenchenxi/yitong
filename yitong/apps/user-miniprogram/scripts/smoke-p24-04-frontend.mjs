@@ -119,8 +119,8 @@ const registered = [
   ...(appConfig.pages ?? []),
   ...(appConfig.subPackages ?? []).flatMap((sub) => sub.pages.map((page) => `${sub.root}/${page}`)),
 ];
-// P24-05 社团 admin-life/stream +2、P24-10a 兼职浏览历史 +1、版块贡献榜/媒体流 +2；总数 119 + 5 = 124
-assert.equal(registered.length, 124, '总路由数应为 124（P24-05 +2、P24-10a +3）');
+// P24-03 漂流瓶完整版 +10 页；总数 124 + 10 = 134
+assert.equal(registered.length, 134, '总路由数应为 134（P24-03 漂流瓶完整版 +10）');
 assert.ok(
   registered.includes('pages/society/admin-life/index') && registered.includes('pages/society/stream/index'),
   'P24-05 社团管理列表/流水页面需已注册',

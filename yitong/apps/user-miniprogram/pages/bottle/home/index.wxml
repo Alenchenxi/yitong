@@ -14,6 +14,37 @@
       </view>
     </view>
 
+    <!-- 免费领 crush 入口 -->
+    <view class="crush-banner" bindtap="goBeforeMatch">
+      <view class="crush-left">
+        <view class="crush-title">免费领 crush</view>
+        <view class="crush-sub">每日 1 次免费快问快答匹配，遇见同频的同学</view>
+      </view>
+      <view class="crush-btn">去匹配</view>
+    </view>
+
+    <!-- 快捷入口：秋波 / 账户 / 跨校飞行 / 匹配池 -->
+    <view class="quick-grid">
+      <view class="quick-item" bindtap="goQiubo">
+        <view class="quick-emoji">💌</view>
+        <view class="quick-name">秋波暗号</view>
+        <view class="quick-badge" wx:if="{{qiuboUnread > 0}}">{{qiuboUnread}}</view>
+      </view>
+      <view class="quick-item" bindtap="goAccount">
+        <view class="quick-emoji">🪙</view>
+        <view class="quick-name">我的账户</view>
+      </view>
+      <view class="quick-item" bindtap="goFly">
+        <view class="quick-emoji">✈️</view>
+        <view class="quick-name">跨校飞行</view>
+      </view>
+      <view class="quick-item" bindtap="goMatch">
+        <view class="quick-emoji">🧭</view>
+        <view class="quick-name">匹配池</view>
+        <view class="quick-badge" wx:if="{{unreadTotal > 0}}">{{unreadTotal}}</view>
+      </view>
+    </view>
+
     <!-- 频道选择 -->
     <view class="channel-row">
       <view

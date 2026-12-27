@@ -1,0 +1,107 @@
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <scroll-view class="page-body" scroll-y>
+    <view class="hero-card">
+      <view class="hero-title">秋波暗号</view>
+      <view class="hero-sub">用专属暗号传递心意，猜猜我是谁</view>
+      <view class="hero-tips">
+        <view class="hero-tip">{{freeSendTip}}</view>
+        <view class="hero-tip">{{guessTip}}</view>
+      </view>
+    </view>
+
+    <view class="card" wx:if="{{hasCode}}">
+      <view class="mycode-head">
+        <text class="mycode-label">我的暗号</text>
+        <text class="copy-btn" bindtap="copyCode">复制</text>
+      </view>
+      <view class="mycode-value">{{code}}</view>
+      <view class="mycode-stats">
+        <text>被猜 {{guessCount}}</text>
+        <text>被鼓掌 {{applaudCount}}</text>
+        <text>收到 {{sendCount}}</text>
+      </view>
+      <view class="poster-box" wx:if="{{posterLines.length > 0}}">
+        <view class="poster-title">分享文案</view>
+        <view class="poster-line" wx:for="{{posterLines}}" wx:key="*this">{{item}}</view>
+        <view class="poster-code">{{code}}</view>
+      </view>
+      <view class="card-view" wx:if="{{card}}">
+        <view class="card-avatar">{{card.avatarText}}</view>
+        <view class="card-info">
+          <view class="card-name">{{card.nickname}} <text wx:if="{{card.genderLabel}}" class="card-gender">{{card.genderLabel}}</text></view>
+          <view class="card-meta">{{card.school}} {{card.mbti}}</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="card" wx:elif="{{loaded}}">
+      <view class="card-title">设置我的秋波暗号</view>
+      <view class="set-tip">{{codeFormatTip}}</view>
+      <view class="set-tip">暗号设置后不可修改，请确认后提交</view>
+      <view class="form-row">
+        <text class="form-label">入学年份</text>
+        <input
+          class="form-input"
+          type="number"
+          value="{{enrollYearInput}}"
+          placeholder="如 2024"
+          placeholder-class="form-ph"
+          bindinput="onYearInput"
+        />
+      </view>
+      <view class="form-row">
+        <text class="form-label">姓名首字母</text>
+        <input
+          class="form-input"
+          value="{{initialsInput}}"
+          maxlength="4"
+          placeholder="1-4 位字母"
+          placeholder-class="form-ph"
+          bindinput="onInitialsInput"
+        />
+      </view>
+      <view class="primary-btn {{setting ? 'btn-disabled' : ''}}" bindtap="submitCode">{{setting ? '提交中…' : '生成我的暗号'}}</view>
+    </view>
+
+    <view class="entry-grid">
+      <view class="entry-item" bindtap="goSend">
+        <view class="entry-emoji">💌</view>
+        <view class="entry-name">发秋波</view>
+      </view>
+      <view class="entry-item" bindtap="goReceived">
+        <view class="entry-emoji">📥</view>
+        <view class="entry-name">收到的秋波</view>
+        <view class="entry-badge" wx:if="{{unreadCount > 0}}">{{unreadCount}}</view>
+      </view>
+      <view class="entry-item" bindtap="goGuess">
+        <view class="entry-emoji">🔍</view>
+        <view class="entry-name">猜暗号</view>
+      </view>
+      <view class="entry-item" bindtap="goSearch">
+        <view class="entry-emoji">🔎</view>
+        <view class="entry-name">搜索暗号</view>
+      </view>
+      <view class="entry-item" bindtap="goLeaderboard">
+        <view class="entry-emoji">🏆</view>
+        <view class="entry-name">排行榜</view>
+      </view>
+      <view class="entry-item" bindtap="goAccount">
+        <view class="entry-emoji">🪙</view>
+        <view class="entry-name">我的账户</view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="card-title">秋波数据</view>
+      <view class="stat-grid">
+        <view class="stat-item" wx:for="{{statsItems}}" wx:key="label">
+          <view class="stat-num">{{item.value}}</view>
+          <view class="stat-label">{{item.label}}</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="loading" wx:if="{{!loaded}}">加载中…</view>
+    <view class="footer-space" />
+  </scroll-view>
+</view>

@@ -1,0 +1,48 @@
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <scroll-view class="page-body" scroll-y>
+    <view class="hero-card">
+      <view class="hero-title">发一条秋波</view>
+      <view class="hero-sub">输入对方暗号，把想说的话悄悄送达</view>
+    </view>
+
+    <view class="card">
+      <view class="field-label">对方秋波暗号</view>
+      <input
+        class="field-input"
+        value="{{code}}"
+        placeholder="如 2024-ZS-XJJ"
+        placeholder-class="field-ph"
+        bindinput="onCodeInput"
+      />
+      <view class="field-hint">不知道对方暗号？<text class="link-text" bindtap="goSearch">去搜索暗号 ›</text></view>
+
+      <view class="field-label second">秋波内容</view>
+      <textarea
+        class="content-input"
+        value="{{content}}"
+        maxlength="{{maxLength}}"
+        placeholder="写下你想说的话…"
+        placeholder-class="field-ph"
+        bindinput="onContentInput"
+      />
+      <view class="content-meta">{{contentLen}}/{{maxLength}}</view>
+
+      <view class="cost-tip">{{costTip}}</view>
+      <view class="primary-btn {{sending ? 'btn-disabled' : ''}}" bindtap="submit">
+        {{sending ? '发送中…' : '送出秋波'}}
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="card-title">小提示</view>
+      <view class="tip-line">· 内容会经过安全审核，请勿包含联系方式或隐私信息</view>
+      <view class="tip-line">· 对方收到的只是你的匿名身份，不会暴露真实资料</view>
+      <view class="tip-line">· 对方可以在收到的秋波里举报违规内容</view>
+      <view class="link-row" bindtap="goReceived">
+        <text>查看我收到的秋波</text>
+        <text class="link-arrow">›</text>
+      </view>
+    </view>
+    <view class="footer-space" />
+  </scroll-view>
+</view>

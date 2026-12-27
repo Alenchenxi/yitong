@@ -1,0 +1,68 @@
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <scroll-view class="page-body" scroll-y>
+    <view class="hero-card">
+      <view class="hero-title">快问快答 · 遇见同频的人</view>
+      <view class="hero-sub">5 道题，每题 5 秒，答完立即进入匹配池</view>
+    </view>
+
+    <view class="card" wx:if="{{loaded}}">
+      <view class="card-title">匹配偏好</view>
+      <view class="row">
+        <text class="row-label">想匹配的性别</text>
+        <picker mode="selector" range="{{genderOptions}}" range-key="label" value="{{genderIndex}}" bindchange="onGenderChange">
+          <view class="row-value">{{genderOptions[genderIndex].label}} ›</view>
+        </picker>
+      </view>
+      <view class="row">
+        <text class="row-label">目标学校 / 圈</text>
+        <input
+          class="row-input"
+          value="{{targetGroupInput}}"
+          placeholder="留空默认按你的学校匹配"
+          placeholder-class="row-ph"
+          bindinput="onTargetInput"
+          bindblur="loadConfig"
+        />
+      </view>
+    </view>
+
+    <view class="card" wx:if="{{loaded}}">
+      <view class="card-title">次数与消耗</view>
+      <view class="stat-row">
+        <view class="stat-item">
+          <view class="stat-num">{{freeChance}}</view>
+          <view class="stat-label">今日免费剩余（共 {{dailyFree}} 次）</view>
+        </view>
+        <view class="stat-item">
+          <view class="stat-num">{{beanBalance}}</view>
+          <view class="stat-label">校园豆余额</view>
+        </view>
+        <view class="stat-item">
+          <view class="stat-num">{{flyCards}}</view>
+          <view class="stat-label">飞行卡</view>
+        </view>
+      </view>
+      <view class="cost-line {{useFree ? 'cost-free' : ''}}">{{costText}}</view>
+      <view class="vip-line" wx:if="{{vipTip}}">{{vipTip}}</view>
+      <view class="expand-line">匹配超时可扩大范围：优先消耗 {{expandFlyCard}} 张飞行卡，否则消耗 {{expandBeans}} 豆</view>
+      <view class="warn-line" wx:if="{{conditionTip}}">{{conditionTip}}</view>
+      <view class="link-row" wx:if="{{insufficient}}">
+        <view class="link-btn" bindtap="goAccount">去赚豆 / 充值</view>
+        <view class="link-btn" bindtap="goFly">去兑换飞行卡</view>
+      </view>
+    </view>
+
+    <view class="card" wx:if="{{loaded}}">
+      <view class="card-title">匹配流程</view>
+      <view class="step">1. 快问快答 5 题（每题 5 秒自动进入下一题）</view>
+      <view class="step">2. 进入匹配池等待，每秒刷新一次匹配状态（最多 {{searchTtlSec}} 秒）</view>
+      <view class="step">3. 匹配成功后可直接开聊；超时可扩大范围或重新匹配</view>
+    </view>
+
+    <view class="start-btn {{canStart ? '' : 'start-disabled'}}" bindtap="startFlow">
+      {{canStart ? '开始快问快答' : '暂不可开始'}}
+    </view>
+    <view class="loading" wx:if="{{!loaded}}">加载中…</view>
+    <view class="footer-space" />
+  </scroll-view>
+</view>

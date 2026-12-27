@@ -275,7 +275,17 @@
         "detail/index",
         "chat/index",
         "match/index",
-        "card/index"
+        "card/index",
+        "before-match/index",
+        "fly-group/index",
+        "account/index",
+        "recharge-history/index",
+        "qiubo/index",
+        "qiubo/send/index",
+        "qiubo/received/index",
+        "qiubo/guess/index",
+        "qiubo/search/index",
+        "qiubo/leaderboard/index"
       ]
     }
   ],

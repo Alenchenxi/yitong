@@ -1,6 +1,109 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
   <scroll-view class="page-body" scroll-y>
-    <!-- 匹配池开关 -->
+    <!-- 快问快答匹配入口 -->
+    <view class="flow-entry" wx:if="{{flowPhase === 'idle'}}">
+      <view class="flow-entry-info">
+        <view class="flow-entry-title">快问快答匹配</view>
+        <view class="flow-entry-sub">5 道题 · 每日 1 次免费 · 匹配成功直接开聊</view>
+      </view>
+      <view class="flow-entry-btn" bindtap="goBeforeMatch">开始匹配</view>
+    </view>
+    <view class="flow-entry-links" wx:if="{{flowPhase === 'idle'}}">
+      <text bindtap="goFly">跨校飞行卡</text>
+      <text bindtap="goAccount">校园豆账户</text>
+      <text bindtap="goBeforeMatch">匹配条件与消耗</text>
+    </view>
+
+    <!-- 快问快答答题 -->
+    <view class="flow-card exam-card" wx:if="{{flowPhase === 'exam'}}">
+      <view class="exam-head">
+        <text class="exam-progress">第 {{progressText}} 题</text>
+        <text class="exam-countdown">{{countdown}}s</text>
+      </view>
+      <view class="exam-question">{{currentQuestion}}</view>
+      <view class="exam-options">
+        <view
+          wx:for="{{currentOptions}}"
+          wx:key="key"
+          class="exam-option"
+          data-key="{{item.key}}"
+          bindtap="chooseOption"
+        >
+          <text class="exam-key">{{item.key}}</text>
+          <text class="exam-label">{{item.label}}</text>
+        </view>
+      </view>
+      <view class="exam-tip">每题 {{questionSeconds}} 秒，超时自动选择第一项</view>
+      <view class="ghost-btn" bindtap="cancelFlow">取消匹配</view>
+    </view>
+
+    <!-- 匹配中 -->
+    <view class="flow-card searching-card" wx:if="{{flowPhase === 'searching' || flowPhase === 'init'}}">
+      <view class="searching-emoji">📡</view>
+      <view class="searching-title">{{flowStateText}}</view>
+      <view class="searching-sub">匹配有效期 {{searchTtlSec}} 秒，每秒刷新一次匹配状态</view>
+      <view class="flow-note" wx:if="{{flowUsedFree}}">本次使用今日免费匹配次数</view>
+      <view class="flow-note" wx:elif="{{flowCostBeans > 0}}">本次已消耗 {{flowCostBeans}} 校园豆</view>
+      <view class="flow-expand-tip" wx:if="{{flowExpandText}}">{{flowExpandText}}</view>
+      <view class="flow-actions">
+        <view class="ghost-btn" bindtap="cancelFlow">取消匹配</view>
+        <view class="primary-btn" bindtap="expandScope">扩大范围（{{expandFlyCard}} 飞行卡 / {{expandBeans}} 豆）</view>
+      </view>
+      <view class="flow-links">
+        <text bindtap="goFly">飞行卡余量</text>
+        <text bindtap="goAccount">充值豆</text>
+      </view>
+    </view>
+
+    <!-- 匹配成功 -->
+    <view class="flow-card matched-flow" wx:if="{{flowPhase === 'matched'}}">
+      <view class="matched-head">
+        <text class="matched-title">匹配到同频同学</text>
+      </view>
+      <view class="matched-body" wx:if="{{flowPeer}}" bindtap="openFlowPeerCard">
+        <view class="card-avatar matched-avatar">{{flowPeer.avatarText}}</view>
+        <view class="card-info">
+          <view class="card-name">
+            <text>{{flowPeer.nickname}}</text>
+            <text wx:if="{{flowPeer.genderLabel}}" class="card-gender">{{flowPeer.genderLabel}}</text>
+          </view>
+          <view class="card-meta">
+            <text wx:if="{{flowPeer.school}}">{{flowPeer.school}}</text>
+            <text wx:if="{{flowPeer.mbti}}" class="card-mbti">{{flowPeer.mbti}}</text>
+          </view>
+          <view class="card-tags" wx:if="{{flowPeer.tags.length > 0}}">
+            <text class="card-tag" wx:for="{{flowPeer.tags}}" wx:for-item="tag" wx:key="*this">{{tag}}</text>
+          </view>
+        </view>
+      </view>
+      <view class="flow-actions">
+        <view class="ghost-btn" bindtap="cancelFlow">重新匹配</view>
+        <view class="primary-btn" bindtap="openFlowChat">开聊</view>
+      </view>
+    </view>
+
+    <!-- 匹配失败 / 已取消 -->
+    <view class="flow-card fail-card" wx:if="{{flowPhase === 'failed' || flowPhase === 'aborted'}}">
+      <view class="fail-emoji">🌙</view>
+      <view class="fail-title">{{flowFailText}}</view>
+      <view class="flow-expand-tip" wx:if="{{flowExpandText}}">{{flowExpandText}}</view>
+      <view class="flow-actions" wx:if="{{flowPhase === 'failed'}}">
+        <view class="ghost-btn" bindtap="cancelFlow">取消</view>
+        <view class="primary-btn" bindtap="retryFlow">重试匹配</view>
+      </view>
+      <view class="flow-actions" wx:else>
+        <view class="primary-btn" bindtap="openFlow">重新开始</view>
+      </view>
+      <view class="flow-expand-row" wx:if="{{flowPhase === 'failed'}}">
+        <view class="link-btn" bindtap="expandScope">扩大范围（{{expandFlyCard}} 飞行卡 / {{expandBeans}} 豆）</view>
+      </view>
+      <view class="flow-links">
+        <text bindtap="goFly">兑换飞行卡</text>
+        <text bindtap="goAccount">去充值</text>
+      </view>
+    </view>
+
+    <!-- 匹配池开关（保留既有入口） -->
     <view class="pool-card">
       <view class="pool-info">
         <view class="pool-title">匹配池</view>

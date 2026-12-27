@@ -11,6 +11,7 @@ import {
   channelLabel,
   createBottle,
   genderText,
+  getQiuboUnread,
   keepBottle,
   listBottleConversations,
   pickBottle,
@@ -69,6 +70,7 @@ Page({
     getAni: false,
     picked: null as PickedView | null,
     unreadTotal: 0,
+    qiuboUnread: 0,
     reportSheetVisible: false,
   },
 
@@ -111,6 +113,12 @@ Page({
       this.setData({ unreadTotal: resp.unreadTotal || 0 });
     } catch {
       /* 未读角标失败不影响主流程 */
+    }
+    try {
+      const qiubo = await getQiuboUnread();
+      this.setData({ qiuboUnread: qiubo.unreadCount || 0 });
+    } catch {
+      /* 秋波未读静默失败，不影响主流程 */
     }
   },
 
@@ -280,6 +288,22 @@ Page({
 
   goMatch() {
     wx.navigateTo({ url: '/pages/bottle/match/index' });
+  },
+
+  goBeforeMatch() {
+    wx.navigateTo({ url: '/pages/bottle/before-match/index' });
+  },
+
+  goQiubo() {
+    wx.navigateTo({ url: '/pages/bottle/qiubo/index' });
+  },
+
+  goAccount() {
+    wx.navigateTo({ url: '/pages/bottle/account/index' });
+  },
+
+  goFly() {
+    wx.navigateTo({ url: '/pages/bottle/fly-group/index' });
   },
 
   goCard() {

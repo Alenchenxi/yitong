@@ -1,0 +1,107 @@
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <scroll-view class="page-body" scroll-y>
+    <view class="balance-card" wx:if="{{wallet}}">
+      <view class="balance-head">
+        <text class="balance-title">校园豆余额</text>
+        <text class="vip-tag">{{isVip ? '会员' : '普通用户'}}</text>
+      </view>
+      <view class="balance-num">{{wallet.beanTotal}}</view>
+      <view class="balance-sub">永久豆 {{wallet.beanPerm}} · 临时豆 {{wallet.beanTemp}}</view>
+      <view class="balance-sub" wx:if="{{tempExpireText}}">{{tempExpireText}}</view>
+      <view class="balance-row">
+        <view class="balance-cell">
+          <view class="balance-cell-num">{{wallet.flyCard}}</view>
+          <view class="balance-cell-label">飞行卡</view>
+        </view>
+        <view class="balance-cell">
+          <view class="balance-cell-num">{{vipLevel}}</view>
+          <view class="balance-cell-label">{{vipText}}</view>
+        </view>
+      </view>
+      <view class="balance-actions">
+        <view class="mini-btn" bindtap="goFly">飞行卡兑换</view>
+        <view class="mini-btn" bindtap="goQiubo">秋波暗号</view>
+        <view class="mini-btn" bindtap="goBeforeMatch">去匹配</view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="card-title">充值套餐</view>
+      <view class="ios-tip" wx:if="{{isIos}}">iOS 端暂不支持虚拟道具充值，请使用安卓端完成充值</view>
+      <view class="pkg-grid">
+        <view
+          wx:for="{{packages}}"
+          wx:key="code"
+          class="pkg-item {{item.selected ? 'pkg-on' : ''}}"
+          data-code="{{item.code}}"
+          bindtap="selectPackage"
+        >
+          <view class="pkg-kind">{{item.kindText}}</view>
+          <view class="pkg-name">{{item.name}}</view>
+          <view class="pkg-desc">{{item.desc}}</view>
+          <view class="pkg-price">{{item.priceText}}</view>
+        </view>
+      </view>
+      <view class="pay-btn {{paying || isIos ? 'btn-disabled' : ''}}" bindtap="pay">
+        {{paying ? '支付中…' : isIos ? 'iOS 暂不支持充值' : '立即充值'}}
+      </view>
+      <view class="link-row" bindtap="goHistory">
+        <text>查看充值历史</text>
+        <text class="link-arrow">›</text>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="card-title">任务奖励</view>
+      <view class="task-row" wx:for="{{tasks}}" wx:key="code">
+        <view class="task-info">
+          <view class="task-name">{{item.name}} <text class="task-reward">{{item.rewardText}}</text></view>
+          <view class="task-desc">{{item.description}} · {{item.periodText}}</view>
+        </view>
+        <view
+          wx:if="{{item.claimable}}"
+          class="task-btn {{claimingCode === item.code ? 'btn-disabled' : ''}}"
+          data-code="{{item.code}}"
+          bindtap="claimTask"
+        >{{claimingCode === item.code ? '领取中…' : '领取'}}</view>
+        <view wx:else class="task-status {{item.done ? 'task-done' : ''}}">{{item.statusText}}</view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="card-title">最近充值</view>
+      <view class="history-row" wx:for="{{history}}" wx:key="id">
+        <view class="history-info">
+          <view class="history-title">{{item.title}}</view>
+          <view class="history-time">{{item.timeText}}</view>
+        </view>
+        <view class="history-delta">{{item.deltaText}}</view>
+      </view>
+      <view class="empty-tip" wx:if="{{history.length === 0}}">暂无充值记录</view>
+      <view class="link-row" bindtap="goHistory">
+        <text>全部充值历史</text>
+        <text class="link-arrow">›</text>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="card-title">协议说明</view>
+      <view class="agreement-title" wx:if="{{agreement}}">{{agreement.rechargeTitle}}</view>
+      <view class="agreement-text" wx:if="{{agreement}}">{{agreement.rechargeContent}}</view>
+      <view class="agreement-title" wx:if="{{agreement}}">{{agreement.privacyTitle}}</view>
+      <view class="agreement-text" wx:if="{{agreement}}">{{agreement.privacyContent}}</view>
+    </view>
+
+    <view class="card" wx:if="{{customerService}}">
+      <view class="card-title">联系客服</view>
+      <view class="cs-line">{{customerService.name}}</view>
+      <view class="cs-line">微信客服：{{customerService.wechat}}</view>
+      <view class="cs-line">工作时间：{{customerService.workTime}}</view>
+      <view class="cs-note">{{customerService.note}}</view>
+      <view class="copy-btn" bindtap="copyWechat">复制客服微信号</view>
+    </view>
+
+    <view class="loading" wx:if="{{!loaded}}">加载中…</view>
+    <view class="footer-space" />
+  </scroll-view>
+</view>

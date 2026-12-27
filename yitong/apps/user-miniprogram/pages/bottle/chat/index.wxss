@@ -186,3 +186,140 @@
 .send-disabled {
   opacity: 0.6;
 }
+
+/* ===== P24-03 掉马 / 解冻面板（普通布局，非 fixed） ===== */
+.unlock-panel {
+  flex-shrink: 0;
+  padding: 20rpx 24rpx;
+  background: var(--yt-card);
+  border-bottom: 1rpx solid var(--yt-border);
+}
+
+.unlock-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.unlock-title {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: var(--yt-text-main);
+}
+
+.unlock-status {
+  padding: 4rpx 16rpx;
+  border-radius: 20rpx;
+  background: var(--yt-bg);
+  color: var(--yt-text-sub);
+  font-size: 22rpx;
+}
+
+.unlock-status-on {
+  background: var(--yt-primary-light);
+  color: var(--yt-primary-dark);
+  font-weight: 600;
+}
+
+.unlock-text {
+  margin-top: 10rpx;
+  font-size: 24rpx;
+  color: var(--yt-text-body);
+  line-height: 1.5;
+}
+
+.unlock-expire {
+  color: var(--yt-primary-dark);
+}
+
+.unlock-warn {
+  color: var(--yt-warning);
+}
+
+.unlock-real {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  margin-top: 14rpx;
+  padding: 16rpx;
+  border-radius: 18rpx;
+  background: var(--yt-bg);
+}
+
+.unlock-avatar {
+  width: 76rpx;
+  height: 76rpx;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.unlock-avatar-text {
+  width: 76rpx;
+  height: 76rpx;
+  line-height: 76rpx;
+  text-align: center;
+  border-radius: 50%;
+  background: var(--yt-primary-light);
+  font-size: 36rpx;
+  flex-shrink: 0;
+}
+
+.unlock-real-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.unlock-real-name {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: var(--yt-text-main);
+}
+
+.unlock-real-meta {
+  margin-top: 4rpx;
+  font-size: 23rpx;
+  color: var(--yt-text-sub);
+}
+
+.unlock-real-sig {
+  margin-top: 4rpx;
+  font-size: 23rpx;
+  color: var(--yt-text-body);
+}
+
+.unlock-actions {
+  display: flex;
+  gap: 14rpx;
+  margin-top: 16rpx;
+}
+
+.unlock-btn {
+  flex: 1;
+  height: 70rpx;
+  line-height: 70rpx;
+  text-align: center;
+  border-radius: 35rpx;
+  font-size: 24rpx;
+}
+
+.unlock-primary {
+  background: var(--yt-primary);
+  color: var(--yt-text-main);
+  font-weight: 700;
+}
+
+.unlock-ghost {
+  border: 1rpx solid var(--yt-border);
+  color: var(--yt-text-body);
+}
+
+.unlock-disabled {
+  opacity: 0.5;
+}
+
+.unlock-tip {
+  margin-top: 8rpx;
+  font-size: 21rpx;
+  color: var(--yt-text-sub);
+  line-height: 1.5;
+}

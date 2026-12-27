@@ -46,6 +46,14 @@
       <view class="entry-icon">🧭</view>
       <view class="entry-text">匹配池</view>
     </view>
+    <view class="entry" bindtap="goQiubo">
+      <view class="entry-icon">💌</view>
+      <view class="entry-text">秋波暗号</view>
+    </view>
+    <view class="entry" bindtap="goBottleAccount">
+      <view class="entry-icon">🪙</view>
+      <view class="entry-text">校园豆</view>
+    </view>
   </view>
 
   <!-- tab：推荐/最新/情绪/附近的人 -->

@@ -1,0 +1,56 @@
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <scroll-view class="page-body" scroll-y>
+    <view class="hero-card">
+      <view class="hero-title">秋波排行榜</view>
+      <view class="hero-sub">看看谁的人气最旺、最让人好奇</view>
+    </view>
+
+    <view class="type-tabs">
+      <view
+        wx:for="{{types}}"
+        wx:key="key"
+        class="type-tab {{activeType === item.key ? 'type-on' : ''}}"
+        data-type="{{item.key}}"
+        bindtap="switchType"
+      >{{item.name}}</view>
+    </view>
+    <view class="type-desc" wx:if="{{activeDesc}}">{{activeDesc}}</view>
+
+    <view class="card">
+      <view class="board-head">
+        <text class="board-title">{{activeName}}</text>
+        <text class="link-text" bindtap="goSearch">搜索暗号 ›</text>
+      </view>
+      <view class="rank-row" wx:for="{{list}}" wx:key="code">
+        <view class="rank-num {{item.rankTop ? 'rank-top' : ''}}">{{item.rank}}</view>
+        <view class="rank-avatar">{{item.avatarText}}</view>
+        <view class="rank-info">
+          <view class="rank-name">{{item.nickname}} <text wx:if="{{item.genderLabel}}" class="rank-gender">{{item.genderLabel}}</text></view>
+          <view class="rank-code">{{item.code}} · {{item.school}} {{item.mbti}}</view>
+        </view>
+        <view class="rank-count">
+          <block wx:if="{{activeType === 'applaud'}}">{{item.applaudCount}} 鼓掌</block>
+          <block wx:elif="{{activeType === 'guess'}}">{{item.guessCount}} 猜中</block>
+          <block wx:else>{{item.sendCount}} 秋波</block>
+        </view>
+      </view>
+      <view class="empty-tip" wx:if="{{list.length === 0 && loaded}}">榜单暂时为空</view>
+      <view class="loading" wx:if="{{!loaded}}">加载中…</view>
+    </view>
+
+    <view class="card">
+      <view class="card-title">秋波数据统计</view>
+      <view class="stat-grid">
+        <view class="stat-item" wx:for="{{statsItems}}" wx:key="label">
+          <view class="stat-num">{{item.value}}</view>
+          <view class="stat-label">{{item.label}}</view>
+        </view>
+      </view>
+      <view class="link-row" bindtap="goQiubo">
+        <text>返回秋波暗号</text>
+        <text class="link-arrow">›</text>
+      </view>
+    </view>
+    <view class="footer-space" />
+  </scroll-view>
+</view>

@@ -1,0 +1,56 @@
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <scroll-view class="page-body" scroll-y>
+    <view class="hero-card">
+      <view class="hero-title">跨校飞行卡</view>
+      <view class="hero-sub">匹配超时可扩大匹配范围到其他学校，每次消耗 1 张飞行卡</view>
+      <view class="hero-wallet">
+        <view class="wallet-item">
+          <view class="wallet-num">{{flyCards}}</view>
+          <view class="wallet-label">飞行卡</view>
+        </view>
+        <view class="wallet-item">
+          <view class="wallet-num">{{beanTotal}}</view>
+          <view class="wallet-label">校园豆（永久 {{beanPerm}} / 临时 {{beanTemp}}）</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="card-title">飞行条件</view>
+      <view class="req-row" wx:for="{{requirements}}" wx:key="key">
+        <text class="req-dot {{item.met ? 'req-ok' : 'req-no'}}">{{item.met ? '✓' : '·'}}</text>
+        <text class="req-label {{item.met ? '' : 'req-label-no'}}">{{item.label}}</text>
+      </view>
+      <view class="req-tip">我的学校：{{mySchool ? mySchool : '未填写'}} · {{canFly ? '条件已满足，可跨校匹配' : '完善以上条件后可跨校匹配'}}</view>
+    </view>
+
+    <view class="card">
+      <view class="card-title">可飞学校（{{schools.length}}）</view>
+      <view class="school-wrap" wx:if="{{schools.length > 0}}">
+        <text class="school-chip {{item === mySchool ? 'school-mine' : ''}}" wx:for="{{schools}}" wx:key="*this">{{item}}</text>
+      </view>
+      <view class="empty-tip" wx:else>暂无可飞学校</view>
+    </view>
+
+    <view class="card">
+      <view class="card-title">校园豆兑换飞行卡</view>
+      <view class="rate-line">1 张飞行卡 = {{exchangeCostBeans}} 校园豆，单次最多 10 张</view>
+      <view class="exchange-row">
+        <view class="count-btn" bindtap="decCount">－</view>
+        <view class="count-val">{{count}}</view>
+        <view class="count-btn" bindtap="incCount">＋</view>
+        <view class="cost-preview">需 {{costPreview}} 豆</view>
+      </view>
+      <view class="warn-line" wx:if="{{exchangeTip}}">{{exchangeTip}}</view>
+      <view class="exchange-btn {{canExchange && !exchanging ? '' : 'btn-disabled'}}" bindtap="doExchange">
+        {{exchanging ? '兑换中…' : '确认兑换'}}
+      </view>
+      <view class="link-row">
+        <view class="link-btn" bindtap="goAccount">去账号页充值 / 做任务</view>
+      </view>
+    </view>
+
+    <view class="loading" wx:if="{{!loaded}}">加载中…</view>
+    <view class="footer-space" />
+  </scroll-view>
+</view>

@@ -88,13 +88,30 @@ for (const [rulePage, rule] of Object.entries(appConfig.preloadRule ?? {})) {
   }
 }
 
-// 7. P23-04 漂流瓶分包：精确路由集合（6 页）
+// 7. P23-04 / P24-03 漂流瓶分包：精确路由集合（16 页）
 const bottleSub = subpackages.find((sub) => sub.root === 'pages/bottle');
 assert.ok(bottleSub, 'app.json 必须注册 pages/bottle 分包');
 assert.deepEqual(
   [...bottleSub.pages].sort(),
-  ['card/index', 'chat/index', 'detail/index', 'home/index', 'match/index', 'my/index'],
-  'pages/bottle 分包页面集合必须与计划一致',
+  [
+    'account/index',
+    'before-match/index',
+    'card/index',
+    'chat/index',
+    'detail/index',
+    'fly-group/index',
+    'home/index',
+    'match/index',
+    'my/index',
+    'qiubo/guess/index',
+    'qiubo/index',
+    'qiubo/leaderboard/index',
+    'qiubo/received/index',
+    'qiubo/search/index',
+    'qiubo/send/index',
+    'recharge-history/index',
+  ],
+  'pages/bottle 分包页面集合必须与计划一致（P24-03 完整版 16 页）',
 );
 
 // 8. P24-05 社团分包：精确路由集合（原 6 页 + 新增 admin-life/stream 共 8 页）
@@ -116,7 +133,7 @@ assert.deepEqual(
 );
 assert.equal(societySub.pages.length, 8, 'pages/society 必须精确为 8 页（原 6 + 新增 admin-life/stream 2）');
 assert.equal(subpackages.length, 39, '分包数必须保持 39 个');
-assert.equal(registered.length, 124, '路由总数 124（含 P24-05 社团2页、P24-10a 浏览历史/贡献榜/媒体流3页）');
+assert.equal(registered.length, 134, '路由总数 134（P24-03 漂流瓶完整版 +10 页）');
 assert.equal(
   registered.length,
   mainPages.length + subpackages.reduce((sum, sub) => sum + sub.pages.length, 0),

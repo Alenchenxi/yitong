@@ -3,9 +3,40 @@
     <view class="peer-avatar">{{peerAvatar}}</view>
     <view class="peer-name">{{peerNickname}}</view>
     <view class="top-actions">
+      <view class="top-btn" bindtap="toggleUnlockPanel">{{unlocked ? '已解锁' : '解冻'}}</view>
       <view class="top-btn" bindtap="openReport">举报</view>
       <view class="top-btn" bindtap="blockPeer">屏蔽</view>
     </view>
+  </view>
+
+  <!-- 掉马 / 解冻面板（普通布局节点，非 fixed） -->
+  <view class="unlock-panel" wx:if="{{unlockPanelVisible}}">
+    <view class="unlock-head">
+      <text class="unlock-title">真实身份解锁</text>
+      <text class="unlock-status {{unlocked ? 'unlock-status-on' : ''}}">{{unlocked ? '已解锁' : '匿名中'}}</text>
+    </view>
+    <view class="unlock-text">{{unlockStateText}}</view>
+    <view class="unlock-text unlock-expire" wx:if="{{expireText}}">{{expireText}}</view>
+    <view class="unlock-text unlock-warn" wx:if="{{cooldownText}}">{{cooldownText}}</view>
+    <view class="unlock-real" wx:if="{{unlocked && peerRealName}}">
+      <image wx:if="{{peerRealAvatar}}" class="unlock-avatar" src="{{peerRealAvatar}}" mode="aspectFill" />
+      <view wx:else class="unlock-avatar-text">👤</view>
+      <view class="unlock-real-info">
+        <view class="unlock-real-name">{{peerRealName}}</view>
+        <view class="unlock-real-meta" wx:if="{{peerRealMeta}}">{{peerRealMeta}}</view>
+        <view class="unlock-real-sig" wx:if="{{peerRealSignature}}">{{peerRealSignature}}</view>
+      </view>
+    </view>
+    <view class="unlock-actions" wx:if="{{pendingFromPeer}}">
+      <view class="unlock-btn unlock-ghost {{unlockBusy ? 'unlock-disabled' : ''}}" data-accept="0" bindtap="onRespondUnlock">拒绝</view>
+      <view class="unlock-btn unlock-primary {{unlockBusy ? 'unlock-disabled' : ''}}" data-accept="1" bindtap="onRespondUnlock">同意解锁</view>
+    </view>
+    <view class="unlock-actions" wx:elif="{{!unlocked && !pendingByMe}}">
+      <view class="unlock-btn unlock-primary {{canRequest && !unlockBusy ? '' : 'unlock-disabled'}}" bindtap="requestUnlock">请求解锁（{{unlockDurationHours}} 小时）</view>
+      <view class="unlock-btn unlock-ghost {{unlockBusy ? 'unlock-disabled' : ''}}" bindtap="perpetuateUnlock">永久解冻（{{costBeans}} 豆）</view>
+    </view>
+    <view class="unlock-tip">· 请求解锁冷却 1 小时，对方同意后 {{unlockDurationHours}} 小时内双方互见真实资料</view>
+    <view class="unlock-tip">· 永久解冻消耗 {{costBeans}} 校园豆，仅本次对话双方可见，不公开展示</view>
   </view>
 
   <scroll-view class="page-body" scroll-y scroll-into-view="{{scrollAnchor}}" show-scrollbar="{{false}}">

@@ -254,6 +254,14 @@ Page({
     wx.navigateTo({ url: '/pages/bottle/home/index' });
   },
 
+  goQiubo() {
+    wx.navigateTo({ url: '/pages/bottle/qiubo/index' });
+  },
+
+  goBottleAccount() {
+    wx.navigateTo({ url: '/pages/bottle/account/index' });
+  },
+
   goMyActivities() {
     wx.navigateTo({ url: '/pages/activity/my/index' });
   },

@@ -214,6 +214,12 @@ Page({
   goBottleMatch() {
     wx.navigateTo({ url: '/pages/bottle/match/index' });
   },
+  goQiubo() {
+    wx.navigateTo({ url: '/pages/bottle/qiubo/index' });
+  },
+  goBottleAccount() {
+    wx.navigateTo({ url: '/pages/bottle/account/index' });
+  },
   goMood() {
     wx.navigateTo({ url: '/pages/treehole/quiz/index?type=mood' });
   },

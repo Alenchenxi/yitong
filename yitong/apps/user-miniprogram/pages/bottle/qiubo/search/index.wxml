@@ -1,0 +1,61 @@
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <view class="search-bar">
+    <input
+      class="search-input"
+      value="{{keyword}}"
+      confirm-type="search"
+      placeholder="输入入学年、首字母等关键词，如 2024-ZS"
+      placeholder-class="search-ph"
+      bindinput="onKeywordInput"
+      bindconfirm="doSearch"
+    />
+    <view class="search-btn {{searching ? 'btn-disabled' : ''}}" bindtap="doSearch">
+      {{searching ? '搜索中…' : '搜索'}}
+    </view>
+  </view>
+
+  <view class="content">
+    <view class="result-head" wx:if="{{searched}}">
+      <text>共找到 {{total}} 个暗号</text>
+      <text class="link-text" bindtap="goLeaderboard">查看排行榜 ›</text>
+    </view>
+
+    <view class="list" wx:if="{{list.length > 0}}">
+      <view class="item-card" wx:for="{{list}}" wx:key="code">
+        <view class="item-head">
+          <view class="item-avatar">{{item.avatarText}}</view>
+          <view class="item-info">
+            <view class="item-name">{{item.nickname}} <text wx:if="{{item.genderLabel}}" class="item-gender">{{item.genderLabel}}</text></view>
+            <view class="item-meta">{{item.school}} {{item.mbti}}</view>
+          </view>
+          <view class="item-code">{{item.code}}</view>
+        </view>
+        <view class="item-stats">
+          <text>被鼓掌 {{item.applaudCount}}</text>
+          <text>被猜 {{item.guessCount}}</text>
+          <text>收到 {{item.sendCount}}</text>
+        </view>
+        <view class="item-actions">
+          <view
+            class="action-btn {{item.applauded ? 'action-done' : ''}}"
+            data-code="{{item.code}}"
+            bindtap="applaud"
+          >{{item.applauded ? '已鼓掌' : '👏 鼓掌'}}</view>
+          <view class="action-btn" data-code="{{item.code}}" bindtap="goGuess">猜一猜</view>
+          <view class="action-btn action-primary" data-code="{{item.code}}" bindtap="goSend">发秋波</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="empty" wx:elif="{{searched}}">
+      <view class="empty-emoji">🔍</view>
+      <view class="empty-title">没有找到相关暗号</view>
+      <view class="empty-tip">试试输入入学年份或姓名首字母</view>
+    </view>
+    <view class="empty" wx:else>
+      <view class="empty-emoji">💘</view>
+      <view class="empty-title">搜索秋波暗号</view>
+      <view class="empty-tip">找到暗号后可以鼓掌、猜码或发送秋波</view>
+    </view>
+  </view>
+</view>
