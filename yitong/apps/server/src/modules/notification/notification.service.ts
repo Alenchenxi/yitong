@@ -884,7 +884,7 @@ export class NotificationService {
   // P26-W3 通知长按删除：仅删除本人通知（不存在/非本人统一 40001）
   async removeNotification(userId: string, id: string): Promise<{ deleted: boolean }> {
     const target = await this.prisma.notification.findFirst({
-      where: { id, userId },
+      where: { id, userId, deletedAt: null },
       select: { id: true },
     });
     if (!target) throw new BizException(40001, '通知不存在', HttpStatus.NOT_FOUND);
@@ -895,7 +895,7 @@ export class NotificationService {
   // P26-W3 通知长按举报：本人通知才可举报；原因落 ModerationRecord 供后台审核
   async reportNotification(userId: string, id: string, reason?: string): Promise<{ reported: boolean }> {
     const target = await this.prisma.notification.findFirst({
-      where: { id, userId },
+      where: { id, userId, deletedAt: null },
       select: { id: true },
     });
     if (!target) throw new BizException(40001, '通知不存在', HttpStatus.NOT_FOUND);

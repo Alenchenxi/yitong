@@ -297,7 +297,10 @@ Page({
     this.likeBusy = true;
     try {
       const res = await toggleLike(item.id);
-      this.patchCurrent({ liked: res.liked, likeCount: res.likeCount });
+      // 赞/踩互斥：成功点赞后同步清除本地点踩状态
+      this.patchCurrent(res.liked
+        ? { liked: res.liked, likeCount: res.likeCount, hated: false }
+        : { liked: res.liked, likeCount: res.likeCount });
     } catch {
       /* request 已 toast */
     } finally {
@@ -312,15 +315,21 @@ Page({
     this.hateBusy = true;
     const prevHated = item.hated;
     const prevCount = item.hateCount;
+    const prevLiked = item.liked;
+    const prevLikeCount = item.likeCount;
     const nextHated = !prevHated;
     const nextCount = Math.max(0, prevCount + (nextHated ? 1 : -1));
-    this.patchItemById(item.id, { hated: nextHated, hateCount: nextCount });
+    this.patchItemById(item.id, nextHated
+      ? { hated: nextHated, hateCount: nextCount, liked: false, likeCount: Math.max(0, prevLikeCount - (prevLiked ? 1 : 0)) }
+      : { hated: nextHated, hateCount: nextCount });
     try {
       const res = await toggleHate(item.id);
-      this.patchItemById(item.id, { hated: res.hated, hateCount: res.hateCount });
+      this.patchItemById(item.id, res.hated
+        ? { hated: res.hated, hateCount: res.hateCount, liked: false }
+        : { hated: res.hated, hateCount: res.hateCount });
     } catch {
       if (!this.destroyed) {
-        this.patchItemById(item.id, { hated: prevHated, hateCount: prevCount });
+        this.patchItemById(item.id, { hated: prevHated, hateCount: prevCount, liked: prevLiked, likeCount: prevLikeCount });
       }
     } finally {
       this.hateBusy = false;

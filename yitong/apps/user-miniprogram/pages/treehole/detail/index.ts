@@ -129,7 +129,7 @@ Page({
     commentTotal: 0,
     hasMoreComments: true,
     loadingComments: false,
-    commentSort: 'time_desc' as AnonCommentSort, // P26 三态：热门 hot / 正序 time_asc / 倒序 time_desc（兼容 latest）
+    commentSort: 'hot' as AnonCommentSort, // P26 三态：热门 hot / 正序 time_asc / 倒序 time_desc（兼容 latest）
     commentText: '',
     commentImages: [] as string[], // 待上传本地图片（≤9）
     sendingComment: false,

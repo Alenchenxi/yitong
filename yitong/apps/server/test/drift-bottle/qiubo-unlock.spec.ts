@@ -379,7 +379,7 @@ describe('P24-03 秋波暗号', () => {
     expect(JSON.stringify(records)).not.toContain('u2');
   });
 
-  it('P27 撤回的秋波不计入当月免费次数（计数查询排除 WITHDRAWN，仍保留记录）', async () => {
+  it('撤回的秋波仍计入当月免费次数（防发送→撤回无限刷量）', async () => {
     const { service, prisma } = createQiuboMocks();
     prisma.qiuBoCode.findUnique.mockImplementation(async ({ where }: any) => {
       if (where.code) return codeRow();

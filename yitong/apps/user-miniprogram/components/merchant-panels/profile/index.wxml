@@ -57,6 +57,7 @@
       <view class="row" wx:else>
         <text class="label">企业 logo</text>
         <input class="input" value="{{logo}}" data-field="logo" bindinput="onInput" placeholder="图片 URL（可选）" />
+        <button class="register-btn" size="mini" bindtap="chooseLogo">上传</button>
       </view>
       <view class="row" wx:if="{{!editing}}">
         <text class="label">企业类型</text><text class="value">{{merchant.companyType || '未填写'}}</text>

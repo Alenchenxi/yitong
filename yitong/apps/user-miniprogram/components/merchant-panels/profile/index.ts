@@ -7,6 +7,7 @@ import {
 } from '../../../services/merchant';
 import { listNotifications } from '../../../services/notification';
 import { refreshRoles, ALL_ROLES, roleLabel } from '../../../services/auth';
+import { uploadImage } from '../../../services/upload';
 
 const STATUS_TEXT: Record<string, string> = {
   PENDING: '审核中',
@@ -121,6 +122,24 @@ Component({
         shopName: this.data.merchant.shopName,
         contactPhone: this.data.merchant.contactPhone,
       });
+    },
+
+    async chooseLogo() {
+      if (this.data.saving) return;
+      try {
+        const media = await new Promise<WechatMiniprogram.ChooseMediaSuccessCallbackResult>((resolve, reject) => {
+          wx.chooseMedia({ count: 1, mediaType: ['image'], success: resolve, fail: reject });
+        });
+        const file = media.tempFiles?.[0];
+        if (!file) return;
+        wx.showLoading({ title: '上传中', mask: true });
+        const url = await uploadImage(file.tempFilePath, 'merchant');
+        this.setData({ logo: url });
+      } catch {
+        /* 取消或失败不阻塞 */
+      } finally {
+        wx.hideLoading();
+      }
     },
 
     onInput(e: WechatMiniprogram.Input) {

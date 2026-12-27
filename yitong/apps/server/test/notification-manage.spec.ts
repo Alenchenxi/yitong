@@ -25,7 +25,7 @@ describe('P26-W3 通知长按删除 / 举报', () => {
     const { service, prisma } = buildService();
     const res = await service.removeNotification('u1', 'n1');
     expect(prisma.notification.findFirst).toHaveBeenCalledWith({
-      where: { id: 'n1', userId: 'u1' },
+      where: { id: 'n1', userId: 'u1', deletedAt: null },
       select: { id: true },
     });
     expect(prisma.notification.delete).toHaveBeenCalledWith({ where: { id: 'n1' } });
@@ -50,7 +50,7 @@ describe('P26-W3 通知长按删除 / 举报', () => {
     const { service, prisma, moderation } = buildService();
     const res = await service.reportNotification('u1', 'n1', '辱骂骚扰');
     expect(prisma.notification.findFirst).toHaveBeenCalledWith({
-      where: { id: 'n1', userId: 'u1' },
+      where: { id: 'n1', userId: 'u1', deletedAt: null },
       select: { id: true },
     });
     expect(moderation.checkText).toHaveBeenCalledWith('辱骂骚扰', 'openid_u1');

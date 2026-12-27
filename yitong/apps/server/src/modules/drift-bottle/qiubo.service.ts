@@ -472,7 +472,7 @@ export class QiuboService {
     const keyword = this.normalizeCode(dto.keyword);
     if (!keyword) return { list: [], total: 0 };
     const rows = await this.prisma.qiuBoCode.findMany({
-      where: { code: { contains: keyword, mode: 'insensitive' } },
+      where: { code: keyword },
       orderBy: [{ applaudCount: 'desc' }, { createdAt: 'asc' }],
       take: 20,
     });

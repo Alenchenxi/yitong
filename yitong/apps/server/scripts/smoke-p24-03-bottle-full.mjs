@@ -243,7 +243,7 @@ check('秋波控制器：真实登录态（无 AnonGuard/@Public）；config/cod
   !qiuboController.includes('AnonGuard') &&
   !qiuboController.includes('@Public()') &&
   ["@Get('config')", "@Post('code')", "@Get('code/mine')", "@Get('search')", "@Post('send')", "@Post('messages/:messageId/withdraw')", "@Get('received')", "@Get('unread')", "@Post('read')", "@Post('guess')", "@Post('applaud')", "@Get('leaderboard/types')", "@Get('leaderboard')", "@Get('statistics')", "@Get('records')", "@Post('report')"].every((r) => qiuboController.includes(r)));
-check('秋波：暗号 入学年-首字母-性别(XJJ/XGG) 唯一不可改；模糊搜索；月度免费/扣豆；日免费/扣豆；鼓掌防刷；排行榜/统计',
+check('秋波：暗号 入学年-首字母-性别(XJJ/XGG) 唯一不可改；精确搜索；月度免费/扣豆；日免费/扣豆；鼓掌防刷；排行榜/统计',
   qiuboService.includes('QIU_BO_CODE_IMMUTABLE') &&
   qiuboService.includes('QIU_BO_CODE_TAKEN') &&
   qiuboService.includes('XJJ') &&
@@ -253,7 +253,7 @@ check('秋波：暗号 入学年-首字母-性别(XJJ/XGG) 唯一不可改；模
   qiuboService.includes('QIU_BO_FREE_GUESS_DAILY') &&
   qiuboService.includes('QIU_BO_GUESS_COST_BEANS') &&
   qiuboService.includes('QIU_BO_APPLAUD_DAILY_LIMIT') &&
-  qiuboService.includes('contains: keyword') &&
+  qiuboService.includes('where: { code: keyword }') &&
   qiuboService.includes('leaderboard') &&
   qiuboService.includes('statistics') &&
   qiuboService.includes('allCount') &&

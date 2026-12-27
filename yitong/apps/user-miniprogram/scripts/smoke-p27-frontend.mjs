@@ -95,8 +95,8 @@ assert.match(confessionService, /hateCount\?: number;[\s\S]*?hated\?: boolean;/,
 assert.match(societyService, /hateCount: number;[\s\S]*?hated: boolean;/, 'SocietyPostVo 补 hateCount/hated');
 assert.match(streamTs, /import \{ toggleHate, toggleLike \} from '\.\.\/\.\.\/\.\.\/services\/confession'/, '流水引入 toggleHate');
 assert.match(streamTs, /hateCount: number;[\s\S]*?hated: boolean;/, 'StreamView 含踩状态');
-assert.match(streamTs, /async onHateTap\(\)[\s\S]*?const nextHated = !prevHated;[\s\S]*?this\.patchItemById\(item\.id, \{ hated: nextHated, hateCount: nextCount \}\);[\s\S]*?await toggleHate\(item\.id\)/, '踩乐观更新并调用接口');
-assert.match(streamTs, /catch \{[\s\S]*?this\.patchItemById\(item\.id, \{ hated: prevHated, hateCount: prevCount \}\)/, '踩失败回滚');
+assert.match(streamTs, /async onHateTap\(\)[\s\S]*?const nextHated = !prevHated;[\s\S]*?await toggleHate\(item\.id\)/, '踩乐观更新并调用接口');
+assert.match(streamTs, /catch \{[\s\S]*?this\.patchItemById\(item\.id, \{ hated: prevHated, hateCount: prevCount, liked: prevLiked, likeCount: prevLikeCount \}\)/, '踩失败回滚');
 assert.match(streamTs, /async onLikeTap\(\)[\s\S]*?toggleLike\(item\.id\)/, '保留点赞');
 assert.match(streamTs, /admirePost\(targetId, amount, requestId\)/, '保留赞赏');
 assert.match(streamTs, /getSocietyStream\(/, '保留游标分页流水');

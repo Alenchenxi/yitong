@@ -7,6 +7,11 @@ function buildService() {
       findUnique: jest.fn(),
       update: jest.fn().mockResolvedValue({}),
     },
+    postLike: {
+      findUnique: jest.fn().mockResolvedValue(null),
+      create: jest.fn().mockResolvedValue({ id: 'l1' }),
+      delete: jest.fn().mockResolvedValue({ id: 'l1' }),
+    },
     postHate: {
       findUnique: jest.fn(),
       create: jest.fn().mockResolvedValue({ id: 'h1' }),

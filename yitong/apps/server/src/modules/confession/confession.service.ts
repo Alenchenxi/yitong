@@ -1164,13 +1164,22 @@ export class ConfessionService {
     }
 
     try {
-      await this.prisma.$transaction([
-        this.prisma.postLike.create({ data: { postId, userId: uid } }),
-        this.prisma.post.update({
+      await this.prisma.$transaction(async (tx) => {
+        // 赞/踩互斥：点赞时移除已有点踩，避免同时计数
+        const hadHate = await tx.postHate.findUnique({
+          where: { postId_userId: { postId, userId: uid } },
+          select: { id: true },
+        });
+        if (hadHate) await tx.postHate.delete({ where: { id: hadHate.id } });
+        await tx.postLike.create({ data: { postId, userId: uid } });
+        await tx.post.update({
           where: { id: postId },
-          data: { likeCount: { increment: 1 } },
-        }),
-      ]);
+          data: {
+            likeCount: { increment: 1 },
+            ...(hadHate ? { hateCount: { decrement: 1 } } : {}),
+          },
+        });
+      });
     } catch (e) {
       if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002')) throw e;
     }
@@ -1248,13 +1257,22 @@ export class ConfessionService {
     }
 
     try {
-      await this.prisma.$transaction([
-        this.prisma.postHate.create({ data: { postId, userId: uid } }),
-        this.prisma.post.update({
+      await this.prisma.$transaction(async (tx) => {
+        // 赞/踩互斥：点踩时移除已有点赞
+        const hadLike = await tx.postLike.findUnique({
+          where: { postId_userId: { postId, userId: uid } },
+          select: { id: true },
+        });
+        if (hadLike) await tx.postLike.delete({ where: { id: hadLike.id } });
+        await tx.postHate.create({ data: { postId, userId: uid } });
+        await tx.post.update({
           where: { id: postId },
-          data: { hateCount: { increment: 1 } },
-        }),
-      ]);
+          data: {
+            hateCount: { increment: 1 },
+            ...(hadLike ? { likeCount: { decrement: 1 } } : {}),
+          },
+        });
+      });
     } catch (e) {
       if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002')) throw e;
     }

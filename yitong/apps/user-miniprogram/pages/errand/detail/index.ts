@@ -170,7 +170,7 @@ Page({
     const content = privateInfo?.content || '';
     const hasExpire = order.expireAt && order.state === 'WAITING_TAKE';
     const feeRate = order.pricing?.platformFeeRate;
-    const platformFeeText = typeof feeRate === 'number' && Number.isFinite(feeRate)
+    const platformFeeText = typeof feeRate === 'number' && Number.isFinite(feeRate) && feeRate > 0
       ? `${Math.round(feeRate * 1000) / 10}%`
       : '';
     this.setData({
