@@ -1600,7 +1600,7 @@ describe('小程序同步岗位静态契约', () => {
     );
     expect(template).toContain('contactInstruction');
     expect(template).toContain(
-      '<button class="apply-btn" disabled="{{true}}">请联系发布方报名</button>',
+      '<button wx:else class="apply-btn" disabled="{{true}}">请联系发布方报名</button>',
     );
     expect(style).toMatch(/\.contact-instruction \{[^}]*color: var\(--yt-danger\)/);
     const policy = new TutorJobPolicyService();

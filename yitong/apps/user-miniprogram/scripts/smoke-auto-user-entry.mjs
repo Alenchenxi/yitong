@@ -52,7 +52,7 @@ const MODULES = {
 
 const STUBS = {
   'services/treehole': { getAnonymousToken: async () => {} },
-  'services/im': { onSubscriptionWord: () => () => {} },
+  'services/im': { onSubscriptionWord: () => () => {}, onRealtimePush: () => () => {} },
   'services/app-config': {
     readAnonymousContentVisibilityCache: () => false,
     persistAnonymousContentVisibility: () => {},

@@ -306,14 +306,14 @@ check(
   ),
 );
 check(
-  '不新增页面路由（app.json 仍为 119 条，无 poster 页面注册）',
+  '不新增海报页面路由（无 poster 页面注册；路由总数随 P24 其他模块变化）',
   (() => {
     const app = JSON.parse(appJson);
     const registered = [
       ...(app.pages ?? []),
       ...(app.subPackages ?? []).flatMap((sub) => sub.pages.map((page) => `${sub.root}/${page}`)),
     ];
-    return registered.length === 119 && !registered.some((route) => /poster/i.test(route));
+    return registered.length === 135 && !registered.some((route) => /poster/i.test(route));
   })(),
 );
 check(
