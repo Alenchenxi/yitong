@@ -127,6 +127,41 @@ export function resubmitCommunity(id: string): Promise<CreateCommunityResult> {
   return request<CreateCommunityResult>({ url: `/community/${id}/resubmit`, method: 'POST' });
 }
 
+// ===== P24-08 圈子审核结果订阅消息授权（认证组 communityAudit 模板）=====
+// 模板 ID 由后端 GET /notifications/subscribe-templates 下发（WX_SUBSCRIBE_COMMUNITY_AUDIT_TEMPLATE_ID）；
+// 未配置 / 低版本不支持 / 用户拒绝 / 请求失败均静默降级返回 false，不阻断提交审核或页面操作。
+interface SubscribeTemplatesVo {
+  communityAudit?: string | null;
+  tmplIds?: string[];
+}
+
+export async function getCommunityAuditTemplateId(): Promise<string | null> {
+  try {
+    const r = await request<SubscribeTemplatesVo>({ url: '/notifications/subscribe-templates', silent: true });
+    const id = r?.communityAudit;
+    return typeof id === 'string' && id.trim() ? id.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function requestCommunityAuditSubscribe(): Promise<boolean> {
+  if (!wx.requestSubscribeMessage) return false;
+  const tmplId = await getCommunityAuditTemplateId();
+  if (!tmplId) return false;
+  return new Promise<boolean>((resolve) => {
+    try {
+      wx.requestSubscribeMessage({
+        tmplIds: [tmplId],
+        success: (res) => resolve(res[tmplId] === 'accept'),
+        fail: () => resolve(false),
+      });
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
 /** 加入圈子（同时置为当前圈子） */
 export function joinCommunity(id: string): Promise<{ id: string }> {
   return request<{ id: string }>({ url: `/community/${id}/join`, method: 'POST' });

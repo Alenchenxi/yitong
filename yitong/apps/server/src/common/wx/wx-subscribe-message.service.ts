@@ -4,6 +4,96 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { WxAccessTokenService } from './wx-access-token.service';
 import { SEARCH_SUBSCRIBE_TEMPLATE_KEY } from '../../modules/app-config/app-config.service';
 
+// ===== P24-08 订阅消息模板 4 组映射（飞书功能清单：认证 / 推送 / 交付 / 通用）=====
+// 现有 5 个已接入场景按组整理（env 键名保持不变，兼容已上线配置；未配置时发送侧返回 no_template 降级，不影响站内通知）：
+//   认证组（auth）    ：communityAudit   圈子审核结果通知（community_approved / community_rejected）
+//   推送组（push）    ：activityRemind   活动即将开始提醒（activity_reminder）
+//   交付组（delivery）：jobApply 招工报名通知（job_apply）、jobStatus 报名状态通知（job_accept / job_reject / job_complete）
+//   通用组（general） ：searchSubscription 关键词订阅新帖提醒（search_subscription，复用「帖子动态审核通知」模板）
+// 微信后台申请模板时按下方 SUBSCRIBE_TEMPLATE_SCENARIOS 的 fields 核对关键词 ID（thing1/thing2/... / timeN 按位置+类型编号）。
+export type SubscribeTemplateGroupKey = 'auth' | 'push' | 'delivery' | 'general';
+
+export interface SubscribeTemplateGroupMeta {
+  key: SubscribeTemplateGroupKey;
+  name: string;
+  description: string;
+}
+
+export const SUBSCRIBE_TEMPLATE_GROUPS: readonly SubscribeTemplateGroupMeta[] = [
+  { key: 'auth', name: '认证', description: '审核 / 认证结果类通知' },
+  { key: 'push', name: '推送', description: '用户主动订阅 / 定时触达类提醒' },
+  { key: 'delivery', name: '交付', description: '兼职等服务流程状态类通知' },
+  { key: 'general', name: '通用', description: '通用订阅提醒（关键词订阅等）' },
+];
+
+export type SubscribeTemplateScenarioKey =
+  | 'jobApply'
+  | 'jobStatus'
+  | 'activityRemind'
+  | 'searchSubscription'
+  | 'communityAudit';
+
+export interface SubscribeTemplateScenarioMeta {
+  key: SubscribeTemplateScenarioKey;
+  group: SubscribeTemplateGroupKey;
+  envKey: string;
+  templateName: string;
+  fields: string;
+  notificationTypes: readonly string[];
+}
+
+export const SUBSCRIBE_TEMPLATE_SCENARIOS: Record<SubscribeTemplateScenarioKey, SubscribeTemplateScenarioMeta> = {
+  communityAudit: {
+    key: 'communityAudit',
+    group: 'auth',
+    envKey: 'WX_SUBSCRIBE_COMMUNITY_AUDIT_TEMPLATE_ID',
+    templateName: '圈子审核结果通知',
+    fields: 'thing1=圈子/事项、thing2=审核结果、thing3=说明、time5=审核时间',
+    notificationTypes: ['community_approved', 'community_rejected'],
+  },
+  activityRemind: {
+    key: 'activityRemind',
+    group: 'push',
+    envKey: 'WX_SUBSCRIBE_ACTIVITY_REMIND_TEMPLATE_ID',
+    templateName: '活动即将开始提醒',
+    fields: 'thing1=活动名称、time5=活动时间、time2=活动开始时间、thing3=活动地址、thing4=温馨提示',
+    notificationTypes: ['activity_reminder'],
+  },
+  jobApply: {
+    key: 'jobApply',
+    group: 'delivery',
+    envKey: 'WX_SUBSCRIBE_JOB_APPLY_TEMPLATE_ID',
+    templateName: '招工报名通知',
+    fields: 'thing4=工种、thing1=报名项目、time5=时间',
+    notificationTypes: ['job_apply'],
+  },
+  jobStatus: {
+    key: 'jobStatus',
+    group: 'delivery',
+    envKey: 'WX_SUBSCRIBE_JOB_STATUS_TEMPLATE_ID',
+    templateName: '报名状态通知',
+    fields: 'thing5=工作名称、thing3=报名状态、thing7=温馨提示、time2=报名时间',
+    notificationTypes: ['job_accept', 'job_reject', 'job_complete'],
+  },
+  searchSubscription: {
+    key: 'searchSubscription',
+    group: 'general',
+    envKey: 'WX_SUBSCRIBE_SEARCH_TEMPLATE_ID',
+    templateName: '帖子动态审核通知',
+    fields: 'thing5=帖子内容、time7=发帖时间、thing3=备注',
+    notificationTypes: ['search_subscription'],
+  },
+};
+
+/** tmplIds 下发/申请顺序（保留既有 4 个在前，communityAudit 追加在后，兼容旧前端对顺序的依赖） */
+const SUBSCRIBE_TEMPLATE_ORDER: readonly SubscribeTemplateScenarioKey[] = [
+  'jobApply',
+  'jobStatus',
+  'activityRemind',
+  'searchSubscription',
+  'communityAudit',
+];
+
 export interface SubscribeTemplateConfig {
   jobApply: string | null;
   jobStatus: string | null;
@@ -70,9 +160,13 @@ export class WxSubscribeMessageService {
     return {
       ...templates,
       searchSubscription: override,
-      tmplIds: [templates.jobApply, templates.jobStatus, templates.activityRemind, override].filter(
-        (id): id is string => !!id,
-      ),
+      tmplIds: this.buildTmplIds({
+        jobApply: templates.jobApply,
+        jobStatus: templates.jobStatus,
+        activityRemind: templates.activityRemind,
+        searchSubscription: override,
+        communityAudit: templates.communityAudit,
+      }),
     };
   }
 
@@ -89,21 +183,35 @@ export class WxSubscribeMessageService {
     return null;
   }
 
+  /** 按 SUBSCRIBE_TEMPLATE_SCENARIOS 读取 env 模板 ID（键名保持兼容，未配置返回 null） */
+  private readTemplateEnv(key: SubscribeTemplateScenarioKey): string | null {
+    return this.config.get<string>(SUBSCRIBE_TEMPLATE_SCENARIOS[key].envKey) || null;
+  }
+
+  /** 按 SUBSCRIBE_TEMPLATE_ORDER 组装 tmplIds 并过滤空值（含 communityAudit，P24-08） */
+  private buildTmplIds(configured: Record<SubscribeTemplateScenarioKey, string | null>): string[] {
+    return SUBSCRIBE_TEMPLATE_ORDER.map((key) => configured[key]).filter((id): id is string => !!id);
+  }
+
   getTemplates(): SubscribeTemplateConfig {
-    const jobApply = this.config.get<string>('WX_SUBSCRIBE_JOB_APPLY_TEMPLATE_ID') || null;
-    const jobStatus = this.config.get<string>('WX_SUBSCRIBE_JOB_STATUS_TEMPLATE_ID') || null;
-    const activityRemind = this.config.get<string>('WX_SUBSCRIBE_ACTIVITY_REMIND_TEMPLATE_ID') || null;
-    const searchSubscription = this.config.get<string>('WX_SUBSCRIBE_SEARCH_TEMPLATE_ID') || null;
-    const communityAudit = this.config.get<string>('WX_SUBSCRIBE_COMMUNITY_AUDIT_TEMPLATE_ID') || null;
+    const jobApply = this.readTemplateEnv('jobApply'); // 交付组
+    const jobStatus = this.readTemplateEnv('jobStatus'); // 交付组
+    const activityRemind = this.readTemplateEnv('activityRemind'); // 推送组
+    const searchSubscription = this.readTemplateEnv('searchSubscription'); // 通用组
+    const communityAudit = this.readTemplateEnv('communityAudit'); // 认证组
     return {
       jobApply,
       jobStatus,
       activityRemind,
       searchSubscription,
       communityAudit,
-      tmplIds: [jobApply, jobStatus, activityRemind, searchSubscription].filter(
-        (id): id is string => !!id,
-      ),
+      tmplIds: this.buildTmplIds({
+        jobApply,
+        jobStatus,
+        activityRemind,
+        searchSubscription,
+        communityAudit,
+      }),
     };
   }
 

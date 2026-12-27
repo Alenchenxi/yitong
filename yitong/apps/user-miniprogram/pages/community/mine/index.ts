@@ -6,6 +6,7 @@
 import type { AppInstance } from '../../../app';
 import {
   listMyCommunitiesAll,
+  requestCommunityAuditSubscribe,
   resubmitCommunity,
   switchCommunity,
   type CommunityVo,
@@ -96,6 +97,8 @@ Page({
         if (!r.confirm) return;
         this.setData({ resubmittingId: id });
         try {
+          // P24-08：重新提交审核时顺带申请圈子审核结果订阅授权（拒绝/低版本/未配置静默降级，不阻断提交）
+          await requestCommunityAuditSubscribe().catch(() => false);
           await resubmitCommunity(id);
           wx.showToast({ title: '已重新提交，等待审核', icon: 'none', duration: 1500 });
           // 留在 mine 页，refresh() 会把行移到 pending 桶
@@ -108,6 +111,12 @@ Page({
         }
       },
     });
+  },
+
+  // P24-08 待审核列表：用户点击主动开启圈子审核结果提醒（wx.requestSubscribeMessage 需用户点击触发）
+  async onSubscribeAudit() {
+    const accepted = await requestCommunityAuditSubscribe();
+    wx.showToast({ title: accepted ? '已开启审核结果提醒' : '未开启审核结果提醒', icon: 'none' });
   },
 
   goCreate() {

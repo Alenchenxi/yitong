@@ -22,6 +22,10 @@
 
   <!-- 待审核 -->
   <block wx:if="{{tab === 'pending'}}">
+    <view class="sub-banner" wx:if="{{pending.length > 0}}">
+      <view class="sub-banner-text">开启审核结果提醒，通过或未通过时通过微信通知你</view>
+      <button class="sub-banner-btn" bindtap="onSubscribeAudit">开启提醒</button>
+    </view>
     <view class="empty" wx:if="{{pending.length === 0}}">
       <view class="empty-text">没有待审核的圈子</view>
       <button class="btn-primary" bindtap="goCreate">创建圈子</button>
