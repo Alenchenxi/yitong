@@ -51,6 +51,7 @@ function partyRow(overrides: Record<string, unknown> = {}) {
     latitude: null,
     longitude: null,
     genderFree: false,
+    chatMode: 'NUM',
     total: 4,
     male: 2,
     female: 2,
@@ -168,6 +169,7 @@ describe('PartyService (P10)', () => {
       content: '周末拼车',
       communityId: 'cm_default',
       genderFree: false,
+      chatMode: 'NUM',
       total: 4,
       male: 2,
       female: 2,
@@ -179,6 +181,31 @@ describe('PartyService (P10)', () => {
     });
     expect(prisma.partyMember.create).toHaveBeenCalledWith({
       data: { partyId: 'p_new', userId: 'u1', seatNo: 0, role: 'HOST', status: 'ACTIVE' },
+    });
+  });
+
+  it('P24-07 create：群聊形态默认 NUM，可指定 DOT 并在编辑时更新', async () => {
+    const { service, prisma } = buildService();
+    prisma.user.findUnique.mockResolvedValue({ id: 'u1', openid: 'openid_u1', nickname: '张三', gender: 'male', avatarUrl: null });
+    prisma.party.create.mockResolvedValue({ id: 'p_dot' });
+
+    await service.create('u1', { content: '周末拼车', tagId: 1, chatMode: 'DOT' });
+    expect(prisma.party.create.mock.calls[0][0].data).toMatchObject({ chatMode: 'DOT' });
+
+    prisma.party.findUnique.mockResolvedValue(partyRow({ chatMode: 'DOT' }));
+    prisma.user.findUnique.mockResolvedValue({ openid: 'openid_host' });
+    await service.update('host_1', 'p1', { chatMode: 'NUM' });
+    expect(prisma.party.update).toHaveBeenCalledWith({
+      where: { id: 'p1' },
+      data: expect.objectContaining({ chatMode: 'NUM' }),
+    });
+
+    // 未传 chatMode 时保持原值
+    prisma.party.findUnique.mockResolvedValue(partyRow({ chatMode: 'NUM' }));
+    await service.update('host_1', 'p1', { content: '只改文案' });
+    expect(prisma.party.update).toHaveBeenLastCalledWith({
+      where: { id: 'p1' },
+      data: expect.objectContaining({ chatMode: 'NUM' }),
     });
   });
 
@@ -658,6 +685,7 @@ describe('PartyService (P10)', () => {
     });
     expect(detail.flags.canJoin).toBe(true);
     expect(detail.flags.canChat).toBe(false);
+    expect(detail.chatMode).toBe('NUM');
   });
 
   it('detail：局内成员可见所有已入局成员资料卡', async () => {
@@ -935,10 +963,18 @@ describe('PartyService (P10)', () => {
       { targetId: 'p1', read: true, title: 'B', content: 'y', createdAt: t1 },
       { targetId: 'p2', read: false, title: 'C', content: 'z', createdAt: t1 },
     ]);
+    prisma.party.findMany.mockResolvedValue([
+      { id: 'p1', chatMode: 'DOT' },
+      { id: 'p2', chatMode: 'NUM' },
+    ]);
     const res = await service.listMessages('u1');
+    expect(prisma.party.findMany).toHaveBeenCalledWith({
+      where: { id: { in: ['p1', 'p2'] } },
+      select: { id: true, chatMode: true },
+    });
     expect(res.list).toHaveLength(2);
-    expect(res.list[0]).toMatchObject({ partyId: 'p1', unreadCount: 1, totalCount: 2, lastTitle: 'A' });
-    expect(res.list[1]).toMatchObject({ partyId: 'p2', unreadCount: 1, totalCount: 1 });
+    expect(res.list[0]).toMatchObject({ partyId: 'p1', chatMode: 'DOT', unreadCount: 1, totalCount: 2, lastTitle: 'A' });
+    expect(res.list[1]).toMatchObject({ partyId: 'p2', chatMode: 'NUM', unreadCount: 1, totalCount: 1 });
 
     prisma.notification.updateMany.mockResolvedValue({ count: 2 });
     const read = await service.readAllMessages('u1');
@@ -985,6 +1021,7 @@ describe('PartyService (P10)', () => {
       missingTotal: 2,
       missingMale: 1,
       missingFemale: 1,
+      chatMode: 'NUM',
     });
     // seat0 男(局长) + 男空位(1) + 女已满(1) + 女空位(1)
     expect(res.list[0]!.progress).toEqual([0, 2, 1, 3]);

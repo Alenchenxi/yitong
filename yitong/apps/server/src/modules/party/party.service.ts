@@ -24,6 +24,7 @@ import { PublicationPolicyService } from '../publication/publication-policy.serv
 import {
   PARTY_CONFIG_DEFAULTS,
   PARTY_CONFIG_KEYS,
+  PARTY_DEFAULT_CHAT_MODE,
   PARTY_DEFAULT_FEMALE,
   PARTY_DEFAULT_FREE_TOTAL,
   PARTY_DEFAULT_MALE,
@@ -371,6 +372,7 @@ export class PartyService {
           latitude: dto.latitude ?? null,
           longitude: dto.longitude ?? null,
           genderFree,
+          chatMode: dto.chatMode ?? PARTY_DEFAULT_CHAT_MODE,
           total,
           male,
           female,
@@ -504,6 +506,7 @@ export class PartyService {
           latitude: dto.latitude !== undefined ? dto.latitude : party.latitude,
           longitude: dto.longitude !== undefined ? dto.longitude : party.longitude,
           genderFree: nextGenderFree,
+          chatMode: dto.chatMode ?? party.chatMode,
           total,
           male,
           female,
@@ -1182,8 +1185,17 @@ export class PartyService {
         if (!row.read) existing.unreadCount += 1;
       }
     }
+    const partyIds = [...groups.keys()];
+    const partyRows = partyIds.length
+      ? await this.prisma.party.findMany({
+          where: { id: { in: partyIds } },
+          select: { id: true, chatMode: true },
+        })
+      : [];
+    const chatModeMap = new Map(partyRows.map((p) => [p.id, p.chatMode]));
     const list = [...groups.values()].map((g) => ({
       partyId: g.partyId,
+      chatMode: chatModeMap.get(g.partyId) ?? PARTY_DEFAULT_CHAT_MODE,
       unreadCount: g.unreadCount,
       totalCount: g.totalCount,
       lastAt: g.lastAt.toISOString(),
@@ -1235,6 +1247,7 @@ export class PartyService {
       hostGender: host.gender ?? '',
       hostGenderSymbol: genderSymbol(host.gender),
       genderFree: party.genderFree,
+      chatMode: party.chatMode,
       total: party.total,
       male: party.male,
       female: party.female,
@@ -1325,6 +1338,7 @@ export class PartyService {
       latitude: party.latitude,
       longitude: party.longitude,
       genderFree: party.genderFree,
+      chatMode: party.chatMode,
       total: party.total,
       male: party.male,
       female: party.female,

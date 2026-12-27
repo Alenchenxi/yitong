@@ -20,9 +20,15 @@
     >
       <view class="msg-top">
         <view wx:if="{{item.unreadCount > 0}}" class="msg-top-main">
-          <text class="msg-new">攒局新增</text>
-          <text class="msg-num">{{item.unreadCount}}</text>
-          <text class="msg-new">条消息</text>
+          <block wx:if="{{item.chatMode === 'DOT'}}">
+            <view class="msg-dot"></view>
+            <text class="msg-new">有新消息</text>
+          </block>
+          <block wx:else>
+            <text class="msg-new">攒局新增</text>
+            <text class="msg-num">{{item.unreadCount}}</text>
+            <text class="msg-new">条消息</text>
+          </block>
         </view>
         <text wx:else class="msg-none">暂无新消息</text>
         <text class="msg-time">{{item.timeText}}</text>

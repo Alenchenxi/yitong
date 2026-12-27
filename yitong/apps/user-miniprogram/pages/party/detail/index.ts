@@ -133,6 +133,8 @@ Page({
     exitGuideText: '',
     refreshTip: '',
     sendPlaceholder: '在此输入公开讨论内容',
+    chatModeText: '群聊·数字提醒',
+    chatModeHint: '数字提醒：新消息按未读条数展示',
     inputValue: '',
     inputFocus: false,
     sending: false,
@@ -238,6 +240,7 @@ Page({
     const exitGuideText = `● 入局${config.leaveFreeHours}小时内退局将自动扣除${config.earlyLeaveCost}校园豆\n● 多次恶意退局可能会受到封禁\n● 局内成员在线下活动有违规违法等行为可以保留证据进行举报`;
     const refreshTip = `继续擦亮将消耗 ${config.refreshCost} 校园豆，每日最多擦亮三次（当前第 ${detail.refreshCount + 1} 次）`;
     const tab = this.data.tab === 'private' && !detail.isIn ? 'public' : this.data.tab;
+    const chatModeDot = detail.chatMode === 'DOT';
     this.setData({
       detail,
       config,
@@ -248,6 +251,8 @@ Page({
       refreshTip,
       hostAvatarText: avatarTextOf(detail.hostCard.nickname),
       hostGenderSymbol: genderSymbolOf(detail.hostCard.gender),
+      chatModeText: chatModeDot ? '群聊·红点提醒' : '群聊·数字提醒',
+      chatModeHint: chatModeDot ? '红点提醒：有新消息时显示红点，不显示具体条数' : '数字提醒：新消息按未读条数展示',
       tab,
       sendPlaceholder: this.placeholderFor(tab),
       showMini: detail.state === 'START',

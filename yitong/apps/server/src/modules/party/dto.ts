@@ -14,11 +14,13 @@ import {
   MinLength,
 } from 'class-validator';
 import {
+  PARTY_CHAT_MODES,
   PARTY_MAX_COMMENT_LEN,
   PARTY_MAX_CONTENT_LEN,
   PARTY_MAX_IMAGES,
   PARTY_MAX_TOTAL,
   PARTY_MIN_TOTAL,
+  type PartyChatModeValue,
 } from './party.constants';
 
 // P10 攒局入参 DTO（对齐逆向 pages/party + packagesParty）
@@ -139,6 +141,11 @@ export class CreatePartyDto {
   @IsBoolean()
   genderFree?: boolean;
 
+  // P24-07 群聊形态：DOT 红点提醒 / NUM 数字提醒（默认 NUM）
+  @IsOptional()
+  @IsIn(PARTY_CHAT_MODES)
+  chatMode?: PartyChatModeValue;
+
   // genderFree=false 时按男/女席位；genderFree=true 时用 total（含局长）
   @IsOptional()
   @Type(() => Number)
@@ -203,6 +210,11 @@ export class UpdatePartyDto {
   @IsOptional()
   @IsBoolean()
   genderFree?: boolean;
+
+  // P24-07 群聊形态：发布/编辑可选 DOT / NUM
+  @IsOptional()
+  @IsIn(PARTY_CHAT_MODES)
+  chatMode?: PartyChatModeValue;
 
   @IsOptional()
   @Type(() => Number)

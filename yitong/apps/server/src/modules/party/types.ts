@@ -35,6 +35,7 @@ export interface PartyCardVo {
   hostGender: string;
   hostGenderSymbol: string;
   genderFree: boolean;
+  chatMode: 'DOT' | 'NUM';
   total: number;
   male: number;
   female: number;
@@ -97,6 +98,7 @@ export interface PartyDetailVo {
   latitude: number | null;
   longitude: number | null;
   genderFree: boolean;
+  chatMode: 'DOT' | 'NUM';
   total: number;
   male: number;
   female: number;
@@ -172,6 +174,7 @@ export interface PartyChatMessageVo {
 
 export interface PartyMessageItemVo {
   partyId: string;
+  chatMode: 'DOT' | 'NUM';
   unreadCount: number;
   totalCount: number;
   lastAt: string;

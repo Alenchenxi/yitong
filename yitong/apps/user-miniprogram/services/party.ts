@@ -29,6 +29,8 @@ export interface PartyBannerVo {
   detailUrl: string;
 }
 
+export type PartyChatMode = 'DOT' | 'NUM';
+
 export interface PartyCardVo {
   id: string;
   content: string;
@@ -43,6 +45,7 @@ export interface PartyCardVo {
   hostGender: string;
   hostGenderSymbol: string;
   genderFree: boolean;
+  chatMode: PartyChatMode;
   total: number;
   male: number;
   female: number;
@@ -104,6 +107,7 @@ export interface PartyDetailVo {
   latitude: number | null;
   longitude: number | null;
   genderFree: boolean;
+  chatMode: PartyChatMode;
   total: number;
   male: number;
   female: number;
@@ -179,6 +183,7 @@ export interface PartyChatMessageVo {
 
 export interface PartyMessageItemVo {
   partyId: string;
+  chatMode: PartyChatMode;
   unreadCount: number;
   totalCount: number;
   lastAt: string;
@@ -254,6 +259,7 @@ export function createParty(data: {
   latitude?: number;
   longitude?: number;
   genderFree?: boolean;
+  chatMode?: PartyChatMode;
   male?: number;
   female?: number;
   total?: number;
@@ -275,6 +281,7 @@ export function updateParty(
     latitude?: number;
     longitude?: number;
     genderFree?: boolean;
+    chatMode?: PartyChatMode;
     male?: number;
     female?: number;
     total?: number;

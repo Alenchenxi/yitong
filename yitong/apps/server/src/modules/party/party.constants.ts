@@ -32,6 +32,11 @@ export const PARTY_MAX_CONTENT_LEN = 999;
 export const PARTY_MAX_COMMENT_LEN = 500;
 export const PARTY_MAX_REFRESH_TIMES = 3;
 
+// P24-07 群聊形态：DOT 红点提醒 / NUM 数字提醒（默认 NUM 与现有「攒局新增 N 条消息」一致）
+export const PARTY_CHAT_MODES = ['DOT', 'NUM'] as const;
+export type PartyChatModeValue = (typeof PARTY_CHAT_MODES)[number];
+export const PARTY_DEFAULT_CHAT_MODE: PartyChatModeValue = 'NUM';
+
 // AppConfig 可配置项（后台 /admin/settings 白名单内可改）
 export const PARTY_CONFIG_KEYS = {
   PUBLISH_COST: 'party.publish_cost',

@@ -353,6 +353,62 @@ page {
   color: var(--color-text-desc, #86909c);
 }
 
+.chat-mode-pill-dot {
+  background: rgba(230, 67, 64, 0.12);
+  color: #e64340;
+}
+
+.chat-mode-pill-num {
+  background: rgba(47, 128, 237, 0.12);
+  color: #2f80ed;
+}
+
+.chat-mode-banner {
+  display: flex;
+  align-items: center;
+  margin-bottom: 16rpx;
+  padding: 12rpx 16rpx;
+  border-radius: 12rpx;
+  background: var(--color-bg-2, #f2f3f5);
+}
+
+.chat-mode-banner-dot {
+  background: rgba(230, 67, 64, 0.08);
+}
+
+.chat-mode-banner-num {
+  background: rgba(47, 128, 237, 0.08);
+}
+
+.chat-mode-badge-dot {
+  width: 16rpx;
+  height: 16rpx;
+  margin-right: 12rpx;
+  border-radius: 50%;
+  background: #e64340;
+  flex-shrink: 0;
+}
+
+.chat-mode-badge-num {
+  min-width: 44rpx;
+  margin-right: 12rpx;
+  padding: 2rpx 8rpx;
+  border-radius: 999rpx;
+  background: #2f80ed;
+  color: #ffffff;
+  font-size: 18rpx;
+  font-weight: 700;
+  text-align: center;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.chat-mode-banner-text {
+  font-size: 22rpx;
+  line-height: 32rpx;
+  color: var(--color-text-desc, #86909c);
+}
+
 .state-OPEN {
   background: rgba(1, 169, 104, 0.14);
   color: #01a968;

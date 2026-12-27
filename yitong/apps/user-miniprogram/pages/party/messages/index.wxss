@@ -92,6 +92,14 @@ page {
   color: #f5a300;
 }
 
+.msg-dot {
+  width: 16rpx;
+  height: 16rpx;
+  margin-right: 10rpx;
+  border-radius: 50%;
+  background: #e64340;
+}
+
 .msg-none {
   font-size: 28rpx;
   font-weight: 700;

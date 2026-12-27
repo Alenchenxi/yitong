@@ -2028,6 +2028,12 @@ enum PartyMemberRole {
   MEMBER
 }
 
+// P24-07 攒局群聊形态：DOT 红点提醒 / NUM 数字提醒（默认 NUM 保持现有展示）
+enum PartyChatMode {
+  DOT
+  NUM
+}
+
 model Party {
   id            String      @id @default(cuid())
   communityId   String?     @map("community_id")
@@ -2041,6 +2047,7 @@ model Party {
   latitude      Float?
   longitude     Float?
   genderFree    Boolean     @default(false) @map("gender_free")
+  chatMode      PartyChatMode @default(NUM) @map("chat_mode")
   total         Int
   male          Int         @default(0)
   female        Int         @default(0)
