@@ -4,7 +4,7 @@ import {
   type JobPostVoExt,
   type JobTemplateVo,
 } from '../../../services/job';
-import { buildJobCommunityPicker, listCommunities, type CommunityVo } from '../../../services/community';
+import { filterFeaturedCommunities, buildJobCommunityPicker, listCommunities, type CommunityVo } from '../../../services/community';
 import { publishJob } from '../../../services/payment';
 import type { AppInstance } from '../../../app';
 import { bindThemePage, themePageInitData } from '../../../stores/theme';
@@ -110,7 +110,7 @@ Page({
   // 加载失败不阻断发岗（服务端兜底商家当前圈子），但字段仍展示、可点击重试
   async loadCommunities() {
     try {
-      const list = await listCommunities();
+      const list = filterFeaturedCommunities(await listCommunities());
       if (list.length === 0) {
         this.setData({ communities: [], communityNames: [], communityLoadFailed: true });
         return;
