@@ -289,7 +289,7 @@ module.exports = {
     </view>
     <view class="adm-item adm-item--column" wx:for="{{mediaChecks}}" wx:key="id">
       <view class="adm-item-main">
-        <view class="adm-item-title">{{item.bizType === 'anon_post' ? '秘密校园帖' : '表白墙帖'}} · {{item.type === 'voice' ? '语音' : '图片'}}</view>
+        <view class="adm-item-title">{{item.bizTypeLabel || item.bizType}} · {{item.type === 'voice' ? '语音' : '图片'}}</view>
         <view class="adm-item-sub"><text class="adm-status {{st.mediaCls(item.status)}}">{{st.mediaText(item.status)}}</text> · {{fmt.dateTime(item.createdAt)}} · 业务 ID {{item.bizId}}</view>
       </view>
       <view class="adm-item-actions">
@@ -305,7 +305,7 @@ module.exports = {
     <view class="adm-dialog theme-{{theme}} theme-color-{{themeColorName}}">
       <view class="adm-dialog-mask" catchtouchmove="noop" bindtap="closeMediaDetail" />
       <view class="adm-dialog-panel" catchtouchmove="noop">
-        <view class="adm-dialog-title">审核任务详情 · {{mediaDetail.bizType === 'anon_post' ? '秘密校园帖' : '表白墙帖'}}</view>
+        <view class="adm-dialog-title">审核任务详情 · {{mediaDetail.bizTypeLabel || mediaDetail.bizType}}</view>
         <scroll-view scroll-y class="adm-dialog-list" enhanced show-scrollbar="{{false}}">
           <view class="adm-detail-row">
             <text class="adm-detail-label">任务状态</text>

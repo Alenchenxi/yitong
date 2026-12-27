@@ -359,7 +359,22 @@ export function getAdminCommentDetail(id: string) {
 
 // ===== P23-06/P25 异步图片审核任务（mediaCheckAsync v2）管理端 =====
 export type AdminMediaCheckStatus = 'PENDING' | 'APPROVED' | 'RISKY' | 'FAILED' | 'EXPIRED';
-export type AdminMediaCheckBizType = 'post' | 'anon_post';
+export type AdminMediaCheckBizType =
+  | 'post'
+  | 'anon_post'
+  | 'post_edit'
+  | 'anon_post_edit'
+  | 'post_comment'
+  | 'anon_comment'
+  | 'party'
+  | 'party_comment'
+  | 'activity'
+  | 'activity_enrollment'
+  | 'community'
+  | 'errand_order'
+  | 'chat_message'
+  | 'user_profile'
+  | 'drift_bottle';
 export interface AdminMediaCheckTaskVo {
   id: string;
   traceId: string;

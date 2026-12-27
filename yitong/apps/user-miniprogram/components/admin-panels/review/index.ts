@@ -99,7 +99,20 @@ const MEDIA_STATUS_OPTIONS: Array<{ value: '' | AdminMediaCheckStatus; label: st
 const MEDIA_BIZ_OPTIONS: Array<{ value: '' | AdminMediaCheckBizType; label: string }> = [
   { value: '', label: '全部业务' },
   { value: 'post', label: '表白墙帖' },
-  { value: 'anon_post', label: '秘密校园帖' },
+  { value: 'anon_post', label: '树洞帖' },
+  { value: 'post_edit', label: '表白墙编辑' },
+  { value: 'anon_post_edit', label: '树洞编辑' },
+  { value: 'post_comment', label: '表白墙评论' },
+  { value: 'anon_comment', label: '树洞评论' },
+  { value: 'party', label: '攒局' },
+  { value: 'party_comment', label: '攒局评论' },
+  { value: 'activity', label: '活动' },
+  { value: 'activity_enrollment', label: '活动报名' },
+  { value: 'community', label: '圈子' },
+  { value: 'errand_order', label: '跑腿订单' },
+  { value: 'chat_message', label: '聊天消息' },
+  { value: 'user_profile', label: '用户资料' },
+  { value: 'drift_bottle', label: '漂流瓶' },
 ];
 
 // 审核内容只读详情弹层（表白墙 / 树洞 / 岗位 / 评论 / 商家）
