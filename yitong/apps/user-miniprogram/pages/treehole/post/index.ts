@@ -35,6 +35,7 @@ Page({
     showDelete: false, // P2-83 朋友圈式：长按媒体呼出/收起右上角删除按钮
     chosenLocation: null as { name: string; address: string } | null, // CR-006 发布地（可选）
     visibility: 'PUBLIC' as 'PUBLIC' | 'PRIVATE', // CR-007 公开/私密
+    allowComment: true, // P24 开放评论（默认开启；关闭后服务端拦截新评论）
     editId: '', // CR-007 编辑模式（详情页/我的树洞带 editId 进入）
     originalImages: [] as string[], // CR-007 编辑模式：已上传 URL 分区（透传，不重传）
     keptVideoUrl: '', // CR-007 编辑模式：保留原视频（未替换则透传）
@@ -79,6 +80,7 @@ Page({
           keptVideoUrl: draft.videoUrl ?? '',
           keptVideoCover: draft.videoCover ?? '',
           visibility: draft.visibility === 'PRIVATE' ? 'PRIVATE' : 'PUBLIC',
+          allowComment: draft.allowComment !== false,
         });
       }
     }
@@ -108,6 +110,11 @@ Page({
   setVisibility(e: WechatMiniprogram.TouchEvent) {
     const v = e.currentTarget.dataset.visibility as 'PUBLIC' | 'PRIVATE';
     this.setData({ visibility: v });
+  },
+
+  // P24 开放评论开关（默认开启）
+  onAllowCommentChange(e: WechatMiniprogram.SwitchChange) {
+    this.setData({ allowComment: !!e.detail.value });
   },
 
   // CR-006 发布地：地图选点（复用 P2-80 封装，取消/失败静默）；可清除，不选则不带位置
@@ -260,6 +267,7 @@ Page({
         // CR-006 发布地：仅选中时提交地址文本（服务端解析市/区；不存坐标）
         locationAddress: this.data.chosenLocation?.address,
         visibility: this.data.visibility,
+        allowComment: this.data.allowComment,
       };
       if (this.data.editId) {
         await updateAnonPost(this.data.editId, payload);

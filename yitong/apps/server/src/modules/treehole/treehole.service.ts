@@ -4,6 +4,7 @@ import {
   ContentVisibilityScope,
   MatchKind,
   MatchStatus,
+  PointSource,
   PostStatus,
   PostVisibility,
   Prisma,
@@ -23,7 +24,19 @@ import { NotificationService, NotificationType } from '../notification/notificat
 import type { CreateAnonPostDto } from './dto/create-anon-post.dto';
 import type { CreateAnonCommentDto } from './dto/create-anon-comment.dto';
 import type { UpdateAnonProfileDto } from './dto/update-anon-profile.dto';
-import type { AnonCommentVo } from './types';
+import type {
+  AnonCommentVo,
+  AnonPostAdmireInfoVo,
+  AnonPostAdmireResultVo,
+  AnonPostAdmirerVo,
+} from './types';
+import type { PointsService } from '../points/points.service';
+import {
+  ADMIRE_AMOUNT_MAX,
+  ADMIRE_AMOUNT_MIN,
+  ADMIRE_BIZ_TYPE,
+  ADMIRE_INSUFFICIENT_MESSAGE,
+} from '../points/points.constants';
 import {
   QUESTIONNAIRE_BANK,
   QUIZ_RESULT_CONFIG,
@@ -33,6 +46,9 @@ import {
 // 错误码 3xxxx 树洞段（API §3）：30001 匿名态失效 / 30002 匹配无可用对象 / 30005 图片与视频互斥（P2-83）
 // P1-17 限时聊天有效期（毫秒）：默认 24 小时
 const MATCH_TTL_MS = parseInt(process.env.TREEHOLE_MATCH_TTL_MS || `${24 * 60 * 60 * 1000}`, 10);
+// P24 匿名帖赞赏名单读路径上限：最多 50 人；倒序多取 3 倍扫描量以容忍同一人多次赞赏
+const ANON_ADMIRE_LIST_LIMIT = 50;
+const ANON_ADMIRE_SCAN_FACTOR = 3;
 const NICK_A = ['星河', '南门', '月光', '晚风', '深海', '森林', '云端', '陌路', '拾光', '孤岛'];
 const NICK_B = ['边的猫', '第二棵树', '漫游者', '低语者', '失眠人', '观察者', '拾星人', '夜行人'];
 function encodeAnonPostCursor(createdAt: Date, id: string): string {
@@ -80,6 +96,8 @@ export class TreeholeService {
     private readonly subscriptionNotify: SubscriptionNotifyService,
     // P23-06 异步图片审核驳回通知作者（@Optional 兼容既有单测构造）
     @Optional() private readonly notification?: NotificationService,
+    // P24 树洞匿名帖校园豆赞赏（PointsService 全局模块；@Optional 兼容既有单测构造）
+    @Optional() private readonly points?: PointsService,
   ) {}
 
   // 换匿名 token：find/create AnonymousProfile（userId->anonId，后台可追溯），签 anonToken（含 anonId，不含 uid）
@@ -368,6 +386,8 @@ export class TreeholeService {
           locationDistrict: locationDistrict,
           status: pendingMediaTasks ? PostStatus.PENDING : PostStatus.APPROVED,
           visibility,
+          // P24 开放评论：默认 true；false = 关闭评论（服务端拦截新评论）
+          allowComment: dto.allowComment !== false,
           publisherScope,
           // 树洞内容在所有圈子共用一条记录，避免复制后点赞、评论和审核状态漂移。
           visibilityScope: ContentVisibilityScope.ALL_COMMUNITIES,
@@ -529,6 +549,8 @@ export class TreeholeService {
         ...(locationDistrict !== undefined ? { locationDistrict } : {}),
         // 编辑可改可见性（私密改公开 / 公开改私密）
         ...(dto.visibility ? { visibility: dto.visibility } : {}),
+        // P24 开放评论：未传保持原值；传值更新
+        ...(dto.allowComment !== undefined ? { allowComment: dto.allowComment } : {}),
         editedAt: new Date(),
         updatedAt: new Date(), // CR-008 编辑刷新更新时间（最新流排序键）
       },
@@ -1528,6 +1550,212 @@ export class TreeholeService {
     return { liked: !!liked, likeCount: after?.likeCount ?? post.likeCount + 1 };
   }
 
+  // ===== P24 树洞匿名帖校园豆赞赏（匿名红线：记录仅 anonId，不落真实 uid/openid）=====
+
+  /**
+   * 获取匿名帖赞赏信息：人数（按 anonId 去重）/ 累计校园豆 / 当前匿名用户是否已赞 / 最近赞赏名单（匿名昵称+头像）。
+   * 读路径与详情同口径可见性 + 屏蔽隔离；不校验赞赏者封禁（对齐 P7 赞赏墙读路径）。
+   */
+  async getAnonPostAdmireInfo(anonId: string, postId: string): Promise<AnonPostAdmireInfoVo> {
+    const { post } = await this.loadAdmirableAnonPost(anonId, postId, false);
+    const where = { postId: post.id };
+    const [groups, sum, rows, mine] = await Promise.all([
+      this.prisma.anonPostReward.groupBy({ by: ['payerAnonId'], where }),
+      this.prisma.anonPostReward.aggregate({ where, _sum: { amount: true } }),
+      this.prisma.anonPostReward.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: ANON_ADMIRE_LIST_LIMIT * ANON_ADMIRE_SCAN_FACTOR,
+        select: { payerAnonId: true, amount: true, createdAt: true },
+      }),
+      this.prisma.anonPostReward.findFirst({
+        where: { ...where, payerAnonId: anonId },
+        select: { id: true },
+      }),
+    ]);
+    const count = groups.length;
+    const total = sum._sum.amount ?? 0;
+    const order: string[] = [];
+    const amountByPayer = new Map<string, number>();
+    const latestAtByPayer = new Map<string, Date>();
+    for (const row of rows) {
+      if (!latestAtByPayer.has(row.payerAnonId)) {
+        if (order.length >= ANON_ADMIRE_LIST_LIMIT) continue;
+        order.push(row.payerAnonId);
+        latestAtByPayer.set(row.payerAnonId, row.createdAt);
+      }
+      amountByPayer.set(row.payerAnonId, (amountByPayer.get(row.payerAnonId) ?? 0) + row.amount);
+    }
+    const profiles = order.length
+      ? await this.prisma.anonymousProfile.findMany({
+          where: { anonId: { in: order } },
+          select: { anonId: true, nickname: true, avatar: true },
+        })
+      : [];
+    const profileMap = new Map(profiles.map((p) => [p.anonId, p]));
+    const list: AnonPostAdmirerVo[] = order.map((payerAnonId) => {
+      const profile = profileMap.get(payerAnonId);
+      return {
+        nickname: profile?.nickname ?? '匿名同学',
+        avatar: profile?.avatar ?? null,
+        amount: amountByPayer.get(payerAnonId) ?? 0,
+        isMe: payerAnonId === anonId,
+        createdAt: (latestAtByPayer.get(payerAnonId) ?? new Date()).toISOString(),
+      };
+    });
+    return { postId: post.id, count, total, admired: !!mine, list };
+  }
+
+  /**
+   * 匿名帖校园豆赞赏：服务端按匿名身份解析真实用户做余额扣减/入账（复用 points.transfer），
+   * 响应与赞赏记录（anon_post_rewards）只含匿名信息；幂等键 user+post+requestId；禁自赏；余额不足 81001。
+   */
+  async admireAnonPost(
+    anonId: string,
+    postId: string,
+    amount: number,
+    requestId?: string,
+  ): Promise<AnonPostAdmireResultVo> {
+    if (
+      !Number.isInteger(amount)
+      || amount < ADMIRE_AMOUNT_MIN
+      || amount > ADMIRE_AMOUNT_MAX
+    ) {
+      throw new BizException(81005, '校园豆变动数量无效', HttpStatus.BAD_REQUEST);
+    }
+    const { post, communityId } = await this.loadAdmirableAnonPost(anonId, postId, true);
+    await this.publicationPolicy.assertAnonCommunityInteractionAllowed(anonId, communityId);
+    const [payerProfile, ownerProfile] = await Promise.all([
+      this.prisma.anonymousProfile.findUnique({
+        where: { anonId },
+        select: { userId: true, nickname: true },
+      }),
+      this.prisma.anonymousProfile.findUnique({
+        where: { anonId: post.anonId },
+        select: { userId: true },
+      }),
+    ]);
+    if (!payerProfile) {
+      throw new BizException(30001, '匿名态失效，请重新获取', HttpStatus.UNAUTHORIZED);
+    }
+    if (!ownerProfile) throw new BizException(40001, '帖子不存在', HttpStatus.NOT_FOUND);
+    // 禁自赏：匿名身份或真实账号任一命中即拒绝（不向响应泄露真实 uid）
+    if (anonId === post.anonId || payerProfile.userId === ownerProfile.userId) {
+      throw new BizException(81006, '不能给自己赞赏', HttpStatus.BAD_REQUEST);
+    }
+    const owner = await this.prisma.user.findUnique({
+      where: { id: ownerProfile.userId },
+      select: { deletedAt: true },
+    });
+    if (!owner || owner.deletedAt) throw new BizException(40001, '帖子不存在', HttpStatus.NOT_FOUND);
+    if (!this.points) {
+      throw new BizException(90003, '积分服务暂不可用', HttpStatus.SERVICE_UNAVAILABLE);
+    }
+    const rid =
+      requestId?.trim() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    const idempotencyKey = `admire_anon:${payerProfile.userId}:${post.id}:${rid}`;
+    let res;
+    try {
+      res = await this.points.transfer({
+        fromUid: payerProfile.userId,
+        toUid: ownerProfile.userId,
+        amount,
+        sourceOut: PointSource.ADMIRE,
+        sourceIn: PointSource.ADMIRE_INCOME,
+        idempotencyKey,
+        bizType: ADMIRE_BIZ_TYPE.ANON_POST,
+        bizId: post.id,
+        remark: '秘密校园匿名帖校园豆赞赏',
+      });
+    } catch (e) {
+      if (e instanceof BizException && e.bizCode === 81001) {
+        throw new BizException(81001, ADMIRE_INSUFFICIENT_MESSAGE, e.getStatus());
+      }
+      throw e;
+    }
+    const paidAmount = res.already ? res.amount : amount;
+    // 匿名赞赏留痕：仅写 anonId，0 真实 uid/openid；重复 requestId 唯一键冲突幂等忽略
+    try {
+      await this.prisma.anonPostReward.create({
+        data: { postId: post.id, payerAnonId: anonId, amount: paidAmount, requestId: rid },
+      });
+    } catch (e) {
+      if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002')) throw e;
+    }
+    const [stats, balance] = await Promise.all([
+      this.getAnonPostAdmireStats(post.id, anonId),
+      res.already ? this.points.getBalance(payerProfile.userId) : Promise.resolve(res.fromBalance),
+    ]);
+    // 通知作者：匿名来源（仅匿名昵称快照，头像/真实 uid 不落通知，不泄露赞赏者身份）
+    if (!res.already && this.notification) {
+      void this.notification
+        .createFromActor({
+          actorUid: payerProfile.userId,
+          targetUid: ownerProfile.userId,
+          type: NotificationType.POST_REWARD,
+          title: '秘密校园 · 新赞赏',
+          content: (a) => `${a} 赞赏了你的匿名帖（${paidAmount} 校园豆）`,
+          targetType: 'anon-post',
+          targetId: post.id,
+          actorAnonymous: true,
+          actorNickname: payerProfile.nickname || '匿名同学',
+        })
+        .catch(() => undefined);
+    }
+    return {
+      postId: post.id,
+      amount: paidAmount,
+      total: stats.total,
+      count: stats.count,
+      admired: true,
+      balance,
+      already: res.already,
+    };
+  }
+
+  private async getAnonPostAdmireStats(
+    postId: string,
+    anonId: string,
+  ): Promise<{ count: number; total: number; admired: boolean }> {
+    const where = { postId };
+    const [groups, sum, mine] = await Promise.all([
+      this.prisma.anonPostReward.groupBy({ by: ['payerAnonId'], where }),
+      this.prisma.anonPostReward.aggregate({ where, _sum: { amount: true } }),
+      this.prisma.anonPostReward.findFirst({
+        where: { postId, payerAnonId: anonId },
+        select: { id: true },
+      }),
+    ]);
+    return { count: groups.length, total: sum._sum.amount ?? 0, admired: !!mine };
+  }
+
+  private async loadAdmirableAnonPost(
+    anonId: string,
+    postId: string,
+    interaction: boolean,
+  ): Promise<{ post: { id: string; anonId: string; communityId: string }; communityId: string }> {
+    const communityId = interaction
+      ? await this.resolveInteractionCommunity(anonId)
+      : await this.resolveListCommunity(anonId);
+    const post = await this.prisma.anonymousPost.findFirst({
+      where: {
+        id: postId,
+        status: PostStatus.APPROVED,
+        deletedAt: null,
+        AND: [
+          this.publicationPolicy.anonymousPostVisibilityFilter(communityId),
+          { OR: [{ visibility: 'PUBLIC' }, { anonId }] },
+        ],
+      },
+      select: { id: true, anonId: true, communityId: true },
+    });
+    if (!post) throw new BizException(40001, '帖子不存在', HttpStatus.NOT_FOUND);
+    if (await this.isBlockedEither(anonId, post.anonId)) {
+      throw new BizException(30005, '内容不可见', HttpStatus.FORBIDDEN);
+    }
+    return { post, communityId };
+  }
+
   // ===== 树洞匿名评论（P24-10：二级回复 / 图片 / 排序 / 软删 / 举报）=====
 
   // 创建评论：验帖 + 屏蔽 + 内容安全（命中抛 90002），写 anonId（0 真实 uid）
@@ -1554,9 +1782,13 @@ export class TreeholeService {
           { OR: [{ visibility: 'PUBLIC' }, { anonId }] },
         ],
       },
-      select: { id: true, anonId: true },
+      select: { id: true, anonId: true, allowComment: true },
     });
     if (!post) throw new BizException(40001, '帖子不存在', HttpStatus.NOT_FOUND);
+    // P24 开放评论：作者关闭评论后拒绝所有新评论/回复（含作者本人；存量帖默认 true）
+    if (post.allowComment === false) {
+      throw new BizException(30004, '作者已关闭评论', HttpStatus.FORBIDDEN);
+    }
     await this.publicationPolicy.assertAnonCommunityInteractionAllowed(
       anonId,
       communityId,
@@ -2003,6 +2235,7 @@ export class TreeholeService {
     locationCity?: string | null; // CR-006 发布地·市（存量行可能未带字段，可选入参）
     locationDistrict?: string | null; // CR-006 发布地·区
     visibility?: PostVisibility; // CR-007（存量调用方可能未带字段，可选入参）
+    allowComment?: boolean; // P24 开放评论（存量调用方可能未带字段，可选入参，默认 true）
     editedAt?: Date | null; // CR-007
     updatedAt?: Date; // CR-008（存量调用方可能未带字段，可选入参）
     status: PostStatus;
@@ -2031,6 +2264,7 @@ export class TreeholeService {
       likeCount: p.likeCount,
       liked: (p.likes?.length ?? 0) > 0,
       platformPublished: p.publisherScope === PublicationScope.PLATFORM,
+      allowComment: p.allowComment !== false, // P24 开放评论（存量默认 true）
       commentCount: p._count?.comments ?? 0,
       viewCount: p.viewCount,
       boosted: p.boostUntil ? p.boostUntil.getTime() > Date.now() : false, // 内容推广

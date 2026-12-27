@@ -507,6 +507,7 @@ model AnonymousPost {
   locationDistrict    String?                @map("location_district") // CR-006 发布地·区（可空：地址无区县命中时为 null）
   status              PostStatus             @default(PENDING)
   visibility          PostVisibility         @default(PUBLIC) // CR-007 公开/私密发布（复用表白墙 PostVisibility；树洞无草稿）
+  allowComment        Boolean                @default(true) @map("allow_comment") // P24 开放评论（false=作者关闭评论，服务端拦截新评论；存量默认 true）
   createdAt           DateTime               @default(now()) @map("created_at")
   updatedAt           DateTime               @default(now()) @map("updated_at") // CR-008 排序用更新时间（仅编辑时刷新；迁移回填=created_at）
   editedAt            DateTime?              @map("edited_at") // CR-007 最后编辑时间
@@ -521,6 +522,7 @@ model AnonymousPost {
   community           Community              @relation(fields: [communityId], references: [id], onDelete: Restrict)
   likes               AnonPostLike[]
   comments            AnonComment[]
+  rewards             AnonPostReward[]
 
   @@index([communityId, status, createdAt])
   @@index([status, updatedAt]) // CR-008 最新流按 updated_at 排序
@@ -575,6 +577,23 @@ model AnonCommentLike {
   @@unique([commentId, anonId])
   @@index([commentId])
   @@map("anon_comment_likes")
+}
+
+// P24 树洞匿名帖赞赏记录（校园豆）：仅存 anonId，0 真实 uid/openid（匿名红线）；
+// 资金扣减/入账走 points 流水（ADMIRE / ADMIRE_INCOME，bizType=admire_anon_post），本表只做匿名墙展示与幂等留痕。
+model AnonPostReward {
+  id          String        @id @default(cuid())
+  postId      String        @map("post_id")
+  payerAnonId String        @map("payer_anon_id") // 赞赏者匿名 id（不含真实 uid/openid）
+  amount      Int // 校园豆金额（正整数）
+  requestId   String        @map("request_id") // 客户端幂等键
+  createdAt   DateTime      @default(now()) @map("created_at")
+  post        AnonymousPost @relation(fields: [postId], references: [id])
+
+  @@unique([postId, payerAnonId, requestId])
+  @@index([postId, createdAt])
+  @@index([payerAnonId, createdAt])
+  @@map("anon_post_rewards")
 }
 
 // P0-16 树洞匿名屏蔽：blocker 屏蔽 blocked（按 anonId，0 真实 uid，守匿名红线）

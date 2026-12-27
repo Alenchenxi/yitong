@@ -259,6 +259,7 @@ describe('admin content detail', () => {
     const detail = await service.getAnonPostDetail('anon_1', circleAccess);
 
     expect(Object.keys(detail).sort()).toEqual([
+      'allowComment',
       'anonId',
       'communityId',
       'content',
@@ -274,6 +275,8 @@ describe('admin content detail', () => {
       'moderationVersion',
       'mood',
       'publisherScope',
+      'rewardCount',
+      'rewardTotal',
       'status',
       'videoCover',
       'videoUrl',

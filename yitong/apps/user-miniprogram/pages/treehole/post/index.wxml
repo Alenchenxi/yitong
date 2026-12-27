@@ -62,6 +62,16 @@
     </view>
     <view class="visibility-tip">{{visibility === 'PUBLIC' ? '所有人可见，进入秘密校园广场/推荐' : '仅自己可见，不会出现在秘密校园广场/推荐/搜索'}}</view>
   </view>
+  <!-- P24 开放评论（默认开启；关闭后服务端拦截新评论） -->
+  <view class="comment-section">
+    <view class="comment-row">
+      <view class="comment-info">
+        <text class="mood-label comment-title">允许评论</text>
+        <text class="comment-tip">{{allowComment ? '所有匿名同学可以评论' : '关闭后暂不接受新评论'}}</text>
+      </view>
+      <switch checked="{{allowComment}}" bindchange="onAllowCommentChange" color="{{themeColor}}" />
+    </view>
+  </view>
   <button class="submit" bindtap="submit" disabled="{{submitting}}" loading="{{submitting}}">{{submitting ? (editId ? '保存中…' : '发布中…') : (editId ? '保存' : '匿名发布')}}</button>
 </view>
 

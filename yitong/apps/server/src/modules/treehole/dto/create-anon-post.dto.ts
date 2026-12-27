@@ -1,4 +1,4 @@
-import { ArrayMaxSize, IsArray, IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
 export class CreateAnonPostDto {
   @IsString()
@@ -39,4 +39,9 @@ export class CreateAnonPostDto {
   @IsOptional()
   @IsIn(['PUBLIC', 'PRIVATE'])
   visibility?: 'PUBLIC' | 'PRIVATE';
+
+  /** P24 开放评论：默认 true；false = 关闭评论（服务端拦截新评论，存量帖默认开放） */
+  @IsOptional()
+  @IsBoolean()
+  allowComment?: boolean;
 }

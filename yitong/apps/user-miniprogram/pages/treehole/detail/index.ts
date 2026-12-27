@@ -14,9 +14,13 @@ import {
   toggleAnonCommentLike,
   deleteAnonComment,
   reportAnonComment,
+  getAnonPostAdmireInfo,
+  admireAnonPost,
   type AnonPostVo,
   type AnonCommentVo,
   type AnonCommentSort,
+  type AnonPostAdmireInfoVo,
+  type AnonPostAdmirerVo,
 } from '../../../services/treehole';
 import { uploadImages } from '../../../services/upload';
 import { formatTime } from '../../../utils/auth';
@@ -28,6 +32,7 @@ import {
 } from '../../../utils/anonymous-content';
 import { isSinglePageMode } from '../../../utils/single-page';
 import { reportShareTask } from '../../../services/points';
+import { getPointsSummary } from '../../../services/points';
 import { checkFavorite, toggleFavorite } from '../../../services/favorite';
 import type { ReportSheetInstance, ReportSubmitDetail } from '../../../services/report';
 
@@ -50,6 +55,36 @@ interface ReplyTarget {
 
 const MAX_COMMENT_IMAGES = 9;
 const MAX_COMMENT_IMAGE_SIZE = 5 * 1024 * 1024;
+// P24 匿名帖校园豆赞赏预设档位（对齐 P7 赞赏弹层）
+const ADMIRE_PRESETS = [20, 66, 99, 233];
+
+// 赞赏名单视图（仅匿名昵称/头像，预计算文案避免 WXML 方法调用）
+type AnonAdmirerView = AnonPostAdmirerVo & {
+  avatarText: string;
+  amountText: string;
+  timeText: string;
+};
+
+function toAdmirerView(item: AnonPostAdmirerVo): AnonAdmirerView {
+  const nickname = item.nickname || '匿名同学';
+  return {
+    ...item,
+    nickname,
+    avatar: item.avatar ?? null,
+    avatarText: nickname.slice(0, 1) || '匿',
+    amountText: `${item.amount} 校园豆`,
+    timeText: formatTime(item.createdAt),
+  };
+}
+
+function buildAdmireActionText(total: number, admired: boolean): string {
+  if (admired) return `已赞赏 ${total}`;
+  return total > 0 ? `赞赏 ${total}` : '赞赏';
+}
+
+function buildAdmireSummaryText(count: number, total: number): string {
+  return count > 0 ? `${count} 人已赞赏 · 共 ${total} 校园豆` : '';
+}
 
 function toCommentView(c: AnonCommentVo): AnonCommentView {
   const myAnonId = getAnonId() ?? '';
@@ -95,10 +130,28 @@ Page({
     singlePage: false, // 朋友圈单页模式（scene 1154）：展示兜底引导
     favorited: false, // P24-10 收藏（复用 Favorite targetType=anon_post，库内仅存 userId→anonPostId）
     reportSheetVisible: false, // P13 返工：举报弹层打开时隐藏底部原生输入栏
+    // P24 开放评论 + 匿名帖赞赏
+    commentEnabled: true, // 作者允许评论（false 时隐藏/禁用输入与回复按钮并提示）
+    admireCount: 0,
+    admireTotal: 0,
+    admired: false,
+    admirers: [] as AnonAdmirerView[],
+    admireSummaryText: '',
+    admireActionText: '赞赏',
+    admireSheetVisible: false,
+    admireWallVisible: false,
+    admirePresets: ADMIRE_PRESETS,
+    selectedAdmireIndex: 0, // -1 = 自定义金额
+    customAdmireValue: '',
+    admireBalance: 0,
+    admireBalanceLoaded: false,
+    admireBalanceText: '',
+    admiring: false,
   },
 
   themeUnsubscribe: null as (() => void) | null,
   commentSeq: 0, // 排序切换请求序号，防旧请求回写
+  admireRequestId: '', // 赞赏幂等键（同笔提交重试复用；金额/目标变更或成功后重置）
   pendingReport: null as { type: 'post' } | { type: 'comment'; commentId: string } | null,
 
   async onLoad(query: Record<string, string | undefined>) {
@@ -153,27 +206,173 @@ Page({
     }
     this.setData({ loading: true });
     try {
-      const [post, favorite] = await Promise.all([
+      const [post, favorite, admire] = await Promise.all([
         getPost(this.data.id),
         checkFavorite('anon_post', this.data.id).catch(() => null),
+        getAnonPostAdmireInfo(this.data.id).catch(() => null),
       ]);
       const isUpdated = !!post.updatedAt && post.updatedAt !== post.createdAt;
       this.setData({
         post: {
           ...post,
+          allowComment: post.allowComment !== false,
           timeText: formatTime(post.createdAt),
           updatedText: isUpdated && post.updatedAt ? formatTime(post.updatedAt) : '', // CR-008 所有人可见更新时间
           anonShort: post.anonId.slice(0, 10),
         },
         favorited: favorite?.favorited ?? false,
         isAuthor: getAnonId() === post.anonId,
+        commentEnabled: post.allowComment !== false,
       });
+      this.applyAdmireInfo(admire);
       await this.loadComments(1);
     } catch {
       /* toast */
     } finally {
       this.setData({ loading: false });
     }
+  },
+
+  // P24 匿名帖赞赏：刷新赞赏信息（人数/累计/已赞/匿名名单）
+  async loadAdmire() {
+    if (!this.data.id) return;
+    try {
+      const info = await getAnonPostAdmireInfo(this.data.id);
+      this.applyAdmireInfo(info);
+    } catch {
+      /* 静默失败不影响正文 */
+    }
+  },
+
+  applyAdmireInfo(info: AnonPostAdmireInfoVo | null) {
+    if (!info) return;
+    const count = info.count ?? 0;
+    const total = info.total ?? 0;
+    const admired = info.admired === true;
+    this.setData({
+      admireCount: count,
+      admireTotal: total,
+      admired,
+      admirers: (info.list ?? []).map(toAdmirerView),
+      admireSummaryText: buildAdmireSummaryText(count, total),
+      admireActionText: buildAdmireActionText(total, admired),
+    });
+  },
+
+  // 打开赞赏操作面板（底部普通布局面板，非 fixed，几何隔离不遮挡内容）
+  openAdmireSheet() {
+    const post = this.data.post;
+    if (!post) return;
+    if (this.data.isAuthor) {
+      wx.showToast({ title: '不能给自己赞赏', icon: 'none' });
+      return;
+    }
+    this.admireRequestId = '';
+    this.setData({
+      admireSheetVisible: true,
+      admireWallVisible: false,
+      commentFocus: false,
+      selectedAdmireIndex: 0,
+      customAdmireValue: '',
+      admireBalance: 0,
+      admireBalanceLoaded: false,
+      admireBalanceText: '',
+    });
+    getPointsSummary()
+      .then((summary) => {
+        if (!this.data.admireSheetVisible) return;
+        const balance = summary?.balance ?? 0;
+        this.setData({
+          admireBalance: balance,
+          admireBalanceLoaded: true,
+          admireBalanceText: `当前校园豆：${balance}`,
+        });
+      })
+      .catch(() => undefined);
+  },
+
+  closeAdmireSheet() {
+    this.admireRequestId = '';
+    this.setData({ admireSheetVisible: false });
+  },
+
+  selectAdmirePreset(e: WechatMiniprogram.TouchEvent) {
+    const index = Number(e.currentTarget.dataset.index);
+    if (!Number.isInteger(index) || index < 0 || index >= ADMIRE_PRESETS.length) return;
+    this.admireRequestId = '';
+    this.setData({ selectedAdmireIndex: index, customAdmireValue: '' });
+  },
+
+  onFocusCustomAdmire() {
+    if (this.data.selectedAdmireIndex !== -1) {
+      this.admireRequestId = '';
+      this.setData({ selectedAdmireIndex: -1 });
+    }
+  },
+
+  onCustomAdmireInput(e: WechatMiniprogram.Input) {
+    const value = (e.detail.value ?? '').replace(/[^\d]/g, '');
+    this.admireRequestId = '';
+    this.setData({ selectedAdmireIndex: -1, customAdmireValue: value });
+  },
+
+  resolveAdmireAmount(): number {
+    if (this.data.selectedAdmireIndex >= 0) {
+      return ADMIRE_PRESETS[this.data.selectedAdmireIndex] ?? 0;
+    }
+    return parseInt(this.data.customAdmireValue, 10) || 0;
+  },
+
+  async confirmAdmire() {
+    if (this.data.admiring) return;
+    const post = this.data.post;
+    if (!post) return;
+    const amount = this.resolveAdmireAmount();
+    if (!Number.isInteger(amount) || amount <= 0 || amount > 999999) {
+      wx.showToast({ title: '请输入有效的校园豆数量', icon: 'none' });
+      return;
+    }
+    if (this.data.admireBalanceLoaded && amount > this.data.admireBalance) {
+      wx.showToast({ title: '校园豆不足', icon: 'none' });
+      return;
+    }
+    this.setData({ admiring: true });
+    try {
+      if (!this.admireRequestId) {
+        this.admireRequestId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+      }
+      const result = await admireAnonPost(this.data.id, amount, this.admireRequestId);
+      this.admireRequestId = '';
+      const summaryText = buildAdmireSummaryText(result.count, result.total);
+      this.setData({
+        admireSheetVisible: false,
+        admireBalance: result.balance,
+        admireBalanceLoaded: true,
+        admireBalanceText: `当前校园豆：${result.balance}`,
+        admireCount: result.count,
+        admireTotal: result.total,
+        admired: true,
+        admireSummaryText: summaryText,
+        admireActionText: buildAdmireActionText(result.total, true),
+      });
+      wx.showToast({ title: result.already ? '已赞赏' : '赞赏成功', icon: 'success' });
+      void this.loadAdmire();
+    } catch {
+      /* 错误文案由 anonRequest 统一 toast（如校园豆不足） */
+    } finally {
+      this.setData({ admiring: false });
+    }
+  },
+
+  openAdmireWall() {
+    if (this.data.admireCount <= 0) return;
+    this.admireRequestId = '';
+    this.setData({ admireWallVisible: true, admireSheetVisible: false, commentFocus: false });
+    void this.loadAdmire();
+  },
+
+  closeAdmireWall() {
+    this.setData({ admireWallVisible: false });
   },
 
   async loadComments(page: number) {
@@ -298,6 +497,11 @@ Page({
       nickname?: string;
     };
     if (!parentId) return;
+    // P24 开放评论：作者关闭评论后禁用回复入口
+    if (!this.data.commentEnabled) {
+      wx.showToast({ title: '作者已关闭评论', icon: 'none' });
+      return;
+    }
     this.setData({
       reply: { parentId, replyToId: replyToId || undefined, nickname: nickname || '匿名同学' },
       commentFocus: false,
@@ -311,6 +515,11 @@ Page({
 
   // P24-10 发布评论/回复：图片先上传（anon），成功写库后按顶层/回复就地更新
   async sendComment() {
+    // P24 开放评论：作者关闭评论时前端拦截（服务端同口径 30004）
+    if (!this.data.commentEnabled) {
+      wx.showToast({ title: '作者已关闭评论', icon: 'none' });
+      return;
+    }
     const text = this.data.commentText.trim();
     const images = this.data.commentImages;
     if ((!text && images.length === 0) || this.data.sendingComment) return;

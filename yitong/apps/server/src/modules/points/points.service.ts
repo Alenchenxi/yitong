@@ -1599,7 +1599,8 @@ export class PointsService {
     return agg._sum.delta ?? 0;
   }
 
-  private async getBalance(uid: string): Promise<number> {
+  /** 查询用户校园豆余额（P24 树洞匿名赞赏幂等重放返回当前余额） */
+  async getBalance(uid: string): Promise<number> {
     const account = await this.prisma.pointAccount.findUnique({
       where: { userId: uid },
       select: { balance: true },

@@ -255,6 +255,7 @@ assert.deepEqual(JSON.parse(JSON.stringify(submittedPayload)), {
   mood: '开心',
   images: ['https://cdn/a.jpg', 'https://cdn/b.jpg'],
   visibility: 'PUBLIC',
+  allowComment: true,
 });
 assert.deepEqual(loadingTitles, ['上传图片...', '发布中...']);
 assert.equal(page.data.submitting, false);

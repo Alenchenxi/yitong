@@ -230,6 +230,7 @@ export class AdminService {
         publisherScope: p.publisherScope,
         moderationAuthority: p.moderationAuthority,
         moderationVersion: p.moderationVersion,
+        allowComment: p.allowComment !== false, // P24 开放评论（存量默认 true）
         createdAt: p.createdAt.toISOString(),
       })),
       total,
@@ -323,6 +324,7 @@ export class AdminService {
         communityId: true,
         moderationAuthority: true,
         moderationVersion: true,
+        allowComment: true,
         likeCount: true,
         createdAt: true,
         editedAt: true,
@@ -331,6 +333,17 @@ export class AdminService {
     });
     if (!post || post.deletedAt) throw new BizException(40001, '帖子不存在', HttpStatus.NOT_FOUND);
     await this.accessService.assertModerationTarget(access, post.publisherScope, post.communityId);
+    // P24 匿名赞赏统计（仅聚合匿名记录，0 真实 uid；mock prisma 缺表时降级为 0）
+    let rewardCount = 0;
+    let rewardTotal = 0;
+    if (this.prisma.anonPostReward) {
+      const [groups, sum] = await Promise.all([
+        this.prisma.anonPostReward.groupBy({ by: ['payerAnonId'], where: { postId: post.id } }),
+        this.prisma.anonPostReward.aggregate({ where: { postId: post.id }, _sum: { amount: true } }),
+      ]);
+      rewardCount = groups.length;
+      rewardTotal = sum._sum.amount ?? 0;
+    }
     return {
       id: post.id,
       anonId: post.anonId,
@@ -347,7 +360,10 @@ export class AdminService {
       communityId: post.communityId,
       moderationAuthority: post.moderationAuthority,
       moderationVersion: post.moderationVersion,
+      allowComment: post.allowComment !== false,
       likeCount: post.likeCount,
+      rewardCount,
+      rewardTotal,
       createdAt: post.createdAt.toISOString(),
       editedAt: post.editedAt?.toISOString() ?? null,
       mediaChecks: await this.loadMediaCheckTasks('anon_post', post.id),

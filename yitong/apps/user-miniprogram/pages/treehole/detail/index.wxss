@@ -52,6 +52,36 @@
 .like.liked { color: var(--yt-primary-dark); }
 .favorite { font-size: 26rpx; color: var(--yt-text-sub); padding: 10rpx 0 10rpx 24rpx; }
 .favorite.favorited { color: var(--yt-primary-dark); }
+/* P24 匿名帖赞赏入口（对齐 P7 赞赏风格，使用平台主题 token） */
+.admire { font-size: 26rpx; color: var(--yt-primary-dark); font-weight: 600; padding: 10rpx 24rpx 10rpx 0; }
+.admire.active { color: var(--yt-primary-dark); }
+/* P24 赞赏名单条（卡片内，点击展开名单面板） */
+.admire-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 20rpx;
+  padding: 16rpx 20rpx;
+  border-radius: 12rpx;
+  background: var(--color-bg-2);
+}
+.admire-strip-left { display: flex; align-items: center; gap: 16rpx; flex: 1; min-width: 0; }
+.admire-strip-avatars { display: flex; align-items: center; }
+.admire-avatar {
+  width: 48rpx; height: 48rpx; border-radius: 50%; overflow: hidden;
+  margin-right: -12rpx; border: 2rpx solid var(--color-bg-1);
+  background: var(--yt-disabled-bg); flex-shrink: 0;
+}
+.admire-avatar-img { width: 100%; height: 100%; display: block; }
+.admire-avatar-ph {
+  width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+  background: var(--yt-primary-light); color: var(--yt-text-main); font-size: 22rpx; font-weight: 600;
+}
+.admire-strip-text {
+  font-size: 24rpx; color: var(--yt-text-body); margin-left: 12rpx;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+.admire-strip-more { font-size: 24rpx; color: var(--yt-primary-dark); flex-shrink: 0; margin-left: 12rpx; }
 .boost-badge {
   display: inline-block;
   margin-left: 12rpx;
@@ -74,6 +104,16 @@
 /* 评论区（P24-10：顶层聚合 + 二级回复 + 图片 + 排序） */
 .comments { background: var(--color-bg-1); border-radius: 16rpx; padding: 28rpx; margin-top: 24rpx; }
 .comments-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20rpx; }
+/* P24 开放评论关闭提示 */
+.comments-closed {
+  padding: 16rpx 20rpx;
+  margin-bottom: 16rpx;
+  border-radius: 12rpx;
+  background: var(--color-bg-2);
+  color: var(--yt-text-sub);
+  font-size: 24rpx;
+  text-align: center;
+}
 .comments-title { font-size: 28rpx; font-weight: 600; color: var(--color-text-base); }
 .sort-tabs { display: flex; align-items: center; gap: 12rpx; }
 .sort-tab {
@@ -163,6 +203,67 @@
 }
 .bar-send { margin: 0; background: var(--yt-primary); color: var(--yt-text-main); font-size: 26rpx; font-weight: 600; border-radius: 999rpx; }
 .bar-send[disabled] { background: var(--yt-disabled-bg); color: var(--yt-disabled-text); }
+/* P24 开放评论：作者关闭评论时展示提示条 */
+.bar-closed { display: flex; align-items: center; justify-content: center; min-height: 72rpx; font-size: 26rpx; color: var(--yt-text-sub); }
+
+/* P24 匿名称赞操作面板 / 名单面板：普通布局常驻底部（flex-shrink:0，非 fixed） */
+.admire-panel,
+.admire-wall-panel {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+  padding: 20rpx 24rpx calc(20rpx + env(safe-area-inset-bottom));
+  background: var(--color-bg-1);
+  border-top: 1rpx solid var(--yt-border);
+  box-shadow: 0 -4rpx 16rpx rgba(0, 0, 0, 0.04);
+}
+.admire-panel-head { display: flex; align-items: center; justify-content: space-between; }
+.admire-panel-title { font-size: 28rpx; font-weight: 600; color: var(--color-text-base); }
+.admire-panel-close { font-size: 36rpx; line-height: 1; padding: 0 8rpx; color: var(--yt-text-sub); }
+.admire-presets { display: flex; flex-wrap: wrap; gap: 16rpx; }
+.admire-preset {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-width: 138rpx; padding: 14rpx 12rpx;
+  border-radius: 12rpx;
+  background: var(--color-bg-2);
+  border: 2rpx solid transparent;
+  box-sizing: border-box;
+}
+.admire-preset.on { background: var(--yt-primary-light); border-color: var(--yt-primary); }
+.admire-preset-num { font-size: 30rpx; font-weight: 600; color: var(--yt-text-main); line-height: 1.2; }
+.admire-preset-unit { font-size: 20rpx; color: var(--yt-text-sub); margin-top: 4rpx; }
+.admire-custom { flex: 1; min-width: 180rpx; }
+.admire-custom-input {
+  width: 100%; height: 56rpx; text-align: center; font-size: 28rpx; color: var(--yt-text-main);
+}
+.admire-custom-placeholder { color: var(--yt-text-weak); font-size: 24rpx; }
+.admire-panel-tip { font-size: 22rpx; color: var(--yt-text-sub); line-height: 1.5; }
+.admire-panel-actions { display: flex; align-items: center; gap: 20rpx; }
+.admire-btn-cancel,
+.admire-btn-confirm {
+  flex: 1; min-height: 76rpx; line-height: 76rpx; margin: 0; padding: 0;
+  border-radius: 999rpx; font-size: 28rpx; font-weight: 600;
+}
+.admire-btn-cancel { background: var(--color-bg-2) !important; color: var(--yt-text-body) !important; }
+.admire-btn-confirm { background: var(--yt-primary) !important; color: var(--yt-text-main) !important; }
+.admire-btn-confirm[disabled] { background: var(--yt-disabled-bg) !important; color: var(--yt-disabled-text) !important; }
+.admire-wall-summary { font-size: 24rpx; color: var(--yt-text-sub); }
+.admire-wall-list { max-height: 44vh; }
+.admirer { display: flex; align-items: center; gap: 16rpx; padding: 16rpx 0; border-bottom: 1rpx solid var(--yt-border); }
+.admirer:last-child { border-bottom: none; }
+.admirer-avatar { width: 64rpx; height: 64rpx; border-radius: 50%; overflow: hidden; background: var(--yt-disabled-bg); flex-shrink: 0; }
+.admirer-avatar-img { width: 100%; height: 100%; display: block; }
+.admirer-avatar-ph {
+  width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+  background: var(--yt-primary-light); color: var(--yt-text-main); font-size: 26rpx; font-weight: 600;
+}
+.admirer-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4rpx; }
+.admirer-name-row { display: flex; align-items: center; gap: 8rpx; }
+.admirer-name { font-size: 26rpx; font-weight: 600; color: var(--color-text-base); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.admirer-me { font-size: 20rpx; color: var(--yt-text-main); background: var(--yt-primary); border-radius: 999rpx; padding: 0 10rpx; }
+.admirer-time { font-size: 22rpx; color: var(--yt-text-weak); }
+.admirer-amount { font-size: 26rpx; font-weight: 600; color: var(--yt-primary-dark); flex-shrink: 0; }
 
 /* 匿名引导 */
 .anon-guide { padding: 200rpx 24rpx 0; text-align: center; }
@@ -171,6 +272,11 @@
 .anon-guide-desc { margin-top: 12rpx; font-size: 26rpx; color: var(--yt-text-sub); }
 .anon-guide-btn { margin-top: 48rpx; background: var(--yt-primary); color: var(--yt-text-main); font-size: 30rpx; font-weight: 600; border-radius: 999rpx; width: 400rpx; }
 .theme-dark .anon, .theme-dark .boost, .theme-dark .like.liked, .theme-dark .favorite.favorited, .theme-dark .c-anon, .theme-dark .c-like.liked, .theme-dark .r-anon, .theme-dark .reply-more { color: var(--yt-text-main); }
+/* P24 暗色赞赏样式：主色文字改浅色，实心按钮/徽标用 primary-light 保证对比度 */
+.theme-dark .admire, .theme-dark .admire.active, .theme-dark .admire-strip-more, .theme-dark .admirer-amount { color: var(--yt-text-main); }
+.theme-dark .admire-preset.on { background: var(--yt-primary-light); border-color: var(--yt-primary-light); }
+.theme-dark .admire-btn-confirm, .theme-dark .admirer-me { background: var(--yt-primary-light) !important; color: var(--color-text-base) !important; }
+.theme-dark .admire-avatar-ph, .theme-dark .admirer-avatar-ph { background: var(--yt-primary-light); color: var(--color-text-base); }
 .theme-dark .sort-tab.active { color: var(--yt-text-main); }
 .theme-dark .replies { background: rgba(255, 255, 255, 0.06); }
 

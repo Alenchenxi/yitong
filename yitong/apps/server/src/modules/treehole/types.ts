@@ -18,8 +18,36 @@ export interface AnonPostVo {
   viewCount: number; // 累计浏览数（PV），详情接口 fire-and-forget 自增
   boosted: boolean; // 内容推广：boostUntil > now 为 true
   boostUntil: string | null; // ISO 字符串，未推广为 null
+  allowComment?: boolean; // P24 开放评论（false=作者关闭评论；存量/广场未透出时按 true 兼容）
   createdAt: string; // ISO 字符串
   updatedAt?: string; // CR-008 排序用更新时间（编辑时刷新；列表排序键）
+}
+
+// P24 树洞匿名帖赞赏者 VO（红线：仅匿名昵称/头像，0 真实 uid/openid）
+export interface AnonPostAdmirerVo {
+  nickname: string;
+  avatar: string | null;
+  amount: number; // 该匿名用户累计赞赏校园豆
+  isMe: boolean;
+  createdAt: string; // 最近一次赞赏时间 ISO
+}
+
+export interface AnonPostAdmireInfoVo {
+  postId: string;
+  count: number; // 赞赏人数（按 anonId 去重）
+  total: number; // 累计获得校园豆
+  admired: boolean; // 当前匿名用户是否已赞赏
+  list: AnonPostAdmirerVo[];
+}
+
+export interface AnonPostAdmireResultVo {
+  postId: string;
+  amount: number; // 本次赞赏校园豆（幂等重放为原始金额）
+  total: number;
+  count: number;
+  admired: boolean;
+  balance: number; // 赞赏后当前用户校园豆余额
+  already: boolean; // 幂等重放（未重复扣加）
 }
 
 // 树洞匿名评论 VO（红线：authorAnonId / replyToAnonId 均为匿名 id，不含真实 uid）
