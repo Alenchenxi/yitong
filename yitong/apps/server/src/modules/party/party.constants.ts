@@ -37,6 +37,12 @@ export const PARTY_CHAT_MODES = ['DOT', 'NUM'] as const;
 export type PartyChatModeValue = (typeof PARTY_CHAT_MODES)[number];
 export const PARTY_DEFAULT_CHAT_MODE: PartyChatModeValue = 'NUM';
 
+// P24-07b 用户级攒局消息提示方式（对齐逆向「攒局通知形式」红点/数字/不显示，默认 NUM）
+// 用户级 partyChatsForm 优先；旧 Party.chatMode 字段保留兼容但不再作为用户展示主口径
+export const PARTY_CHATS_FORMS = ['DOT', 'NUM', 'NONE'] as const;
+export type PartyChatsFormValue = (typeof PARTY_CHATS_FORMS)[number];
+export const PARTY_DEFAULT_CHATS_FORM: PartyChatsFormValue = 'NUM';
+
 // AppConfig 可配置项（后台 /admin/settings 白名单内可改）
 export const PARTY_CONFIG_KEYS = {
   PUBLISH_COST: 'party.publish_cost',
@@ -79,6 +85,7 @@ export const PARTY_ERR = {
   SEAT_OCCUPIED: [72014, '该位置已有人'] as const,
   EXPEL_INVALID: [72015, '无法踢出该成员'] as const,
   KICKED: [72017, '你已被移出该攒局'] as const,
+  CHAT_FORM_INVALID: [72018, '攒局消息提示方式不合法'] as const,
 } as const;
 
 export function findPartyTag(tagId: number): PartyTagDef | undefined {

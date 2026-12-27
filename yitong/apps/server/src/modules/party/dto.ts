@@ -14,6 +14,7 @@ import {
   MinLength,
 } from 'class-validator';
 import {
+  PARTY_CHATS_FORMS,
   PARTY_CHAT_MODES,
   PARTY_MAX_COMMENT_LEN,
   PARTY_MAX_CONTENT_LEN,
@@ -21,6 +22,7 @@ import {
   PARTY_MAX_TOTAL,
   PARTY_MIN_TOTAL,
   type PartyChatModeValue,
+  type PartyChatsFormValue,
 } from './party.constants';
 
 // P10 攒局入参 DTO（对齐逆向 pages/party + packagesParty）
@@ -236,6 +238,12 @@ export class UpdatePartyDto {
   @Min(PARTY_MIN_TOTAL)
   @Max(PARTY_MAX_TOTAL)
   total?: number;
+}
+
+// P24-07b 用户级攒局消息提示方式设置（DOT 红点 / NUM 数字 / NONE 不显示）
+export class UpdatePartyChatFormDto {
+  @IsIn(PARTY_CHATS_FORMS)
+  chatForm!: PartyChatsFormValue;
 }
 
 export class JoinPartyDto {

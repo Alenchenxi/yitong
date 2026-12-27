@@ -24,7 +24,9 @@ import { PublicationPolicyService } from '../publication/publication-policy.serv
 import {
   PARTY_CONFIG_DEFAULTS,
   PARTY_CONFIG_KEYS,
+  PARTY_CHATS_FORMS,
   PARTY_DEFAULT_CHAT_MODE,
+  PARTY_DEFAULT_CHATS_FORM,
   PARTY_DEFAULT_FEMALE,
   PARTY_DEFAULT_FREE_TOTAL,
   PARTY_DEFAULT_MALE,
@@ -36,6 +38,7 @@ import {
   findPartyTag,
   isFreeCostTag,
   partyGenderOf,
+  type PartyChatsFormValue,
 } from './party.constants';
 import type {
   CreatePartyCommentDto,
@@ -54,7 +57,7 @@ import type {
   PartyConfigVo,
   PartyDetailVo,
   PartyListResult,
-  PartyMessageItemVo,
+  PartyMessagesResult,
   PartyProfileCardVo,
   PartySeatVo,
   PartyTagVo,
@@ -300,12 +303,38 @@ export class PartyService {
     };
   }
 
+  // ===== P24-07b 用户级攒局消息提示方式（DOT 红点 / NUM 数字 / NONE 不显示）=====
+
+  async getChatForm(uid: string): Promise<{ chatForm: PartyChatsFormValue }> {
+    return { chatForm: await this.getChatFormValue(uid) };
+  }
+
+  async updateChatForm(uid: string, chatForm: PartyChatsFormValue): Promise<{ chatForm: PartyChatsFormValue }> {
+    // 白名单兜底（DTO 已校验 IsIn，服务层再防直接调用写入非法值）
+    if (!PARTY_CHATS_FORMS.includes(chatForm)) throw new BizException(...PARTY_ERR.CHAT_FORM_INVALID);
+    const updated = await this.prisma.user.update({
+      where: { id: uid },
+      data: { partyChatsForm: chatForm },
+      select: { partyChatsForm: true },
+    });
+    return { chatForm: updated.partyChatsForm };
+  }
+
+  private async getChatFormValue(uid: string): Promise<PartyChatsFormValue> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: uid },
+      select: { partyChatsForm: true },
+    });
+    return user?.partyChatsForm ?? PARTY_DEFAULT_CHATS_FORM;
+  }
+
   // ===== 详情 =====
 
   async detail(uid: string, id: string): Promise<PartyDetailVo> {
     const party = await this.prisma.party.findUnique({ where: { id }, include: PARTY_INCLUDE });
     if (!party) throw new BizException(...PARTY_ERR.NOT_FOUND, HttpStatus.NOT_FOUND);
-    return this.toDetail(party, uid);
+    const chatForm = await this.getChatFormValue(uid);
+    return this.toDetail(party, uid, chatForm);
   }
 
   private async getPartyOrThrow(id: string): Promise<PartyWithRelations> {
@@ -540,7 +569,7 @@ export class PartyService {
   ): Promise<PartyDetailVo> {
     const user = await this.prisma.user.findUnique({
       where: { id: uid },
-      select: { id: true, nickname: true, avatarUrl: true, gender: true },
+      select: { id: true, nickname: true, avatarUrl: true, gender: true, partyChatsForm: true },
     });
     if (!user) throw new BizException(10001, '用户不存在', HttpStatus.UNAUTHORIZED);
     const userGender = partyGenderOf(user.gender);
@@ -633,7 +662,7 @@ export class PartyService {
       actorAvatarUrl: user.avatarUrl ?? null,
       thumbUrl: party.images?.[0] ?? null,
     });
-    return this.toDetail(party, uid);
+    return this.toDetail(party, uid, user.partyChatsForm ?? PARTY_DEFAULT_CHATS_FORM);
   }
 
   async exit(uid: string, id: string): Promise<{ exited: boolean; penalty: number; balance: number | null }> {
@@ -1153,7 +1182,9 @@ export class PartyService {
 
   // ===== 攒局消息（P9 互动消息预留的 party_ 前缀）=====
 
-  async listMessages(uid: string): Promise<{ list: PartyMessageItemVo[] }> {
+  async listMessages(uid: string): Promise<PartyMessagesResult> {
+    // P24-07b 用户级提示方式优先；旧 Party.chatMode 保留兼容但不再作为消息展示口径
+    const chatForm = await this.getChatFormValue(uid);
     const rows = await this.prisma.notification.findMany({
       where: { userId: uid, type: { startsWith: 'party_' } },
       orderBy: { createdAt: 'desc' },
@@ -1185,17 +1216,9 @@ export class PartyService {
         if (!row.read) existing.unreadCount += 1;
       }
     }
-    const partyIds = [...groups.keys()];
-    const partyRows = partyIds.length
-      ? await this.prisma.party.findMany({
-          where: { id: { in: partyIds } },
-          select: { id: true, chatMode: true },
-        })
-      : [];
-    const chatModeMap = new Map(partyRows.map((p) => [p.id, p.chatMode]));
     const list = [...groups.values()].map((g) => ({
       partyId: g.partyId,
-      chatMode: chatModeMap.get(g.partyId) ?? PARTY_DEFAULT_CHAT_MODE,
+      chatMode: chatForm,
       unreadCount: g.unreadCount,
       totalCount: g.totalCount,
       lastAt: g.lastAt.toISOString(),
@@ -1204,7 +1227,7 @@ export class PartyService {
       lastContent: g.lastContent,
       targetText: `${g.lastTitle}：${g.lastContent}`,
     }));
-    return { list };
+    return { chatForm, list };
   }
 
   async readAllMessages(uid: string): Promise<{ updated: number }> {
@@ -1267,7 +1290,7 @@ export class PartyService {
     };
   }
 
-  private toDetail(party: PartyWithRelations, uid: string): PartyDetailVo {
+  private toDetail(party: PartyWithRelations, uid: string, chatForm: PartyChatsFormValue = PARTY_DEFAULT_CHATS_FORM): PartyDetailVo {
     const tag = findPartyTag(party.tagId);
     const active = party.members.filter((m) => m.status === PartyMemberStatus.ACTIVE);
     const isHost = party.hostId === uid;
@@ -1339,6 +1362,7 @@ export class PartyService {
       longitude: party.longitude,
       genderFree: party.genderFree,
       chatMode: party.chatMode,
+      chatForm,
       total: party.total,
       male: party.male,
       female: party.female,

@@ -17,6 +17,29 @@ page {
   color: var(--color-text-base, #1d2129);
 }
 
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+}
+
+.form-entry {
+  display: flex;
+  align-items: center;
+  height: 52rpx;
+  padding: 0 18rpx;
+  border-radius: 999rpx;
+  background: var(--color-bg-2, #f2f3f5);
+  border: 1rpx solid var(--color-border, #e5e6eb);
+  box-sizing: border-box;
+}
+
+.form-entry-text {
+  font-size: 22rpx;
+  font-weight: 600;
+  color: var(--color-text-base, #1d2129);
+}
+
 .read-all {
   display: flex;
   align-items: center;
@@ -160,4 +183,126 @@ page {
 .empty-text {
   font-size: 30rpx;
   color: var(--color-text-disabled, #c9cdd4);
+}
+
+/* P24-07b 提示方式设置弹层（主题/暗色） */
+.sheet-mask {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 100;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.form-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 101;
+  padding: 36rpx 30rpx calc(30rpx + env(safe-area-inset-bottom));
+  border-radius: 28rpx 28rpx 0 0;
+  background: var(--color-bg-1, #ffffff);
+  box-shadow: 0 -8rpx 32rpx rgba(0, 0, 0, 0.12);
+  box-sizing: border-box;
+}
+
+.sheet-title {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: var(--color-text-base, #1d2129);
+}
+
+.sheet-subtitle {
+  margin-top: 8rpx;
+  margin-bottom: 24rpx;
+  font-size: 24rpx;
+  line-height: 34rpx;
+  color: var(--color-text-desc, #86909c);
+}
+
+.form-option {
+  display: flex;
+  align-items: center;
+  margin-bottom: 16rpx;
+  padding: 20rpx 22rpx;
+  border-radius: 16rpx;
+  background: var(--color-bg-2, #f2f3f5);
+  border: 2rpx solid var(--color-border, #e5e6eb);
+  box-sizing: border-box;
+}
+
+.form-option-on {
+  border-color: var(--color-theme, #f9c801);
+  background: rgba(249, 200, 1, 0.12);
+}
+
+.theme-dark .form-option-on {
+  background: rgba(249, 200, 1, 0.18);
+}
+
+.form-radio {
+  width: 32rpx;
+  height: 32rpx;
+  margin-right: 18rpx;
+  border-radius: 50%;
+  border: 2rpx solid var(--color-border, #c9cdd4);
+  background: var(--color-bg-1, #ffffff);
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.form-radio-on {
+  border: 10rpx solid var(--color-theme, #f9c801);
+}
+
+.form-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.form-label {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: var(--color-text-base, #1d2129);
+}
+
+.form-desc {
+  margin-top: 4rpx;
+  font-size: 22rpx;
+  line-height: 32rpx;
+  color: var(--color-text-desc, #86909c);
+}
+
+.sheet-actions {
+  display: flex;
+  gap: 20rpx;
+  margin-top: 24rpx;
+}
+
+.sheet-btn {
+  flex: 1;
+  height: 80rpx;
+  border-radius: 999rpx;
+  font-size: 28rpx;
+  font-weight: 700;
+  line-height: 80rpx;
+  text-align: center;
+}
+
+.sheet-btn-ghost {
+  background: var(--color-bg-2, #f2f3f5);
+  color: var(--color-text-base, #1d2129);
+}
+
+.sheet-btn-primary {
+  background: var(--color-theme, #f9c801);
+  color: #1d2129;
+}
+
+.sheet-btn-disabled {
+  opacity: 0.6;
 }

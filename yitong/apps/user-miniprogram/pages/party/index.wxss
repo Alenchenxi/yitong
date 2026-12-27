@@ -96,6 +96,16 @@ page {
   box-sizing: border-box;
 }
 
+.msg-badge-dot {
+  position: absolute;
+  top: -4rpx;
+  right: -4rpx;
+  width: 18rpx;
+  height: 18rpx;
+  border-radius: 50%;
+  background: var(--color-text-like, #f53f3f);
+}
+
 /* 120rpx 横幅 */
 .banner-card {
   height: 120rpx;

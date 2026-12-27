@@ -29,7 +29,11 @@ export interface PartyBannerVo {
   detailUrl: string;
 }
 
+// P24-07 攒局级群聊形态（旧数据兼容字段，不再作为用户展示主口径）
 export type PartyChatMode = 'DOT' | 'NUM';
+
+// P24-07b 用户级攒局消息提示方式（对齐逆向「攒局通知形式」红点/数字/不显示）
+export type PartyChatsForm = 'DOT' | 'NUM' | 'NONE';
 
 export interface PartyCardVo {
   id: string;
@@ -108,6 +112,7 @@ export interface PartyDetailVo {
   longitude: number | null;
   genderFree: boolean;
   chatMode: PartyChatMode;
+  chatForm: PartyChatsForm;
   total: number;
   male: number;
   female: number;
@@ -183,7 +188,8 @@ export interface PartyChatMessageVo {
 
 export interface PartyMessageItemVo {
   partyId: string;
-  chatMode: PartyChatMode;
+  // P24-07b 用户级提示方式（服务端按用户 partyChatsForm 下发）
+  chatMode: PartyChatsForm;
   unreadCount: number;
   totalCount: number;
   lastAt: string;
@@ -191,6 +197,11 @@ export interface PartyMessageItemVo {
   lastTitle: string;
   lastContent: string;
   targetText: string;
+}
+
+export interface PartyMessagesResult {
+  chatForm: PartyChatsForm;
+  list: PartyMessageItemVo[];
 }
 
 export interface PartyListResult<T> {
@@ -392,7 +403,20 @@ export function sendPartyChat(id: string, content: string, type: 'text' | 'image
 }
 
 export function listPartyMessages() {
-  return request<{ list: PartyMessageItemVo[] }>({ url: '/parties/messages' });
+  return request<PartyMessagesResult>({ url: '/parties/messages' });
+}
+
+// P24-07b 用户级攒局消息提示方式（DOT 红点 / NUM 数字 / NONE 不显示）
+export function getPartyChatForm() {
+  return request<{ chatForm: PartyChatsForm }>({ url: '/parties/chat-form' });
+}
+
+export function updatePartyChatForm(chatForm: PartyChatsForm) {
+  return request<{ chatForm: PartyChatsForm }>({
+    url: '/parties/chat-form',
+    method: 'PUT',
+    data: { chatForm },
+  });
 }
 
 export function readAllPartyMessages() {

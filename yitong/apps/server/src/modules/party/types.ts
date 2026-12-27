@@ -1,5 +1,8 @@
 // P10 攒局模块对外 VO（前端 services/party.ts 同构）
 
+// P24-07b 用户级攒局消息提示方式（dot 红点 / num 数字 / none 不显示）
+export type PartyChatsForm = 'DOT' | 'NUM' | 'NONE';
+
 export interface PartyTagVo {
   id: number;
   name: string;
@@ -99,6 +102,8 @@ export interface PartyDetailVo {
   longitude: number | null;
   genderFree: boolean;
   chatMode: 'DOT' | 'NUM';
+  // P24-07b 用户级提示方式（详情展示主口径；旧 chatMode 仅保留兼容）
+  chatForm: PartyChatsForm;
   total: number;
   male: number;
   female: number;
@@ -174,7 +179,8 @@ export interface PartyChatMessageVo {
 
 export interface PartyMessageItemVo {
   partyId: string;
-  chatMode: 'DOT' | 'NUM';
+  // P24-07b 用户级提示方式（替代旧 Party.chatMode 作为消息展示主口径）
+  chatMode: PartyChatsForm;
   unreadCount: number;
   totalCount: number;
   lastAt: string;
@@ -182,6 +188,15 @@ export interface PartyMessageItemVo {
   lastTitle: string;
   lastContent: string;
   targetText: string;
+}
+
+export interface PartyMessagesResult {
+  chatForm: PartyChatsForm;
+  list: PartyMessageItemVo[];
+}
+
+export interface PartyChatFormVo {
+  chatForm: PartyChatsForm;
 }
 
 export interface PartyListResult<T> {

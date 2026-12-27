@@ -19,6 +19,7 @@
         <text class="msg-icon">✉</text>
         <text class="msg-text">消息</text>
         <text wx:if="{{msgUnread > 0}}" class="msg-badge">{{msgUnreadText}}</text>
+        <view wx:elif="{{msgHasDot}}" class="msg-badge-dot"></view>
       </view>
     </view>
 

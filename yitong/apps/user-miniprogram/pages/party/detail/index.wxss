@@ -363,6 +363,11 @@ page {
   color: #2f80ed;
 }
 
+.chat-mode-pill-none {
+  background: rgba(134, 144, 156, 0.16);
+  color: var(--color-text-desc, #86909c);
+}
+
 .chat-mode-banner {
   display: flex;
   align-items: center;
@@ -378,6 +383,24 @@ page {
 
 .chat-mode-banner-num {
   background: rgba(47, 128, 237, 0.08);
+}
+
+.chat-mode-banner-none {
+  background: rgba(134, 144, 156, 0.1);
+}
+
+.chat-mode-badge-none {
+  min-width: 44rpx;
+  margin-right: 12rpx;
+  padding: 2rpx 8rpx;
+  border-radius: 999rpx;
+  background: var(--color-text-disabled, #c9cdd4);
+  color: #ffffff;
+  font-size: 18rpx;
+  font-weight: 700;
+  text-align: center;
+  box-sizing: border-box;
+  flex-shrink: 0;
 }
 
 .chat-mode-badge-dot {

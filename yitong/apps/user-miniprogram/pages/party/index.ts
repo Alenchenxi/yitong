@@ -9,6 +9,7 @@ import {
   listPartyMessages,
   type PartyBannerVo,
   type PartyCardVo,
+  type PartyChatsForm,
   type PartyTagVo,
 } from '../../services/party';
 import { genderToPartyCode } from '../../utils/party';
@@ -37,6 +38,8 @@ Page({
     flipDigits: FLIP_DIGITS,
     msgUnread: 0,
     msgUnreadText: '',
+    msgForm: 'NUM' as PartyChatsForm,
+    msgHasDot: false,
     navTop: 0,
     navHeight: 44,
     tags: [] as PartyTagVo[],
@@ -107,8 +110,15 @@ Page({
   async loadMsgUnread() {
     try {
       const res = await listPartyMessages();
+      const form: PartyChatsForm = res.chatForm === 'DOT' || res.chatForm === 'NONE' ? res.chatForm : 'NUM';
       const count = res.list.reduce((sum, item) => sum + (item.unreadCount || 0), 0);
-      this.setData({ msgUnread: count, msgUnreadText: toBadgeText(count) });
+      // P24-07b 按用户级提示方式：DOT 红点 / NUM 数字 / NONE 不提示
+      this.setData({
+        msgForm: form,
+        msgUnread: form === 'NUM' ? count : 0,
+        msgUnreadText: form === 'NUM' ? toBadgeText(count) : '',
+        msgHasDot: form === 'DOT' && count > 0,
+      });
     } catch {
       /* 角标失败不阻断首页 */
     }

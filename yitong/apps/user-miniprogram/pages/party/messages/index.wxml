@@ -1,9 +1,14 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
   <view class="header">
     <text class="header-title">攒局消息</text>
-    <view class="read-all {{hasUnread ? 'read-all-active' : ''}}" bindtap="onReadAll">
-      <text>全部已读</text>
-      <view class="read-all-icon"></view>
+    <view class="header-actions">
+      <view class="form-entry" bindtap="onOpenFormSheet">
+        <text class="form-entry-text">提示方式 · {{chatFormLabel}}</text>
+      </view>
+      <view class="read-all {{hasUnread ? 'read-all-active' : ''}}" bindtap="onReadAll">
+        <text>全部已读</text>
+        <view class="read-all-icon"></view>
+      </view>
     </view>
   </view>
 
@@ -11,7 +16,7 @@
     <view
       wx:for="{{list}}"
       wx:key="partyId"
-      class="msg-item {{item.unreadCount > 0 ? 'msg-item-unread' : ''}}"
+      class="msg-item {{item.unreadCount > 0 && chatForm !== 'NONE' ? 'msg-item-unread' : ''}}"
       data-party-id="{{item.partyId}}"
       bindtap="onItemTap"
       hover-class="msg-item-hover"
@@ -19,8 +24,8 @@
       hover-stay-time="100"
     >
       <view class="msg-top">
-        <view wx:if="{{item.unreadCount > 0}}" class="msg-top-main">
-          <block wx:if="{{item.chatMode === 'DOT'}}">
+        <view wx:if="{{item.unreadCount > 0 && chatForm !== 'NONE'}}" class="msg-top-main">
+          <block wx:if="{{chatForm === 'DOT'}}">
             <view class="msg-dot"></view>
             <text class="msg-new">有新消息</text>
           </block>
@@ -30,10 +35,11 @@
             <text class="msg-new">条消息</text>
           </block>
         </view>
+        <text wx:elif="{{item.unreadCount > 0 && chatForm === 'NONE'}}" class="msg-none">不提示新消息</text>
         <text wx:else class="msg-none">暂无新消息</text>
         <text class="msg-time">{{item.timeText}}</text>
       </view>
-      <view class="msg-body {{item.unreadCount > 0 ? 'msg-body-unread' : ''}}">
+      <view class="msg-body {{item.unreadCount > 0 && chatForm !== 'NONE' ? 'msg-body-unread' : ''}}">
         <text class="msg-text">{{item.targetText}}</text>
       </view>
     </view>
@@ -42,5 +48,29 @@
   <view wx:elif="{{loading}}" class="empty-tip">加载中…</view>
   <view wx:elif="{{loaded}}" class="empty-state">
     <text class="empty-text">暂无消息</text>
+  </view>
+
+  <!-- P24-07b 攒局消息提示方式设置（用户级 dot / num / none，保存到服务端） -->
+  <view wx:if="{{showFormSheet}}" class="sheet-mask" bindtap="onCloseFormSheet"></view>
+  <view wx:if="{{showFormSheet}}" class="form-sheet">
+    <view class="sheet-title">攒局消息提示方式</view>
+    <view class="sheet-subtitle">按个人设置展示攒局消息红点、未读条数或不提示</view>
+    <view
+      wx:for="{{formOptions}}"
+      wx:key="value"
+      class="form-option {{pendingForm === item.value ? 'form-option-on' : ''}}"
+      data-value="{{item.value}}"
+      bindtap="onFormOptionTap"
+    >
+      <view class="form-radio {{pendingForm === item.value ? 'form-radio-on' : ''}}"></view>
+      <view class="form-info">
+        <text class="form-label">{{item.label}}</text>
+        <text class="form-desc">{{item.desc}}</text>
+      </view>
+    </view>
+    <view class="sheet-actions">
+      <view class="sheet-btn sheet-btn-ghost" bindtap="onCloseFormSheet">取消</view>
+      <view class="sheet-btn sheet-btn-primary {{savingForm ? 'sheet-btn-disabled' : ''}}" bindtap="onSaveForm">保存</view>
+    </view>
   </view>
 </view>

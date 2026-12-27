@@ -240,7 +240,8 @@ Page({
     const exitGuideText = `● 入局${config.leaveFreeHours}小时内退局将自动扣除${config.earlyLeaveCost}校园豆\n● 多次恶意退局可能会受到封禁\n● 局内成员在线下活动有违规违法等行为可以保留证据进行举报`;
     const refreshTip = `继续擦亮将消耗 ${config.refreshCost} 校园豆，每日最多擦亮三次（当前第 ${detail.refreshCount + 1} 次）`;
     const tab = this.data.tab === 'private' && !detail.isIn ? 'public' : this.data.tab;
-    const chatModeDot = detail.chatMode === 'DOT';
+    // P24-07b 详情形态提示按用户级 chatForm 展示（旧 detail.chatMode 仅兼容）
+    const chatForm = detail.chatForm === 'DOT' ? 'DOT' : detail.chatForm === 'NONE' ? 'NONE' : 'NUM';
     this.setData({
       detail,
       config,
@@ -251,8 +252,14 @@ Page({
       refreshTip,
       hostAvatarText: avatarTextOf(detail.hostCard.nickname),
       hostGenderSymbol: genderSymbolOf(detail.hostCard.gender),
-      chatModeText: chatModeDot ? '群聊·红点提醒' : '群聊·数字提醒',
-      chatModeHint: chatModeDot ? '红点提醒：有新消息时显示红点，不显示具体条数' : '数字提醒：新消息按未读条数展示',
+      chatModeText:
+        chatForm === 'DOT' ? '群聊·红点提醒' : chatForm === 'NONE' ? '群聊·不提示' : '群聊·数字提醒',
+      chatModeHint:
+        chatForm === 'DOT'
+          ? '红点提醒：有新消息时显示红点，不显示具体条数'
+          : chatForm === 'NONE'
+            ? '不提示：有新消息时不显示红点和条数'
+            : '数字提醒：新消息按未读条数展示',
       tab,
       sendPlaceholder: this.placeholderFor(tab),
       showMini: detail.state === 'START',

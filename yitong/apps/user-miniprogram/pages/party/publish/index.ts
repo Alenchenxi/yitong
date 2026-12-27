@@ -5,7 +5,6 @@ import {
   getPartyDetail,
   getPartyMeta,
   updateParty,
-  type PartyChatMode,
   type PartyConfigVo,
   type PartyTagVo,
 } from '../../../services/party';
@@ -34,11 +33,8 @@ const DEFAULT_CONFIG: PartyConfigVo = {
   leaveFreeHours: 24,
 };
 
-// P24-07 群聊形态选项（对齐逆向「攒局通知形式」红点/数字，默认数字保持现有展示）
-const CHAT_MODE_OPTIONS: Array<{ value: PartyChatMode; label: string; desc: string }> = [
-  { value: 'DOT', label: '红点提醒', desc: '局内私聊有新消息时展示红点，不显示具体条数' },
-  { value: 'NUM', label: '数字提醒', desc: '局内私聊按未读条数展示（默认）' },
-];
+// P24-07b 群聊消息提示方式改为用户级设置（对齐逆向「攒局通知形式」在设置页配置），
+// 发布页不再提供攒局级 dot/num 选择；旧 Party.chatMode 由服务端保留兼容。
 
 Page({
   data: {
@@ -54,8 +50,6 @@ Page({
     latitude: null as number | null,
     longitude: null as number | null,
     genderFree: false,
-    chatMode: 'NUM' as PartyChatMode,
-    chatModeOptions: CHAT_MODE_OPTIONS,
     male: PARTY_DEFAULT_MALE,
     female: PARTY_DEFAULT_FEMALE,
     freeAll: PARTY_DEFAULT_FREE_TOTAL,
@@ -138,7 +132,6 @@ Page({
         latitude: detail.latitude,
         longitude: detail.longitude,
         genderFree: detail.genderFree,
-        chatMode: detail.chatMode === 'DOT' ? 'DOT' : 'NUM',
         male: detail.genderFree ? PARTY_DEFAULT_MALE : detail.male,
         female: detail.genderFree ? PARTY_DEFAULT_FEMALE : detail.female,
         freeAll: detail.genderFree ? detail.total : PARTY_DEFAULT_FREE_TOTAL,
@@ -269,13 +262,6 @@ Page({
     this.recalcCost();
   },
 
-  onChatModeTap(e: WechatMiniprogram.TouchEvent) {
-    const mode = String(e.currentTarget.dataset.mode ?? '');
-    if (mode !== 'DOT' && mode !== 'NUM') return;
-    if (mode === this.data.chatMode) return;
-    this.setData({ chatMode: mode });
-  },
-
   onOperateNumber(e: WechatMiniprogram.TouchEvent) {
     const gender = Number(e.currentTarget.dataset.gender);
     const type = String(e.currentTarget.dataset.type);
@@ -361,7 +347,6 @@ Page({
         latitude: this.data.latitude ?? undefined,
         longitude: this.data.longitude ?? undefined,
         genderFree: this.data.genderFree,
-        chatMode: this.data.chatMode,
         ...(this.data.genderFree
           ? { total: this.data.freeAll, male: 0, female: 0 }
           : { male: this.data.male, female: this.data.female }),

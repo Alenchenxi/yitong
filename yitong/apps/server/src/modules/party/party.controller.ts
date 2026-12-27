@@ -24,6 +24,7 @@ import {
   ListPartiesDto,
   ReportDto,
   SendPartyChatDto,
+  UpdatePartyChatFormDto,
   UpdatePartyDto,
 } from './dto';
 import { PartyService } from './party.service';
@@ -77,6 +78,17 @@ export class PartyController {
   @Post('messages/:partyId/read')
   async readPartyMessages(@Req() req: AuthenticatedRequest, @Param('partyId') partyId: string) {
     return ok(await this.party.readPartyMessages(req.user!.uid, partyId));
+  }
+
+  // P24-07b 用户级攒局消息提示方式（DOT 红点 / NUM 数字 / NONE 不显示）
+  @Get('chat-form')
+  async getChatForm(@Req() req: AuthenticatedRequest) {
+    return ok(await this.party.getChatForm(req.user!.uid));
+  }
+
+  @Put('chat-form')
+  async updateChatForm(@Req() req: AuthenticatedRequest, @Body() dto: UpdatePartyChatFormDto) {
+    return ok(await this.party.updateChatForm(req.user!.uid, dto.chatForm));
   }
 
   @Post()

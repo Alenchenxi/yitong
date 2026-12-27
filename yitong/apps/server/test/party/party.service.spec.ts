@@ -1,4 +1,8 @@
+import 'reflect-metadata';
 import { PointSource } from '@prisma/client';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
+import { UpdatePartyChatFormDto } from '../../src/modules/party/dto';
 import { PartyService } from '../../src/modules/party/party.service';
 
 const NOW = new Date('2026-12-25T10:00:00.000Z');
@@ -75,7 +79,7 @@ function partyRow(overrides: Record<string, unknown> = {}) {
 
 function buildService() {
   const prisma: Record<string, any> = {
-    user: { findUnique: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
+    user: { findUnique: jest.fn(), findMany: jest.fn().mockResolvedValue([]), update: jest.fn() },
     party: {
       findUnique: jest.fn(),
       findMany: jest.fn().mockResolvedValue([]),
@@ -207,6 +211,56 @@ describe('PartyService (P10)', () => {
       where: { id: 'p1' },
       data: expect.objectContaining({ chatMode: 'NUM' }),
     });
+  });
+
+  it('P24-07b 用户级提示方式：默认 NUM、读写 DOT/NUM/NONE、非法值拒绝', async () => {
+    const { service, prisma } = buildService();
+
+    // 旧数据/缺省回落默认 NUM
+    prisma.user.findUnique.mockResolvedValueOnce(null);
+    await expect(service.getChatForm('u1')).resolves.toEqual({ chatForm: 'NUM' });
+    prisma.user.findUnique.mockResolvedValueOnce({ partyChatsForm: 'DOT' });
+    await expect(service.getChatForm('u1')).resolves.toEqual({ chatForm: 'DOT' });
+    expect(prisma.user.findUnique).toHaveBeenLastCalledWith({
+      where: { id: 'u1' },
+      select: { partyChatsForm: true },
+    });
+
+    // 写 NONE / DOT 并回读
+    prisma.user.update.mockResolvedValueOnce({ partyChatsForm: 'NONE' });
+    await expect(service.updateChatForm('u1', 'NONE')).resolves.toEqual({ chatForm: 'NONE' });
+    expect(prisma.user.update).toHaveBeenCalledWith({
+      where: { id: 'u1' },
+      data: { partyChatsForm: 'NONE' },
+      select: { partyChatsForm: true },
+    });
+    prisma.user.update.mockResolvedValueOnce({ partyChatsForm: 'DOT' });
+    await expect(service.updateChatForm('u1', 'DOT')).resolves.toEqual({ chatForm: 'DOT' });
+
+    // 非法值服务层白名单拦截（72018）且不写库
+    await expectBiz(service.updateChatForm('u1', 'ALL' as never), 72018);
+    expect(prisma.user.update).toHaveBeenCalledTimes(2);
+  });
+
+  it('P24-07b DTO：UpdatePartyChatFormDto 仅接受 DOT/NUM/NONE 白名单', async () => {
+    for (const form of ['DOT', 'NUM', 'NONE']) {
+      const dto = plainToInstance(UpdatePartyChatFormDto, { chatForm: form });
+      await expect(validate(dto)).resolves.toHaveLength(0);
+    }
+    for (const bad of [{ chatForm: 'ALL' }, { chatForm: 'dot' }, {}, { chatForm: '' }]) {
+      const dto = plainToInstance(UpdatePartyChatFormDto, bad);
+      const errors = await validate(dto);
+      expect(errors.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('P24-07b detail：返回用户级 chatForm，旧 Party.chatMode 保留兼容', async () => {
+    const { service, prisma } = buildService();
+    prisma.party.findUnique.mockResolvedValue(partyRow({ chatMode: 'DOT' }));
+    prisma.user.findUnique.mockResolvedValue({ partyChatsForm: 'NONE' });
+    const detail = await service.detail('u1', 'p1');
+    expect(detail.chatForm).toBe('NONE');
+    expect(detail.chatMode).toBe('DOT');
   });
 
   it('create：非免费标签修改默认人数触发加价（发布10+加价20）', async () => {
@@ -686,6 +740,7 @@ describe('PartyService (P10)', () => {
     expect(detail.flags.canJoin).toBe(true);
     expect(detail.flags.canChat).toBe(false);
     expect(detail.chatMode).toBe('NUM');
+    expect(detail.chatForm).toBe('NUM');
   });
 
   it('detail：局内成员可见所有已入局成员资料卡', async () => {
@@ -954,7 +1009,7 @@ describe('PartyService (P10)', () => {
 
   // ===== 攒局消息 / 列表 =====
 
-  it('listMessages：按 party_ 通知按局聚合未读数；全部已读', async () => {
+  it('listMessages：按 party_ 通知按局聚合未读数；用户级提示方式优先；全部已读', async () => {
     const { service, prisma } = buildService();
     const t1 = new Date('2026-12-25T09:00:00Z');
     const t2 = new Date('2026-12-25T09:05:00Z');
@@ -963,18 +1018,24 @@ describe('PartyService (P10)', () => {
       { targetId: 'p1', read: true, title: 'B', content: 'y', createdAt: t1 },
       { targetId: 'p2', read: false, title: 'C', content: 'z', createdAt: t1 },
     ]);
-    prisma.party.findMany.mockResolvedValue([
-      { id: 'p1', chatMode: 'DOT' },
-      { id: 'p2', chatMode: 'NUM' },
-    ]);
+    // 用户级 DOT 优先，不再按旧 Party.chatMode 查询/展示
+    prisma.user.findUnique.mockResolvedValue({ partyChatsForm: 'DOT' });
     const res = await service.listMessages('u1');
-    expect(prisma.party.findMany).toHaveBeenCalledWith({
-      where: { id: { in: ['p1', 'p2'] } },
-      select: { id: true, chatMode: true },
-    });
+    expect(prisma.party.findMany).not.toHaveBeenCalled();
+    expect(res.chatForm).toBe('DOT');
     expect(res.list).toHaveLength(2);
     expect(res.list[0]).toMatchObject({ partyId: 'p1', chatMode: 'DOT', unreadCount: 1, totalCount: 2, lastTitle: 'A' });
-    expect(res.list[1]).toMatchObject({ partyId: 'p2', chatMode: 'NUM', unreadCount: 1, totalCount: 1 });
+    expect(res.list[1]).toMatchObject({ partyId: 'p2', chatMode: 'DOT', unreadCount: 1, totalCount: 1 });
+
+    // 用户级 NONE：列表项同步为 NONE；缺省回落 NUM
+    prisma.user.findUnique.mockResolvedValue({ partyChatsForm: 'NONE' });
+    const resNone = await service.listMessages('u1');
+    expect(resNone.chatForm).toBe('NONE');
+    expect(resNone.list[0]).toMatchObject({ chatMode: 'NONE' });
+    prisma.user.findUnique.mockResolvedValue(null);
+    const resDefault = await service.listMessages('u1');
+    expect(resDefault.chatForm).toBe('NUM');
+    expect(resDefault.list[0]).toMatchObject({ chatMode: 'NUM' });
 
     prisma.notification.updateMany.mockResolvedValue({ count: 2 });
     const read = await service.readAllMessages('u1');

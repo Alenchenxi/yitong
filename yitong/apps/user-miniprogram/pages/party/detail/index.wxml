@@ -76,7 +76,7 @@
           <text class="tag-name" style="color: {{detail.tagColor}};">{{detail.tagName}}</text>
           <text class="state-pill state-{{detail.state}}">{{stateText}}</text>
           <text wx:if="{{detail.genderFree}}" class="mode-pill">不限性别</text>
-          <text class="mode-pill chat-mode-pill {{detail.chatMode === 'DOT' ? 'chat-mode-pill-dot' : 'chat-mode-pill-num'}}">{{chatModeText}}</text>
+          <text class="mode-pill chat-mode-pill {{detail.chatForm === 'DOT' ? 'chat-mode-pill-dot' : detail.chatForm === 'NONE' ? 'chat-mode-pill-none' : 'chat-mode-pill-num'}}">{{chatModeText}}</text>
         </view>
 
         <view class="host-row" bindtap="onHostTap">
@@ -213,8 +213,9 @@
 
         <!-- 局内私聊 -->
         <block wx:else>
-          <view class="chat-mode-banner {{detail.chatMode === 'DOT' ? 'chat-mode-banner-dot' : 'chat-mode-banner-num'}}">
-            <view wx:if="{{detail.chatMode === 'DOT'}}" class="chat-mode-badge-dot"></view>
+          <view class="chat-mode-banner {{detail.chatForm === 'DOT' ? 'chat-mode-banner-dot' : detail.chatForm === 'NONE' ? 'chat-mode-banner-none' : 'chat-mode-banner-num'}}">
+            <view wx:if="{{detail.chatForm === 'DOT'}}" class="chat-mode-badge-dot"></view>
+            <text wx:elif="{{detail.chatForm === 'NONE'}}" class="chat-mode-badge-none">OFF</text>
             <text wx:else class="chat-mode-badge-num">NEW</text>
             <text class="chat-mode-banner-text">{{chatModeHint}}</text>
           </view>
