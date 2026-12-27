@@ -124,7 +124,7 @@ Component({
     },
 
     onInput(e: WechatMiniprogram.Input) {
-      const field = e.currentTarget.dataset.field as 'shopName' | 'contactPhone';
+      const field = e.currentTarget.dataset.field as 'shopName' | 'contactPhone' | 'logo' | 'companyType' | 'companySize' | 'industry';
       this.setData({ [field]: e.detail.value } as Record<string, string>);
     },
 

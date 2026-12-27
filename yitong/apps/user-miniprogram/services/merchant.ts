@@ -33,7 +33,7 @@ export function getMerchantProfile() {
   return request<MerchantVo>({ url: '/merchant/profile' });
 }
 
-export function updateMerchantProfile(data: { shopName?: string; contactPhone?: string }) {
+export function updateMerchantProfile(data: { shopName?: string; contactPhone?: string; logo?: string; companyType?: string; companySize?: string; industry?: string }) {
   return request<MerchantVo>({ url: '/merchant/profile', method: 'PUT', data });
 }
 

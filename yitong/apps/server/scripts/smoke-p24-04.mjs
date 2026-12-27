@@ -241,10 +241,10 @@ check(
 
 console.log('== 4. 三页海报入口 ==');
 check(
-  'post-detail：海报入口 + 离屏 canvas + onOpenPoster（单页模式守卫）',
-  /poster-link[\s\S]*?catchtap="onOpenPoster"/.test(postDetailWxml) &&
-    /canvas-id="postPoster"[\s\S]*?poster-canvas/.test(postDetailWxml) &&
-    /wx:if="\{\{!singlePage\}\}"[\s\S]{0,80}catchtap="onOpenPoster"/.test(postDetailWxml) &&
+  'post-detail：海报入口（更多菜单）+ 离屏 canvas + onOpenPoster（单页模式守卫）',
+  /canvas-id="postPoster"[\s\S]*?poster-canvas/.test(postDetailWxml) &&
+    /op-more[\s\S]*?bindtap="onOpenMoreMenu"/.test(postDetailWxml) &&
+    /key === 'poster'[\s\S]*?onOpenPoster/.test(postDetailTs) &&
     /async onOpenPoster\(\)[\s\S]*?if \(this\.guardSinglePage\(\)\) return;[\s\S]*?getSharePosterQrcode\('post', p\.id\)/.test(postDetailTs),
 );
 check(

@@ -51,6 +51,34 @@
         <text class="label">联系电话</text>
         <input class="input" type="number" value="{{contactPhone}}" data-field="contactPhone" bindinput="onInput" maxlength="11" />
       </view>
+      <view class="row" wx:if="{{!editing}}">
+        <text class="label">企业 logo</text><text class="value">{{merchant.logo || '未填写'}}</text>
+      </view>
+      <view class="row" wx:else>
+        <text class="label">企业 logo</text>
+        <input class="input" value="{{logo}}" data-field="logo" bindinput="onInput" placeholder="图片 URL（可选）" />
+      </view>
+      <view class="row" wx:if="{{!editing}}">
+        <text class="label">企业类型</text><text class="value">{{merchant.companyType || '未填写'}}</text>
+      </view>
+      <view class="row" wx:else>
+        <text class="label">企业类型</text>
+        <input class="input" value="{{companyType}}" data-field="companyType" bindinput="onInput" placeholder="如：培训机构（可选）" />
+      </view>
+      <view class="row" wx:if="{{!editing}}">
+        <text class="label">企业规模</text><text class="value">{{merchant.companySize || '未填写'}}</text>
+      </view>
+      <view class="row" wx:else>
+        <text class="label">企业规模</text>
+        <input class="input" value="{{companySize}}" data-field="companySize" bindinput="onInput" placeholder="如：1-50人（可选）" />
+      </view>
+      <view class="row" wx:if="{{!editing}}">
+        <text class="label">所属行业</text><text class="value">{{merchant.industry || '未填写'}}</text>
+      </view>
+      <view class="row" wx:else>
+        <text class="label">所属行业</text>
+        <input class="input" value="{{industry}}" data-field="industry" bindinput="onInput" placeholder="如：教育培训（可选）" />
+      </view>
       <button class="save-btn" wx:if="{{editing}}" bindtap="save" disabled="{{saving}}">{{saving ? '保存中…' : '保存'}}</button>
     </view>
 
