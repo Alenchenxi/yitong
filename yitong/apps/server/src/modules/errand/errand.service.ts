@@ -456,10 +456,11 @@ export class ErrandService {
     }
     if (query.keyword?.trim()) {
       const kw = query.keyword.trim();
-      // 隐私收敛：大厅关键词不搜 remark，避免通过搜索探测未接单订单备注
+      // 隐私收敛：跑腿单 remark 不搜；代办小事(HELP) remark 为公开任务描述可搜
       where.OR = [
         { summary: { contains: kw, mode: 'insensitive' } },
         { orderNo: { contains: kw, mode: 'insensitive' } },
+        ...(query.type === 'HELP' ? [{ remark: { contains: kw, mode: 'insensitive' as const } }] : []),
       ];
     }
     const rows = await this.prisma.errandOrder.findMany({

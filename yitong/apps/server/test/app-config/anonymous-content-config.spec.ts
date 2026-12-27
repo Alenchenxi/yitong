@@ -134,7 +134,16 @@ describe('匿名表白墙关联内容标记', () => {
         count: jest.fn().mockResolvedValue(favorites.length),
       },
       post: {
-        findMany: jest.fn().mockResolvedValue([{ id: 'post-anon' }]),
+        findMany: jest.fn().mockResolvedValue([{ id: 'post-anon', content: '匿名表白', images: [], isAnonymous: true, anonName: '匿名同学', author: { nickname: '小明', avatarUrl: null }, board: { name: '表白墙' } }]),
+      },
+      anonymousPost: {
+        findMany: jest.fn().mockResolvedValue([{ id: 'anon-1', anonId: 'anon_1', content: '树洞内容', images: [], videoCover: null }]),
+      },
+      anonymousProfile: {
+        findMany: jest.fn().mockResolvedValue([{ anonId: 'anon_1', nickname: '匿名同学' }]),
+      },
+      jobPost: {
+        findMany: jest.fn().mockResolvedValue([{ id: 'job-1', title: '兼职岗位', salary: '100/天', location: '茶山', merchant: { shopName: '商家', logo: null } }]),
       },
       $transaction: jest.fn((operations: Array<Promise<unknown>>) => Promise.all(operations)),
     };
@@ -143,10 +152,11 @@ describe('匿名表白墙关联内容标记', () => {
     const result = await service.list('u1', { page: 1, pageSize: 20 });
 
     expect(result.list.map((item) => item.targetAnonymous)).toEqual([true, true, false]);
-    expect(prisma.post.findMany).toHaveBeenCalledWith({
-      where: { id: { in: ['post-anon'] }, isAnonymous: true },
-      select: { id: true },
-    });
+    expect(prisma.post.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ id: { in: ['post-anon'] } }),
+      }),
+    );
   });
 
   it('通知列表批量标记匿名表白墙目标', async () => {

@@ -56,7 +56,7 @@ assert.match(candidatesWxml, /acceptedInterview[\s\S]*interview-summary/);
 assert.match(jobService, /myApplication: application/);
 assert.match(jobService, /conversation: \{ select: \{ id: true \} \}/);
 assert.match(detailTs, /ensureJobConversation\(post\.myApplication\.id\)/);
-assert.match(detailWxml, /post\.myApplication \? '去沟通' : '立即报名'/);
+assert.match(detailWxml, /post\.myApplication \? \(post\.myApplication\.conversationId \? '聊一聊' : '已投递'\) : '立即报名'/);
 
 for (const [name, template] of [['chat', chatWxml], ['candidates', candidatesWxml], ['detail', detailWxml]]) {
   const openViews = (template.match(/<view(?:\s|>)/g) ?? []).length;

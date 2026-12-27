@@ -134,12 +134,11 @@ check('详情按关系脱敏（privateInfo/凭证图/联系电话）', errandSer
 const summaryPartsBlock = errandService.match(/const summaryParts = \[[\s\S]*?\]\.filter/)?.[0] ?? '';
 const hallKeywordBlock = errandService.match(/if \(query\.keyword\?\.trim\(\)\) \{[\s\S]*?\n    \}/)?.[0] ?? '';
 check(
-  '隐私收敛：remark 非相关人置空 + 摘要不拼 remark + 大厅关键词不搜 remark',
-  errandService.includes('remark: isRelated ? order.remark : null')
-    && summaryPartsBlock.length > 0
-    && !summaryPartsBlock.includes('remark')
+  '隐私收敛：跑腿单 remark 非相关人置空 + 摘要仅 HELP 展示 remark + 大厅关键词仅 HELP 搜 remark',
+  errandService.includes('remark: isRelated || order.type === ErrandType.HELP ? order.remark : null')
+    && summaryPartsBlock.includes("type === 'HELP' ? remark : ''")
     && hallKeywordBlock.includes('summary:')
-    && !hallKeywordBlock.includes('{ remark:'),
+    && hallKeywordBlock.includes("query.type === 'HELP'"),
 );
 check('联系对方：接单后才可查看（runnerId 必填）', errandService.includes('getContact(') && errandService.includes('ERRAND_ERR.CONTACT_UNAVAILABLE'));
 check('超时未接单惰性 + 定时任务', errandService.includes('safeLazyExpire') && scheduler.includes('@Cron') && scheduler.includes('expireOverdueOrders'));
