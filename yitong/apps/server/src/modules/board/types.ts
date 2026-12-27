@@ -59,3 +59,30 @@ export interface BoardPostsResult {
 
 /** 分区帖子流（GET /board/groups/:id/posts，P17 blockGroupIndex）：结构与版块帖子流一致 */
 export type BoardGroupPostsResult = BoardPostsResult;
+
+/** 版块贡献榜条目（GET /board/leaderboard） */
+export interface BoardLeaderboardItemVo {
+  rank: number;
+  /** 匿名聚合项为空串（不关联真实 uid） */
+  userId: string;
+  nickname: string;
+  avatarUrl: string | null;
+  /** true = 匿名帖聚合项（不泄露真实身份） */
+  anonymous: boolean;
+  postCount: number;
+  commentCount: number;
+  likeCount: number;
+  /** 综合贡献分：发帖 5 / 评论 2 / 获赞 1 */
+  score: number;
+}
+
+/** 版块贡献榜结果（GET /board/leaderboard；近 N 天发帖/评论/获赞聚合） */
+export interface BoardLeaderboardResult {
+  boardId: string | null;
+  boardName: string;
+  days: number;
+  since: string;
+  list: BoardLeaderboardItemVo[];
+  /** 当前登录用户自身排名（未上榜为 null） */
+  me: BoardLeaderboardItemVo | null;
+}

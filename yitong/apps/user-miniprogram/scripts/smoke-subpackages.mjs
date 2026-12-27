@@ -116,7 +116,7 @@ assert.deepEqual(
 );
 assert.equal(societySub.pages.length, 8, 'pages/society 必须精确为 8 页（原 6 + 新增 admin-life/stream 2）');
 assert.equal(subpackages.length, 39, '分包数必须保持 39 个');
-assert.equal(registered.length, 121, '路由总数必须为 121 条（原 119 + P24-05 新增 2 页）');
+assert.equal(registered.length, 124, '路由总数 124（含 P24-05 社团2页、P24-10a 浏览历史/贡献榜/媒体流3页）');
 assert.equal(
   registered.length,
   mainPages.length + subpackages.reduce((sum, sub) => sum + sub.pages.length, 0),

@@ -1,0 +1,41 @@
+.page {
+  min-height: 100vh;
+  padding: 24rpx;
+  box-sizing: border-box;
+  background: var(--yt-bg);
+}
+.list { display: flex; flex-direction: column; gap: 20rpx; }
+.card {
+  background: var(--yt-card);
+  border-radius: 16rpx;
+  padding: 24rpx;
+}
+.card-head { display: flex; justify-content: space-between; align-items: center; gap: 16rpx; }
+.title {
+  flex: 1;
+  min-width: 0;
+  font-size: 30rpx;
+  font-weight: 600;
+  color: var(--yt-text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.salary { flex-shrink: 0; font-size: 28rpx; font-weight: 600; color: var(--yt-primary-dark); }
+.card-badges { display: flex; flex-wrap: wrap; gap: 10rpx; margin-top: 12rpx; }
+.bd {
+  font-size: 20rpx;
+  padding: 2rpx 14rpx;
+  border-radius: 999rpx;
+  background: var(--yt-disabled-bg);
+  color: var(--yt-text-body);
+}
+.bd-urgent { background: var(--yt-primary-light); color: var(--yt-primary-dark); }
+.bd-online { background: var(--yt-primary-light); color: var(--yt-primary-dark); }
+.shop { margin-top: 12rpx; font-size: 26rpx; color: var(--yt-text-body); }
+.meta { display: flex; flex-wrap: wrap; gap: 20rpx; margin-top: 10rpx; font-size: 24rpx; color: var(--yt-text-sub); }
+.viewed-at { margin-top: 14rpx; padding-top: 12rpx; border-top: 1rpx solid var(--yt-border); font-size: 22rpx; color: var(--yt-text-sub); }
+.tip { text-align: center; font-size: 24rpx; color: var(--yt-text-sub); padding: 16rpx 0; }
+.empty { padding-top: 240rpx; text-align: center; }
+.empty-emoji { font-size: 88rpx; }
+.empty-text { margin-top: 16rpx; font-size: 28rpx; color: var(--yt-text-sub); }

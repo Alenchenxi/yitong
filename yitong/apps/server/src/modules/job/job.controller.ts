@@ -8,7 +8,7 @@ import { JobService } from './job.service';
 import { AppConfigService } from '../app-config/app-config.service';
 import { JobScheduler } from './job.scheduler';
 import { JobTemplateService } from './job-template.service';
-import { CreateJobPostDto, JobListQueryDto, JobRecommendQueryDto, TransitionDto, CreateReviewDto, ReportDto, ApplyDto, UpsertResumeDto, BatchTransitionDto, UpdateJobPostDto, JobPostStatsQueryDto, RecordImpressionsDto, BatchImportJobPostsDto } from './dto/job.dto';
+import { CreateJobPostDto, JobListQueryDto, JobRecommendQueryDto, TransitionDto, CreateReviewDto, ReportDto, ApplyDto, UpsertResumeDto, BatchTransitionDto, UpdateJobPostDto, JobPostStatsQueryDto, RecordImpressionsDto, BatchImportJobPostsDto, JobViewsQueryDto } from './dto/job.dto';
 import { JobTemplateQueryDto } from './dto/job-template.dto';
 import { LocationFacetsQueryDto } from './dto/location.dto';
 
@@ -80,6 +80,13 @@ export class JobController {
     if (!user) throw new BizException(10001, '未登录', HttpStatus.UNAUTHORIZED);
     const uid = user.uid;
     return ok(await this.job.listFeatured(uid, limit ? Number(limit) : 20));
+  }
+
+  // P24-10 兼职浏览历史（当前登录求职者最近浏览岗位；路由须在 job-posts/:id 之前声明）
+  @Get('job-posts/views')
+  async viewHistory(@Query() q: JobViewsQueryDto, @Req() req: Request) {
+    const uid = (req as AuthenticatedRequest).user!.uid;
+    return ok(await this.job.listJobViewHistory(uid, q));
   }
 
   @Get('job-posts/:id')

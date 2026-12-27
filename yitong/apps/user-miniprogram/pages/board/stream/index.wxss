@@ -1,0 +1,91 @@
+.page {
+  min-height: 100vh;
+  background: var(--color-bg);
+  padding: 24rpx 24rpx 80rpx;
+  box-sizing: border-box;
+}
+.head { padding: 8rpx 6rpx 0; }
+.head-title { font-size: 36rpx; font-weight: 700; color: var(--color-text-base); }
+.tabs {
+  display: flex;
+  gap: 16rpx;
+  margin-top: 20rpx;
+}
+.tab {
+  padding: 10rpx 32rpx;
+  border-radius: 999rpx;
+  font-size: 26rpx;
+  color: var(--color-text-desc);
+  background: var(--color-bg-1);
+  border: 1rpx solid var(--color-border);
+}
+.tab.active {
+  color: var(--yt-text-main);
+  background: var(--color-theme);
+  border-color: var(--color-theme);
+  font-weight: 700;
+}
+
+.grid {
+  margin-top: 24rpx;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 18rpx;
+}
+.media-card {
+  border-radius: 16rpx;
+  overflow: hidden;
+  background: var(--color-bg-1);
+  border: 1rpx solid var(--color-border);
+}
+.cover-wrap { position: relative; width: 100%; height: 300rpx; background: var(--color-bg-2); }
+.cover { width: 100%; height: 100%; display: block; }
+.cover-ph { display: flex; align-items: center; justify-content: center; }
+.cover-ph-icon { font-size: 64rpx; opacity: 0.5; }
+.media-badge {
+  position: absolute;
+  right: 12rpx;
+  top: 12rpx;
+  padding: 2rpx 14rpx;
+  border-radius: 999rpx;
+  font-size: 20rpx;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.55);
+}
+.card-body { padding: 16rpx 18rpx 18rpx; }
+.content {
+  font-size: 26rpx;
+  line-height: 1.5;
+  color: var(--color-text-base);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  word-break: break-word;
+}
+.card-foot { display: flex; align-items: center; gap: 10rpx; margin-top: 14rpx; }
+.avatar { width: 40rpx; height: 40rpx; border-radius: 50%; flex-shrink: 0; background: var(--color-bg-2); }
+.avatar-ph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20rpx;
+  font-weight: 600;
+  color: var(--yt-primary-dark);
+  background: var(--yt-primary-light);
+}
+.nickname {
+  flex: 1;
+  min-width: 0;
+  font-size: 22rpx;
+  color: var(--color-text-desc);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.like { flex-shrink: 0; font-size: 22rpx; color: var(--color-text-desc); }
+
+.tip { grid-column: 1 / -1; text-align: center; font-size: 24rpx; color: var(--color-text-desc); padding: 24rpx 0; }
+.empty { padding-top: 220rpx; text-align: center; }
+.empty-emoji { font-size: 88rpx; }
+.empty-text { margin-top: 16rpx; font-size: 28rpx; color: var(--color-text-desc); }

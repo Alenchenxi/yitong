@@ -13,6 +13,7 @@
       <text>筛选</text>
       <text class="filter-count" wx:if="{{filterCount > 0}}">{{filterCount}}</text>
     </view>
+    <view class="action" wx:if="{{!isMerchant}}" bindtap="goHistory">浏览</view>
     <view class="action" bindtap="goMyApps">我的报名</view>
     <block wx:if="{{isMerchant}}">
       <view class="action" bindtap="goPost">发布</view>

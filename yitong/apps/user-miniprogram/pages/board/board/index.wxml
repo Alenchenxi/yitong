@@ -48,6 +48,18 @@
     </view>
   </view>
 
+  <!-- P24-10 版块运营入口：贡献榜 / 媒体流 -->
+  <view class="board-entry-bar bg-1" wx:if="{{boardId}}">
+    <view class="board-entry" catchtap="goLeaderboard">
+      <text class="board-entry-icon">🏆</text>
+      <text>贡献榜</text>
+    </view>
+    <view class="board-entry" catchtap="goMediaStream">
+      <text class="board-entry-icon">🖼</text>
+      <text>媒体流</text>
+    </view>
+  </view>
+
   <!-- 吸顶筛选条：热门/最新 + 只看本校 + 子版块 chips（含「全部」） -->
   <view class="tag-container bg-1 color-text-desc" style="top: {{navTop + navHeight}}px;">
     <view class="select-sort-wrap">

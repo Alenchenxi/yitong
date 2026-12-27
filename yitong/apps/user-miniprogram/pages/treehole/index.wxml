@@ -94,6 +94,9 @@
           <view class="like {{item.liked ? 'liked' : ''}}" data-id="{{item.id}}" catchtap="onLike">
             {{item.liked ? '♥' : '♡'}} {{item.likeCount || 0}}
           </view>
+          <view class="favorite {{item.favorited ? 'favorited' : ''}}" data-id="{{item.id}}" catchtap="onFavorite">
+            {{item.favorited ? '★' : '☆'}}
+          </view>
         </view>
       </view>
     </view>

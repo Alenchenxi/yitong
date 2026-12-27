@@ -668,3 +668,32 @@ export function republishJobPost(id: string) {
 export function publishJobPost(id: string) {
   return request<JobPostVo>({ url: `/job-posts/${id}/publish`, method: 'POST' });
 }
+
+// ===== P24-10 兼职浏览历史（GET /job-posts/views，当前登录求职者最近浏览岗位） =====
+export interface JobViewHistoryItemVo {
+  jobId: string;
+  viewedAt: string;
+  title: string;
+  salary: string;
+  merchantShopName: string;
+  location: string;
+  category: JobCategory | null;
+  customCategory: string | null;
+  urgent: boolean;
+  online: boolean;
+  expireAt: string | null;
+  validityText: string;
+}
+
+export interface JobViewHistoryResult {
+  list: JobViewHistoryItemVo[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export function listJobViewHistory(page = 1, pageSize = 20) {
+  return request<JobViewHistoryResult>({
+    url: `/job-posts/views?page=${page}&pageSize=${pageSize}`,
+  });
+}

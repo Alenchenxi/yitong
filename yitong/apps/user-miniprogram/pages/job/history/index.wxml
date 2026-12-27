@@ -1,0 +1,32 @@
+<wxs src="../../../utils/format.wxs" module="fmt" />
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <view class="list" wx:if="{{list.length > 0}}">
+    <view class="card" wx:for="{{list}}" wx:key="jobId" data-id="{{item.jobId}}" bindtap="goDetail">
+      <view class="card-head">
+        <text class="title">{{item.title}}</text>
+        <text class="salary">{{item.salary}}</text>
+      </view>
+      <view class="card-badges" wx:if="{{item.urgent || item.online || item.categoryLabel}}">
+        <text class="bd bd-urgent" wx:if="{{item.urgent}}">急招</text>
+        <text class="bd bd-online" wx:if="{{item.online}}">可线上</text>
+        <text class="bd bd-category" wx:if="{{item.categoryLabel}}">{{item.categoryLabel}}</text>
+      </view>
+      <view class="shop">{{item.merchantShopName}}</view>
+      <view class="meta">
+        <text class="meta-item">📍 {{item.location}}</text>
+        <text class="meta-item">⏱ {{item.validityText}}</text>
+      </view>
+      <view class="viewed-at">浏览于 {{fmt.dateTime(item.viewedAt)}}</view>
+    </view>
+    <view class="tip" wx:if="{{loading}}">加载中...</view>
+    <view class="tip" wx:elif="{{!hasMore}}">没有更多了</view>
+  </view>
+
+  <view class="empty" wx:elif="{{!loading}}">
+    <view class="empty-emoji">🕘</view>
+    <view class="empty-text">还没有浏览过兼职岗位</view>
+  </view>
+</view>
+
+<!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->
+<update-modal />

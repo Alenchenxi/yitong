@@ -1,0 +1,41 @@
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <view class="head">
+    <view class="head-title">{{boardName || '全站'}} · 贡献榜</view>
+    <view class="head-sub">近 {{days}} 天 · 发帖×5 评论×2 获赞×1</view>
+  </view>
+
+  <view class="tabs">
+    <view class="tab {{days === 7 ? 'active' : ''}}" data-days="7" bindtap="switchDays">近7天</view>
+    <view class="tab {{days === 30 ? 'active' : ''}}" data-days="30" bindtap="switchDays">近30天</view>
+  </view>
+
+  <view class="list" wx:if="{{list.length > 0}}">
+    <view class="rank-item {{item.rank <= 3 ? 'rank-top' : ''}}" wx:for="{{list}}" wx:key="rank">
+      <view class="rank-no">{{item.medal || item.rank}}</view>
+      <image wx:if="{{item.hasAvatar}}" class="avatar" src="{{item.avatarUrl}}" mode="aspectFill" />
+      <view wx:else class="avatar avatar-ph">{{item.avatarText}}</view>
+      <view class="user-info">
+        <view class="nickname">
+          <text>{{item.nickname}}</text>
+          <text class="anon-tag" wx:if="{{item.anonymous}}">匿名</text>
+        </view>
+        <view class="stats">发帖 {{item.postCount}} · 评论 {{item.commentCount}} · 获赞 {{item.likeCount}}</view>
+      </view>
+      <view class="score">{{item.score}}<text class="score-unit">分</text></view>
+    </view>
+  </view>
+
+  <view class="empty" wx:elif="{{loaded && !loading}}">
+    <view class="empty-emoji">🏆</view>
+    <view class="empty-text">这段时间还没有贡献数据</view>
+  </view>
+  <view class="tip" wx:if="{{loading}}">加载中...</view>
+
+  <view class="my-card" wx:if="{{me}}">
+    <view class="my-rank">我的排名 第 {{me.rank}} 名</view>
+    <view class="my-stats">发帖 {{me.postCount}} · 评论 {{me.commentCount}} · 获赞 {{me.likeCount}} · {{me.score}} 分</view>
+  </view>
+</view>
+
+<!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->
+<update-modal />

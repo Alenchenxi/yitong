@@ -23,6 +23,7 @@ import {
 } from '../../../utils/anonymous-content';
 import { isSinglePageMode } from '../../../utils/single-page';
 import { reportShareTask } from '../../../services/points';
+import { checkFavorite, toggleFavorite } from '../../../services/favorite';
 import type { ReportSheetInstance, ReportSubmitDetail } from '../../../services/report';
 
 type AnonCommentView = AnonCommentVo & { timeText: string; anonShort: string };
@@ -45,6 +46,7 @@ Page({
     commentFocus: false, // focus=1 落地时聚焦评论区输入条
     needAnon: false, // 无 anonToken 时显示匿名引导（不再静默签发）
     singlePage: false, // 朋友圈单页模式（scene 1154）：展示兜底引导
+    favorited: false, // P24-10 收藏（复用 Favorite targetType=anon_post，库内仅存 userId→anonPostId）
     reportSheetVisible: false, // P13 返工：举报弹层打开时隐藏底部原生输入栏
   },
 
@@ -102,7 +104,10 @@ Page({
     }
     this.setData({ loading: true });
     try {
-      const post = await getPost(this.data.id);
+      const [post, favorite] = await Promise.all([
+        getPost(this.data.id),
+        checkFavorite('anon_post', this.data.id).catch(() => null),
+      ]);
       const isUpdated = !!post.updatedAt && post.updatedAt !== post.createdAt;
       this.setData({
         post: {
@@ -111,6 +116,7 @@ Page({
           updatedText: isUpdated && post.updatedAt ? formatTime(post.updatedAt) : '', // CR-008 所有人可见更新时间
           anonShort: post.anonId.slice(0, 10),
         },
+        favorited: favorite?.favorited ?? false,
         isAuthor: getAnonId() === post.anonId,
       });
       await this.loadComments(1);
@@ -228,6 +234,21 @@ Page({
         'post.liked': post.liked,
         'post.likeCount': post.likeCount,
       });
+    }
+  },
+
+  // P24-10 收藏 / 取消收藏树洞帖（复用 Favorite targetType=anon_post；需登录 user token）
+  async onFavorite() {
+    const post = this.data.post;
+    if (!post) return;
+    const app = getApp<AppInstance>();
+    if (!app.requireAuth()) return;
+    try {
+      const r = await toggleFavorite({ targetType: 'anon_post', targetId: post.id });
+      this.setData({ favorited: r.favorited });
+      wx.showToast({ title: r.favorited ? '已收藏' : '已取消收藏', icon: 'success' });
+    } catch {
+      wx.showToast({ title: '操作失败', icon: 'none' });
     }
   },
 

@@ -15,8 +15,16 @@ import type {
   SubBoardVo,
   BoardVo,
   BoardPostsResult,
+  BoardLeaderboardItemVo,
+  BoardLeaderboardResult,
 } from './types';
-import type { BoardGroupPostsQueryDto, BoardPostsQueryDto, BoardPostsSort } from './dto';
+import type {
+  BoardGroupPostsQueryDto,
+  BoardLeaderboardQueryDto,
+  BoardMediaQueryDto,
+  BoardPostsQueryDto,
+  BoardPostsSort,
+} from './dto';
 
 // P17 版块关注：复用 Favorite 表（targetType='board_follow'），不新增 schema；
 // FavoriteService 默认收藏列表已排除该类型，不会混入「我的收藏」。
@@ -348,7 +356,171 @@ export class BoardService {
     return this.queryPosts(boardIds, uid, sort, q.cursor, limit, scope);
   }
 
-  /** P17 版块/分区帖子流共用查询：scope 为 undefined 表示全网（不按圈子过滤） */
+  /**
+   * P24-10 版块贡献榜（GET /board/leaderboard）：
+   * 近 N 天（默认 7，最多 30）按版块（缺省全站启用版块）聚合 发帖 / 评论 / 获赞 贡献 Top 用户。
+   * - 口径与版块帖子流一致：APPROVED + PUBLIC + 未删除 + 当前圈子 communityId；版块含启用子版块；
+   * - 实名帖作者/评论作者/获赞归属到真实用户，输出昵称/头像；
+   * - 匿名帖（isAnonymous）不归属真实作者：发帖数与获赞单独聚合为「匿名同学」伪条目，0 真实 uid 泄露；
+   * - 综合贡献分：发帖 ×5 + 评论 ×2 + 获赞 ×1；同分按发帖数、获赞数、userId 字典序稳定排序。
+   */
+  async getLeaderboard(uid: string, q: BoardLeaderboardQueryDto): Promise<BoardLeaderboardResult> {
+    const days = Math.min(30, Math.max(1, q.days ?? 7));
+    const limit = Math.min(50, Math.max(1, q.limit ?? 20));
+    const since = new Date(Date.now() - days * 86_400_000);
+    let boardIds: string[];
+    let boardName = '全部版块';
+    if (q.boardId) {
+      const board = await this.prisma.board.findFirst({
+        where: { id: q.boardId, status: BoardStatus.ENABLED },
+        select: { id: true, name: true },
+      });
+      if (!board) throw new BizException(40021, '版块不存在', HttpStatus.NOT_FOUND);
+      const children = await this.prisma.board.findMany({
+        where: { parentId: board.id, status: BoardStatus.ENABLED },
+        select: { id: true },
+      });
+      boardIds = [board.id, ...children.map((c) => c.id)];
+      boardName = board.name;
+    } else {
+      const boards = await this.prisma.board.findMany({
+        where: { status: BoardStatus.ENABLED, group: { status: BoardStatus.ENABLED } },
+        select: { id: true },
+      });
+      boardIds = boards.map((b) => b.id);
+    }
+    const base = { boardId: q.boardId ?? null, boardName, days, since: since.toISOString() };
+    if (boardIds.length === 0) return { ...base, list: [], me: null };
+
+    const scope = await this.resolveScope(uid, q.communityId);
+    const postWhere: Prisma.PostWhereInput = {
+      boardId: { in: boardIds },
+      communityId: scope,
+      status: PostStatus.APPROVED,
+      visibility: PostVisibility.PUBLIC,
+      deletedAt: null,
+    };
+    const [posts, comments, postLikes, commentLikes] = await Promise.all([
+      this.prisma.post.findMany({
+        where: { ...postWhere, createdAt: { gte: since } },
+        select: { authorId: true, isAnonymous: true },
+      }),
+      this.prisma.comment.findMany({
+        where: { createdAt: { gte: since }, deletedAt: null, post: postWhere },
+        select: { authorId: true },
+      }),
+      this.prisma.postLike.findMany({
+        where: { createdAt: { gte: since }, post: postWhere },
+        select: { post: { select: { authorId: true, isAnonymous: true } } },
+      }),
+      this.prisma.commentLike.findMany({
+        where: { createdAt: { gte: since }, comment: { deletedAt: null, post: postWhere } },
+        select: { comment: { select: { authorId: true } } },
+      }),
+    ]);
+
+    type Stat = { postCount: number; commentCount: number; likeCount: number };
+    const stats = new Map<string, Stat>();
+    const bump = (key: string, field: keyof Stat) => {
+      const s = stats.get(key) ?? { postCount: 0, commentCount: 0, likeCount: 0 };
+      s[field] += 1;
+      stats.set(key, s);
+    };
+    let anonPostCount = 0;
+    let anonLikeCount = 0;
+    for (const p of posts) {
+      if (p.isAnonymous) anonPostCount += 1;
+      else bump(p.authorId, 'postCount');
+    }
+    for (const c of comments) bump(c.authorId, 'commentCount');
+    for (const l of postLikes) {
+      if (l.post.isAnonymous) anonLikeCount += 1;
+      else bump(l.post.authorId, 'likeCount');
+    }
+    for (const l of commentLikes) bump(l.comment.authorId, 'likeCount');
+
+    const realIds = [...stats.keys()];
+    const users = realIds.length > 0
+      ? await this.prisma.user.findMany({
+          where: { id: { in: realIds }, deletedAt: null },
+          select: { id: true, nickname: true, avatarUrl: true },
+        })
+      : [];
+    const userMap = new Map(users.map((u) => [u.id, u]));
+    const scoreOf = (s: Stat) => s.postCount * 5 + s.commentCount * 2 + s.likeCount;
+    const entries: Array<Omit<BoardLeaderboardItemVo, 'rank'>> = [];
+    for (const id of realIds) {
+      const u = userMap.get(id);
+      if (!u) continue;
+      const s = stats.get(id)!;
+      entries.push({
+        userId: id,
+        nickname: u.nickname || '校园用户',
+        avatarUrl: u.avatarUrl ?? null,
+        anonymous: false,
+        ...s,
+        score: scoreOf(s),
+      });
+    }
+    if (anonPostCount > 0 || anonLikeCount > 0) {
+      entries.push({
+        userId: '',
+        nickname: '匿名同学',
+        avatarUrl: null,
+        anonymous: true,
+        postCount: anonPostCount,
+        commentCount: 0,
+        likeCount: anonLikeCount,
+        score: anonPostCount * 5 + anonLikeCount,
+      });
+    }
+    entries.sort(
+      (a, b) =>
+        b.score - a.score ||
+        b.postCount - a.postCount ||
+        b.likeCount - a.likeCount ||
+        a.userId.localeCompare(b.userId),
+    );
+    const ranked: BoardLeaderboardItemVo[] = entries.map((e, idx) => ({ ...e, rank: idx + 1 }));
+    const me = ranked.find((e) => !e.anonymous && e.userId === uid) ?? null;
+    return { ...base, list: ranked.slice(0, limit), me };
+  }
+
+  /**
+   * P24-10 版块媒体流（GET /board/media）：
+   * 启用版块（缺省全站，或指定 boardId + 启用子版块）中 images 或 video 非空的公开帖，
+   * 口径与版块帖子流一致（APPROVED + PUBLIC + 未删除 + 圈子作用域），支持 hot/latest 游标分页。
+   */
+  async listMedia(uid: string, q: BoardMediaQueryDto): Promise<BoardPostsResult> {
+    const limit = Math.min(50, Math.max(1, q.limit ?? 20));
+    const sort = q.sort ?? 'hot';
+    let boardIds: string[];
+    if (q.boardId) {
+      const board = await this.prisma.board.findFirst({
+        where: { id: q.boardId, status: BoardStatus.ENABLED },
+        select: { id: true },
+      });
+      if (!board) throw new BizException(40021, '版块不存在', HttpStatus.NOT_FOUND);
+      const children = await this.prisma.board.findMany({
+        where: { parentId: board.id, status: BoardStatus.ENABLED },
+        select: { id: true },
+      });
+      boardIds = [board.id, ...children.map((c) => c.id)];
+    } else {
+      const boards = await this.prisma.board.findMany({
+        where: { status: BoardStatus.ENABLED, group: { status: BoardStatus.ENABLED } },
+        select: { id: true },
+      });
+      boardIds = boards.map((b) => b.id);
+    }
+    if (boardIds.length === 0) return { list: [], nextCursor: null, hasMore: false };
+    const scope = q.onlyLocal === false ? undefined : await this.resolveScope(uid, q.communityId);
+    return this.queryPosts(boardIds, uid, sort, q.cursor, limit, scope, {
+      OR: [{ images: { isEmpty: false } }, { videoUrl: { not: null } }],
+    });
+  }
+
+  /** P17 版块/分区帖子流共用查询：scope 为 undefined 表示全网（不按圈子过滤）；extraWhere 附加筛选（如媒体流） */
   private async queryPosts(
     boardIds: string[],
     uid: string,
@@ -356,6 +528,7 @@ export class BoardService {
     cursor: string | undefined,
     limit: number,
     scope: string | undefined,
+    extraWhere?: Prisma.PostWhereInput,
   ): Promise<BoardPostsResult> {
     const cur = cursor ? this.decodeCursor(cursor) : null;
     const cursorWhere: Prisma.PostWhereInput[] = [];
@@ -390,6 +563,7 @@ export class BoardService {
       visibility: PostVisibility.PUBLIC,
       deletedAt: null,
       AND: cursorWhere,
+      ...(extraWhere ?? {}),
     };
     const orderBy: Prisma.PostOrderByWithRelationInput[] =
       sort === 'hot'

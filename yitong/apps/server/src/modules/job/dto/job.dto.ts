@@ -561,3 +561,20 @@ export class BatchImportJobPostsDto {
   @Type(() => BatchImportJobPostItem)
   posts!: BatchImportJobPostItem[];
 }
+
+// P24-10 兼职浏览历史分页入参（当前登录求职者最近浏览岗位，按岗位去重）
+export class JobViewsQueryDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(10_000)
+  page?: number = 1;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  pageSize?: number = 20;
+}

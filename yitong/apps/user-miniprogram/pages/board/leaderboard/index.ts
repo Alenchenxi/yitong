@@ -1,0 +1,108 @@
+import type { AppInstance } from '../../../app';
+import { getBoardLeaderboard, type BoardLeaderboardItemVo } from '../../../services/board';
+import { bindThemePage, themePageInitData } from '../../../stores/theme';
+
+// P24-10 版块贡献榜：近 N 天按版块（缺省全站）聚合发帖/评论/获赞 Top 用户；
+// 匿名帖聚合为「匿名同学」伪条目（服务端 0 真实 uid），版式参考社团榜 + 平台统一主题。
+type LeaderboardItemView = BoardLeaderboardItemVo & {
+  medal: string;
+  hasAvatar: boolean;
+  avatarText: string;
+};
+
+const MEDALS: Record<number, string> = { 1: '🥇', 2: '🥈', 3: '🥉' };
+
+function toItemView(item: BoardLeaderboardItemVo): LeaderboardItemView {
+  const nickname = item.nickname || (item.anonymous ? '匿名同学' : '校园用户');
+  return {
+    ...item,
+    nickname,
+    medal: MEDALS[item.rank] ?? '',
+    hasAvatar: !!item.avatarUrl,
+    avatarText: nickname.slice(0, 1) || '?',
+  };
+}
+
+Page({
+  data: {
+    ...themePageInitData(),
+    boardId: '',
+    boardName: '',
+    days: 7,
+    list: [] as LeaderboardItemView[],
+    me: null as LeaderboardItemView | null,
+    loading: false,
+    loaded: false,
+  },
+
+  themeUnsubscribe: null as (() => void) | null,
+  reqSeq: 0,
+  destroyed: false,
+
+  onLoad(query: Record<string, string | undefined>) {
+    this.themeUnsubscribe = bindThemePage(this);
+    let boardName = '';
+    try {
+      boardName = query.boardName ? decodeURIComponent(query.boardName) : '';
+    } catch {
+      boardName = query.boardName ?? '';
+    }
+    this.setData({ boardId: query.boardId ?? '', boardName });
+  },
+
+  onShow() {
+    if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
+    getApp<AppInstance>().syncThemeChrome();
+    void this.load();
+  },
+
+  onUnload() {
+    this.destroyed = true;
+    this.themeUnsubscribe?.();
+    this.themeUnsubscribe = null;
+  },
+
+  switchDays(e: WechatMiniprogram.TouchEvent) {
+    const days = Number(e.currentTarget.dataset.days);
+    if (days !== 7 && days !== 30) return;
+    if (days === this.data.days) return;
+    this.setData({ days });
+    void this.load();
+  },
+
+  onPullDownRefresh() {
+    void this.load();
+  },
+
+  async load() {
+    const app = getApp<AppInstance>();
+    if (!app.requireAuth()) {
+      this.setData({ loading: false, loaded: true });
+      wx.stopPullDownRefresh();
+      return;
+    }
+    const seq = ++this.reqSeq;
+    const days = this.data.days;
+    this.setData({ loading: true });
+    try {
+      const res = await getBoardLeaderboard({
+        boardId: this.data.boardId || undefined,
+        days,
+        limit: 50,
+        communityId: app.globalData.activeCommunityId || undefined,
+      });
+      if (this.destroyed || seq !== this.reqSeq) return;
+      this.setData({
+        boardName: this.data.boardName || res.boardName,
+        list: res.list.map(toItemView),
+        me: res.me ? toItemView(res.me) : null,
+        loaded: true,
+      });
+    } catch {
+      if (!this.destroyed && seq === this.reqSeq) this.setData({ loaded: true });
+    } finally {
+      if (!this.destroyed && seq === this.reqSeq) this.setData({ loading: false });
+      wx.stopPullDownRefresh();
+    }
+  },
+});

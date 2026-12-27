@@ -11,6 +11,7 @@ import { formatTime } from '../../utils/auth';
 import { isSinglePageMode } from '../../utils/single-page';
 import { bindThemePage, themePageInitData } from '../../stores/theme';
 import { reportShareTask } from '../../services/points';
+import { listAllFavorites, toggleFavorite } from '../../services/favorite';
 import {
   bindAnonymousContentPageGuard,
   unbindAnonymousContentVisibility,
@@ -26,7 +27,7 @@ interface NearbyPeopleComponent {
 Page({
   data: {
     ...themePageInitData(),
-    posts: [] as Array<AnonPostVo & { timeText: string; isUpdated: boolean; anonShort: string }>,
+    posts: [] as Array<AnonPostVo & { timeText: string; isUpdated: boolean; anonShort: string; favorited: boolean }>,
     nextCursor: null as string | null,
     hasMore: true,
     loading: false,
@@ -38,6 +39,7 @@ Page({
   },
 
   themeUnsubscribe: null as (() => void) | null,
+  favoriteIds: new Set<string>(), // P24-10 已收藏树洞帖 id 集合（Favorite targetType=anon_post）
 
   onLoad() {
     this.themeUnsubscribe = bindThemePage(this);
@@ -65,6 +67,7 @@ Page({
       wx.switchTab({ url: '/pages/square/index' });
       return;
     }
+    void this.loadFavoriteIds();
     if (!hasAnonToken()) {
       try {
         const r = await getAnonymousToken();
@@ -82,6 +85,21 @@ Page({
       wx.nextTick(() => this.getNearbyComponent()?.refresh());
     } else if (this.data.posts.length === 0) {
       this.reload();
+    }
+  },
+
+  // P24-10 拉取当前用户已收藏树洞帖 id 集合并回填列表卡片收藏态（匿名内容开关关闭时不影响）
+  async loadFavoriteIds() {
+    try {
+      const favorites = await listAllFavorites('anon_post');
+      this.favoriteIds = new Set(favorites.map((item) => item.targetId));
+      if (this.data.posts.length > 0) {
+        this.setData({
+          posts: this.data.posts.map((p) => ({ ...p, favorited: this.favoriteIds.has(p.id) })),
+        });
+      }
+    } catch {
+      /* 收藏态加载失败不阻塞列表 */
     }
   },
 
@@ -120,6 +138,7 @@ Page({
             timeText: formatTime(p.updatedAt && p.updatedAt !== p.createdAt ? p.updatedAt : p.createdAt),
             isUpdated: !!p.updatedAt && p.updatedAt !== p.createdAt,
             anonShort: p.anonId.slice(0, 10),
+            favorited: this.favoriteIds.has(p.id),
           })),
         ],
         nextCursor: resp.nextCursor,
@@ -237,6 +256,27 @@ Page({
   // 转发按钮 catchtap 吞冒泡（防卡片 onTap 跳详情）
   onShareTap() {
     // noop
+  },
+
+  // P24-10 首页卡片收藏/取消收藏（复用 Favorite targetType=anon_post；未登录由 requireAuth 引导）
+  async onFavorite(e: WechatMiniprogram.TouchEvent) {
+    const id = e.currentTarget.dataset.id as string;
+    const idx = this.data.posts.findIndex((p) => p.id === id);
+    if (idx < 0) return;
+    const app = getApp<AppInstance>();
+    if (!app.requireAuth()) return;
+    const post = this.data.posts[idx];
+    const next = !post.favorited;
+    this.setData({ [`posts[${idx}].favorited`]: next });
+    try {
+      const r = await toggleFavorite({ targetType: 'anon_post', targetId: id });
+      if (r.favorited) this.favoriteIds.add(id);
+      else this.favoriteIds.delete(id);
+      this.setData({ [`posts[${idx}].favorited`]: r.favorited });
+      wx.showToast({ title: r.favorited ? '已收藏' : '已取消收藏', icon: 'success' });
+    } catch {
+      this.setData({ [`posts[${idx}].favorited`]: post.favorited });
+    }
   },
 
   async onLike(e: WechatMiniprogram.TouchEvent) {

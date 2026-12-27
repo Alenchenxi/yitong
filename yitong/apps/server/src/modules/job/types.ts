@@ -58,3 +58,28 @@ export interface JobPostVo {
   editedFromStatus?: string;
   needsRepublish?: boolean;
 }
+
+// P24-10 兼职浏览历史条目（GET /job-posts/views）：当前登录求职者最近浏览岗位（按岗位去重，最新在前）
+// 脱敏：不返回联系方式 / 报名问题 / 简历等任何敏感字段，仅岗位卡展示字段
+export interface JobViewHistoryItemVo {
+  jobId: string;
+  /** 最近一次浏览该岗位的时间（ISO） */
+  viewedAt: string;
+  title: string;
+  salary: string;
+  merchantShopName: string;
+  location: string;
+  category: JobCategory | null;
+  customCategory: string | null;
+  urgent: boolean;
+  online: boolean;
+  expireAt: string | null;
+  validityText: string;
+}
+
+export interface JobViewHistoryResult {
+  list: JobViewHistoryItemVo[];
+  total: number;
+  page: number;
+  pageSize: number;
+}

@@ -57,7 +57,8 @@
         "my-applications/index",
         "search/index",
         "apply/index",
-        "chat/index"
+        "chat/index",
+        "history/index"
       ]
     },
     {
@@ -118,7 +119,9 @@
       "root": "pages/board",
       "pages": [
         "classify/index",
-        "board/index"
+        "board/index",
+        "leaderboard/index",
+        "stream/index"
       ]
     },
     {

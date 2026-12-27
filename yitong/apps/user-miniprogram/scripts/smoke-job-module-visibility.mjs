@@ -81,6 +81,7 @@ const guardedJobPages = [
   'pages/job/search/index.ts',
   'pages/job/apply/index.ts',
   'pages/job/my-applications/index.ts',
+  'pages/job/history/index.ts',
   'pages/job/chat/index.ts',
   'pages/resume/index.ts',
 ];

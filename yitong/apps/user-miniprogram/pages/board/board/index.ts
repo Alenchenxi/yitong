@@ -435,6 +435,21 @@ Page({
     }
   },
 
+  // P24-10 版块运营入口：贡献榜 / 媒体流
+  goLeaderboard() {
+    if (!this.data.boardId) return;
+    wx.navigateTo({
+      url: `/pages/board/leaderboard/index?boardId=${encodeURIComponent(this.data.boardId)}&boardName=${encodeURIComponent(this.data.boardName)}`,
+    });
+  },
+
+  goMediaStream() {
+    if (!this.data.boardId) return;
+    wx.navigateTo({
+      url: `/pages/board/stream/index?boardId=${encodeURIComponent(this.data.boardId)}&boardName=${encodeURIComponent(this.data.boardName)}`,
+    });
+  },
+
   onPublish() {
     if (!this.data.boardId) return;
     const childId = this.data.selectedChildId;

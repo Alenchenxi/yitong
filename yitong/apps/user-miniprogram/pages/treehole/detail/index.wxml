@@ -34,6 +34,9 @@
           <view class="boost" wx:if="{{isAuthor}}" catchtap="onBoost">提升曝光</view>
           <view class="report" wx:if="{{!isAuthor}}" catchtap="onReport">举报</view>
           <view class="block" catchtap="blockAuthor">屏蔽</view>
+          <view class="favorite {{favorited ? 'favorited' : ''}}" catchtap="onFavorite">
+            {{favorited ? '★ 已收藏' : '☆ 收藏'}}
+          </view>
           <view class="like {{post.liked ? 'liked' : ''}}" catchtap="onLike">
             {{post.liked ? '已赞' : '点赞'}} {{post.likeCount || ''}}
           </view>

@@ -90,3 +90,64 @@ export class BoardGroupPostsQueryDto {
   @IsBoolean()
   onlyLocal?: boolean = true;
 }
+
+// 版块贡献榜入参：近 N 天（默认 7，最多 30）按版块/全站聚合 Top 用户
+export class BoardLeaderboardQueryDto {
+  // 版块 ID（缺省 = 全站启用版块聚合；传值 = 该版块 + 启用子版块）
+  @IsOptional()
+  @IsString()
+  boardId?: string;
+
+  // 圈子作用域（缺省取用户当前圈子，与版块帖子流口径一致）
+  @IsOptional()
+  @IsString()
+  communityId?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(30)
+  days?: number = 7;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  limit?: number = 20;
+}
+
+// 版块媒体流入参（仅 images/video 非空的帖子；游标分页与版块帖子流同构）
+export class BoardMediaQueryDto {
+  @IsOptional()
+  @IsString()
+  cursor?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  limit?: number = 20;
+
+  @IsOptional()
+  @IsString()
+  communityId?: string;
+
+  // 排序：默认 hot（likeCount desc, viewCount desc, updatedAt desc, id desc）；latest = updatedAt desc, id desc
+  @IsOptional()
+  @IsIn(['hot', 'latest'])
+  sort?: BoardPostsSort = 'hot';
+
+  // 版块 ID（缺省 = 全站启用版块；传值 = 该版块 + 启用子版块）
+  @IsOptional()
+  @IsString()
+  boardId?: string;
+
+  // 只看本校（缺省 true = 当前圈子；false = 全网）
+  @IsOptional()
+  @Transform(({ value }) => toBoolean(value))
+  @IsBoolean()
+  onlyLocal?: boolean = true;
+}

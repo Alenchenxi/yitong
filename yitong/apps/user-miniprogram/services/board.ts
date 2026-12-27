@@ -165,3 +165,70 @@ export function toggleBoardFollow(
     method: 'POST',
   });
 }
+
+// ===== P24-10 版块贡献榜 / 媒体流 =====
+
+/** 版块贡献榜条目（匿名聚合项 userId 为空串、anonymous=true，不泄露真实身份） */
+export interface BoardLeaderboardItemVo {
+  rank: number;
+  userId: string;
+  nickname: string;
+  avatarUrl: string | null;
+  anonymous: boolean;
+  postCount: number;
+  commentCount: number;
+  likeCount: number;
+  score: number;
+}
+
+export interface BoardLeaderboardResult {
+  boardId: string | null;
+  boardName: string;
+  days: number;
+  since: string;
+  list: BoardLeaderboardItemVo[];
+  me: BoardLeaderboardItemVo | null;
+}
+
+/** 版块贡献榜（近 N 天发帖/评论/获赞聚合 Top 用户；boardId 缺省 = 全站启用版块） */
+export function getBoardLeaderboard(options: {
+  boardId?: string;
+  days?: number;
+  limit?: number;
+  communityId?: string;
+} = {}): Promise<BoardLeaderboardResult> {
+  const { boardId, days = 7, limit = 20, communityId } = options;
+  const qs = `?days=${days}&limit=${limit}${
+    boardId ? `&boardId=${encodeURIComponent(boardId)}` : ''
+  }${communityId ? `&communityId=${encodeURIComponent(communityId)}` : ''}`;
+  return request<BoardLeaderboardResult>({ url: `/board/leaderboard${qs}` });
+}
+
+/** 版块媒体流查询参数（仅 images/video 非空的帖子） */
+export interface ListBoardMediaOptions {
+  cursor?: string;
+  limit?: number;
+  communityId?: string;
+  sort?: BoardPostsSort;
+  /** 版块 ID；缺省 = 全站启用版块 */
+  boardId?: string;
+  onlyLocal?: boolean;
+}
+
+/** 版块媒体流（GET /board/media，hot/latest 游标分页） */
+export function listBoardMedia(options: ListBoardMediaOptions = {}): Promise<BoardPostsResult> {
+  const {
+    cursor,
+    limit = 20,
+    communityId,
+    sort = 'hot',
+    boardId,
+    onlyLocal = true,
+  } = options;
+  const qs = `?limit=${limit}&sort=${sort}&onlyLocal=${onlyLocal ? 'true' : 'false'}${
+    cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''
+  }${boardId ? `&boardId=${encodeURIComponent(boardId)}` : ''}${
+    communityId ? `&communityId=${encodeURIComponent(communityId)}` : ''
+  }`;
+  return request<BoardPostsResult>({ url: `/board/media${qs}` });
+}

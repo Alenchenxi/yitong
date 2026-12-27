@@ -124,6 +124,16 @@ async function cleanup(prisma) {
   await del('anonymous_post_likes', () => prisma.anonPostLike.deleteMany({ where: { postId: { in: inEmpty(anonPostIds) } } }));
   await del('anonymous_posts', () => prisma.anonymousPost.deleteMany({ where: { id: { in: inEmpty(anonPostIds) } } }));
   await del('comment_likes', () => prisma.commentLike.deleteMany({ where: { comment: { postId: { in: inEmpty(postIds) } } } }));
+  // P24-10 树洞收藏（Favorite targetType=anon_post）清理：按本 smoke 用户 + 本 smoke 树洞帖删除
+  await del('favorites', () => prisma.favorite.deleteMany({
+    where: {
+      userId: { in: inEmpty(userIds) },
+      OR: [
+        { targetType: 'anon_post', targetId: { in: inEmpty(anonPostIds) } },
+        { targetType: 'post', targetId: { in: inEmpty(postIds) } },
+      ],
+    },
+  }));
   await del('comments', () => prisma.comment.deleteMany({ where: { postId: { in: inEmpty(postIds) } } }));
   await del('post_likes', () => prisma.postLike.deleteMany({ where: { postId: { in: inEmpty(postIds) } } }));
   await del('posts', () => prisma.post.deleteMany({ where: { id: { in: inEmpty(postIds) } } }));
@@ -150,6 +160,15 @@ async function cleanup(prisma) {
     anon_comments: await prisma.anonComment.count({ where: { postId: { in: inEmpty(anonPostIds) } } }),
     anonymous_posts: await prisma.anonymousPost.count({ where: { id: { in: inEmpty(anonPostIds) } } }),
     comments: await prisma.comment.count({ where: { postId: { in: inEmpty(postIds) } } }),
+    favorites: await prisma.favorite.count({
+      where: {
+        userId: { in: inEmpty(userIds) },
+        OR: [
+          { targetType: 'anon_post', targetId: { in: inEmpty(anonPostIds) } },
+          { targetType: 'post', targetId: { in: inEmpty(postIds) } },
+        ],
+      },
+    }),
     posts: await prisma.post.count({ where: { id: { in: inEmpty(postIds) } } }),
     anonymous_profiles: await prisma.anonymousProfile.count({ where: { userId: { in: inEmpty(userIds) } } }),
     community_members: await prisma.communityMember.count({ where: { userId: { in: inEmpty(userIds) } } }),
@@ -256,6 +275,26 @@ async function cleanup(prisma) {
     // 评论不存在 → 30010
     const likeMissing = await call('POST', '/treehole/comments/not-exist-id/like', anonB.anonToken);
     assertEq(likeMissing.body.code, 30010, '评论不存在抛 30010');
+
+    // ===== P24-10 树洞收藏（复用 Favorite targetType=anon_post，user token 鉴权） =====
+    const favCheck0 = await call('GET', `/favorites/check?targetType=anon_post&targetId=${postId}`, A.accessToken);
+    assertEq(favCheck0.body.code, 0, '收藏 check 初始');
+    assertEq(favCheck0.body.data.favorited, false, '收藏初始 favorited=false');
+    const favOn = await call('POST', '/favorites', A.accessToken, { targetType: 'anon_post', targetId: postId });
+    assertEq(favOn.body.code, 0, '收藏树洞帖');
+    assertEq(favOn.body.data.favorited, true, '收藏 favorited=true');
+    const favList = await call('GET', '/favorites?targetType=anon_post&page=1&pageSize=20', A.accessToken);
+    const favItem = favList.body.data.list.find((item) => item.targetId === postId);
+    assert(!!favItem, '收藏列表包含该树洞帖');
+    assertEq(favItem?.targetAnonymous, true, '收藏列表 targetAnonymous=true（匿名帖标记）');
+    // 树洞红线：Favorite 仅存 userId -> anonPostId，匿名帖表不含真实 uid
+    const favCheck1 = await call('GET', `/favorites/check?targetType=anon_post&targetId=${postId}`, A.accessToken);
+    assertEq(favCheck1.body.data.favorited, true, '收藏 check 命中');
+    const favOff = await call('POST', '/favorites', A.accessToken, { targetType: 'anon_post', targetId: postId });
+    assertEq(favOff.body.data.favorited, false, '取消收藏 favorited=false');
+    // 未登录收藏被拒
+    const favAnon = await call('POST', '/favorites', null, { targetType: 'anon_post', targetId: postId });
+    assert(favAnon.body.code !== 0, '未登录收藏被拒（需 user token）');
 
     // ===== 表白墙帖 + 浏览数自增 =====
     const circles = await call('GET', '/circles', A.accessToken);

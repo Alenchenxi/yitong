@@ -300,4 +300,9 @@ Page({
   goMyApps() {
     wx.navigateTo({ url: '/pages/job/my-applications/index' });
   },
+
+  // P24-10 兼职浏览历史入口（我的报名附近）
+  goHistory() {
+    wx.navigateTo({ url: '/pages/job/history/index' });
+  },
 });

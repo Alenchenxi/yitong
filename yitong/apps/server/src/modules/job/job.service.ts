@@ -23,7 +23,7 @@ import { CommunityService, DEFAULT_COMMUNITY_ID } from '../community/community.s
 import { JobVisibilityPolicyService } from '../job-visibility/job-visibility.service';
 import { LocationService } from './location.service';
 import { WORK_DATE_VALUES, WORK_PERIOD_VALUES } from './dto/job.dto';
-import type { JobPostVo } from './types';
+import type { JobPostVo, JobViewHistoryItemVo, JobViewHistoryResult } from './types';
 import { TutorJobPolicyService } from '../tutor-sync/tutor-job-policy.service';
 import { PublicationPolicyService } from '../publication/publication-policy.service';
 import type {
@@ -36,6 +36,7 @@ import type {
   UpdateJobPostDto,
   BatchImportJobPostsDto,
   BatchImportJobPostItem,
+  JobViewsQueryDto,
 } from './dto/job.dto';
 
 // P2-73 批量导入岗位固定挂靠商家：温州森阳课后托管服务有限公司（线上主运营账号）
@@ -1278,6 +1279,80 @@ export class JobService {
     if (!post) throw new BizException(40001, '岗位不存在', HttpStatus.NOT_FOUND);
     await this.prisma.jobView.create({ data: { jobPostId: postId, userId: uid } });
     return { recorded: true };
+  }
+
+  /**
+   * P24-10 兼职浏览历史（GET /job-posts/views）：
+   * 当前登录求职者最近浏览岗位，复用 JobView 表（无 schema 变更）：
+   * - 按 jobPostId 去重，保留最近一次浏览时间，按浏览时间倒序分页（page/pageSize）；
+   * - 仅返回当前仍可见的岗位（PUBLISHED + 未软删 + 未过期 + 当前圈子可见性口径），已下架/过期岗位不返回；
+   * - 脱敏：仅输出岗位卡字段（标题/薪资/地点/商家名等），不返回联系方式/报名问题等敏感信息。
+   */
+  async listJobViewHistory(uid: string, q: JobViewsQueryDto = {}): Promise<JobViewHistoryResult> {
+    const page = Math.max(1, q.page ?? 1);
+    const pageSize = Math.min(50, Math.max(1, q.pageSize ?? 20));
+    const groups = await this.prisma.jobView.groupBy({
+      by: ['jobPostId'],
+      where: { userId: uid },
+      _max: { createdAt: true },
+    });
+    if (groups.length === 0) return { list: [], total: 0, page, pageSize };
+
+    const now = new Date();
+    const communityId = await this.community.resolveFeedCommunityId(uid);
+    const ids = groups.map((g) => g.jobPostId);
+    const posts = await this.prisma.jobPost.findMany({
+      where: {
+        id: { in: ids },
+        deletedAt: null,
+        status: JobPostStatus.PUBLISHED,
+        AND: this.jobVisibility.buildFilters(communityId, now),
+      },
+      select: {
+        id: true,
+        title: true,
+        salary: true,
+        location: true,
+        category: true,
+        customCategory: true,
+        urgent: true,
+        online: true,
+        expireAt: true,
+        duration: true,
+        publisherName: true,
+        merchant: { select: { shopName: true } },
+      },
+    });
+    const postMap = new Map(posts.map((p) => [p.id, p]));
+    const items = groups
+      .map((g) => ({
+        jobPostId: g.jobPostId,
+        viewedAt: g._max.createdAt ?? new Date(0),
+        post: postMap.get(g.jobPostId),
+      }))
+      .filter((item): item is typeof item & { post: NonNullable<typeof item.post> } => !!item.post)
+      .sort(
+        (a, b) =>
+          b.viewedAt.getTime() - a.viewedAt.getTime() || a.jobPostId.localeCompare(b.jobPostId),
+      );
+    const total = items.length;
+    const slice = items.slice((page - 1) * pageSize, page * pageSize);
+    const list: JobViewHistoryItemVo[] = slice.map(({ jobPostId, viewedAt, post }) => ({
+      jobId: jobPostId,
+      viewedAt: viewedAt.toISOString(),
+      title: post.title,
+      salary: post.salary,
+      merchantShopName: post.publisherName ?? post.merchant?.shopName ?? '',
+      location: post.location,
+      category: post.category,
+      customCategory: post.customCategory ?? null,
+      urgent: post.urgent,
+      online: post.online,
+      expireAt: post.expireAt ? post.expireAt.toISOString() : null,
+      validityText:
+        post.expireAt === null ? '长期有效' : post.duration === JobDuration.D90 ? '90天' : '30天',
+    }));
+    return { list, total, page, pageSize };
   }
 
   // P2-15 精品岗位列表（status=PUBLISHED + featured=true，按 featuredAt 倒序）
