@@ -106,7 +106,7 @@ check('命中逻辑抽成公共 helper 并被表白墙/树洞复用（模块接�
 check('树洞匿名帖发布接入命中检测（仅 PUBLIC）', /async createPost[\s\S]*?if \(visibility === 'PUBLIC'\)[\s\S]*?this\.subscriptionNotify\.schedule\([\s\S]*?async editPost/.test(treeholeService));
 const treeholeNotifyBlock = treeholeService.match(/\/\/ 搜索关键词订阅命中：仅公开匿名帖[\s\S]*?this\.subscriptionNotify\.schedule\(\{[\s\S]*?\}\);/)?.[0] ?? '';
 check('树洞匿名通知不含作者信息（匿名红线）：只写「秘密校园有新帖」+ 关键词摘要 + anon-post 目标 + 不传 authorId/anonId', subscriptionNotifyService.includes("'秘密校园有新帖'") && subscriptionNotifyService.includes('在秘密校园有新帖：${snippet}') && subscriptionNotifyService.includes("post.anonymous ? 'anon-post' : 'post'") && treeholeNotifyBlock.includes('anonymous: true') && !treeholeNotifyBlock.includes('authorId') && !treeholeNotifyBlock.includes('anonId'));
-check('定时帖到点转公开后触发命中检测', /if \(changed\) \{[\s\S]*?published \+= 1;[\s\S]*?this\.subscriptionNotify\.schedule\(/.test(confessionService));
+check('定时发布 cron 已下线（P24-01，不再有定时转公开触发）', !confessionService.includes('publishScheduledPosts') && !/if \(changed\) \{[\s\S]*?published \+= 1;/.test(confessionService));
 check('editPost 草稿/私密转公开触发命中检测', /async editPost[\s\S]*?updated\.visibility === 'PUBLIC' && post\.visibility !== 'PUBLIC'[\s\S]*?this\.subscriptionNotify\.schedule\(/.test(confessionService) && /visibility: true/.test(confessionService));
 
 console.log('== 4. 帖子搜索媒体/交易过滤 ==');

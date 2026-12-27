@@ -43,7 +43,7 @@ export interface PostVo {
   featured: boolean; // P2-05 加精
   boosted: boolean; // 内容推广：付费置顶曝光中
   boostUntil: string | null; // 推广到期时间 ISO
-  publishAt: string | null; // P2-06 定时发布时间
+  publishAt: string | null; // P2-06 定时发布时间（P24-01 已下线，历史数据兼容字段）
   allowComment: boolean; // P3 开放评论（false=作者关闭评论）
   createdAt: string;
   updatedAt?: string; // CR-008 排序用更新时间（编辑时刷新；列表排序键）
@@ -146,8 +146,7 @@ export interface CreatePostPayload {
   isAnonymous?: boolean;
   videoUrl?: string;
   videoCover?: string;
-  visibility?: PostVisibility; // P1-11
-  publishAt?: string; // P2-06 定时发布（ISO）
+  visibility?: PostVisibility; // P1-11（P24-01 起前端仅传 PUBLIC/PRIVATE，草稿走本地 Storage）
   allowComment?: boolean; // P3 开放评论（默认 true）
   boardId?: string | null; // P0-30/P3 版块归属（必选；编辑可省略保持）
   peizhenInfo?: PeizhenInfo | null; // P0-30 陪诊结构化信息（仅陪诊版块；null=清空）
@@ -309,7 +308,6 @@ export function createPost(circleId: string, payload: CreatePostPayload) {
       videoUrl: payload.videoUrl,
       videoCover: payload.videoCover,
       visibility: payload.visibility,
-      publishAt: payload.publishAt,
       allowComment: payload.allowComment, // P3 开放评论
       boardId: payload.boardId, // P0-30/P3 版块归属
       peizhenInfo: payload.peizhenInfo, // P0-30 陪诊结构化信息
@@ -533,7 +531,7 @@ export function listMyPosts() {
   return request<{ list: PostVo[] }>({ url: '/posts/mine' });
 }
 
-// P1-11 我的草稿 / 私密
+// P1-11 我的草稿 / 私密（P24-01：服务端不再新建草稿，此接口仅兼容读取历史 DRAFT 数据）
 export function listMyDrafts(page = 1, pageSize = 20) {
   return request<PageResult<PostVo>>({ url: `/posts/mine/drafts?page=${page}&pageSize=${pageSize}` });
 }

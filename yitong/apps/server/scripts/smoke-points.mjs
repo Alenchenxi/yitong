@@ -125,7 +125,7 @@ check('DTO：补签日期 YYYY-MM-DD 校验 / share kind 白名单 / ledger limi
 
 console.log('== 4. 业务钩子（服务端按审核状态发分 / 风控扣回）==');
 check('auth：登录 ensureAccount 初始 100（幂等）+ 完善资料发分', /ensureAccount\(user\.id\)/.test(authService) && /maybeAwardProfileComplete\(user\.id\)/.test(authService) && /maybeAwardProfileComplete\(uid\)/.test(authService));
-check('confession：发帖审核通过（含草稿转公开/定时发布）发奖', /awardPost\(uid, post\.id\)/.test(confessionService) && /awardPost\(uid, updated\.id\)/.test(confessionService) && /awardPost\(post\.authorId, post\.id\)/.test(confessionService));
+check('confession：发帖审核通过（含私密/历史草稿转公开）发奖', /awardPost\(uid, post\.id\)/.test(confessionService) && /awardPost\(uid, updated\.id\)/.test(confessionService));
 check('confession：评论发奖 / 投票发奖 / 浏览埋点', /awardComment\(uid, comment\.id, dto\.content\)/.test(confessionService) && /awardVote\(uid, postId\)/.test(confessionService) && /recordBrowse\(uid, id, post\.authorId\)/.test(confessionService));
 check('confession：作者删帖扣回奖励', /revokePostReward\(uid, postId\)/.test(confessionService));
 check('admin：管理员下架帖子扣回奖励（takedownPost + resolveReport 举报成立下架；树洞不处理）', /revokePostReward\(post\.authorId, id\)/.test(adminService) && /revokePostReward\(target\.authorId, target\.id\)/.test(adminService) && /revokePostReward[\s\S]{0,200}target\.authorId/.test(adminService));

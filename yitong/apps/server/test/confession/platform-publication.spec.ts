@@ -250,68 +250,45 @@ describe('ConfessionService 平台发布治理', () => {
     expect(create).not.toHaveBeenCalled();
   });
 
-  it('定时平台帖到期前若作者失去平台身份应终止发布', async () => {
-    const denied = new Error('platform role revoked');
-    const duePost = postRow({ visibility: 'DRAFT', publishAt: now });
-    const { service, update, moderation, publicationPolicy, scheduledUpdateMany } = buildService({
-      manageError: denied,
-      duePosts: [duePost],
-    });
+  // P24-01：服务端草稿与定时发布已下线（改本地草稿），新建入口明确拒绝
+  it('新建 DRAFT 草稿应拒绝（20003 服务端草稿已下线）', async () => {
+    const { service, create } = buildService();
 
-    await expect(service.publishScheduledPosts()).resolves.toEqual({ published: 0, failed: 1 });
-
-    expect(moderation.checkText).toHaveBeenCalledWith('平台公告', 'openid_user_1');
-    expect(publicationPolicy.assertOwnerCanManageInTransaction).toHaveBeenCalledWith(
-      expect.anything(),
-      'user_1',
-      PublicationScope.PLATFORM,
-    );
-    expect(scheduledUpdateMany).not.toHaveBeenCalled();
-    expect(update).toHaveBeenCalledWith({
-      where: { id: 'post_1' },
-      data: { publishAt: null },
-    });
-  });
-
-  it('定时帖排期后被圈子封禁时应在事务内终止发布', async () => {
-    const denied = new Error('community banned');
-    const duePost = postRow({ visibility: 'DRAFT', publishAt: now });
-    const { service, update, publicationPolicy, scheduledUpdateMany } = buildService({
-      interactionError: denied,
-      duePosts: [duePost],
-    });
-
-    await expect(service.publishScheduledPosts()).resolves.toEqual({ published: 0, failed: 1 });
-
-    expect(publicationPolicy.assertCommunityInteractionAllowedInTransaction).toHaveBeenCalledWith(
-      expect.anything(),
-      'user_1',
-      'community_a',
-    );
-    expect(scheduledUpdateMany).not.toHaveBeenCalled();
-    expect(update).toHaveBeenCalledWith({
-      where: { id: 'post_1' },
-      data: { publishAt: null },
-    });
-  });
-
-  it('定时帖仅在事务内资格复核通过且仍为原排期状态时发布', async () => {
-    const duePost = postRow({ visibility: 'DRAFT', publishAt: now });
-    const { service, publicationPolicy, scheduledUpdateMany } = buildService({
-      duePosts: [duePost],
-    });
-
-    await expect(service.publishScheduledPosts()).resolves.toEqual({ published: 1, failed: 0 });
-
-    expect(publicationPolicy.assertOwnerCanManageInTransaction).toHaveBeenCalled();
-    expect(publicationPolicy.assertCommunityInteractionAllowedInTransaction).toHaveBeenCalled();
-    expect(scheduledUpdateMany).toHaveBeenCalledWith({
-      where: {
-        id: 'post_1',
+    await expect(
+      service.createPost('user_1', 'openid_1', 'circle_1', {
+        content: '草稿',
+        boardId: 'bd_tg_qushi',
         visibility: 'DRAFT',
-        publishAt: now,
-      },
-      data: { visibility: 'PUBLIC', publishAt: null },
-    });
+      }),
+    ).rejects.toMatchObject({ bizCode: 20003, message: '服务端草稿已下线，请使用本地草稿' });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('携带 publishAt 定时发布应拒绝（20003 定时发布功能已下线）', async () => {
+    const { service, create } = buildService();
+
+    await expect(
+      service.createPost('user_1', 'openid_1', 'circle_1', {
+        content: '定时帖',
+        boardId: 'bd_tg_qushi',
+        publishAt: new Date(Date.now() + 60000).toISOString(),
+      }),
+    ).rejects.toMatchObject({ bizCode: 20003, message: '定时发布功能已下线' });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('编辑帖显式改为 DRAFT 或携带 publishAt 应拒绝（20003）', async () => {
+    const { service, update } = buildService();
+
+    await expect(
+      service.editPost('user_1', 'post_1', 'openid_1', { content: '改草稿', visibility: 'DRAFT' }),
+    ).rejects.toMatchObject({ bizCode: 20003, message: '服务端草稿已下线，请使用本地草稿' });
+    await expect(
+      service.editPost('user_1', 'post_1', 'openid_1', {
+        content: '改定时',
+        publishAt: new Date(Date.now() + 60000).toISOString(),
+      }),
+    ).rejects.toMatchObject({ bizCode: 20003, message: '定时发布功能已下线' });
+    expect(update).not.toHaveBeenCalled();
   });
 });

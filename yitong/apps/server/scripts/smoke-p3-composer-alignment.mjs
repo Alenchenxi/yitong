@@ -4,7 +4,7 @@
  * - 话题/版块介绍 + 热搜词条（hot-keyword-box，点击进搜索）
  * - 投票规则：选项图（optionImages + checkImage）、可多选（type / optionIndexes）、有效期 1~30 天
  * - 开放评论（Post.allowComment + 评论拦截 20015）、表情保留
- * - 保留 yitong 服务端草稿（visibility DRAFT）与定时发布（publishAt）
+ * - P24-01 草稿改本地 Storage（yitong_post_draft_v1：自动保存/恢复弹窗/放弃清除/发布成功清除），服务端 DRAFT+定时发布已下线（20003 拒绝）
  * 用法：node apps/server/scripts/smoke-p3-composer-alignment.mjs（纯静态断言，无需起 server）
  */
 import fs from 'node:fs';
@@ -150,7 +150,7 @@ check(
   selectWxml.includes('yt-empty') && selectWxml.includes('load-tip') && selectWxml.includes('retry-btn') && selectTs.includes('retryLoad'),
 );
 
-console.log('== 8. 发帖页（版块必选 / 热搜 / 投票 / 开放评论 / 表情 / 草稿+定时） ==');
+console.log('== 8. 发帖页（版块必选 / 热搜 / 投票 / 开放评论 / 表情 / 本地草稿） ==');
 check('版块选择跳 select-topic 页 + eventChannel', createTs.includes('/pages/post-create/select-topic/index') && createTs.includes('events: {') && createTs.includes('selectTopic'));
 check('发帖页使用 listReleaseTopics 拉版块树', createTs.includes('listReleaseTopics()'));
 check('发帖页子版块 chips + 切换', createTs.includes('onTapSubBoard') && createWxml.includes('sub-topic-wrap') && createWxml.includes('onTapSubBoard'));
@@ -166,8 +166,34 @@ check('投票：前 2 项不可删（index >= 2）', createWxml.includes('wx:if=
 check('投票：匿名互斥保留', createTs.includes('匿名帖不支持投票') && /toggleAnonymous\(\)[\s\S]*?voteEnabled: false/.test(createTs));
 check('开放评论开关：前端 state/switch/载荷', createTs.includes('allowComment: true') && createWxml.includes('onAllowCommentChange') && createTs.includes('allowComment: this.data.allowComment'));
 check('表情面板能力保留', createTs.includes('EMOJIS') && createTs.includes('toggleEmoji') && createWxml.includes('emoji-panel'));
-check('服务端草稿保留（visibility DRAFT）', createTs.includes("visibility === 'DRAFT'") && createTs.includes('已存为草稿'));
-check('定时发布保留（publishAt）', createTs.includes('publishAt: publishAtIso') && createTs.includes('已设置定时发布'));
+check(
+  '本地草稿：Storage 键 yitong_post_draft_v1 + 自动保存/恢复弹窗/放弃清除/发布成功清除',
+  createTs.includes("LOCAL_DRAFT_KEY = 'yitong_post_draft_v1'") &&
+    createTs.includes('wx.setStorageSync(LOCAL_DRAFT_KEY') &&
+    createTs.includes('scheduleDraftSave') &&
+    createTs.includes('promptRestoreLocalDraft') &&
+    createTs.includes('discardLocalDraft') &&
+    createTs.includes('clearLocalDraft'),
+);
+check(
+  '服务端草稿+定时发布入口已移除（前端无 DRAFT/定时 UI，服务端 20003 拒绝）',
+  !createTs.includes("visibility === 'DRAFT'") &&
+    !createWxml.includes('data-visibility="DRAFT"') &&
+    !createWxml.includes('schedule-toggle') &&
+    !createTs.includes('publishAt') &&
+    service.includes('服务端草稿已下线') &&
+    service.includes('定时发布功能已下线'),
+);
+check(
+  '后端定时发布 cron 已移除（publishScheduledPosts 不再注册/调度）',
+  !read('apps/server/src/modules/confession/confession.scheduler.ts').includes('publishScheduledPosts') &&
+    !service.includes('publishScheduledPosts'),
+);
+check(
+  '历史服务端 DRAFT 兼容读取：GET /posts/mine/drafts 保留 + 编辑历史草稿映射公开迁移',
+  controller.includes("@Get('posts/mine/drafts')") &&
+    createTs.includes("draft.visibility === 'PRIVATE' ? 'PRIVATE' : 'PUBLIC'"),
+);
 check('前端 service：投票类型/选项图/多选 VO/多选提交', svcConfession.includes('optionImages?: string[];') && svcConfession.includes('type?: 1 | 2;') && svcConfession.includes('myOptionIndexes?: number[];') && svcConfession.includes('Array.isArray(optionIndex)'));
 check('前端 service：createPost/editPost 带 allowComment', /allowComment: payload\.allowComment/.test(svcConfession));
 check('发帖页样式：热搜/子版块/选项图/多选/有效期', ['.hot-keyword-box', '.sub-topic-item', '.vote-opt-img-add', '.vote-more-row', '.vote-days-input'].every((c) => createWxss.includes(c)));

@@ -105,7 +105,7 @@ export class ConfessionController {
     return ok(await this.confession.listMyCommentedPosts(uid, q.page ?? 1, q.pageSize ?? 20));
   }
 
-  // P1-11 我的草稿
+  // P1-11 我的草稿（P24-01 起服务端不再新建，仅保留历史 DRAFT 数据兼容读取；前端草稿改走本地 Storage）
   @Get('posts/mine/drafts')
   async myDrafts(@Req() req: Request, @Query() q: MyPostsQueryDto) {
     const uid = (req as AuthenticatedRequest).user!.uid;

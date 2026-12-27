@@ -238,25 +238,16 @@ export class ConfessionService {
     // P0-30 陪诊结构化信息：仅陪诊版块允许携带；归一化（trim/空串置 null/去重/真实日期时间校验），全空落 null
     const peizhenInfo = this.resolveCreatePeizhenInfo(boardId, dto.peizhenInfo);
 
-    // P1-11 草稿和私密投稿不进入公开审核流：跳过内容安全 + 直接 APPROVED；前台/feed 仅作者可见
-    let visibility = dto.visibility ?? 'PUBLIC';
-    // P2-06 定时发布：publishAt 未来时间 -> 暂存为 DRAFT，到点由 cron 转 PUBLIC + 审核
-    let publishAt: Date | null = null;
-    if (dto.publishAt) {
-      const t = new Date(dto.publishAt);
-      if (Number.isNaN(t.getTime())) {
-        throw new BizException(20003, '定时发布时间格式无效', HttpStatus.BAD_REQUEST);
-      }
-      if (t.getTime() <= Date.now()) {
-        throw new BizException(20003, '定时发布时间必须晚于当前时间', HttpStatus.BAD_REQUEST);
-      }
-      if (visibility === 'PRIVATE') {
-        throw new BizException(20003, '私密投稿不支持定时发布', HttpStatus.BAD_REQUEST);
-      }
-      publishAt = t;
-      visibility = 'DRAFT'; // 暂存草稿，到点转公开
+    // P24-01：服务端草稿（DRAFT）与定时发布（publishAt）已下线，发帖草稿改由前端本地草稿承载；
+    // 历史 DRAFT 数据仍可通过 GET /posts/mine/drafts 兼容读取并在编辑后转公开迁移
+    if (dto.visibility === 'DRAFT') {
+      throw new BizException(20003, '服务端草稿已下线，请使用本地草稿', HttpStatus.BAD_REQUEST);
     }
-    const isScheduled = !!publishAt;
+    if (dto.publishAt) {
+      throw new BizException(20003, '定时发布功能已下线', HttpStatus.BAD_REQUEST);
+    }
+    // P1-11 私密投稿不进入公开审核流：跳过内容安全 + 直接 APPROVED；前台/feed 仅作者可见
+    const visibility = dto.visibility ?? 'PUBLIC';
     const isDraftOrPrivate = visibility !== 'PUBLIC';
     // 圈子和发布身份均由服务端决定；封禁先于内容审核与写库拦截。
     const communityId = await this.community.getActiveCommunityId(uid);
@@ -364,7 +355,7 @@ export class ConfessionService {
           // P2-92 表白墙帖全圈可见：归属圈子仅供审核/封禁追溯，可见范围不再区分发布者身份（同树洞）
           visibilityScope: ContentVisibilityScope.ALL_COMMUNITIES,
           visibility,
-          publishAt,
+          publishAt: null, // P24-01 定时发布已下线
           allowComment: dto.allowComment !== false, // P3 开放评论（默认 true）
           boardId, // P0-30 版块归属（必选）
           // P22 W2 闲置交易：闲置分区帖子默认在售（非闲置分区恒 null）
@@ -414,7 +405,7 @@ export class ConfessionService {
       }
       return created;
     });
-    if (!isScheduled) invalidateFeedCache();
+    invalidateFeedCache();
     // 搜索关键词订阅命中 / 发帖奖励：公开帖审核通过（同步通过或异步回调通过）后触发，不阻塞发帖
     if (!isDraftOrPrivate && !pendingMediaTasks) {
       this.subscriptionNotify.schedule({
@@ -779,6 +770,13 @@ export class ConfessionService {
     if (post.authorId !== uid) throw new BizException(10003, '只有作者可编辑', HttpStatus.FORBIDDEN);
     if (post.status === PostStatus.PENDING) {
       throw new BizException(20003, '帖子审核中，请稍后再编辑', HttpStatus.CONFLICT);
+    }
+    // P24-01：服务端草稿与定时发布已下线（历史 DRAFT 仍可编辑转公开/私密迁移）
+    if (dto.visibility === 'DRAFT') {
+      throw new BizException(20003, '服务端草稿已下线，请使用本地草稿', HttpStatus.BAD_REQUEST);
+    }
+    if (dto.publishAt) {
+      throw new BizException(20003, '定时发布功能已下线', HttpStatus.BAD_REQUEST);
     }
     await this.publicationPolicy.assertOwnerCanManage(uid, post.publisherScope);
     await this.publicationPolicy.assertCommunityInteractionAllowed(uid, post.communityId);
@@ -2304,88 +2302,6 @@ export class ConfessionService {
         }),
       ]);
     }
-  }
-
-  // P2-06 定时发布：扫 DRAFT + publishAt<=now 的帖，逐条走内容安全审核 -> 通过转 PUBLIC，失败保持 DRAFT + 通知作者
-  async publishScheduledPosts() {
-    const due = await this.prisma.post.findMany({
-      where: { visibility: 'DRAFT', publishAt: { not: null, lte: new Date() }, deletedAt: null },
-      take: 50,
-    });
-    if (due.length === 0) return { published: 0, failed: 0 };
-    let published = 0;
-    let failed = 0;
-    for (const post of due) {
-      try {
-        // msgSecCheck v2 必传 openid（缺失被微信 40003 拒绝 → 生产 fail-closed 90003，定时帖将永远发不出）
-        const author = await this.prisma.user.findUnique({ where: { id: post.authorId }, select: { openid: true } });
-        await this.moderation.checkText(post.content, author?.openid);
-        for (const url of post.images) {
-          await this.moderation.checkImage(url);
-        }
-        if (post.videoCover) await this.moderation.checkImage(post.videoCover);
-        // 审核通过：资格复核与状态写入同一事务，锁住平台管理员资格避免并发撤权。
-        const changed = await this.prisma.$transaction(async (tx) => {
-          await this.publicationPolicy.assertOwnerCanManageInTransaction(
-            tx,
-            post.authorId,
-            post.publisherScope,
-          );
-          await this.publicationPolicy.assertCommunityInteractionAllowedInTransaction(
-            tx,
-            post.authorId,
-            post.communityId,
-          );
-          const result = await tx.post.updateMany({
-            where: {
-              id: post.id,
-              visibility: 'DRAFT',
-              publishAt: post.publishAt,
-            },
-            data: { visibility: 'PUBLIC', publishAt: null },
-          });
-          return result.count === 1;
-        });
-        if (changed) {
-          published += 1;
-          // 搜索关键词订阅命中：定时帖到点转公开后异步触发（已有通知去重）
-          this.subscriptionNotify.schedule({
-            id: post.id,
-            communityId: post.communityId,
-            authorId: post.authorId,
-            content: post.content,
-          });
-          // 人品任务：定时帖到点审核通过发布后发帖奖励
-          if (this.points) {
-            await this.points.awardPost(post.authorId, post.id).catch((e) =>
-              this.logger.warn(`points awardPost failed: ${e instanceof Error ? e.message : String(e)}`),
-            );
-          }
-        }
-      } catch (e) {
-        // 审核失败（90002 等）：保持 DRAFT，清 publishAt 终止重试，通知作者
-        failed += 1;
-        await this.prisma.post.update({
-          where: { id: post.id },
-          data: { publishAt: null },
-        }).catch(() => undefined);
-        void this.notification
-          .create({
-            userId: post.authorId,
-            type: NotificationType.POST_TAKEDOWN,
-            title: '表白墙 · 定时发布失败',
-            content: `你的定时帖因内容审核未通过未能发布，请编辑后重发：${post.content.slice(0, 30)}`,
-            targetType: 'post',
-            targetId: post.id,
-          })
-          .catch((err: unknown) =>
-            this.logger.warn(`notify scheduled publish failed: ${err instanceof Error ? err.message : String(err)}`),
-          );
-        this.logger.warn(`scheduled publish ${post.id} moderation failed: ${e instanceof Error ? e.message : String(e)}`);
-      }
-    }
-    if (published > 0) invalidateFeedCache();
-    return { published, failed };
   }
 
   // P1-05 搜索帖子内容（大小写不敏感包含）；content-search 按圈子过滤

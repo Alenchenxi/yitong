@@ -21,8 +21,8 @@ import { PEIZHEN_SERVICES } from '../peizhen';
 
 // 发帖：文字必填（1-2000），图片可选（最多 9 张，传已上传的 COS URL）
 // P0-09 增强：标签（最多 5 个，每个 1-12 字）、匿名/实名、视频（URL+封面）
-// P1-11：visibility=PUBLIC/PRIVATE/DRAFT；草稿（DRAFT）和私密（PRIVATE）跳过内容审核+限仅作者可见
-// P2-06：publishAt 定时发布（未来时间），到点 DRAFT->PUBLIC + 审核
+// P1-11：visibility=PUBLIC/PRIVATE（DRAFT 已下线，仅保留枚举用于历史数据兼容读取/明确拒绝新建）；私密跳过内容审核+限仅作者可见
+// P2-06（P24-01 已下线）：publishAt 定时发布字段仅保留用于明确拒绝旧客户端，不再创建定时帖
 // P0-30/P3：boardId 版块归属（创建必选；编辑 undefined=保持、传值=切换，null 拒 40021）；
 //        peizhenInfo 陪诊版块结构化信息（仅 boardId=陪诊版块时允许携带，全字段可空）
 // P0-31：vote 发起投票（可空；2~6 个选项、每项 ≤20 字、截止时间可空默认 7 天；匿名帖不允许带投票）
@@ -157,12 +157,12 @@ export class PostFieldsDto {
   @MaxLength(2048)
   videoCover?: string;
 
-  // P1-11 可见性：默认 PUBLIC；DRAFT=草稿、PRIVATE=私密投稿
+  // P1-11 可见性：默认 PUBLIC；PRIVATE=私密投稿；DRAFT 已下线（服务端 20003 拒绝，历史数据兼容读取）
   @IsOptional()
   @IsEnum(['PUBLIC', 'PRIVATE', 'DRAFT'] as const)
   visibility?: 'PUBLIC' | 'PRIVATE' | 'DRAFT';
 
-  // P2-06 定时发布时间（ISO 8601，须为未来时间）；仅与 PUBLIC 配合，到点转公开
+  // P2-06 定时发布时间（已下线：保留字段识别旧客户端并 20003 拒绝）
   @IsOptional()
   @IsDateString()
   publishAt?: string;

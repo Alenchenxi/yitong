@@ -1,5 +1,5 @@
 /**
- * P1-11 smoke：草稿 / 私密投稿
+ * P1-11 smoke：草稿 / 私密投稿（P24-01 起服务端草稿 DRAFT 已下线，仅保留历史读取兼容与私密投稿）
  */
 const BASE = process.env.BASE_URL || 'http://localhost:3000/api/v1';
 const LOGIN_GAP_MS = parseInt(process.env.SMOKE_LOGIN_GAP_MS || '14000', 10);
@@ -42,12 +42,11 @@ function assert(cond, msg) {
   const B = await login(`dp-B-${sfx}-bbbb`, `DpB_${sfx}`);
   const circle = (await call('GET', '/circles', A.accessToken)).body.data[0];
 
-  // 1) 草稿 / 私密 / 公开各发一篇
+  // 1) P24-01：服务端 DRAFT 已下线拒绝 20003；私密 / 公开正常创建
   const draft = await call('POST', `/circles/${circle.id}/posts`, A.accessToken, {
     content: '我的草稿 1', visibility: 'DRAFT', boardId: 'bd_tg_qushi',
   });
-  assert(draft.body.code === 0 && draft.body.data.visibility === 'DRAFT', 'create DRAFT');
-  const draftId = draft.body.data.id;
+  assert(draft.body.code === 20003, `create DRAFT 已下线拒绝 20003 got ${draft.body.code}`);
 
   const priv = await call('POST', `/circles/${circle.id}/posts`, A.accessToken, {
     content: '我的私密 1', visibility: 'PRIVATE', boardId: 'bd_tg_qushi',
@@ -61,66 +60,58 @@ function assert(cond, msg) {
   assert(pub.body.code === 0 && pub.body.data.visibility === 'PUBLIC', 'create PUBLIC');
   const pubId = pub.body.data.id;
 
-  // 2) 他人：B 调 getPost 看 A 的 draft / private 应找不到（20003）
-  const bGetDraft = await call('GET', `/posts/${draftId}`, B.accessToken);
-  assert(bGetDraft.body.code === 20003, 'B 看 A draft 20003');
+  // 2) 他人：B 调 getPost 看 A 的 private 应找不到（20003）；public 应 OK
   const bGetPriv = await call('GET', `/posts/${privId}`, B.accessToken);
   assert(bGetPriv.body.code === 20003, 'B 看 A private 20003');
-  // B 看 public 应 OK
   const bGetPub = await call('GET', `/posts/${pubId}`, B.accessToken);
   assert(bGetPub.body.code === 0, 'B 看 A public OK');
 
   // 3) 自己：A 可读自己所有
-  for (const id of [draftId, privId, pubId]) {
+  for (const id of [privId, pubId]) {
     const r = await call('GET', `/posts/${id}`, A.accessToken);
     assert(r.body.code === 0, `A read ${id}`);
   }
 
-  // 4) 我的草稿 / 私密列表
+  // 4) 历史草稿接口兼容读取 + 我的私密列表
   const myDrafts = await call('GET', `/posts/mine/drafts?page=1&pageSize=20`, A.accessToken);
-  assert(myDrafts.body.code === 0, 'my drafts');
-  assert(myDrafts.body.data.list.some((p) => p.id === draftId), 'DRAFT 出现在我的草稿');
+  assert(myDrafts.body.code === 0, 'my drafts 兼容读取');
   assert(!myDrafts.body.data.list.some((p) => p.id === privId), 'PRIVATE 不在我的草稿');
   assert(!myDrafts.body.data.list.some((p) => p.id === pubId), 'PUBLIC 不在我的草稿');
 
   const myPrivate = await call('GET', `/posts/mine/private?page=1&pageSize=20`, A.accessToken);
   assert(myPrivate.body.code === 0, 'my private');
   assert(myPrivate.body.data.list.some((p) => p.id === privId), 'PRIVATE 出现在我的私密');
-  assert(!myPrivate.body.data.list.some((p) => p.id === draftId), 'DRAFT 不在我的私密');
 
-  // 5) 我的发布（含 3 种 + 软删）
-  const myPosts = await call('GET', `/posts/mine`, A.accessToken);
-  assert(myPosts.body.data.list.some((p) => p.id === draftId), 'draft 在我的发布');
+  // 5) 我的发布（含私密 + 公开）
+  const myPosts = await call('GET', '/posts/mine', A.accessToken);
   assert(myPosts.body.data.list.some((p) => p.id === privId), 'private 在我的发布');
   assert(myPosts.body.data.list.some((p) => p.id === pubId), 'public 在我的发布');
 
-  // 6) feed / search / 我点赞的（只 PUBLIC）
-  const feed = await call('GET', `/posts/feed?limit=50`, A.accessToken);
-  assert(!feed.body.data.list.some((p) => p.id === draftId), 'DRAFT 不在 feed');
+  // 6) feed 只含 PUBLIC
+  const feed = await call('GET', '/posts/feed?limit=50', A.accessToken);
   assert(!feed.body.data.list.some((p) => p.id === privId), 'PRIVATE 不在 feed');
   assert(feed.body.data.list.some((p) => p.id === pubId), 'PUBLIC 在 feed');
 
-  // 7) 编辑草稿 -> 改 public（验证 PUT 支持 visibility 改）
-  const draftToPub = await call('PUT', `/posts/${draftId}`, A.accessToken, {
-    content: '草稿改为公开', visibility: 'PUBLIC',
-  });
-  assert(draftToPub.body.code === 0 && draftToPub.body.data.visibility === 'PUBLIC', 'PUT 改 DRAFT -> PUBLIC');
-  const feed2 = await call('GET', `/posts/feed?limit=50`, A.accessToken);
-  assert(feed2.body.data.list.some((p) => p.id === draftId), '改 PUBLIC 后进 feed');
-
-  // 8) 编辑公开 -> 私密（验证）
+  // 7) 编辑 PUBLIC -> PRIVATE 正常；编辑显式改 DRAFT 拒绝 20003
   const pubToPriv = await call('PUT', `/posts/${pubId}`, A.accessToken, {
     content: '公开改私密', visibility: 'PRIVATE',
   });
   assert(pubToPriv.body.data.visibility === 'PRIVATE', 'PUT 改 PUBLIC -> PRIVATE');
-  const feed3 = await call('GET', `/posts/feed?limit=50`, A.accessToken);
-  assert(!feed3.body.data.list.some((p) => p.id === pubId), '改 PRIVATE 后不在 feed');
+  const feed2 = await call('GET', '/posts/feed?limit=50', A.accessToken);
+  assert(!feed2.body.data.list.some((p) => p.id === pubId), '改 PRIVATE 后不在 feed');
 
-  // 9) 我的草稿 / 私密 list 数量变化
-  const draftsAfter = await call('GET', `/posts/mine/drafts?page=1&pageSize=20`, A.accessToken);
-  assert(!draftsAfter.body.data.list.some((p) => p.id === draftId), '原 DRAFT 已不在我的草稿');
-  const privateAfter = await call('GET', `/posts/mine/private?page=1&pageSize=20`, A.accessToken);
-  assert(privateAfter.body.data.list.some((p) => p.id === pubId), 'PUBLIC 转 PRIVATE 后在我的私密');
+  const toDraft = await call('PUT', `/posts/${pubId}`, A.accessToken, {
+    content: '改回草稿', visibility: 'DRAFT',
+  });
+  assert(toDraft.body.code === 20003, `PUT 改 DRAFT 拒绝 20003 got ${toDraft.body.code}`);
+
+  // 8) 私密 -> 公开（历史草稿迁移路径同口径）
+  const privToPub = await call('PUT', `/posts/${privId}`, A.accessToken, {
+    content: '私密改公开', visibility: 'PUBLIC',
+  });
+  assert(privToPub.body.code === 0 && privToPub.body.data.visibility === 'PUBLIC', 'PUT 改 PRIVATE -> PUBLIC');
+  const feed3 = await call('GET', '/posts/feed?limit=50', A.accessToken);
+  assert(feed3.body.data.list.some((p) => p.id === privId), '改 PUBLIC 后进 feed');
 
   console.log('\n[P1-11 smoke] ALL PASSED');
 })().catch((e) => {

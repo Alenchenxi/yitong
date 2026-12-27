@@ -52,6 +52,38 @@ interface PeizhenForm {
   reward: string;
 }
 
+/** P24-01 本地发帖草稿（wx.setStorage；替代服务端 DRAFT + 定时发布，不建服务端草稿） */
+interface LocalPostDraft {
+  version: 1;
+  savedAt: number;
+  selectedCircleId: string;
+  selectedCircleName: string;
+  content: string;
+  images: string[];
+  tags: string[];
+  isAnonymous: boolean;
+  video: { localPath: string; coverLocalPath: string; duration: number } | null;
+  visibility: 'PUBLIC' | 'PRIVATE';
+  allowComment: boolean;
+  selectedTopicId: string;
+  selectedTopicName: string;
+  selectedTopicIntro: string;
+  subBoards: SubBoardVo[];
+  selectedSubBoardId: string;
+  selectedSubBoardName: string;
+  selectedBoardId: string;
+  selectedBoardName: string;
+  selectedGroupId: string;
+  isPeizhen: boolean;
+  peizhen: PeizhenForm;
+  peizhenServices: string[];
+  voteEnabled: boolean;
+  voteTitle: string;
+  voteOptions: Array<{ text: string; imagePath: string; imageUrl: string }>;
+  voteMultiple: boolean;
+  voteDays: string;
+}
+
 interface PageData {
   theme: 'light' | 'dark'; // P4 主题骨架：根节点 theme-{{theme}} 驱动 --color-* / --yt-* 变量
   themeColorName: string;
@@ -76,9 +108,7 @@ interface PageData {
   keptVideoUrl: string; // CR-007 编辑模式：保留原视频（未替换则透传，修复编辑丢视频）
   keptVideoCover: string;
   editId: string; // P1-10 编辑模式：被编辑帖子 id（空=新建）
-  visibility: 'PUBLIC' | 'PRIVATE' | 'DRAFT'; // P1-11 可见性选择
-  scheduleEnabled: boolean; // P2-06 定时发布开关
-  publishAt: string; // P2-06 定时发布时间（显示用，YYYY-MM-DD HH:mm）
+  visibility: 'PUBLIC' | 'PRIVATE'; // P1-11 可见性选择（P24-01：草稿改本地 Storage，服务端 DRAFT 入口移除）
   allowComment: boolean; // P3 开放评论（默认 true）
   hotKeywords: Array<{ text: string; business: boolean }>; // P3 热搜词条（DuoRelease hot-keyword-box；business=P21-04 商业词标记）
   // ===== P0-30/P3 版块/话题选择 =====
@@ -160,6 +190,9 @@ const HELP_SELF_CHECK_TIPS = [
 ];
 // 上次所选版块记忆（Storage）：发帖人高频重复发同版块（陪诊/闲置），记忆省两次点击；首次用户须显式选择
 const BOARD_MEMORY_KEY = 'yitong_post_board_memory';
+// P24-01 本地草稿 Storage key 与自动保存防抖时长（12-23 拍板：草稿改本地，去服务端草稿+定时发布）
+const LOCAL_DRAFT_KEY = 'yitong_post_draft_v1';
+const DRAFT_AUTO_SAVE_MS = 600;
 // 版块未选默认文案（P3 版块必选，duoduo 口径：请选择版块）
 const BOARD_UNSELECTED_NAME = '请选择版块';
 // P3 投票有效期（duoduo：最短 1 天，最长 30 天）
@@ -197,8 +230,6 @@ Page({
     keptVideoCover: '',
     editId: '',
     visibility: 'PUBLIC',
-    scheduleEnabled: false,
-    publishAt: '',
     allowComment: true, // P3 开放评论（默认开放）
     hotKeywords: [],
     boardSections: [],
@@ -240,10 +271,13 @@ Page({
   cursor: 0,
   themeUnsubscribe: null as (() => void) | null,
   topicIntroTimer: null as ReturnType<typeof setTimeout> | null,
+  draftSaveTimer: null as ReturnType<typeof setTimeout> | null,
+  draftSubmitted: false,
 
   async onLoad(options: { circleId?: string; editId?: string; boardId?: string; boardName?: string }) {
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
+    this.draftSubmitted = false;
     // P4 主题骨架：跟随全局主题（切主题广播实时刷新）
     this.themeUnsubscribe = app.subscribeTheme((theme) => {
       const themeState = app.getThemeState();
@@ -294,7 +328,8 @@ Page({
         if (showAnonymousPublish) {
           initial.isAnonymous = !!draft.isAnonymous;
         }
-        initial.visibility = draft.visibility ?? 'PUBLIC';
+        // P24-01：历史服务端 DRAFT 草稿编辑时映射为公开，保存即完成迁移（不再回写 DRAFT）
+        initial.visibility = draft.visibility === 'PRIVATE' ? 'PRIVATE' : 'PUBLIC';
         initial.allowComment = draft.allowComment !== false; // P3 开放评论回填（旧帖默认开放）
         // 标记标签选中态
         const tags = PRESET_TAGS.map((name) => ({ name, selected: (draft.tags ?? []).includes(name) }));
@@ -331,13 +366,213 @@ Page({
     void this.loadHotKeywords();
     // P0-30/P3 版块选择器：进入时拉分区+版块；入口带入 boardId > 编辑草稿 boardId > 上次记忆（仅全新发帖）> 未选（必选，须用户选）
     void this.loadBoardSections(options.boardId);
+    // P24-01 本地草稿：仅新建发帖时检查未发布草稿并弹窗询问恢复/放弃
+    if (!options.editId) this.promptRestoreLocalDraft();
+  },
+
+  onHide() {
+    // 离开页面（切后台/跳转）保存本地草稿
+    this.saveLocalDraft();
   },
 
   onUnload() {
+    this.saveLocalDraft();
+    this.clearDraftSaveTimer();
     this.themeUnsubscribe?.();
     this.themeUnsubscribe = null;
     this.clearTopicIntroTimer();
     unbindAnonymousContentVisibility(this);
+  },
+
+  // ===== P24-01 本地草稿（wx.setStorage；自动保存 / 离开保存 / 恢复弹窗 / 放弃清除 / 发布成功清除） =====
+
+  /** 是否有可保存的草稿内容（空表单不落 Storage，避免无意义恢复提示） */
+  hasDraftContent(): boolean {
+    const d = this.data;
+    if (d.content.trim()) return true;
+    if (d.images.length > 0 || d.video) return true;
+    if (d.keptVideoUrl) return true;
+    if (d.voteEnabled) return true;
+    const p = d.peizhen;
+    if (p.hospital || p.visitDate || p.visitTime || p.department || p.reward) return true;
+    return d.peizhenServices.some((s) => s.selected);
+  },
+
+  scheduleDraftSave() {
+    if (this.data.editId || this.draftSubmitted) return;
+    this.clearDraftSaveTimer();
+    this.draftSaveTimer = setTimeout(() => {
+      this.draftSaveTimer = null;
+      this.saveLocalDraft();
+    }, DRAFT_AUTO_SAVE_MS);
+  },
+
+  clearDraftSaveTimer() {
+    if (this.draftSaveTimer) {
+      clearTimeout(this.draftSaveTimer);
+      this.draftSaveTimer = null;
+    }
+  },
+
+  saveLocalDraft() {
+    // 编辑模式走原帖编辑（yitong_edit_post_draft），发布成功后不再保存
+    if (this.data.editId || this.draftSubmitted) return;
+    if (!this.hasDraftContent()) {
+      this.clearLocalDraft();
+      return;
+    }
+    const d = this.data;
+    const draft: LocalPostDraft = {
+      version: 1,
+      savedAt: Date.now(),
+      selectedCircleId: d.selectedCircleId,
+      selectedCircleName: d.selectedCircleName,
+      content: d.content,
+      images: d.images,
+      tags: d.tags.filter((t) => t.selected).map((t) => t.name),
+      isAnonymous: d.isAnonymous,
+      video: d.video,
+      visibility: d.visibility,
+      allowComment: d.allowComment,
+      selectedTopicId: d.selectedTopicId,
+      selectedTopicName: d.selectedTopicName,
+      selectedTopicIntro: d.selectedTopicIntro,
+      subBoards: d.subBoards,
+      selectedSubBoardId: d.selectedSubBoardId,
+      selectedSubBoardName: d.selectedSubBoardName,
+      selectedBoardId: d.selectedBoardId,
+      selectedBoardName: d.selectedBoardName,
+      selectedGroupId: d.selectedGroupId,
+      isPeizhen: d.isPeizhen,
+      peizhen: { ...d.peizhen },
+      peizhenServices: d.peizhenServices.filter((s) => s.selected).map((s) => s.name),
+      voteEnabled: d.voteEnabled,
+      voteTitle: d.voteTitle,
+      voteOptions: d.voteOptions.map((o) => ({ text: o.text, imagePath: o.imagePath, imageUrl: o.imageUrl })),
+      voteMultiple: d.voteMultiple,
+      voteDays: d.voteDays,
+    };
+    try {
+      wx.setStorageSync(LOCAL_DRAFT_KEY, draft);
+    } catch {
+      // Storage 写入失败（超限等）静默忽略，不阻塞发帖
+    }
+  },
+
+  clearLocalDraft() {
+    this.clearDraftSaveTimer();
+    try {
+      wx.removeStorageSync(LOCAL_DRAFT_KEY);
+    } catch {
+      // ignore
+    }
+  },
+
+  /** 本地草稿是否可恢复（有内容或已选版块/视频） */
+  isLocalDraftUsable(saved: LocalPostDraft): boolean {
+    return !!(
+      (saved.content && saved.content.trim()) ||
+      (saved.images && saved.images.length > 0) ||
+      saved.video ||
+      saved.voteEnabled ||
+      saved.selectedBoardId ||
+      (saved.peizhen &&
+        (saved.peizhen.hospital ||
+          saved.peizhen.visitDate ||
+          saved.peizhen.visitTime ||
+          saved.peizhen.department ||
+          saved.peizhen.reward)) ||
+      (saved.peizhenServices && saved.peizhenServices.length > 0)
+    );
+  },
+
+  /** 进入发帖页时检测本地草稿，弹窗询问恢复 / 放弃 */
+  promptRestoreLocalDraft() {
+    const saved = wx.getStorageSync<LocalPostDraft | null>(LOCAL_DRAFT_KEY);
+    if (!saved || saved.version !== 1 || !this.isLocalDraftUsable(saved)) {
+      if (saved) this.clearLocalDraft();
+      return;
+    }
+    wx.showModal({
+      title: '发现未发布的草稿',
+      content: '是否恢复上次编辑的内容？',
+      confirmText: '恢复',
+      cancelText: '放弃',
+      confirmColor: this.data.themeColor,
+      success: (res) => {
+        if (res.confirm) this.restoreLocalDraft(saved);
+        else this.discardLocalDraft();
+      },
+    });
+  },
+
+  /** 恢复本地草稿到表单（按当前可见性开关收敛匿名/私密态） */
+  restoreLocalDraft(saved: LocalPostDraft) {
+    const tags = PRESET_TAGS.map((name) => ({ name, selected: (saved.tags ?? []).includes(name) }));
+    const savedOptions = Array.isArray(saved.voteOptions) ? saved.voteOptions : [];
+    const restoredOptions = savedOptions.map((o, i) => ({
+      id: i,
+      text: o?.text ?? '',
+      imagePath: o?.imagePath ?? '',
+      imageUrl: o?.imageUrl ?? '',
+    }));
+    const voteOptions =
+      restoredOptions.length >= 2
+        ? restoredOptions
+        : [
+            { id: 0, text: '', imagePath: '', imageUrl: '' },
+            { id: 1, text: '', imagePath: '', imageUrl: '' },
+          ];
+    const p = saved.peizhen;
+    this.setData({
+      selectedCircleId: saved.selectedCircleId || this.data.selectedCircleId,
+      selectedCircleName: saved.selectedCircleName || this.data.selectedCircleName,
+      content: saved.content ?? '',
+      hasContent: !!saved.content && saved.content.trim().length > 0,
+      images: Array.isArray(saved.images) ? saved.images : [],
+      originalImages: [],
+      tags,
+      tagCount: tags.filter((t) => t.selected).length,
+      isAnonymous: !!saved.isAnonymous && this.data.showAnonymousPublish,
+      video: saved.video ?? null,
+      keptVideoUrl: '',
+      keptVideoCover: '',
+      visibility: saved.visibility === 'PRIVATE' && this.data.showAnonymousPublish ? 'PRIVATE' : 'PUBLIC',
+      allowComment: saved.allowComment !== false,
+      selectedTopicId: saved.selectedTopicId ?? '',
+      selectedTopicName: saved.selectedTopicName ?? '',
+      selectedTopicIntro: saved.selectedTopicIntro ?? '',
+      subBoards: Array.isArray(saved.subBoards) ? saved.subBoards : [],
+      selectedSubBoardId: saved.selectedSubBoardId ?? '',
+      selectedSubBoardName: saved.selectedSubBoardName ?? '',
+      selectedBoardId: saved.selectedBoardId ?? '',
+      selectedBoardName: saved.selectedBoardName || BOARD_UNSELECTED_NAME,
+      selectedGroupId: saved.selectedGroupId ?? '',
+      isPeizhen: !!saved.isPeizhen,
+      peizhen: {
+        hospital: p?.hospital ?? '',
+        visitDate: p?.visitDate ?? '',
+        visitTime: p?.visitTime ?? '',
+        department: p?.department ?? '',
+        reward: p?.reward ?? '',
+      },
+      peizhenServices: PEIZHEN_SERVICE_OPTIONS.map((name) => ({
+        name,
+        selected: (saved.peizhenServices ?? []).includes(name),
+      })),
+      voteEnabled: !!saved.voteEnabled,
+      voteTitle: saved.voteTitle ?? '',
+      voteOptions,
+      nextOptionId: voteOptions.length,
+      voteMultiple: !!saved.voteMultiple,
+      voteDays: saved.voteDays ?? '',
+    } as Partial<PageData>);
+    wx.showToast({ title: '已恢复草稿', icon: 'none' });
+  },
+
+  /** 放弃草稿：清除本地 Storage（再次输入会重新自动保存） */
+  discardLocalDraft() {
+    this.clearLocalDraft();
   },
 
   // ===== P3 热搜词条（DuoRelease hot-keyword-box） =====
@@ -475,6 +710,7 @@ Page({
     }
     wx.setStorageSync(BOARD_MEMORY_KEY, { id: boardId, name: displayName });
     this.setData(patch as PageData);
+    this.scheduleDraftSave();
     // P18-2：选中顶级版块触发版块介绍（每版块首次一次）/ 自查（已读后按分区每次弹）
     this.maybeShowSelfCheck(boardId, sel.groupId, sel.topicId, sel.topicName, sel.topicIntro);
   },
@@ -498,6 +734,7 @@ Page({
     }
     wx.setStorageSync(BOARD_MEMORY_KEY, { id, name: displayName });
     this.setData(patch as PageData);
+    this.scheduleDraftSave();
   },
 
   /**
@@ -582,6 +819,7 @@ Page({
     this.setData({ selfCheckVisible: false });
     if (kind === 'sale') {
       this.clearBoard();
+      this.clearLocalDraft(); // 放弃发帖：同步清除本地草稿
       wx.switchTab({ url: '/pages/square/index' });
     } else if (kind === 'help') {
       wx.navigateTo({ url: '/pages/content-search/index' });
@@ -613,14 +851,17 @@ Page({
     const field = e.currentTarget.dataset.field as keyof PeizhenForm;
     if (!field) return;
     this.setData({ [`peizhen.${field}`]: e.detail.value } as Partial<PageData>);
+    this.scheduleDraftSave();
   },
 
   onPeizhenDateChange(e: WechatMiniprogram.PickerChange) {
     this.setData({ 'peizhen.visitDate': e.detail.value as string } as Partial<PageData>);
+    this.scheduleDraftSave();
   },
 
   onPeizhenTimeChange(e: WechatMiniprogram.PickerChange) {
     this.setData({ 'peizhen.visitTime': e.detail.value as string } as Partial<PageData>);
+    this.scheduleDraftSave();
   },
 
   /** 需要的服务多选 chips（数据驱动选中态，WXML 无表达式） */
@@ -631,6 +872,7 @@ Page({
     if (!target) return;
     target.selected = !target.selected;
     this.setData({ peizhenServices: items });
+    this.scheduleDraftSave();
   },
 
   // ===== P0-31/P3 发起投票（DuoRelease：选项图 / 可多选 / 有效期 1-30 天） =====
@@ -647,6 +889,7 @@ Page({
       return;
     }
     this.setData({ voteEnabled: !this.data.voteEnabled });
+    this.scheduleDraftSave();
   },
 
   /** 投票有效期说明（duoduo voteTimeTip：原生 wx.showModal，规避原生 input 与自绘遮罩层级问题） */
@@ -662,6 +905,7 @@ Page({
 
   onVoteTitleInput(e: WechatMiniprogram.Input) {
     this.setData({ voteTitle: e.detail.value.slice(0, 30) });
+    this.scheduleDraftSave();
   },
 
   onVoteOptionInput(e: WechatMiniprogram.Input) {
@@ -672,6 +916,7 @@ Page({
     if (!target) return;
     target.text = e.detail.value.slice(0, 20);
     this.setData({ voteOptions: options });
+    this.scheduleDraftSave();
   },
 
   addVoteOption() {
@@ -684,6 +929,7 @@ Page({
       voteOptions: [...this.data.voteOptions, { id, text: '', imagePath: '', imageUrl: '' }],
       nextOptionId: id + 1,
     });
+    this.scheduleDraftSave();
   },
 
   /** 删除选项：前 2 项不可删（duoduo 仅 index>=2 显示删除按钮） */
@@ -698,6 +944,7 @@ Page({
     const options = [...this.data.voteOptions];
     options.splice(idx, 1);
     this.setData({ voteOptions: options });
+    this.scheduleDraftSave();
   },
 
   /** P3 为投票选项选图（每项最多 1 张，上传在提交时统一进行） */
@@ -718,6 +965,7 @@ Page({
         target.imagePath = path;
         target.imageUrl = '';
         this.setData({ voteOptions: options });
+        this.scheduleDraftSave();
       },
     });
   },
@@ -731,6 +979,7 @@ Page({
     target.imagePath = '';
     target.imageUrl = '';
     this.setData({ voteOptions: options });
+    this.scheduleDraftSave();
   },
 
   previewVoteOptionImage(e: WechatMiniprogram.TouchEvent) {
@@ -743,16 +992,19 @@ Page({
 
   onVoteMultipleChange(e: WechatMiniprogram.SwitchChange) {
     this.setData({ voteMultiple: !!e.detail.value });
+    this.scheduleDraftSave();
   },
 
   onVoteDaysInput(e: WechatMiniprogram.Input) {
     this.setData({ voteDays: e.detail.value.replace(/[^\d]/g, '').slice(0, 2) });
+    this.scheduleDraftSave();
   },
 
   // 匿名开关联动：开匿名自动关投票（匿名帖不允许带投票）
   toggleAnonymous() {
     const next = !this.data.isAnonymous;
     this.setData({ isAnonymous: next, ...(next ? { voteEnabled: false } : {}) });
+    this.scheduleDraftSave();
   },
 
   /** 投票表单校验：返回错误文案（'' = 通过）。开关关/编辑已有投票帖恒通过 */
@@ -822,6 +1074,7 @@ Page({
   // P3 开放评论开关（默认开放；关闭后服务端拦截新评论）
   onAllowCommentChange(e: WechatMiniprogram.SwitchChange) {
     this.setData({ allowComment: !!e.detail.value });
+    this.scheduleDraftSave();
   },
 
   updateAnonymousContentVisibility(enabled: boolean) {
@@ -833,25 +1086,12 @@ Page({
     });
   },
 
-  // P1-11 可见性切换（公开/私密/草稿）
+  // P1-11 可见性切换（公开/私密；P24-01 起草稿为本地草稿，不再提供 DRAFT 选项）
   setVisibility(e: WechatMiniprogram.TouchEvent) {
-    const v = e.currentTarget.dataset.visibility as 'PUBLIC' | 'PRIVATE' | 'DRAFT';
-    // P2-06 定时发布仅支持公开；切到非公开时关闭定时
-    this.setData({ visibility: v, ...(v !== 'PUBLIC' ? { scheduleEnabled: false, publishAt: '' } : {}) });
-  },
-
-  // P2-06 定时发布开关
-  toggleSchedule() {
-    if (this.data.visibility !== 'PUBLIC' && !this.data.scheduleEnabled) {
-      wx.showToast({ title: '仅公开帖支持定时发布', icon: 'none' });
-      return;
-    }
-    this.setData({ scheduleEnabled: !this.data.scheduleEnabled, ...(this.data.scheduleEnabled ? { publishAt: '' } : {}) });
-  },
-
-  // P2-06 选择定时时间（datetime picker）
-  onScheduleChange(e: WechatMiniprogram.PickerChange) {
-    this.setData({ publishAt: e.detail.value as string });
+    const raw = e.currentTarget.dataset.visibility as string;
+    if (raw !== 'PUBLIC' && raw !== 'PRIVATE') return;
+    this.setData({ visibility: raw });
+    this.scheduleDraftSave();
   },
 
   openCirclePicker() {
@@ -867,12 +1107,14 @@ Page({
       selectedCircleName: `${icon ? icon + ' ' : ''}${name}`,
       showCirclePicker: false,
     });
+    this.scheduleDraftSave();
   },
 
   onContentInput(e: WechatMiniprogram.Input) {
     const v = e.detail.value;
     this.cursor = (e.detail as { cursor?: number }).cursor ?? v.length;
     this.setData({ content: v, hasContent: v.trim().length > 0 });
+    this.scheduleDraftSave();
   },
 
   // 表情面板
@@ -886,6 +1128,7 @@ Page({
     const next = c.slice(0, pos) + emoji + c.slice(pos);
     this.cursor = pos + emoji.length;
     this.setData({ content: next, hasContent: next.trim().length > 0 });
+    this.scheduleDraftSave();
   },
 
   // 标签选择（多选，最多 MAX_TAGS）
@@ -905,6 +1148,7 @@ Page({
       target.selected = true;
     }
     this.setData({ tags, tagCount: tags.filter((t) => t.selected).length });
+    this.scheduleDraftSave();
   },
 
   // P18-2 媒体删除改为右上角显式红叉常显（点击即删，去掉长按呼出）；删除后网格自动重排
@@ -928,6 +1172,7 @@ Page({
       success: (res) => {
         const paths = res.tempFiles.map((f) => f.tempFilePath);
         this.setData({ images: [...this.data.images, ...paths] });
+        this.scheduleDraftSave();
       },
     });
   },
@@ -936,6 +1181,7 @@ Page({
     const imgs = [...this.data.images];
     imgs.splice(idx, 1);
     this.setData({ images: imgs });
+    this.scheduleDraftSave();
   },
   previewImage(e: WechatMiniprogram.TouchEvent) {
     const { src } = e.currentTarget.dataset as { src: string };
@@ -969,11 +1215,13 @@ Page({
           keptVideoUrl: '', // CR-007 替换后不再保留原视频
           keptVideoCover: '',
         });
+        this.scheduleDraftSave();
       },
     });
   },
   removeVideo() {
     this.setData({ video: null, keptVideoUrl: '', keptVideoCover: '' });
+    this.scheduleDraftSave();
   },
 
   /**
@@ -1046,24 +1294,6 @@ Page({
   async doSubmit() {
     this.setData({ submitting: true });
     wx.showLoading({ title: '发布中...', mask: true });
-    // P2-06 定时发布：校验时间且须为未来
-    let publishAtIso: string | undefined;
-    if (this.data.scheduleEnabled && this.data.visibility === 'PUBLIC') {
-      if (!this.data.publishAt) {
-        wx.showToast({ title: '请选择定时发布时间', icon: 'none' });
-        this.setData({ submitting: false });
-        wx.hideLoading();
-        return;
-      }
-      const t = new Date(this.data.publishAt.replace(/-/g, '/').replace(' ', 'T'));
-      if (Number.isNaN(t.getTime()) || t.getTime() <= Date.now()) {
-        wx.showToast({ title: '定时时间须晚于当前', icon: 'none' });
-        this.setData({ submitting: false });
-        wx.hideLoading();
-        return;
-      }
-      publishAtIso = t.toISOString();
-    }
     // P0-30/P3 版块（必选）+ 陪诊信息载荷；P3 开放评论；投票载荷在 try 内（含选项图上传）
     const boardId = this.data.selectedBoardId;
     const peizhenInfo = this.buildPeizhenPayload();
@@ -1121,7 +1351,7 @@ Page({
           peizhenInfo, // P0-30：非陪诊版块服务端恒清（防残留）
           vote, // P0-31：仅从未有过投票的帖可新增（服务端同口径 20007）
         });
-        const t = this.data.visibility === 'DRAFT' ? '已存为草稿' : this.data.visibility === 'PRIVATE' ? '已存为私密' : '已保存';
+        const t = this.data.visibility === 'PRIVATE' ? '已存为私密' : '已保存';
         successToast = t;
       } else {
         await createPost(this.data.selectedCircleId, {
@@ -1132,15 +1362,12 @@ Page({
           videoUrl,
           videoCover,
           visibility: this.data.visibility,
-          publishAt: publishAtIso,
           allowComment: this.data.allowComment,
           boardId, // P0-30/P3：必选版块（子版块优先）
           peizhenInfo, // P0-30：仅陪诊版块携带（服务端强校验）
           vote, // P0-31/P3：发起投票（可空；匿名帖服务端 20008 拒）
         });
-        const t = publishAtIso
-          ? '已设置定时发布'
-          : this.data.visibility === 'DRAFT' ? '已存为草稿' : this.data.visibility === 'PRIVATE' ? '已存为私密' : '发布成功';
+        const t = this.data.visibility === 'PRIVATE' ? '已存为私密' : '发布成功';
         successToast = t;
       }
     } catch (e) {
@@ -1151,6 +1378,9 @@ Page({
       this.setData({ submitting: false, uploading: false });
     }
     if (successToast) {
+      // P24-01 发布成功清除本地草稿，并阻止离开页面（onHide/onUnload）回写
+      this.draftSubmitted = true;
+      this.clearLocalDraft();
       wx.showToast({ title: successToast, icon: 'success' });
       // 返回上一页并刷新
       setTimeout(() => {

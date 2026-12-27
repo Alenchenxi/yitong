@@ -227,32 +227,16 @@
     <switch checked="{{isAnonymous}}" bindchange="toggleAnonymous" color="{{themeColor}}" disabled="{{visibility !== 'PUBLIC'}}" />
   </view>
 
-  <!-- P1-11 可见性：公开 / 私密 / 草稿 -->
+  <!-- P1-11 可见性：公开 / 私密（P24-01 草稿改本地自动保存，不再提供草稿/定时发布入口） -->
   <view class="module">
     <view class="module-title">发布到</view>
     <view class="visibility-row">
       <text class="visibility-btn {{visibility === 'PUBLIC' ? 'on' : ''}}" data-visibility="PUBLIC" catchtap="setVisibility">公开</text>
       <!-- CR-007 匿名内容关闭时隐藏私密选项（updateAnonymousContentVisibility 已同步重置状态） -->
       <text wx:if="{{showAnonymousPublish}}" class="visibility-btn {{visibility === 'PRIVATE' ? 'on' : ''}}" data-visibility="PRIVATE" catchtap="setVisibility">仅自己可见（私密）</text>
-      <text class="visibility-btn {{visibility === 'DRAFT' ? 'on' : ''}}" data-visibility="DRAFT" catchtap="setVisibility">草稿</text>
     </view>
     <view class="section-tip">
-      {{visibility === 'PUBLIC' ? '所有人可见，进入公开信息流' : visibility === 'PRIVATE' ? '仅自己可见，不会出现在广场/搜索/关注流' : '保存到草稿箱，稍后可编辑再发布'}}
-    </view>
-
-    <!-- P2-06 定时发布（仅公开帖） -->
-    <view class="schedule-row" wx:if="{{visibility === 'PUBLIC'}}">
-      <view class="schedule-toggle">
-        <text class="schedule-label">定时发布</text>
-        <switch checked="{{scheduleEnabled}}" bindchange="toggleSchedule" color="{{themeColor}}" />
-      </view>
-      <picker wx:if="{{scheduleEnabled}}" mode="date" value="{{publishAt}}" bindchange="onScheduleChange">
-        <view class="schedule-picker">
-          <text>{{publishAt || '选择发布日期'}}</text>
-          <view class="icon-arrow"></view>
-        </view>
-      </picker>
-      <view class="section-tip" wx:if="{{scheduleEnabled}}">到点自动发布并进入内容审核；审核通过后公开可见</view>
+      {{visibility === 'PUBLIC' ? '所有人可见，进入公开信息流' : '仅自己可见，不会出现在广场/搜索/关注流'}}
     </view>
   </view>
 
@@ -261,7 +245,7 @@
     class="submit"
     bindtap="submit"
     disabled="{{submitting || !hasContent || !selectedCircleId || !selectedBoardId}}"
-  >{{submitting ? '发布中...' : (visibility === 'DRAFT' ? '保存草稿' : visibility === 'PRIVATE' ? '保存私密' : (showAnonymousPublish && isAnonymous ? '匿名发布' : '发布'))}}</button>
+  >{{submitting ? '发布中...' : (visibility === 'PRIVATE' ? '保存私密' : (showAnonymousPublish && isAnonymous ? '匿名发布' : '发布'))}}</button>
 </view>
 
 <!-- 分类选择弹窗 -->

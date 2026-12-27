@@ -205,9 +205,14 @@ assert(createWxml.includes('平台不介入接单与付款'), '陪诊表单带�
 assert(createTs.includes('draft.boardId') && createTs.includes('draft.peizhenInfo'), '编辑草稿回填版块与陪诊字段（草稿箱兼容）');
 assert(createTs.includes('switch checked="{{isAnonymous}}"') === false, '匿名开关仍由 switch 组件驱动（TS toggleAnonymous 保留）');
 assert(createTs.includes('toggleAnonymous') && createTs.includes('isAnonymous'), '匿名开关能力保留');
-assert(createTs.includes("visibility === 'DRAFT'") && createTs.includes('已存为草稿'), '服务端草稿箱（visibility DRAFT）能力保留');
+assert(
+  createTs.includes("LOCAL_DRAFT_KEY = 'yitong_post_draft_v1'") &&
+    createTs.includes('promptRestoreLocalDraft') &&
+    createTs.includes('clearLocalDraft'),
+  'P24-01 本地草稿能力（自动保存/恢复弹窗/清除）保留',
+);
 assert(createTs.includes('editId') && createTs.includes('editPost('), '编辑模式能力保留且携带版块/陪诊载荷');
-assert(createTs.includes('publishAt: publishAtIso'), '定时发布能力保留');
+assert(!createTs.includes("visibility === 'DRAFT'") && !createTs.includes('publishAt'), 'P24-01 服务端草稿与定时发布入口已移除');
 assert(createTs.includes('toggleEmoji') && createTs.includes('EMOJIS'), '表情面板能力保留');
 
 // ===== 11. 提交载荷 =====
