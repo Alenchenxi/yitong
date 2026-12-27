@@ -61,6 +61,28 @@ interface GainRuleView {
   rewardText: string;
 }
 
+interface GainLineView {
+  key: string;
+  text: string;
+}
+
+// 获得 tab 备注/使用说明（对齐逆向 score 规则长图的三段卡）
+function buildGainNotes(dailyCap: number): GainLineView[] {
+  return [
+    { key: 'note-cap', text: `A. 每日校园豆获取上限 ${dailyCap}（北京时间 0 点重置）；` },
+    { key: 'note-audit', text: 'B. 评论、发帖等任务需审核通过或有效操作后发放；' },
+    { key: 'note-streak', text: 'C. 连续签到每满 7 天额外 +15，每满 30 天赠送 1 张补签卡（补签不发放校园豆）；' },
+    { key: 'note-cheat', text: 'D. 恶意刷屏、灌水等异常行为不发放校园豆，平台有权回收违规所得。' },
+  ];
+}
+
+const GAIN_USAGE_LINES: GainLineView[] = [
+  { key: 'use-admire', text: 'A. 可用于表白墙 / 秘密校园帖子赞赏；' },
+  { key: 'use-party', text: 'B. 可用于攒局相关消费；' },
+  { key: 'use-bottle', text: 'C. 可用于校园漂流瓶 / 秋波相关消费；' },
+  { key: 'use-rule', text: 'D. 校园豆不可提现、不可转让，具体以页面展示为准。' },
+];
+
 type ActiveTab = 'record' | 'gain';
 
 const WEEK_DAYS = ['日', '一', '二', '三', '四', '五', '六'];
@@ -270,6 +292,8 @@ Page({
     gainDailyRules: [] as GainRuleView[],
     gainOneTimeRules: [] as GainRuleView[],
     gainStaticRules: [] as GainRuleView[],
+    gainNotes: buildGainNotes(100),
+    gainUsageLines: GAIN_USAGE_LINES,
     ledgerList: [] as LedgerItemView[],
     ledgerCursor: '',
     ledgerHasMore: false,
@@ -407,6 +431,8 @@ Page({
       gainDailyRules: rules.daily,
       gainOneTimeRules: rules.oneTime,
       gainStaticRules: rules.staticRules,
+      gainNotes: buildGainNotes(tasks.dailyCap),
+      gainUsageLines: GAIN_USAGE_LINES,
     });
   },
 
@@ -632,9 +658,16 @@ Page({
 
   // 几何隔离骨架下 wx.pageScrollTo 失效：改用 scroll-view scroll-into-view 定位任务列表
   goTasks() {
-    this.setData({ scrollIntoView: '' }, () => {
-      this.setData({ scrollIntoView: 'points-tasks' });
-    });
+    const scroll = () => {
+      this.setData({ scrollIntoView: '' }, () => {
+        this.setData({ scrollIntoView: 'points-tasks' });
+      });
+    };
+    if (this.data.activeTab !== 'gain') {
+      this.setData({ activeTab: 'gain' }, scroll);
+      return;
+    }
+    scroll();
   },
 
   handleError(e: unknown) {

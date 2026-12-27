@@ -33,6 +33,8 @@ assert.match(wxml, /id="points-tasks"/, '任务列表锚点存在');
 
 // 2. 顶部面板：主题色数字 58rpx 居中 + 校园豆 + 双 324×74rpx 胶囊 tab
 assert.match(wxss, /\.score-text\s*\{[^}]*font-size:\s*58rpx/s, '余额数字 58rpx');
+assert.match(wxss, /\.score-panel\s*\{[^}]*height:\s*332rpx[^}]*padding:\s*60rpx 40rpx 26rpx/s, '顶部面板对齐逆向：332rpx 高 + 60/26 内边距');
+assert.match(wxss, /\.score-tip\s*\{[^}]*flex:\s*1/s, '校园豆标签撑满中部空间（对齐逆向 .score-tip flex:1）');
 assert.match(wxss, /\.score-text\s*\{[^}]*color:\s*var\(--yt-primary\)/s, '数字使用主题色');
 assert.match(wxss, /\.score-tip\s*\{[^}]*font-size:\s*22rpx/s, '校园豆 22rpx');
 assert.match(wxml, /class="score-tip">校园豆</, '校园豆标签');
@@ -68,13 +70,17 @@ assert.match(wxml, /ledgerLimitReached\}\}">\{\{ledgerLimitText\}\}/, '达上限
 assert.match(wxml, /<view class="ledger-end" wx:else>已加载全部<\/view>/, '未达上限显示已加载全部');
 assert.match(wxml, /这里目前空空如也/, '空态文案');
 
-// 4. 获得 tab：动态任务规则文字（无图片）+ 静态规则
-const gainBlock = wxml.slice(wxml.indexOf('class="card gain-card"'), wxml.indexOf('id="points-tasks"'));
+// 4. 获得 tab：对齐逆向 score 长图的三段规则卡（获取途径表 / 备注 / 如何使用）
+const gainStart = wxml.indexOf('wx:elif="{{activeTab === \'gain\'}}"');
+const calendarStart = wxml.indexOf('id="points-calendar"');
+const gainBlock = gainStart >= 0 && calendarStart > gainStart ? wxml.slice(gainStart, calendarStart) : '';
 assert.ok(gainBlock.length > 0, '获得 tab 存在');
-assert.ok(!/<image/.test(gainBlock), '获得 tab 不新增图片');
+assert.ok(!/<image/.test(gainBlock), '获得 tab 规则卡使用 WXML 文本表格（不依赖静态图片）');
 assert.ok(!/<image/.test(wxml), '页面不新增图片');
-assert.ok(wxml.indexOf('id="points-tasks"') > wxml.indexOf('class="card gain-card"'), '任务列表在 tab 内容之后始终展示');
-assert.match(ts, /goTasks\(\)\s*\{[\s\S]*scrollIntoView:\s*'points-tasks'[\s\S]*\}/, 'goTasks 仅 scroll-into-view 定位 #points-tasks');
+assert.ok(wxml.indexOf('id="points-tasks"') > gainStart, '任务列表在获得 tab 规则内容之后展示');
+assert.match(gainBlock, /gain-card rules-card[\s\S]*校园豆获取途径[\s\S]*rules-row rules-head[\s\S]*获取途径[\s\S]*校园豆/, '获取途径表头');
+assert.match(gainBlock, /gain-card notes-card[\s\S]*备注[\s\S]*gainNotes/, '备注卡');
+assert.match(gainBlock, /gain-card usage-card[\s\S]*如何使用校园豆[\s\S]*gainUsageLines/, '使用说明卡');
 assert.match(ts, /buildGainRules\(tasks\)/, '由 getPointsTasks 动态拼规则');
 assert.match(ts, /daily:\s*tasks\.dailyTasks\.map\(\(t\) => toGainRuleView\('daily', t\)\)/, '每日任务规则取自 dailyTasks 标题/奖励');
 assert.match(ts, /oneTime:\s*tasks\.oneTimeTasks\.map\(\(t\) => toGainRuleView\('once', t\)\)/, '一次性任务规则取自 oneTimeTasks');
@@ -82,9 +88,13 @@ assert.match(ts, /title:\s*t\.title[\s\S]*rewardText:\s*`\+\$\{t\.reward\}`/, '�
 assert.match(ts, /每日校园豆获取上限 \$\{tasks\.dailyCap\}/, '每日上限取 tasks.dailyCap 不写死');
 assert.match(ts, /连续签到每满 7 天额外 \+15/, '静态规则：连续 7 天 +15');
 assert.match(ts, /连续签到每满 30 天赠送 1 张补签卡/, '静态规则：满 30 天赠补签卡');
+assert.match(ts, /function buildGainNotes\(dailyCap: number\)/, '备注卡动态生成');
+assert.match(ts, /const GAIN_USAGE_LINES/, '使用说明常量');
 assert.match(wxml, /wx:for="\{\{gainDailyRules\}\}" wx:key="key"/, '每日规则渲染');
 assert.match(wxml, /wx:for="\{\{gainOneTimeRules\}\}" wx:key="key"/, '一次性规则渲染');
 assert.match(wxml, /wx:for="\{\{gainStaticRules\}\}" wx:key="key"/, '静态规则渲染');
+assert.match(wxml, /wx:for="\{\{gainNotes\}\}" wx:key="key"/, '备注渲染');
+assert.match(wxml, /wx:for="\{\{gainUsageLines\}\}" wx:key="key"/, '使用说明渲染');
 
 // 5. 签到日历：TS 预计算 linkLeft/linkRight、可补描边+补角标、已补无角标、去✓、今日显示今
 assert.match(ts, /interface CalendarCellView\s*\{[^}]*linkLeft:\s*boolean;[^}]*linkRight:\s*boolean;/s, 'CalendarCellView 含 linkLeft/linkRight');
@@ -141,11 +151,11 @@ while ((m = tagRe.exec(noComments)) !== null) {
 assert.deepEqual(stack, [], `WXML 标签未闭合：${stack.join(',')}`);
 assert.ok(wxml.includes('theme-{{theme}} theme-color-{{themeColorName}}'), '主题根类保留');
 
-const orderIdx = ['low-balance', 'ledger-card', 'gain-card', 'calendar-card', 'tasks-card'].map((k) => wxml.indexOf(k));
-assert.ok(orderIdx.every((n) => n >= 0), '顺序区块均存在');
-assert.ok(orderIdx[0] < orderIdx[1] && orderIdx[0] < orderIdx[2], '余额提示在 tab 内容前');
-assert.ok(orderIdx[1] < orderIdx[3] && orderIdx[2] < orderIdx[3], 'tab 内容（记录/获得）在签到日历前');
-assert.ok(orderIdx[3] < orderIdx[4], '签到日历在校园豆任务前（日历与任务常驻）');
-assert.ok(!/goTasks[\s\S]{0,120}activeTab/.test(ts), 'goTasks 不切换 tab');
+const orderIdx = ['ledger-card', 'low-balance', 'rules-card', 'notes-card', 'usage-card', 'calendar-card', 'tasks-card'].map((k) => wxml.indexOf(k));
+assert.ok(orderIdx.every((n) => n >= 0), '顺序区块均存在（记录 / 获得规则卡 / 日历 / 任务）');
+assert.ok(orderIdx[0] < orderIdx[1] && orderIdx[1] < orderIdx[2], '记录 tab 在获得 tab 之前，低余额提示移入获得 tab');
+assert.ok(orderIdx[2] < orderIdx[3] && orderIdx[3] < orderIdx[4], '获得 tab 依次为获取途径 / 备注 / 如何使用');
+assert.ok(orderIdx[4] < orderIdx[5] && orderIdx[5] < orderIdx[6], '签到日历在任务卡前且均在获得 tab 内');
+assert.match(ts, /goTasks\(\)\s*\{[\s\S]*activeTab !== 'gain'[\s\S]*setData\(\{ activeTab: 'gain' \}/, 'goTasks 切换到获得 tab 后定位任务');
 
 console.log('smoke-p18-points: ALL PASS');

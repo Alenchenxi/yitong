@@ -5,20 +5,21 @@
   flex-direction: column;
   height: 100vh;
   box-sizing: border-box;
-  background: var(--color-bg);
+  background: var(--color-bg-1);
   color: var(--color-text-base);
 }
 
-/* 顶部面板：页面底色（去渐变圆角卡）+ 主题色数字 + 人品值 + 双胶囊 tab */
+/* 顶部面板：对齐逆向 score（高 332rpx / 上 60 下 26 内边距 / 数字与双胶囊按钮） */
 .score-panel {
   flex-shrink: 0;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 40rpx 40rpx 26rpx;
+  height: 332rpx;
+  padding: 60rpx 40rpx 26rpx;
   text-align: center;
-  background: var(--color-bg);
+  background: var(--color-bg-1);
 }
 .score-text {
   font-size: 58rpx;
@@ -28,6 +29,7 @@
   color: var(--yt-primary);
 }
 .score-tip {
+  flex: 1;
   font-size: 22rpx;
   line-height: 22rpx;
   color: var(--color-text-base);
@@ -37,7 +39,7 @@
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  margin-top: 32rpx;
+  margin-top: 0;
 }
 .score-button {
   display: flex;
@@ -374,7 +376,7 @@
 
 /* 记录 tab：描边卡（对齐 score .score-detail） */
 .ledger-card {
-  margin-top: 24rpx;
+  margin-top: 0;
   box-sizing: border-box;
   padding: 0 20rpx;
   background: var(--color-bg-1);
@@ -388,6 +390,9 @@
   padding: 0 10rpx;
   border-bottom: 1rpx solid var(--color-border);
 }
+.ledger-item:last-child {
+  border-bottom: none;
+}
 .ledger-info {
   flex: 1;
   min-width: 0;
@@ -395,14 +400,15 @@
 }
 .ledger-title {
   font-size: 24rpx;
+  margin-bottom: 16rpx;
   color: var(--color-text-desc);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .ledger-time {
-  margin-top: 14rpx;
-  font-size: 18rpx;
+  margin-top: 0;
+  font-size: 16rpx;
   color: var(--color-text-disabled);
 }
 .ledger-delta {
@@ -425,7 +431,56 @@
   padding: 60rpx 0;
 }
 
-/* 获得 tab：规则文字（无图片） */
+/* ===== 获得 tab：对齐逆向 score 规则长图的三段描边卡 ===== */
+.gain-card {
+  box-sizing: border-box;
+  margin-top: 24rpx;
+  padding: 28rpx 24rpx;
+  background: var(--color-bg-1);
+  border: 12rpx solid var(--color-border);
+  border-radius: 22rpx;
+}
+.rules-title {
+  padding-bottom: 20rpx;
+  font-size: 34rpx;
+  font-weight: 700;
+  color: var(--color-text-base);
+}
+.rules-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding: 20rpx 4rpx;
+  border-top: 1rpx solid var(--color-border);
+  font-size: 26rpx;
+  line-height: 1.5;
+  color: var(--color-text-desc);
+}
+.rules-head {
+  font-weight: 600;
+  color: var(--color-text-base);
+}
+.rules-col-title {
+  flex: 1;
+  min-width: 0;
+}
+.rules-col-score {
+  flex-shrink: 0;
+  width: 150rpx;
+  text-align: right;
+}
+.notes-line {
+  margin-top: 12rpx;
+  font-size: 26rpx;
+  line-height: 1.7;
+  color: var(--color-text-desc);
+}
+.notes-line:first-of-type {
+  margin-top: 0;
+}
+
+/* 旧规则文字样式（保留兼容其他引用） */
 .gain-rule {
   display: flex;
   align-items: center;
