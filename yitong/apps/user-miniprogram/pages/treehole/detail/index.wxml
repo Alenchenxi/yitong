@@ -10,7 +10,7 @@
 
   <block wx:else>
     <!-- 布局根治穿透：内容区收进 scroll-view 内滚，底栏退出 fixed 悬浮——几何上永不重叠 -->
-    <scroll-view class="page-body" scroll-y bindscrolltolower="onReachBottom">
+    <scroll-view class="page-body" scroll-y scroll-top="{{bodyScrollTop}}" bindscroll="onBodyScroll" bindscrolltolower="onReachBottom">
     <view wx:if="{{post}}" class="card">
       <view class="anon" catchtap="goAuthor">秘密校园 {{post.anonShort}}<text wx:if="{{post.visibility === 'PRIVATE'}}" class="private-badge">仅自己可见</text><text wx:if="{{post.platformPublished}}" class="yt-platform-badge">平台发布</text><text wx:if="{{post.locationCity}}" class="loc-badge">📍{{post.locationCity}}{{post.locationDistrict ? ' · ' + post.locationDistrict : ''}}</text><text class="boost-badge" wx:if="{{post.boosted}}">推广</text></view>
       <view class="content">{{post.content}}</view>
@@ -73,7 +73,7 @@
         </view>
       </view>
       <view class="comments-closed" wx:if="{{!commentEnabled}}">作者已关闭评论</view>
-      <view class="comment {{item.deleted ? 'deleted' : ''}}" wx:for="{{comments}}" wx:key="id">
+      <view class="comment {{item.deleted ? 'deleted' : ''}} {{anchorId === item.id ? 'anchor' : ''}}" wx:for="{{comments}}" wx:key="id" id="c-{{item.id}}">
         <view class="c-head">
           <text class="c-lz" wx:if="{{item.isLZ && !item.deleted}}">楼主</text>
           <text class="c-anon">{{item.anonShort}}</text>
@@ -98,7 +98,7 @@
         </view>
         <!-- 二级回复（预览最多 3 条；展开后分页加载） -->
         <view class="replies" wx:if="{{item.replies.length > 0}}">
-          <view class="reply {{r.deleted ? 'deleted' : ''}}" wx:for="{{item.replies}}" wx:for-item="r" wx:key="id">
+          <view class="reply {{r.deleted ? 'deleted' : ''}} {{anchorId === r.id ? 'anchor' : ''}}" wx:for="{{item.replies}}" wx:for-item="r" wx:key="id" id="c-{{r.id}}">
             <view class="r-head">
               <text class="c-lz" wx:if="{{r.isLZ && !r.deleted}}">楼主</text>
               <text class="r-anon">{{r.anonShort}}</text>

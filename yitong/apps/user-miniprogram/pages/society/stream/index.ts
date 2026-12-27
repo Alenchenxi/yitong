@@ -1,5 +1,5 @@
 import type { AppInstance } from '../../../app';
-import { toggleLike } from '../../../services/confession';
+import { toggleHate, toggleLike } from '../../../services/confession';
 import { ADMIRE_PRESETS, admirePost, getPointsSummary } from '../../../services/reward';
 import { getSocietyStream, type SocietyPostVo } from '../../../services/society';
 import { bindThemePage, themePageInitData } from '../../../stores/theme';
@@ -27,6 +27,8 @@ interface StreamView {
   timeLine: string;
   likeCount: number;
   liked: boolean;
+  hateCount: number;
+  hated: boolean;
   commentCount: number;
   admireCount: number;
   admireTotal: number;
@@ -91,6 +93,8 @@ function toStreamView(p: SocietyPostVo): StreamView {
     timeLine: p.boardName ? `${timeText} · ${p.boardName}` : timeText,
     likeCount: p.likeCount,
     liked: p.liked === true,
+    hateCount: p.hateCount ?? 0,
+    hated: p.hated === true,
     commentCount: p.commentCount,
     admireCount: p.admireCount ?? 0,
     admireTotal,
@@ -138,6 +142,7 @@ Page({
   themeUnsubscribe: null as (() => void) | null,
   destroyed: false,
   likeBusy: false,
+  hateBusy: false,
   admireRequestId: '',
 
   onLoad(query: Record<string, string>) {
@@ -272,6 +277,20 @@ Page({
     this.setData({ list, currentItem: updated });
   },
 
+  patchItemById(id: string, patch: Partial<StreamView>) {
+    const list = this.data.list.slice();
+    const index = list.findIndex((item) => item.id === id);
+    if (index < 0) return;
+    const current = list[index];
+    if (!current) return;
+    const updated: StreamView = { ...current, ...patch };
+    list[index] = updated;
+    this.setData({
+      list,
+      ...(this.data.currentIndex === index ? { currentItem: updated } : {}),
+    });
+  },
+
   async onLikeTap() {
     const item = this.data.currentItem;
     if (!item || this.likeBusy) return;
@@ -283,6 +302,28 @@ Page({
       /* request 已 toast */
     } finally {
       this.likeBusy = false;
+    }
+  },
+
+  // P27 踩/反对：乐观更新，失败回滚（复用 POST /posts/:id/hate）
+  async onHateTap() {
+    const item = this.data.currentItem;
+    if (!item || this.hateBusy) return;
+    this.hateBusy = true;
+    const prevHated = item.hated;
+    const prevCount = item.hateCount;
+    const nextHated = !prevHated;
+    const nextCount = Math.max(0, prevCount + (nextHated ? 1 : -1));
+    this.patchItemById(item.id, { hated: nextHated, hateCount: nextCount });
+    try {
+      const res = await toggleHate(item.id);
+      this.patchItemById(item.id, { hated: res.hated, hateCount: res.hateCount });
+    } catch {
+      if (!this.destroyed) {
+        this.patchItemById(item.id, { hated: prevHated, hateCount: prevCount });
+      }
+    } finally {
+      this.hateBusy = false;
     }
   },
 

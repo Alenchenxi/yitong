@@ -35,17 +35,38 @@
         <view class="info-row" wx:if="{{post.location}}"><text class="info-k">工作地点</text><text class="info-v">{{post.location}}</text></view>
       </view>
 
-      <!-- P26 企业信息卡：字段取现有商家/岗位数据；类型/规模/行业无字段不展示（不造假） -->
+      <!-- P27 企业信息卡：商家 logo/扩展字段/发布者头像标签 + 按 merchantId 查询其他在招岗位 -->
       <view class="yt-card company-card" wx:if="{{!post.isExternalSource}}">
         <view class="card-head">企业信息</view>
         <view class="company-head">
           <view class="company-logo">
-            <image wx:if="{{post.merchantLogoUrl}}" class="company-logo-img" src="{{post.merchantLogoUrl}}" mode="aspectFill" />
+            <image wx:if="{{post.merchantLogoUrl && !logoFailed}}" class="company-logo-img" src="{{post.merchantLogoUrl}}" mode="aspectFill" binderror="onLogoError" />
             <text wx:else class="company-logo-ph">{{companyInitial}}</text>
           </view>
           <view class="company-main">
             <view class="company-name">{{post.merchantShopName}}</view>
-            <view class="company-sub" wx:if="{{post.publisherName}}">发布人：{{post.publisherName}}</view>
+            <view class="publisher-row" wx:if="{{post.publisherName}}">
+              <image wx:if="{{post.publisherAvatarUrl && !publisherAvatarFailed}}" class="publisher-avatar" src="{{post.publisherAvatarUrl}}" mode="aspectFill" binderror="onPublisherAvatarError" />
+              <view wx:else class="publisher-avatar publisher-avatar-ph">{{publisherInitial}}</view>
+              <text class="company-sub">发布人：{{post.publisherName}}</text>
+            </view>
+            <view class="publisher-tags" wx:if="{{post.publisherTags.length > 0}}">
+              <text class="publisher-tag" wx:for="{{post.publisherTags}}" wx:key="*this">{{item}}</text>
+            </view>
+          </view>
+        </view>
+        <view class="company-info" wx:if="{{post.companyType || post.companySize || post.industry}}">
+          <view class="company-info-row" wx:if="{{post.companyType}}">
+            <text class="company-info-k">企业类型</text>
+            <text class="company-info-v">{{post.companyType}}</text>
+          </view>
+          <view class="company-info-row" wx:if="{{post.companySize}}">
+            <text class="company-info-k">企业规模</text>
+            <text class="company-info-v">{{post.companySize}}</text>
+          </view>
+          <view class="company-info-row" wx:if="{{post.industry}}">
+            <text class="company-info-k">所属行业</text>
+            <text class="company-info-v">{{post.industry}}</text>
           </view>
         </view>
         <map
@@ -60,7 +81,7 @@
         ></map>
         <view class="company-location" wx:if="{{post.location}}">📍 {{post.location}}</view>
         <view class="company-other" wx:if="{{otherJobs.length > 0}}">
-          <view class="company-other-title">其他在招岗位（{{otherJobs.length}}）</view>
+          <view class="company-other-title">其他在招岗位（{{otherJobsTotal}}）</view>
           <view class="company-job" wx:for="{{otherJobs}}" wx:key="id" data-id="{{item.id}}" catchtap="goOtherJob">
             <view class="company-job-main">
               <text class="company-job-title">{{item.title}}</text>

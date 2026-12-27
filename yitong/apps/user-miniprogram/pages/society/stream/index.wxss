@@ -203,7 +203,8 @@
 .operate-bar {
   display: flex;
   align-items: center;
-  gap: 32rpx;
+  flex-wrap: wrap;
+  gap: 20rpx 24rpx;
   margin-top: 20rpx;
 }
 .operate-item {
@@ -293,6 +294,13 @@
 /* P26-W3 操作栏互动激活态 */
 .operate-item.liked {
   color: #ff6b81;
+}
+.operate-item.hated {
+  color: var(--yt-text-sub);
+  opacity: 1;
+}
+.operate-item.hated .operate-icon {
+  filter: grayscale(0.2);
 }
 .operate-item.admired {
   color: var(--yt-primary);

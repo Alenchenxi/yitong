@@ -35,6 +35,8 @@ export interface PostVo {
   likeCount: number;
   shareCount?: number; // P14 分享次数（转发好友/朋友圈计数）
   liked: boolean;
+  hateCount?: number; // P27 踩/反对计数（confession 读路径透出）
+  hated?: boolean; // P27 当前用户是否已踩/反对
   commentCount: number;
   viewCount: number; // 累计浏览数（PV），详情接口 fire-and-forget 自增
   visibility: PostVisibility;
@@ -277,6 +279,12 @@ export interface LikeResult {
   likeCount: number;
 }
 
+// P27 踩/反对 toggle 结果
+export interface HateResult {
+  hated: boolean;
+  hateCount: number;
+}
+
 // P14 分享单页（scene 1154）公开内容结果：帖子（脱敏）+ 评论（脱敏）
 export interface SharePostResult {
   post: PostVo;
@@ -439,6 +447,11 @@ export function buildPostShareQuery(postId: string): string {
 // 点赞 toggle
 export function toggleLike(postId: string) {
   return request<LikeResult>({ url: `/posts/${postId}/like`, method: 'POST' });
+}
+
+// P27 踩/反对 toggle（返回最新 hated/hateCount）
+export function toggleHate(postId: string) {
+  return request<HateResult>({ url: `/posts/${postId}/hate`, method: 'POST' });
 }
 
 // P0-31 点赞用户列表（游标分页，点赞时间倒序）

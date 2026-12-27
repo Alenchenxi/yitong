@@ -97,6 +97,18 @@
         </view>
 
         <block wx:for="{{contentBlocks}}" wx:key="key">
+          <view wx:if="{{item.isSupplement}}" class="supplement-head">
+            <view class="supplement-author">
+              <image wx:if="{{item.hasAvatar}}" class="supplement-avatar" src="{{item.authorAvatarUrl}}" mode="aspectFill" />
+              <view wx:else class="supplement-avatar supplement-avatar-ph">{{item.authorAvatarText}}</view>
+              <text class="supplement-author-name">{{item.authorNickname}}</text>
+              <text class="supplement-time">{{item.timeText}}补充</text>
+            </view>
+            <view wx:if="{{item.canManage}}" class="supplement-actions">
+              <text class="supplement-action" data-id="{{item.supplementId}}" catchtap="onEditSupplement">编辑</text>
+              <text class="supplement-action supplement-action-del" data-id="{{item.supplementId}}" catchtap="onDeleteSupplement">删除</text>
+            </view>
+          </view>
           <view class="hero-content" wx:if="{{item.content}}">{{item.content}}</view>
           <view wx:if="{{item.images.length > 0}}" class="hero-images">
             <image
@@ -111,8 +123,10 @@
               bindtap="onPreviewImage"
             />
           </view>
-          <view wx:if="{{item.isSupplement}}" class="supplement-time">{{item.timeText}}补充</view>
         </block>
+        <view wx:if="{{canManageSupplements}}" class="supplement-add-row">
+          <view class="supplement-add-btn {{supplementLimitReached ? 'supplement-add-disabled' : ''}}" bindtap="openSupplementModal">{{supplementLimitReached ? '补充已达上限（' + supplementCount + '/' + supplementLimit + '）' : '添加补充（' + supplementCount + '/' + supplementLimit + '）'}}</view>
+        </view>
 
         <view wx:if="{{detail.locationName}}" class="location-row" bindtap="onOpenLocation">
           <text class="location-icon">📍</text>
@@ -374,6 +388,26 @@
       <view class="card-actions">
         <view class="card-btn card-btn-primary" bindtap="toFullProfile">查看完整资料</view>
         <view wx:if="{{cardCanExpel}}" class="card-btn card-btn-danger" bindtap="expelFromCard">踢出</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- P27 补充内容发布/编辑弹层（仅局长/管理员；≤500 字，最多 20 条） -->
+  <view wx:if="{{showSupplementModal}}" class="modal-mask" catchtap="closeSupplementModal">
+    <view class="supplement-modal" catchtap="noop">
+      <view class="supplement-modal-title">{{supplementModalMode === 'edit' ? '编辑补充' : '添加补充'}}</view>
+      <textarea
+        class="supplement-textarea"
+        maxlength="{{supplementMaxLen}}"
+        placeholder="补充说明活动变更、集合信息等（最多 500 字）"
+        value="{{supplementContent}}"
+        bindinput="onSupplementInput"
+        show-confirm-bar="{{false}}"
+      />
+      <view class="supplement-count">{{supplementLen}}/{{supplementMaxLen}}</view>
+      <view class="supplement-modal-actions">
+        <view class="supplement-modal-btn supplement-modal-cancel" catchtap="closeSupplementModal">取消</view>
+        <view class="supplement-modal-btn supplement-modal-primary {{supplementSubmitting ? 'supplement-modal-disabled' : ''}}" catchtap="submitSupplement">{{supplementSubmitting ? (supplementModalMode === 'edit' ? '保存中…' : '发布中…') : (supplementModalMode === 'edit' ? '保存修改' : '发布补充')}}</view>
       </view>
     </view>
   </view>

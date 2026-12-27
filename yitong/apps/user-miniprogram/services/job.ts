@@ -88,15 +88,20 @@ export interface JobPostVo {
   locationLng?: number | null;
   locationLat?: number | null;
   locationCity?: string | null;
-  // P26 展示字段：后端未提供时 fallback 字符占位（不造假）
-  merchantLogoUrl?: string | null;
-  publisherAvatarUrl?: string | null;
+  // P26/P27 展示字段：后端 JobPostVo 已透出；缺省由页面回退字符占位
+  merchantLogoUrl: string | null;
+  companyType: string | null;
+  companySize: string | null;
+  industry: string | null;
+  publisherAvatarUrl: string | null;
+  publisherTags: string[];
 }
 
 export interface JobListResult {
   list: JobPostVo[];
   nextCursor: string | null;
   hasMore: boolean;
+  total?: number; // P27 按 merchantId 查询时返回该商家在招岗位总数
 }
 
 export const JOB_LIST_CURSOR_EXPIRED_CODE = 40007;
@@ -117,6 +122,7 @@ export interface JobAppVo {
   resumeId: string | null; // P0-21 报名所附简历
   answers: Array<{ question: string; answer: string }> | null; // P0-21 报名问题回答
   resume: { name: string; phone: string; selfIntro: string | null; skills: string[] } | null; // P0-21 简历快照（商家查看）
+  phoneAuth: boolean; // P27 报名时是否授权查看手机号
   status: 'PENDING' | 'ACCEPTED' | 'DONE' | 'CANCELLED' | 'REJECTED';
   createdAt: string;
 }
@@ -307,6 +313,8 @@ export interface JobListFilter {
   userLat?: number;
   // 圈子：按圈子过滤岗位（广场兼职 tab 用）
   communityId?: string;
+  // P27 按商家查询在招岗位（返回 total）
+  merchantId?: string;
 }
 
 function appendDiscoveryFilterParams(
@@ -333,6 +341,7 @@ export function listJobPosts(filter: JobListFilter = {}) {
   if (filter.userLng !== undefined) params.push(`userLng=${filter.userLng}`);
   if (filter.userLat !== undefined) params.push(`userLat=${filter.userLat}`);
   if (filter.communityId) params.push(`communityId=${encodeURIComponent(filter.communityId)}`);
+  if (filter.merchantId) params.push(`merchantId=${encodeURIComponent(filter.merchantId)}`);
   params.push('limit=20');
   if (filter.cursor) params.push(`cursor=${encodeURIComponent(filter.cursor)}`);
   return request<JobListResult>({
@@ -418,7 +427,7 @@ export function getPostChipLabels(post: JobPostVo): PostChipLabels {
   return { first, second };
 }
 
-export function applyJob(postId: string, data: { resumeId?: string; answers?: string[] } = {}) {
+export function applyJob(postId: string, data: { resumeId?: string; answers?: string[]; phoneAuth?: boolean } = {}) {
   return request<JobAppVo>({ url: `/job-posts/${postId}/applications`, method: 'POST', data });
 }
 

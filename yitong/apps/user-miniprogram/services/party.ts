@@ -96,11 +96,16 @@ export interface PartySeatVo {
   card: PartyProfileCardVo | null;
 }
 
-// P26-W3 局内「补充」内容（逆向 content_extra 多条内容流；后端 schema 暂未落表，字段可选，前端先行兼容展示）
+// P27 局内多条「补充」内容（对齐后端 PartySupplementVo；images 为旧视图兼容可选字段）
 export interface PartySupplementVo {
-  id?: string;
+  id: string;
+  partyId?: string;
+  authorId?: string;
+  authorNickname?: string;
+  authorAvatarUrl?: string | null;
   content: string;
   images?: string[];
+  createdAt?: string;
   timeText?: string;
 }
 
@@ -355,6 +360,34 @@ export function refreshParty(id: string) {
   return request<{ refreshCount: number; refreshedAt: string; cost: number; balance: number | null }>({
     url: `/parties/${encodeURIComponent(id)}/refresh`,
     method: 'POST',
+  });
+}
+
+// P27 局内多条补充内容：列表 / 发布 / 编辑 / 删除（≤500 字，条数/频率由服务端兜底）
+export function listPartySupplements(id: string) {
+  return request<PartySupplementVo[]>({ url: `/parties/${encodeURIComponent(id)}/supplements` });
+}
+
+export function createPartySupplement(id: string, content: string) {
+  return request<PartySupplementVo>({
+    url: `/parties/${encodeURIComponent(id)}/supplements`,
+    method: 'POST',
+    data: { content },
+  });
+}
+
+export function updatePartySupplement(id: string, supplementId: string, content: string) {
+  return request<PartySupplementVo>({
+    url: `/parties/${encodeURIComponent(id)}/supplements/${encodeURIComponent(supplementId)}`,
+    method: 'PUT',
+    data: { content },
+  });
+}
+
+export function deletePartySupplement(id: string, supplementId: string) {
+  return request<{ deleted: boolean }>({
+    url: `/parties/${encodeURIComponent(id)}/supplements/${encodeURIComponent(supplementId)}`,
+    method: 'DELETE',
   });
 }
 

@@ -630,7 +630,12 @@ Component({
         (targetType === 'anon_post' || targetType === 'anon-post')
         && this.data.anonymousContentEnabled
       ) {
-        wx.navigateTo({ url: `/pages/treehole/detail/index?id=${targetId}` });
+        // P27 树洞评论赞赏等带 extraId=commentId：透传定位参数；缺失时回落纯详情
+        const anchor = extraId ? `&commentId=${encodeURIComponent(extraId)}` : '';
+        wx.navigateTo({ url: `/pages/treehole/detail/index?id=${targetId}${anchor}` });
+      } else if (targetType === 'credential' || notificationType === 'credential_approved' || notificationType === 'credential_rejected') {
+        // P27 学生证件认证审核结果 → 认证页查看状态/驳回原因
+        wx.navigateTo({ url: '/pages/settings/credential/index' });
       } else if (targetType === 'job_post') {
         wx.navigateTo({ url: `/pages/job/detail/index?id=${targetId}` });
       } else if (targetType === 'application') {

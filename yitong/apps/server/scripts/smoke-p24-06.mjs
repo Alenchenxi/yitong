@@ -135,7 +135,7 @@ const registered = [
 ];
 assert.ok(registered.includes('pages/settings/member/index'), 'app.json 注册会员页 pages/settings/member/index');
 assert.equal(appJson.subPackages.length, 39, '分包数保持 39');
-assert.equal(registered.length, 135, '路由总数 135（含 P24-06 会员页）');
+assert.equal(registered.length, 136, '路由总数 136（含 P24-06 会员页）');
 
 for (const rel of [
   'pages/settings/member/index.ts',

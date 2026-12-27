@@ -32,6 +32,11 @@ import {
   getAdminMerchantDetail,
   listMediaChecksAdmin,
   resolveMediaCheckAdmin,
+  listCredentialsAdmin,
+  approveCredentialAdmin,
+  rejectCredentialAdmin,
+  type AdminCredentialStatus,
+  type AdminCredentialVo,
   type AdminQueueVo,
   type AdminPostVo,
   type AdminAnonPostVo,
@@ -63,8 +68,9 @@ import { bindThemePage, themePageInitData } from '../../../stores/theme';
 const themeUnsubscribers = new WeakMap<object, () => void>();
 
 type Sub = 'merchant' | 'posts' | 'anon' | 'comments' | 'reports' | 'jobs' | 'media';
-const SUBS: Sub[] = ['merchant', 'posts', 'anon', 'comments', 'reports', 'jobs', 'media'];
-// P2-95 举报目标类型中文映射（详情弹层展示用）
+type ReviewSub = Sub | 'credentials';
+const SUBS: ReviewSub[] = ['merchant', 'posts', 'anon', 'comments', 'reports', 'jobs', 'media', 'credentials'];
+// P2-95 举报目标类型中文映射（详情弹层展示用；P27 补 notification）
 const REPORT_TYPE_TEXT: Record<string, string> = {
   post: '表白墙帖',
   'anon-post': '秘密校园帖',
@@ -74,10 +80,12 @@ const REPORT_TYPE_TEXT: Record<string, string> = {
   application: '兼职报名',
   user: '用户',
   'anon-chat': '匿名私聊',
+  notification: '站内通知',
 };
 // P13 返工：仅这些举报目标支持「成立 + 输入下架」联动下架；user/anon-chat 等仅记录处理结论
-const REPORT_TAKEDOWN_TARGET_TYPES = ['post', 'comment', 'anon-post', 'job_post'];
-const SUB_LABELS: Record<Sub, string> = {
+const REPORT_TAKEDOWN_TARGET_TYPES = ['post', 'comment', 'anon-post', 'job_post', 'notification'];
+type AdminReportRow = AdminReportVo & { targetTypeText: string };
+const SUB_LABELS: Record<ReviewSub, string> = {
   merchant: '商家入驻',
   posts: '表白墙帖',
   anon: '秘密校园帖',
@@ -85,6 +93,7 @@ const SUB_LABELS: Record<Sub, string> = {
   reports: '举报处理',
   jobs: '岗位',
   media: '图片审核',
+  credentials: '认证审核',
 };
 
 // P25 mediaCheckAsync 任务状态筛选（与后端 MEDIA_CHECK_STATUSES 同构）
@@ -431,8 +440,8 @@ Component({
 
   data: {
     ...themePageInitData(),
-    sub: 'merchant' as Sub,
-    allowedSubs: [] as Sub[],
+    sub: 'merchant' as ReviewSub,
+    allowedSubs: [] as ReviewSub[],
     subLabels: SUB_LABELS,
     moderationScopes: [] as ModerationContextsVo['scopes'],
     moderationCommunities: [] as ModerationContextsVo['communities'],
@@ -465,7 +474,7 @@ Component({
     commentAuthorNickname: '',
     commentPostTitleKw: '',
     // 举报
-    reports: [] as AdminReportVo[],
+    reports: [] as AdminReportRow[],
     reportStatus: 'PENDING',
     reportPage: 0,
     reportHasMore: false,
@@ -499,6 +508,13 @@ Component({
     mediaBizOptions: MEDIA_BIZ_OPTIONS,
     mediaDetail: null as AdminMediaCheckTaskVo | null,
     mediaBusy: false,
+    // P27 学生证件认证审核
+    credentials: [] as AdminCredentialVo[],
+    credentialStatus: '' as '' | AdminCredentialStatus,
+    credentialPage: 0,
+    credentialHasMore: false,
+    credentialDetail: null as AdminCredentialVo | null,
+    credentialBusy: false,
     loading: false,
     loadingMore: false,
     requestVersion: 0,
@@ -516,7 +532,7 @@ Component({
     },
     // shell 注入 params（带 _ts nonce 保证同值重触发）；可接 sub 预选子 tab
     onParams(params: Record<string, unknown>) {
-      const sub = params.sub as Sub | undefined;
+      const sub = params.sub as ReviewSub | undefined;
       if (sub && SUBS.includes(sub)) {
         this.setData({ sub, ...this.closedContentDetailPatch(), reportDetail: null });
       }
@@ -612,6 +628,7 @@ Component({
       else if (sub === 'reports') this.loadMoreReports();
       else if (sub === 'jobs') this.loadMoreJobs();
       else if (sub === 'media') this.loadMoreMediaChecks();
+      else if (sub === 'credentials') this.loadMoreCredentials();
     },
 
     onPanelPullDown() {
@@ -619,7 +636,7 @@ Component({
     },
 
     switchSub(e: WechatMiniprogram.TouchEvent) {
-      const s = e.currentTarget.dataset.sub as Sub;
+      const s = e.currentTarget.dataset.sub as ReviewSub;
       if (SUBS.includes(s)) {
         this.setData({ sub: s, ...this.closedContentDetailPatch() });
         void this.load();
@@ -651,6 +668,8 @@ Component({
           await this.loadJobs(false, requestVersion);
         } else if (sub === 'media') {
           await this.loadMediaChecks(false, requestVersion);
+        } else if (sub === 'credentials') {
+          await this.loadCredentials(false, requestVersion);
         }
       } catch {
         /* toast */
@@ -1012,7 +1031,11 @@ Component({
       const query = this.moderationQuery();
       const r = await listReports(status, page, 20, query);
       if (!this.isCurrentRequest(activeRequestVersion)) return;
-      const reports = append ? [...this.data.reports, ...r.list] : r.list;
+      const mapped = r.list.map((item) => ({
+        ...item,
+        targetTypeText: REPORT_TYPE_TEXT[item.targetType] ?? item.targetType,
+      }));
+      const reports = append ? [...this.data.reports, ...mapped] : mapped;
       this.setData({ reports, reportPage: page, reportHasMore: reports.length < r.total });
     },
 
@@ -1075,12 +1098,15 @@ Component({
 
     // ===== 审核内容只读详情（查看按钮 → 详情弹层）=====
     closedContentDetailPatch() {
-      if (this.data.contentDetail || this.data.mediaDetail) this.triggerEvent('lockscroll', { locked: false });
+      if (this.data.contentDetail || this.data.mediaDetail || this.data.credentialDetail) {
+        this.triggerEvent('lockscroll', { locked: false });
+      }
       return {
         contentDetail: null as ContentDetailView | null,
         contentDetailLoading: false,
         contentDetailRequestVersion: this.data.contentDetailRequestVersion + 1,
         mediaDetail: null as AdminMediaCheckTaskVo | null,
+        credentialDetail: null as AdminCredentialVo | null,
       };
     },
 
@@ -1212,6 +1238,95 @@ Component({
             /* 失败 toast 已在 request 内弹出 */
           } finally {
             this.setData({ mediaBusy: false });
+          }
+        },
+      });
+    },
+
+    // ===== P27 学生证件认证审核（GET /admin/credentials + POST /:id/approve|reject）=====
+    async loadCredentials(append: boolean, requestVersion?: number) {
+      const activeRequestVersion = requestVersion ?? this.beginRequest();
+      const page = append ? this.data.credentialPage + 1 : 1;
+      const r = await listCredentialsAdmin({
+        status: this.data.credentialStatus,
+        page,
+        pageSize: 20,
+      });
+      if (activeRequestVersion !== this.data.requestVersion) return;
+      const credentials = append ? [...this.data.credentials, ...r.list] : r.list;
+      this.setData({
+        credentials,
+        credentialPage: page,
+        credentialHasMore: credentials.length < r.total,
+      });
+    },
+    loadMoreCredentials() {
+      if (!this.data.credentialHasMore || this.data.loading || this.data.loadingMore) return;
+      const requestVersion = this.beginRequest();
+      this.setData({ loadingMore: true });
+      void this.loadCredentials(true, requestVersion).finally(() => {
+        if (requestVersion === this.data.requestVersion) this.setData({ loadingMore: false });
+      });
+    },
+    switchCredentialStatus(e: WechatMiniprogram.TouchEvent) {
+      const s = e.currentTarget.dataset.s as '' | AdminCredentialStatus;
+      if (s === this.data.credentialStatus) return;
+      this.setData({
+        credentialStatus: s,
+        credentials: [],
+        credentialPage: 0,
+        credentialHasMore: false,
+        ...this.closedContentDetailPatch(),
+      });
+      void this.loadCredentials(false);
+    },
+    openCredentialDetail(e: WechatMiniprogram.TouchEvent) {
+      const id = e.currentTarget.dataset.id as string;
+      if (!id) return;
+      const item = this.data.credentials.find((c) => c.id === id);
+      if (!item) return;
+      this.setData({ credentialDetail: item });
+      this.triggerEvent('lockscroll', { locked: true });
+    },
+    closeCredentialDetail() {
+      this.triggerEvent('lockscroll', { locked: false });
+      this.setData({ credentialDetail: null });
+    },
+    previewCredentialImage(e: WechatMiniprogram.TouchEvent) {
+      const url = (e.currentTarget.dataset.url as string) || this.data.credentialDetail?.imageUrl || '';
+      if (!url) return;
+      wx.previewImage({ current: url, urls: [url] });
+    },
+    resolveCredentialTap(e: WechatMiniprogram.TouchEvent) {
+      const { id, action } = e.currentTarget.dataset as { id?: string; action?: 'approve' | 'reject' };
+      if (!id || !action || this.data.credentialBusy) return;
+      const isApprove = action === 'approve';
+      wx.showModal({
+        title: isApprove ? '通过证件认证' : '驳回证件认证',
+        content: isApprove ? '确认通过该学生的证件认证？通过后用户将获得学生认证状态。' : undefined,
+        editable: !isApprove,
+        placeholderText: isApprove ? '' : '驳回原因（可选），将通知用户',
+        success: async (r) => {
+          if (!r.confirm) return;
+          const reason = (r.content || '').trim();
+          if (!isApprove && reason.length > 200) {
+            wx.showToast({ title: '驳回原因最多 200 字', icon: 'none' });
+            return;
+          }
+          this.setData({ credentialBusy: true });
+          try {
+            if (isApprove) await approveCredentialAdmin(id);
+            else await rejectCredentialAdmin(id, reason || undefined);
+            wx.showToast({ title: isApprove ? '已通过' : '已驳回', icon: 'success' });
+            if (this.data.credentialDetail?.id === id) {
+              this.triggerEvent('lockscroll', { locked: false });
+              this.setData({ credentialDetail: null });
+            }
+            await this.loadCredentials(false);
+          } catch {
+            /* 失败 toast 已在 request 内弹出 */
+          } finally {
+            this.setData({ credentialBusy: false });
           }
         },
       });

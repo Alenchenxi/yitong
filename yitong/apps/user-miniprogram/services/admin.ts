@@ -417,6 +417,54 @@ export function resolveMediaCheckAdmin(id: string, action: 'approve' | 'reject',
   });
 }
 
+// ===== P27 学生证件认证审核（content.moderate 权限）=====
+export type AdminCredentialStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+export interface AdminCredentialVo {
+  id: string;
+  userId: string;
+  userNickname: string;
+  userAvatarUrl: string | null;
+  studentVerified: boolean;
+  realName: string;
+  studentNo: string;
+  school: string | null;
+  imageUrl: string;
+  status: AdminCredentialStatus;
+  reason: string | null;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+}
+export function listCredentialsAdmin(params: {
+  status?: AdminCredentialStatus | '';
+  page?: number;
+  pageSize?: number;
+}) {
+  const qs: string[] = [];
+  if (params.status) qs.push(`status=${encodeURIComponent(params.status)}`);
+  qs.push(`page=${params.page ?? 1}`);
+  qs.push(`pageSize=${params.pageSize ?? 20}`);
+  return request<{
+    list: AdminCredentialVo[];
+    total: number;
+    page: number;
+    pageSize: number;
+  }>({ url: `/admin/credentials?${qs.join('&')}` });
+}
+export function approveCredentialAdmin(id: string) {
+  return request<{ id: string; userId: string; status: AdminCredentialStatus; studentVerified: boolean }>({
+    url: `/admin/credentials/${encodeURIComponent(id)}/approve`,
+    method: 'POST',
+  });
+}
+export function rejectCredentialAdmin(id: string, reason?: string) {
+  return request<{ id: string; userId: string; status: AdminCredentialStatus; reason: string }>({
+    url: `/admin/credentials/${encodeURIComponent(id)}/reject`,
+    method: 'POST',
+    data: reason ? { reason } : {},
+  });
+}
+
 // ===== P2-03 活动专题 =====
 export interface ActivityTopicVo {
   id: string;

@@ -14,13 +14,16 @@
       </view>
     </view>
 
-    <!-- P26 首页：证件认证说明（不造假字段，入口完善资料） -->
-    <view class="credential-banner" bindtap="goProfileEdit">
+    <!-- P27 首页：学生证件认证入口（显示 studentVerified 状态） -->
+    <view class="credential-banner {{studentVerified ? 'credential-banner-verified' : ''}}" bindtap="goCredential">
       <view class="credential-left">
         <text class="credential-icon">🪪</text>
-        <text class="credential-text">{{credentialTip}}</text>
+        <view class="credential-text-wrap">
+          <text class="credential-label">学生证件认证{{studentVerified ? ' · 已认证' : ''}}</text>
+          <text class="credential-text">{{credentialTip}}</text>
+        </view>
       </view>
-      <text class="credential-link">去完善 ›</text>
+      <text class="credential-link">{{credentialLink}}</text>
     </view>
 
     <!-- P26 首页：我的标签 + 诚意度（数据取自现有资料卡） -->

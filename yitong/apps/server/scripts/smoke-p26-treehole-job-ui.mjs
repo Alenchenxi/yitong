@@ -182,7 +182,7 @@ assert.match(jobDetailWxml, /company-card/, '岗位详情企业信息卡');
 assert.match(jobDetailWxml, /company-logo-ph/, '企业 logo 字符占位');
 assert.match(jobDetailWxml, /<map[\s\S]*markers="\{\{mapMarkers\}\}"/, '企业信息地图（现有坐标）');
 assert.match(jobDetailWxml, /otherJobs\.length > 0/, '其他在招岗位按数据展示');
-assert.match(jobDetailTs, /listJobPosts\(\{ keyword \}\)/, '其他在招岗位复用岗位列表接口');
+assert.match(jobDetailTs, /listJobPosts\(\{ merchantId: post\.merchantId \}\)/, 'P27 其他在招岗位按 merchantId 查询');
 assert.match(jobDetailTs, /openLocation\(\)/, '地图点击打开定位');
 assert.match(jobDetailTs, /companyInitial:/, '企业 logo 字符占位计算');
 assert.match(jobDetailWxml, /post\.myApplication\.conversationId \? '聊一聊' : '已投递'/, '底部主按钮 聊一聊/已投递 状态');
@@ -216,7 +216,7 @@ assert.match(applyTs, /phoneAuthorized: false/, '授权状态默认未勾选');
 assert.match(applyTs, /if \(!this\.data\.phoneAuthorized\)/, '未勾选授权禁止提交');
 assert.match(applyTs, /togglePhoneAuthorized\(\)/, '授权切换方法');
 const applyCall = applyTs.slice(applyTs.indexOf('applyJob(this.data.postId'), applyTs.indexOf('const refreshedPost'));
-assert.doesNotMatch(applyCall, /phoneAuthorized/, '报名提交不传后端未声明字段（兼容 forbidNonWhitelisted）');
+assert.match(applyCall, /phoneAuth: this\.data\.phoneAuthorized/, 'P27 报名提交携带 phoneAuth（对应授权勾选）');
 
 // ===== 9. 前端 services/job 展示字段补齐 =====
 const jobService = read(miniRoot, 'services/job.ts');

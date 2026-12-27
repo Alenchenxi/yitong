@@ -163,7 +163,7 @@ module.exports = {
     </view>
     <view class="adm-item adm-item--column" wx:for="{{reports}}" wx:key="id">
       <view class="adm-item-main" data-id="{{item.id}}" bindtap="openReportDetail">
-        <view class="adm-item-title">{{item.targetSummary || item.targetType}}</view>
+        <view class="adm-item-title">{{item.targetSummary || item.targetTypeText || item.targetType}}</view>
         <view class="adm-item-sub">举报人：{{item.reporterNickname || '匿名'}} · <text class="adm-status {{st.cls(item.status)}}">{{st.text(item.status)}}</text> · {{fmt.dateTime(item.createdAt)}}</view>
         <view class="adm-item-sub adm-item-reason" wx:if="{{item.reason}}">理由：{{item.reason}}</view>
       </view>
@@ -365,6 +365,84 @@ module.exports = {
         </view>
       </view>
     </view>
+    </root-portal>
+  </block>
+
+  <!-- P27 学生证件认证审核（content.moderate 可见）：列表/状态筛选/详情图片预览/通过/驳回 -->
+  <block wx:if="{{sub === 'credentials'}}">
+    <view class="adm-filter">
+      <view class="adm-filter-btn {{credentialStatus === '' ? 'on' : ''}}" data-s="" bindtap="switchCredentialStatus">全部</view>
+      <view class="adm-filter-btn {{credentialStatus === 'PENDING' ? 'on' : ''}}" data-s="PENDING" bindtap="switchCredentialStatus">待审核</view>
+      <view class="adm-filter-btn {{credentialStatus === 'APPROVED' ? 'on' : ''}}" data-s="APPROVED" bindtap="switchCredentialStatus">已通过</view>
+      <view class="adm-filter-btn {{credentialStatus === 'REJECTED' ? 'on' : ''}}" data-s="REJECTED" bindtap="switchCredentialStatus">已驳回</view>
+    </view>
+    <view class="adm-item adm-item--column" wx:for="{{credentials}}" wx:key="id">
+      <view class="adm-item-main" data-id="{{item.id}}" bindtap="openCredentialDetail">
+        <view class="adm-item-title">{{item.realName}} · {{item.studentNo}}</view>
+        <view class="adm-item-sub">{{item.userNickname || '用户'}} · <text class="adm-status {{st.cls(item.status)}}">{{st.text(item.status)}}</text> · {{fmt.dateTime(item.createdAt)}}</view>
+        <view class="adm-item-sub" wx:if="{{item.school}}">学校：{{item.school}}</view>
+        <view class="adm-item-sub adm-item-reason" wx:if="{{item.reason}}">驳回原因：{{item.reason}}</view>
+      </view>
+      <view class="adm-item-actions">
+        <button class="adm-action-btn" size="mini" data-id="{{item.id}}" bindtap="openCredentialDetail">查看</button>
+        <button wx:if="{{item.status === 'PENDING'}}" class="adm-action-btn" size="mini" loading="{{credentialBusy}}" disabled="{{credentialBusy}}" data-id="{{item.id}}" data-action="approve" bindtap="resolveCredentialTap">通过</button>
+        <button wx:if="{{item.status === 'PENDING'}}" class="adm-action-btn" size="mini" type="warn" loading="{{credentialBusy}}" disabled="{{credentialBusy}}" data-id="{{item.id}}" data-action="reject" bindtap="resolveCredentialTap">驳回</button>
+      </view>
+    </view>
+    <view class="adm-loadmore" wx:if="{{credentialHasMore}}" bindtap="loadMoreCredentials">{{loadingMore ? '加载中…' : '加载更多'}}</view>
+    <view class="adm-empty" wx:if="{{!loading && credentials.length === 0}}">暂无认证申请</view>
+
+    <root-portal wx:if="{{credentialDetail}}">
+      <view class="adm-dialog theme-{{theme}} theme-color-{{themeColorName}}">
+        <view class="adm-dialog-mask" catchtouchmove="noop" bindtap="closeCredentialDetail" />
+        <view class="adm-dialog-panel" catchtouchmove="noop">
+          <view class="adm-dialog-title">证件认证详情</view>
+          <scroll-view scroll-y class="adm-dialog-list" enhanced show-scrollbar="{{false}}">
+            <view class="adm-detail-row">
+              <text class="adm-detail-label">用户</text>
+              <text class="adm-detail-content">{{credentialDetail.userNickname || credentialDetail.userId}}</text>
+            </view>
+            <view class="adm-detail-row">
+              <text class="adm-detail-label">真实姓名</text>
+              <text class="adm-detail-content">{{credentialDetail.realName}}</text>
+            </view>
+            <view class="adm-detail-row">
+              <text class="adm-detail-label">学号</text>
+              <text class="adm-detail-content">{{credentialDetail.studentNo}}</text>
+            </view>
+            <view class="adm-detail-row">
+              <text class="adm-detail-label">学校</text>
+              <text class="adm-detail-content">{{credentialDetail.school || '—'}}</text>
+            </view>
+            <view class="adm-detail-row">
+              <text class="adm-detail-label">状态</text>
+              <view class="adm-detail-status-line">
+                <text class="adm-status {{st.cls(credentialDetail.status)}}">{{st.text(credentialDetail.status)}}</text>
+              </view>
+            </view>
+            <view class="adm-detail-row" wx:if="{{credentialDetail.reason}}">
+              <text class="adm-detail-label">驳回原因</text>
+              <text class="adm-detail-content">{{credentialDetail.reason}}</text>
+            </view>
+            <view class="adm-detail-row">
+              <text class="adm-detail-label">提交时间</text>
+              <text class="adm-detail-content">{{fmt.dateTime(credentialDetail.createdAt)}}</text>
+            </view>
+            <view class="adm-detail-row">
+              <text class="adm-detail-label">审核时间</text>
+              <text class="adm-detail-content">{{credentialDetail.reviewedAt ? fmt.dateTime(credentialDetail.reviewedAt) : '—'}}</text>
+            </view>
+            <view class="adm-detail-images adm-detail-images-single">
+              <image class="adm-detail-image" src="{{credentialDetail.imageUrl}}" mode="aspectFill" data-url="{{credentialDetail.imageUrl}}" bindtap="previewCredentialImage" />
+            </view>
+          </scroll-view>
+          <view class="adm-dialog-footer">
+            <button wx:if="{{credentialDetail.status === 'PENDING'}}" class="adm-action-btn" size="mini" loading="{{credentialBusy}}" disabled="{{credentialBusy}}" data-id="{{credentialDetail.id}}" data-action="approve" bindtap="resolveCredentialTap">通过</button>
+            <button wx:if="{{credentialDetail.status === 'PENDING'}}" class="adm-action-btn" size="mini" type="warn" loading="{{credentialBusy}}" disabled="{{credentialBusy}}" data-id="{{credentialDetail.id}}" data-action="reject" bindtap="resolveCredentialTap">驳回</button>
+            <button class="adm-action-btn" size="mini" bindtap="closeCredentialDetail">关闭</button>
+          </view>
+        </view>
+      </view>
     </root-portal>
   </block>
 

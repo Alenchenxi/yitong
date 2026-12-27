@@ -127,6 +127,12 @@
 .comment { padding: 20rpx 0; border-bottom: 1rpx solid var(--yt-border); }
 .comment:last-child { border-bottom: none; }
 .comment.deleted { opacity: 0.75; }
+/* P27 评论赞赏通知锚点高亮 */
+.comment.anchor,
+.reply.anchor {
+  background: var(--yt-primary-light);
+  border-radius: 8rpx;
+}
 .c-head { display: flex; align-items: center; gap: 12rpx; flex-wrap: wrap; }
 .c-lz { font-size: 20rpx; font-weight: 600; color: var(--yt-text-main); background: var(--yt-primary); border-radius: 999rpx; padding: 2rpx 14rpx; }
 .c-anon { font-size: 26rpx; font-weight: 600; color: var(--yt-primary-dark); }

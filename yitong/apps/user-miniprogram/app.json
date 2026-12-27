@@ -113,7 +113,8 @@
         "account/school/index",
         "account/phone/index",
         "theme/index",
-        "member/index"
+        "member/index",
+        "credential/index"
       ]
     },
     {

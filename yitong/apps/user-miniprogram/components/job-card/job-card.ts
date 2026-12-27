@@ -32,12 +32,14 @@ Component({
 
   data: {
     meta: { ...EMPTY_META },
+    logoFailed: false,
+    avatarFailed: false,
   },
 
   observers: {
     job(job: JobCardJob | null) {
       if (!job) {
-        this.setData({ meta: { ...EMPTY_META } });
+        this.setData({ meta: { ...EMPTY_META }, logoFailed: false, avatarFailed: false });
         return;
       }
       const shopName = (job.merchantShopName || job.publisherName || '').trim();
@@ -58,11 +60,19 @@ Component({
           authorName: authorName || '发布方',
           cityText: job.locationCity || '',
         },
+        logoFailed: false,
+        avatarFailed: false,
       });
     },
   },
 
   methods: {
+    onLogoError() {
+      this.setData({ logoFailed: true });
+    },
+    onAvatarError() {
+      this.setData({ avatarFailed: true });
+    },
     onTap() {
       const job = this.data.job as { id?: string } | null;
       if (job?.id) {

@@ -41,9 +41,11 @@ export interface SocietyPostVo {
   images: string[];
   createdAt: string;
   likeCount: number;
+  hateCount: number; // P27 踩/反对计数
   commentCount: number;
   // P26-W3 流水页互动态（复用帖子点赞 / 人品赞赏）
   liked: boolean;
+  hated: boolean; // P27 当前用户是否已踩/反对
   admireCount: number;
   admireTotal: number;
   admired: boolean;

@@ -26,6 +26,7 @@ import {
   type BottleTaskVo,
 } from '../../../services/bottle';
 import { getAnonymousToken, hasAnonToken } from '../../../services/treehole';
+import { getMyCredential } from '../../../services/auth';
 
 interface AuthorView {
   anonId: string;
@@ -133,7 +134,9 @@ Page({
     tasks: [] as TaskView[],
     tasksLoaded: false,
     faqList: BOTTLE_FAQ,
-    credentialTip: '参与游戏前须完成个人证件认证（线上证件认证暂未开放，完善资料可提升诚意度）',
+    credentialTip: '参与游戏前须完成学生证件认证，提交证件信息等待审核',
+    credentialLink: '去认证 ›',
+    studentVerified: false,
     ruleModalVisible: false,
   },
 
@@ -160,6 +163,33 @@ Page({
     void this.loadUnread();
     void this.loadProfile();
     void this.loadTasks();
+    void this.loadCredentialStatus();
+  },
+
+  // P27 证件认证状态：studentVerified → 已认证；否则按最近一条 PENDING/REJECTED 提示
+  async loadCredentialStatus() {
+    try {
+      const app = getApp<AppInstance>();
+      if (!app.globalData.token) return;
+      const res = await getMyCredential();
+      const studentVerified = res.studentVerified === true;
+      const latest = res.latest;
+      let credentialTip = '参与游戏前须完成学生证件认证，提交证件信息等待审核';
+      let credentialLink = '去认证 ›';
+      if (studentVerified) {
+        credentialTip = '已完成学生证件认证，校园身份认证已生效';
+        credentialLink = '已认证 ›';
+      } else if (latest && latest.status === 'PENDING') {
+        credentialTip = '学生证件认证审核中，请耐心等待';
+        credentialLink = '查看 ›';
+      } else if (latest && latest.status === 'REJECTED') {
+        credentialTip = latest.reason ? `证件认证未通过：${latest.reason}` : '证件认证未通过，请修改后重新提交';
+        credentialLink = '重新提交 ›';
+      }
+      this.setData({ studentVerified, credentialTip, credentialLink });
+    } catch {
+      /* 未登录或接口失败时保留默认状态，不影响主流程 */
+    }
   },
 
   async loadProfile() {
@@ -334,6 +364,10 @@ Page({
 
   goProfileEdit() {
     wx.navigateTo({ url: '/pages/profile/edit/index' });
+  },
+
+  goCredential() {
+    wx.navigateTo({ url: '/pages/settings/credential/index' });
   },
 
   goHelp() {

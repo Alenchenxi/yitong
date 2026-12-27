@@ -137,7 +137,7 @@ Page({
       );
       wx.hideLoading();
       if (mockHint) wx.showToast({ title: mockHint, icon: 'none' });
-      showPosterActionSheet(path);
+      showPosterActionSheet(path, { saveOnly: true });
     } catch {
       wx.hideLoading();
       wx.showToast({ title: '海报生成失败，请重试', icon: 'none' });

@@ -1,4 +1,5 @@
 import type { UserInfo } from '../utils/auth';
+import { request } from './request';
 
 interface ApiResult<T> {
   code: number;
@@ -76,3 +77,40 @@ export function refreshRoles(): Promise<string[] | null> {
     });
   });
 }
+
+// ===== P27 学生证件认证（用户侧）=====
+export type CredentialStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+export interface StudentCredentialVo {
+  id: string;
+  userId: string;
+  realName: string;
+  studentNo: string;
+  school: string | null;
+  imageUrl: string;
+  status: CredentialStatus;
+  reason: string | null;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+}
+
+export interface CredentialMeVo {
+  studentVerified: boolean;
+  latest: StudentCredentialVo | null;
+  list: StudentCredentialVo[];
+}
+
+export function submitCredential(data: {
+  realName: string;
+  studentNo: string;
+  school?: string;
+  imageUrl: string;
+}) {
+  return request<StudentCredentialVo>({ url: '/credentials', method: 'POST', data });
+}
+
+export function getMyCredential() {
+  return request<CredentialMeVo>({ url: '/credentials/me' });
+}
+

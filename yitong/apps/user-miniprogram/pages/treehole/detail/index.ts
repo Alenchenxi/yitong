@@ -134,6 +134,8 @@ Page({
     commentImages: [] as string[], // 待上传本地图片（≤9）
     sendingComment: false,
     commentFocus: false, // focus=1 落地时聚焦评论区输入条
+    anchorId: '', // P27 评论赞赏通知定位高亮评论 id
+    bodyScrollTop: 0, // 几何隔离 scroll-view 滚动定位
     reply: null as ReplyTarget | null,
     needAnon: false, // 无 anonToken 时显示匿名引导（不再静默签发）
     singlePage: false, // 朋友圈单页模式（scene 1154）：展示兜底引导
@@ -173,6 +175,8 @@ Page({
   },
 
   themeUnsubscribe: null as (() => void) | null,
+  anchorCommentId: '', // 通知带 commentId 进入时待定位的评论 id
+  currentScrollTop: 0,
   commentSeq: 0, // 排序切换请求序号，防旧请求回写
   admireRequestId: '', // 赞赏幂等键（同笔提交重试复用；金额/目标变更或成功后重置）
   commentAdmireRequestId: '', // P26 评论赞赏幂等键
@@ -189,6 +193,7 @@ Page({
     bindAnonymousContentPageGuard(this);
     const id = query.id ?? '';
     const focus = query.focus === '1';
+    this.anchorCommentId = query.commentId ?? '';
     this.setData({ id, commentFocus: focus });
     // 无 anonToken 时引导用户显式初始化匿名身份（转发落地 / 评论都需要）
     if (hasAnonToken()) {
@@ -250,6 +255,12 @@ Page({
       });
       this.applyAdmireInfo(admire);
       await this.loadComments(1);
+      // P27 评论赞赏通知锚点：首屏评论加载后定位/展开/高亮评论（缺失则静默兜底）
+      if (this.anchorCommentId) {
+        const targetId = this.anchorCommentId;
+        this.anchorCommentId = '';
+        await this.locateAnchor(targetId);
+      }
     } catch {
       /* toast */
     } finally {
@@ -596,6 +607,79 @@ Page({
 
   onReachBottom() {
     if (this.data.hasMoreComments) this.loadComments(this.data.commentPage + 1);
+  },
+
+  // ===== P27 评论锚点定位（通知评论赞赏 extraId=commentId 跳转）=====
+
+  onBodyScroll(e: WechatMiniprogram.ScrollViewScroll) {
+    this.currentScrollTop = e.detail.scrollTop;
+  },
+
+  // 在已加载顶层评论中查找目标；未命中时按当前排序翻页（最多 5 页），再展开未完整加载的回复
+  async locateAnchor(commentId: string) {
+    if (!commentId || !this.data.id) return;
+    let found = this.findComment(commentId);
+    let guard = 0;
+    while (!found && this.data.hasMoreComments && guard < 5) {
+      const nextPage = this.data.commentPage + 1;
+      await this.loadComments(nextPage);
+      found = this.findComment(commentId);
+      guard += 1;
+    }
+    if (!found) {
+      const threads = this.data.comments.slice();
+      for (let i = 0; i < threads.length && !found; i += 1) {
+        const thread = threads[i];
+        if (!thread || thread.replies.length >= thread.replyCount) continue;
+        const all: AnonCommentView[] = [];
+        let page = 1;
+        for (;;) {
+          const resp = await listAnonCommentReplies(this.data.id, thread.id, page, 10);
+          const fetched = (resp.list ?? []).map(toCommentView);
+          all.push(...fetched);
+          if (fetched.length === 0 || all.length >= (resp.total ?? 0) || page >= 10) break;
+          page += 1;
+        }
+        const seen = new Set<string>();
+        const deduped = all.filter((r) => {
+          if (seen.has(r.id)) return false;
+          seen.add(r.id);
+          return true;
+        });
+        this.setData({
+          [`comments[${i}].replies`]: deduped,
+          [`comments[${i}].replyPage`]: page + 1,
+          [`comments[${i}].replyLoading`]: false,
+        });
+        found = this.findComment(commentId);
+      }
+    }
+    if (!found) return; // 评论不存在/已删除/未带 commentId：兜底停留在详情顶部
+    this.setData({ anchorId: commentId });
+    setTimeout(() => {
+      this.scrollToAnchor(commentId);
+    }, 300);
+  },
+
+  // 锚点滚动：测量目标评论相对 scroll-view 可视区位置换算 scroll-top
+  scrollToAnchor(commentId: string) {
+    const q = wx.createSelectorQuery();
+    q.select('.page-body').boundingClientRect();
+    q.select('.page-body').scrollOffset();
+    q.select(`#c-${commentId}`).boundingClientRect();
+    q.exec((res) => {
+      const box = res[0] as { top?: number } | null;
+      const offset = res[1] as { scrollTop?: number } | null;
+      const rect = res[2] as { top?: number } | null;
+      if (!box || !offset || !rect) return;
+      if (typeof box.top !== 'number' || typeof offset.scrollTop !== 'number' || typeof rect.top !== 'number') return;
+      const delta = rect.top - box.top - 10;
+      let next = Math.max(0, offset.scrollTop + delta);
+      // 相同 scroll-top 不触发 scroll-view 更新，错开 1px 保证重复定位同一评论也能滚动
+      if (Math.abs(next - this.data.bodyScrollTop) < 1) next += 1;
+      this.currentScrollTop = next;
+      this.setData({ bodyScrollTop: next });
+    });
   },
 
   // P26 评论排序三态：热门（点赞倒序）/ 正序（时间升序）/ 倒序（时间降序）

@@ -60,10 +60,14 @@ Page({
     reviewedIds: [] as string[], // 已评过的报名 id 前端隐去按钮
     singlePage: false, // 朋友圈单页模式（scene 1154）：展示兜底引导
     reportSheetVisible: false, // P13 返工：举报弹层打开时隐藏底部原生输入区
-    // P26 企业信息卡（字段取现有商家/岗位数据，无字段不造假）
+    // P26/P27 企业信息卡（字段取商家扩展/岗位 VO，无字段不造假）
     companyInitial: '',
+    publisherInitial: '',
+    logoFailed: false,
+    publisherAvatarFailed: false,
     mapMarkers: [] as Array<{ latitude: number; longitude: number; width: number; height: number }>,
     otherJobs: [] as Array<Pick<JobPostVo, 'id' | 'title' | 'salary' | 'location'>>,
+    otherJobsTotal: 0,
   },
   postId: '',
   pendingReport: null as { type: 'job' | 'merchant' | 'application'; id: string } | null,
@@ -134,9 +138,11 @@ Page({
       const favorite = await checkFavorite('job_post', this.postId).catch(() => null);
       const hasCoords = typeof post.locationLat === 'number' && typeof post.locationLng === 'number';
       const companyName = (post.merchantShopName || post.publisherName || '企').trim();
+      const publisherName = (post.publisherName || post.merchantShopName || '发').trim();
       this.setData({
         post: {
           ...post,
+          publisherTags: post.publisherTags ?? [],
           favorited: favorite?.favorited ?? false,
           // P0-17 结构化字段展示标签
           categoryLabel: post.customCategory ||
@@ -146,10 +152,14 @@ Page({
           workPeriodsText: post.workPeriods.join('、'),
         },
         companyInitial: companyName.slice(0, 1) || '企',
+        publisherInitial: publisherName.slice(0, 1) || '发',
+        logoFailed: false,
+        publisherAvatarFailed: false,
         mapMarkers: hasCoords
           ? [{ latitude: post.locationLat as number, longitude: post.locationLng as number, width: 28, height: 28 }]
           : [],
         otherJobs: [],
+        otherJobsTotal: 0,
         reviews: reviews.map((r) => ({ ...r, stars: '★'.repeat(r.rating) })),
       });
       void this.loadOtherJobs(post);
@@ -180,13 +190,13 @@ Page({
     }
   },
 
-  // P26 其他在招岗位：复用岗位列表接口（关键词=商家名），客户端按 merchantId 过滤并排除当前岗
+  // P27 其他在招岗位：按商家 ID 查询（返回商家在招总数 + 列表），排除当前岗
   async loadOtherJobs(post: JobPostVo) {
-    const keyword = (post.merchantShopName || '').trim();
-    if (!keyword) return;
+    if (!post.merchantId) return;
     try {
-      const resp = await listJobPosts({ keyword });
-      const list = (resp.list ?? [])
+      const resp = await listJobPosts({ merchantId: post.merchantId });
+      const all = resp.list ?? [];
+      const list = all
         .filter((item) => item.id !== post.id && item.merchantId === post.merchantId)
         .slice(0, 5)
         .map((item) => ({
@@ -195,10 +205,20 @@ Page({
           salary: item.salary,
           location: item.location,
         }));
-      if (this.postId === post.id) this.setData({ otherJobs: list });
+      const total = typeof resp.total === 'number' ? resp.total : all.length;
+      const otherTotal = Math.max(0, total - 1);
+      if (this.postId === post.id) this.setData({ otherJobs: list, otherJobsTotal: otherTotal });
     } catch {
       /* 静默失败不影响详情 */
     }
+  },
+
+  onLogoError() {
+    this.setData({ logoFailed: true });
+  },
+
+  onPublisherAvatarError() {
+    this.setData({ publisherAvatarFailed: true });
   },
 
   openLocation() {

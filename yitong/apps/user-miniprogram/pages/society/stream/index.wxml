@@ -74,6 +74,10 @@
         <text class="operate-icon">{{currentItem.liked ? '♥' : '♡'}}</text>
         <text class="operate-text">{{currentItem.likeCount > 0 ? currentItem.likeCount : '点赞'}}</text>
       </view>
+      <view class="operate-item {{currentItem.hated ? 'hated' : ''}}" catchtap="onHateTap">
+        <text class="operate-icon">{{currentItem.hated ? '💢' : '👎'}}</text>
+        <text class="operate-text">{{currentItem.hateCount > 0 ? currentItem.hateCount : '踩'}}</text>
+      </view>
     </view>
   </view>
 

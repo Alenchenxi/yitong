@@ -10,7 +10,9 @@ import {
 } from '../../../services/im';
 import {
   createPartyComment,
+  createPartySupplement,
   deletePartyComment,
+  deletePartySupplement,
   disbandParty,
   exitParty,
   expelPartyMember,
@@ -23,6 +25,7 @@ import {
   reportParty,
   sendPartyChat,
   startParty,
+  updatePartySupplement,
   type PartyChatMessageVo,
   type PartyCommentVo,
   type PartyConfigVo,
@@ -58,13 +61,31 @@ interface AtItem {
   avatarText: string;
 }
 
-// P26-W3 局内多条内容流：首条为发起内容，后续为「补充」（兼容后端未来下发 supplements）
+// P27 局内多条内容流：首条为发起内容，后续为局长/管理员发布的「补充」（含作者/时间/可管理标记）
 interface PartyContentBlock {
   key: string;
   content: string;
   images: string[];
   timeText: string;
   isSupplement: boolean;
+  supplementId: string;
+  authorNickname: string;
+  authorAvatarUrl: string | null;
+  hasAvatar: boolean;
+  authorAvatarText: string;
+  canManage: boolean;
+}
+
+const MAX_SUPPLEMENT_LEN = 500;
+const MAX_SUPPLEMENTS = 20;
+
+function isPlatformAdmin(): boolean {
+  try {
+    const app = getApp<AppInstance>();
+    return app.globalData.adminAccess?.isPlatform === true;
+  } catch {
+    return false;
+  }
 }
 
 const DEFAULT_CONFIG: PartyConfigVo = {
@@ -142,6 +163,17 @@ Page({
     exitGuideText: '',
     refreshTip: '',
     contentBlocks: [] as PartyContentBlock[],
+    canManageSupplements: false,
+    supplementCount: 0,
+    supplementLimit: MAX_SUPPLEMENTS,
+    supplementMaxLen: MAX_SUPPLEMENT_LEN,
+    supplementLimitReached: false,
+    showSupplementModal: false,
+    supplementModalMode: 'create' as 'create' | 'edit',
+    supplementTargetId: '',
+    supplementContent: '',
+    supplementLen: 0,
+    supplementSubmitting: false,
     showRefreshModal: false,
     refreshModalBusy: false,
     sendPlaceholder: '在此输入公开讨论内容',
@@ -251,6 +283,9 @@ Page({
     const joinGuideText = `● 确认入局则代表你与局长和其他成员建立契约，请慎重！\n● 入局状态及个人资料仅对局长和其他组员开放\n● 入局后可以进行局内私聊\n● 入局后${config.leaveFreeHours}小时内退局，将会扣除${config.earlyLeaveCost}校园豆`;
     const exitGuideText = `● 入局${config.leaveFreeHours}小时内退局将自动扣除${config.earlyLeaveCost}校园豆\n● 多次恶意退局可能会受到封禁\n● 局内成员在线下活动有违规违法等行为可以保留证据进行举报`;
     const refreshTip = `继续擦亮将消耗 ${config.refreshCost} 校园豆，每日最多擦亮三次（当前第 ${detail.refreshCount + 1} 次）`;
+    const supplementTotal = (detail.supplements ?? []).length;
+    const canManageSupplements =
+      detail.state !== 'DISBANDED' && (detail.isHost === true || isPlatformAdmin());
     const contentBlocks: PartyContentBlock[] = [
       {
         key: 'main',
@@ -258,18 +293,31 @@ Page({
         images: detail.images ?? [],
         timeText: '',
         isSupplement: false,
+        supplementId: '',
+        authorNickname: '',
+        authorAvatarUrl: null,
+        hasAvatar: false,
+        authorAvatarText: '',
+        canManage: false,
       },
     ];
     (detail.supplements ?? []).forEach((sup, index) => {
       const supContent = sup.content ?? '';
       const supImages = sup.images ?? [];
       if (!supContent.trim() && supImages.length === 0) return;
+      const authorNickname = sup.authorNickname || '局长';
       contentBlocks.push({
         key: sup.id || `supplement-${index}`,
         content: supContent,
         images: supImages,
         timeText: sup.timeText || '',
         isSupplement: true,
+        supplementId: sup.id || '',
+        authorNickname,
+        authorAvatarUrl: sup.authorAvatarUrl ?? null,
+        hasAvatar: !!sup.authorAvatarUrl,
+        authorAvatarText: avatarTextOf(authorNickname),
+        canManage: canManageSupplements,
       });
     });
     const tab = this.data.tab === 'private' && !detail.isIn ? 'public' : this.data.tab;
@@ -284,6 +332,9 @@ Page({
       exitGuideText,
       refreshTip,
       contentBlocks,
+      canManageSupplements,
+      supplementCount: supplementTotal,
+      supplementLimitReached: supplementTotal >= MAX_SUPPLEMENTS,
       hostAvatarText: avatarTextOf(detail.hostCard.nickname),
       hostGenderSymbol: genderSymbolOf(detail.hostCard.gender),
       chatModeText:
@@ -732,6 +783,122 @@ Page({
       });
   },
 
+  // ===== P27 局内多条「补充」内容（发布/编辑/删除仅局长/管理员）=====
+
+  openSupplementModal() {
+    const detail = this.data.detail;
+    if (!detail || detail.state === 'DISBANDED' || !this.data.canManageSupplements) return;
+    if (this.data.supplementCount >= MAX_SUPPLEMENTS) {
+      wx.showToast({ title: '补充条数已达上限', icon: 'none' });
+      return;
+    }
+    this.setData({
+      showSupplementModal: true,
+      supplementModalMode: 'create',
+      supplementTargetId: '',
+      supplementContent: '',
+      supplementLen: 0,
+      supplementSubmitting: false,
+      showOperation: false,
+      showAtList: false,
+    });
+  },
+
+  onEditSupplement(e: WechatMiniprogram.TouchEvent) {
+    const supplementId = String(e.currentTarget.dataset.id ?? '');
+    if (!supplementId || !this.data.canManageSupplements) return;
+    const sup = (this.data.detail?.supplements ?? []).find((item) => item.id === supplementId);
+    if (!sup) return;
+    const content = sup.content ?? '';
+    this.setData({
+      showSupplementModal: true,
+      supplementModalMode: 'edit',
+      supplementTargetId: supplementId,
+      supplementContent: content,
+      supplementLen: content.length,
+      supplementSubmitting: false,
+      showOperation: false,
+      showAtList: false,
+    });
+  },
+
+  onSupplementInput(e: WechatMiniprogram.Input) {
+    const value = String(e.detail.value ?? '').slice(0, MAX_SUPPLEMENT_LEN);
+    this.setData({ supplementContent: value, supplementLen: value.length });
+    return value;
+  },
+
+  closeSupplementModal() {
+    if (this.data.supplementSubmitting) return;
+    this.setData({
+      showSupplementModal: false,
+      supplementModalMode: 'create',
+      supplementTargetId: '',
+      supplementContent: '',
+      supplementLen: 0,
+    });
+  },
+
+  async submitSupplement() {
+    if (this.data.supplementSubmitting) return;
+    const content = this.data.supplementContent.trim();
+    if (!content) {
+      wx.showToast({ title: '请填写补充内容', icon: 'none' });
+      return;
+    }
+    if (content.length > MAX_SUPPLEMENT_LEN) {
+      wx.showToast({ title: `补充内容最多 ${MAX_SUPPLEMENT_LEN} 字`, icon: 'none' });
+      return;
+    }
+    const isEdit = this.data.supplementModalMode === 'edit';
+    if (!isEdit && this.data.supplementCount >= MAX_SUPPLEMENTS) {
+      wx.showToast({ title: '补充条数已达上限', icon: 'none' });
+      return;
+    }
+    if (isEdit && !this.data.supplementTargetId) return;
+    this.setData({ supplementSubmitting: true });
+    try {
+      if (isEdit) {
+        await updatePartySupplement(this.data.id, this.data.supplementTargetId, content);
+        wx.showToast({ title: '补充已更新', icon: 'success' });
+      } else {
+        await createPartySupplement(this.data.id, content);
+        wx.showToast({ title: '补充已发布', icon: 'success' });
+      }
+      this.setData({
+        showSupplementModal: false,
+        supplementModalMode: 'create',
+        supplementTargetId: '',
+        supplementContent: '',
+        supplementLen: 0,
+        supplementSubmitting: false,
+      });
+      await this.reloadDetail();
+    } catch {
+      /* 失败 toast 已由 request 处理，保留弹层内容便于修改重试 */
+      this.setData({ supplementSubmitting: false });
+    }
+  },
+
+  onDeleteSupplement(e: WechatMiniprogram.TouchEvent) {
+    const supplementId = String(e.currentTarget.dataset.id ?? '');
+    if (!supplementId || !this.data.canManageSupplements) return;
+    wx.showModal({
+      title: '删除补充',
+      content: '确认删除这条补充内容？删除后不可恢复。',
+      confirmText: '删除',
+      success: (res) => {
+        if (!res.confirm) return;
+        void deletePartySupplement(this.data.id, supplementId)
+          .then(() => {
+            wx.showToast({ title: '已删除', icon: 'none' });
+            return this.reloadDetail();
+          })
+          .catch(() => undefined);
+      },
+    });
+  },
+
   onStart() {
     wx.showModal({
       title: '开始攒局',
@@ -1007,7 +1174,7 @@ Page({
       );
       wx.hideLoading();
       if (mockHint) wx.showToast({ title: mockHint, icon: 'none' });
-      showPosterActionSheet(path);
+      showPosterActionSheet(path, { saveOnly: true });
     } catch {
       wx.hideLoading();
       wx.showToast({ title: '海报生成失败，请重试', icon: 'none' });

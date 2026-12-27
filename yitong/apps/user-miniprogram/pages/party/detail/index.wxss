@@ -1450,9 +1450,135 @@ page {
 
 /* P26-W3 局内补充内容时间标注 */
 .supplement-time {
-  margin-top: 12rpx;
+  margin-top: 0;
   font-size: 22rpx;
   color: var(--color-text-desc, #86909c);
+}
+
+/* P27 多条补充：作者/时间/编辑删除 + 发布弹层 */
+.supplement-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  margin-top: 20rpx;
+  padding-top: 16rpx;
+  border-top: 1rpx dashed var(--color-border, #e5e6eb);
+}
+.supplement-author {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  min-width: 0;
+  flex: 1;
+}
+.supplement-avatar {
+  flex-shrink: 0;
+  width: 40rpx;
+  height: 40rpx;
+  border-radius: 50%;
+  background: var(--color-bg-2, #f2f3f5);
+}
+.supplement-avatar-ph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22rpx;
+  color: var(--color-text-desc, #86909c);
+}
+.supplement-author-name {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--color-text-base, #1d2129);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.supplement-actions {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  flex-shrink: 0;
+}
+.supplement-action {
+  font-size: 24rpx;
+  color: var(--color-text-desc, #86909c);
+}
+.supplement-action-del {
+  color: var(--yt-danger, #f53f3f);
+}
+.supplement-add-row {
+  margin-top: 20rpx;
+  display: flex;
+  justify-content: flex-start;
+}
+.supplement-add-btn {
+  padding: 10rpx 24rpx;
+  border-radius: 999rpx;
+  border: 1rpx dashed var(--yt-primary-dark, #c59a00);
+  background: var(--yt-primary-light, #fff7d1);
+  color: var(--color-text-base, #1d2129);
+  font-size: 24rpx;
+  font-weight: 600;
+}
+.supplement-add-disabled {
+  opacity: 0.6;
+}
+.supplement-modal {
+  width: 100%;
+  padding: 32rpx 28rpx;
+  border-radius: 24rpx;
+  background: var(--color-bg-1, #ffffff);
+  box-sizing: border-box;
+}
+.supplement-modal-title {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: var(--color-text-base, #1d2129);
+  margin-bottom: 20rpx;
+}
+.supplement-textarea {
+  width: 100%;
+  min-height: 220rpx;
+  max-height: 360rpx;
+  padding: 20rpx;
+  box-sizing: border-box;
+  border-radius: 16rpx;
+  background: var(--color-bg-2, #f2f3f5);
+  color: var(--color-text-base, #1d2129);
+  font-size: 28rpx;
+  line-height: 42rpx;
+}
+.supplement-count {
+  margin-top: 10rpx;
+  text-align: right;
+  font-size: 22rpx;
+  color: var(--color-text-desc, #86909c);
+}
+.supplement-modal-actions {
+  display: flex;
+  gap: 20rpx;
+  margin-top: 24rpx;
+}
+.supplement-modal-btn {
+  flex: 1;
+  height: 80rpx;
+  line-height: 80rpx;
+  text-align: center;
+  border-radius: 999rpx;
+  font-size: 28rpx;
+  font-weight: 600;
+}
+.supplement-modal-cancel {
+  background: var(--color-bg-2, #f2f3f5);
+  color: var(--color-text-desc, #86909c);
+}
+.supplement-modal-primary {
+  background: var(--yt-primary, #f9c801);
+  color: var(--color-text-base, #1d2129);
+}
+.supplement-modal-disabled {
+  opacity: 0.6;
 }
 
 /* P26-W3 擦亮弹窗（复用 modal-mask，普通居中卡片） */

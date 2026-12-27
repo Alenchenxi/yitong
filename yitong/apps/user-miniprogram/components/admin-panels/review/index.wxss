@@ -198,6 +198,12 @@
   border-radius: 8rpx;
   background: var(--yt-disabled-bg);
 }
+.adm-detail-images-single {
+  grid-template-columns: 1fr;
+}
+.adm-detail-images-single .adm-detail-image {
+  height: 360rpx;
+}
 .adm-detail-video {
   width: 100%;
   height: 360rpx;

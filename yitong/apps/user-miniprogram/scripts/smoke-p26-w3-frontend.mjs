@@ -46,7 +46,8 @@ assert.match(streamTs, /toggleLike\(item\.id\)/, '点赞复用 toggleLike');
 assert.match(streamWxml, /catchtap="openAdmireSheet"/, '流水补齐赞赏操作');
 assert.match(streamTs, /admirePost\(targetId, amount, requestId\)/, '赞赏复用 admirePost');
 assert.match(streamTs, /getPointsSummary\(\)/, '赞赏读取校园豆余额');
-assert.ok(!/hate|dislike/i.test(streamWxml), '流水不造假踩按钮（后端无对应模型/接口）');
+assert.match(streamWxml, /catchtap="onHateTap"/, 'P27 流水补齐踩按钮');
+assert.match(streamTs, /toggleHate\(item\.id\)/, 'P27 踩复用 POST /posts/:id/hate');
 
 // 2. 跑腿：详情服务费/协议/客服 + 列表卡快捷操作
 const errandDetailTs = read('pages/errand/detail/index.ts');

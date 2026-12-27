@@ -22,7 +22,7 @@ Page({
     applying: false,
     loaded: false,
     application: null as JobAppVo | null,
-    phoneAuthorized: false, // P26 授权查看手机号（前端确认，不传后端新字段以兼容 forbidNonWhitelisted）
+    phoneAuthorized: false, // P26 授权查看手机号勾选（P27 随报名 phoneAuth 提交落库）
   },
 
   themeUnsubscribe: null as (() => void) | null,
@@ -107,6 +107,7 @@ Page({
       const application = await applyJob(this.data.postId, {
         resumeId: this.data.resume?.id,
         answers: questions.length > 0 ? this.data.answers.map((a) => (a ?? '').trim()) : undefined,
+        phoneAuth: this.data.phoneAuthorized,
       });
       const refreshedPost = await getJobPost(this.data.postId).catch(() => this.data.post);
       this.setData({ application, post: refreshedPost });

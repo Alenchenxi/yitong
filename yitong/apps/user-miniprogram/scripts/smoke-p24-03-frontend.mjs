@@ -69,7 +69,7 @@ const registered = [...mainPages, ...subpackages.flatMap((sub) => sub.pages.map(
 assert.equal(new Set(registered).size, registered.length, 'app.json 存在重复注册路由');
 assert.equal(mainPages.length, 9, '主包保持 9 页');
 assert.equal(subpackages.length, 39, '分包数保持 39（新增页面落在既有 bottle 分包）');
-assert.equal(registered.length, 135, '路由总数 135（P24-03 +10）');
+assert.equal(registered.length, 136, '路由总数 136（P24-03 +10）');
 
 for (const page of expectedPages) {
   for (const ext of ['json', 'ts', 'wxml', 'wxss']) {

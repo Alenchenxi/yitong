@@ -156,7 +156,8 @@ assert.match(streamTs, /admirePost\(targetId, amount, requestId\)/, '赞赏复�
 assert.match(societyService, /liked: boolean;[\s\S]*?admireCount: number;[\s\S]*?admireTotal: number;[\s\S]*?admired: boolean;/, 'SocietyPostVo 下发互动态');
 assert.match(streamTs, /isAuthor: p\.isAuthor === true/, '流水页映射 isAuthor');
 assert.match(streamWxml, /currentItem\.liked \? '♥' : '♡'/, '点赞激活态图标');
-assert.ok(!/catchtap="onHateTap"/.test(streamWxml), '后端无踩/反对能力，不造假踩按钮');
+assert.match(streamWxml, /catchtap="onHateTap"/, 'P27 流水补齐踩入口');
+assert.match(streamTs, /toggleHate\(item\.id\)/, 'P27 流水踩复用 toggleHate');
 
 // 7. post-detail 管理员删评/删帖入口
 assert.match(postDetailTs, /canManage: false, \/\/ P24-05/, 'post-detail 增加 canManage 状态');

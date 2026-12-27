@@ -313,7 +313,7 @@ check(
       ...(app.pages ?? []),
       ...(app.subPackages ?? []).flatMap((sub) => sub.pages.map((page) => `${sub.root}/${page}`)),
     ];
-    return registered.length === 135 && !registered.some((route) => /poster/i.test(route));
+    return registered.length === 136 && !registered.some((route) => /poster/i.test(route));
   })(),
 );
 check(

@@ -1,7 +1,7 @@
 <view class="job-card yt-card" bindtap="onTap" hover-class="job-card-hover" hover-stay-time="80">
   <view class="head">
     <view class="logo-box">
-      <image wx:if="{{meta.logoUrl}}" class="logo-img" src="{{meta.logoUrl}}" mode="aspectFill" />
+      <image wx:if="{{meta.logoUrl && !logoFailed}}" class="logo-img" src="{{meta.logoUrl}}" mode="aspectFill" binderror="onLogoError" />
       <text wx:else class="logo-ph">{{meta.merchantInitial}}</text>
     </view>
     <view class="title-wrap">
@@ -32,7 +32,7 @@
     <view class="meta">
       <view class="author">
         <view class="author-avatar">
-          <image wx:if="{{meta.avatarUrl}}" class="author-avatar-img" src="{{meta.avatarUrl}}" mode="aspectFill" />
+          <image wx:if="{{meta.avatarUrl && !avatarFailed}}" class="author-avatar-img" src="{{meta.avatarUrl}}" mode="aspectFill" binderror="onAvatarError" />
           <text wx:else class="author-avatar-ph">{{meta.authorInitial}}</text>
         </view>
         <text class="author-name">{{meta.authorName}}</text>

@@ -583,6 +583,24 @@
   line-height: 1.45;
 }
 
+.credential-text-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+  min-width: 0;
+}
+
+.credential-label {
+  font-size: 24rpx;
+  font-weight: 700;
+  color: var(--yt-text-main);
+  line-height: 1.35;
+}
+
+.credential-banner-verified {
+  background: var(--yt-card);
+}
+
 .credential-link {
   font-size: 24rpx;
   font-weight: 700;
