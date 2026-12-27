@@ -11,10 +11,9 @@
       <view class="list" wx:if="{{received.length > 0}}">
         <view class="item-card" wx:for="{{received}}" wx:key="id">
           <view class="item-head">
-            <view class="item-avatar">{{item.fromAvatar}}</view>
             <view class="item-from">
-              <view class="item-name">{{item.fromName}}</view>
-              <view class="item-codes">FROM {{item.fromCode}} → TO {{item.toCode}}</view>
+              <view class="item-name">来自暗号 {{item.fromCode || '未知'}}</view>
+              <view class="item-codes">猜猜 TA 是谁 · TO {{item.toCode}}</view>
             </view>
             <view class="item-status">{{item.statusText}}</view>
           </view>

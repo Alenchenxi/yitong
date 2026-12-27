@@ -110,6 +110,7 @@ export class AdminController {
         query.status,
         Math.max(1, Number(query.page) || 1),
         Math.min(100, Math.max(1, Number(query.pageSize) || 20)),
+        (req as AuthenticatedRequest).adminAccess!,
       ),
     );
   }

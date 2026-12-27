@@ -76,7 +76,7 @@ describe('P27 管理端学生证件认证审核', () => {
     const { service, prisma } = buildService();
     prisma.studentCredential.findMany.mockResolvedValueOnce([credRow]);
     prisma.studentCredential.count.mockResolvedValueOnce(1);
-    const res = await service.listCredentials('PENDING', 1, 20);
+    const res = await service.listCredentials('PENDING', 1, 20, platformAccess);
     expect(prisma.studentCredential.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { status: 'PENDING' },

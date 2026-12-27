@@ -24,8 +24,6 @@ interface ReceivedView {
   fromCode: string;
   toCode: string;
   matched: boolean;
-  fromName: string;
-  fromAvatar: string;
 }
 
 interface SentView {
@@ -49,7 +47,6 @@ function statusLabel(status: string): string {
 
 function toReceivedView(item: QiuboReceivedItem, markedRead: boolean): ReceivedView {
   const status = markedRead && item.status === 'ACTIVE' ? 'READ' : item.status;
-  const from = item.from;
   return {
     id: item.id,
     content: item.content || '',
@@ -59,8 +56,6 @@ function toReceivedView(item: QiuboReceivedItem, markedRead: boolean): ReceivedV
     fromCode: item.fromCode || '',
     toCode: item.toCode || '',
     matched: !!item.matched,
-    fromName: from ? from.nickname || '匿名同学' : '匿名同学',
-    fromAvatar: from && from.avatar ? from.avatar : '🌊',
   };
 }
 

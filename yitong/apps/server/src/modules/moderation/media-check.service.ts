@@ -304,7 +304,7 @@ export class MediaCheckService {
         case 'post_comment': {
           const comment = await this.prisma.comment.findFirst({
             where: { id: bizId, deletedAt: null },
-            select: { authorId: true },
+            select: { authorId: true, postId: true },
           });
           if (!comment) return false;
           const changed = await this.prisma.comment.updateMany({
@@ -316,14 +316,15 @@ export class MediaCheckService {
             title: '表白墙 · 评论图片未通过审核',
             content: '你的评论图片未通过内容审核，已隐藏该评论',
             targetType: 'post',
-            targetId: bizId,
+            targetId: comment.postId,
+            extraId: bizId,
           });
           return true;
         }
         case 'anon_comment': {
           const comment = await this.prisma.anonComment.findFirst({
             where: { id: bizId, deletedAt: null },
-            select: { anonId: true },
+            select: { anonId: true, postId: true },
           });
           if (!comment) return false;
           const changed = await this.prisma.anonComment.updateMany({
@@ -335,7 +336,8 @@ export class MediaCheckService {
             title: '秘密校园 · 评论图片未通过审核',
             content: '你的树洞评论图片未通过内容审核，已隐藏该评论',
             targetType: 'anon-post',
-            targetId: bizId,
+            targetId: comment.postId,
+            extraId: bizId,
           });
           return true;
         }
@@ -359,7 +361,7 @@ export class MediaCheckService {
         case 'party_comment': {
           const comment = await this.prisma.partyComment.findFirst({
             where: { id: bizId, deletedAt: null },
-            select: { userId: true },
+            select: { userId: true, partyId: true },
           });
           if (!comment) return false;
           const changed = await this.prisma.partyComment.updateMany({
@@ -371,7 +373,8 @@ export class MediaCheckService {
             title: '攒局 · 评论图片未通过审核',
             content: '你的攒局评论图片未通过内容审核，已隐藏该评论',
             targetType: 'party',
-            targetId: bizId,
+            targetId: comment.partyId,
+            extraId: bizId,
           });
           return true;
         }
@@ -403,7 +406,7 @@ export class MediaCheckService {
         case 'activity_enrollment': {
           const enrollment = await this.prisma.activityEnrollment.findUnique({
             where: { id: bizId },
-            select: { userId: true },
+            select: { userId: true, activityId: true },
           });
           if (!enrollment) return false;
           const changed = await this.prisma.activityEnrollment.updateMany({
@@ -424,7 +427,7 @@ export class MediaCheckService {
             title: '活动 · 报名图片未通过审核',
             content: '你提交的报名图片未通过内容审核，报名已被驳回，请更换图片后重新报名',
             targetType: 'activity',
-            targetId: bizId,
+            targetId: enrollment.activityId,
           });
           return true;
         }
@@ -630,7 +633,7 @@ export class MediaCheckService {
 
   private async notifyOwner(
     userId: string | null,
-    input: { title: string; content: string; targetType: string; targetId: string },
+    input: { title: string; content: string; targetType: string; targetId: string; extraId?: string },
   ): Promise<void> {
     if (!userId) return;
     try {
@@ -642,6 +645,7 @@ export class MediaCheckService {
           content: input.content,
           targetType: input.targetType,
           targetId: input.targetId,
+          ...(input.extraId ? { extraId: input.extraId } : {}),
         });
         return;
       }
@@ -653,6 +657,7 @@ export class MediaCheckService {
           content: input.content,
           targetType: input.targetType,
           targetId: input.targetId,
+          ...(input.extraId ? { extraId: input.extraId } : {}),
         },
       });
     } catch (e) {

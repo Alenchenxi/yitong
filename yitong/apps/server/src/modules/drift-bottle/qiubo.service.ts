@@ -254,8 +254,8 @@ export class QiuboService {
     }
     const monthStart = startOfShanghaiMonth();
     const sentThisMonth = await this.prisma.qiuBoMessage.count({
-      // P27 已撤回的秋波不计入当月免费次数（保留记录展示）
-      where: { fromAnonId: me.anonId, status: { not: 'WITHDRAWN' }, createdAt: { gte: monthStart } },
+      // 撤回不返还当月免费次数（防发送→撤回无限刷量）
+      where: { fromAnonId: me.anonId, createdAt: { gte: monthStart } },
     });
     const usedFree = sentThisMonth < QIU_BO_MONTHLY_FREE_SEND;
     const costBeans = usedFree ? 0 : QIU_BO_EXTRA_SEND_COST_BEANS;
@@ -366,11 +366,7 @@ export class QiuboService {
       orderBy: { createdAt: 'desc' },
       take: 50,
     });
-    const [cards, fromCodes, myCodeRow, mySent] = await Promise.all([
-      buildAnonCards(
-        this.prisma,
-        rows.map((r) => r.fromAnonId),
-      ),
+    const [fromCodes, myCodeRow, mySent] = await Promise.all([
       this.codesByAnonIds(rows.map((r) => r.fromAnonId)),
       this.prisma.qiuBoCode.findUnique({ where: { userId: uid }, select: { code: true } }),
       this.prisma.qiuBoMessage.findMany({
@@ -390,7 +386,6 @@ export class QiuboService {
         fromCode: fromCodes.get(r.fromAnonId) ?? null,
         toCode: myCode,
         matched: sentTo.has(r.fromAnonId),
-        from: cards.get(r.fromAnonId) ?? null,
       })),
       unreadCount,
     };
@@ -639,9 +634,13 @@ export class QiuboService {
   // 举报秋波消息（内部审核表记录举报人真实 uid，仅管理端可追溯；被举报消息不对外暴露举报人）
   async reportMessage(uid: string, dto: ReportQiuBoMessageDto) {
     const user = await this.getCaller(uid);
+    const me = await ensureUserAnonIdentity(this.prisma, this.treehole, uid);
     const msg = await this.prisma.qiuBoMessage.findUnique({ where: { id: dto.messageId } });
     if (!msg) {
       throw new BizException(30004, '秋波消息不存在', HttpStatus.NOT_FOUND);
+    }
+    if (msg.toAnonId !== me.anonId) {
+      throw new BizException(10003, '仅秋波接收方可举报', HttpStatus.FORBIDDEN);
     }
     const reason = dto.reason?.trim();
     if (reason) {

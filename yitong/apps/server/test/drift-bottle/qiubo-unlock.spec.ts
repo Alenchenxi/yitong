@@ -354,7 +354,7 @@ describe('P24-03 秋波暗号', () => {
     prisma.qiuBoCode.findMany.mockResolvedValue([{ userId: 'u2', code: '2024-ZXL-XGG' }]);
     const received = await service.receivedQiuBoList('u1');
     expect(received.unreadCount).toBe(1);
-    expect(received.list[0]?.from?.anonId).toBe('anon_2');
+    expect((received.list[0] as Record<string, unknown>).from).toBeUndefined();
     expect(received.list[0]).toMatchObject({
       fromCode: '2024-ZXL-XGG',
       toCode: '2024-ZXL-XJJ',
@@ -399,9 +399,9 @@ describe('P24-03 秋波暗号', () => {
     const countArg = prisma.qiuBoMessage.count.mock.calls[0][0];
     expect(countArg.where).toMatchObject({
       fromAnonId: 'anon_1',
-      status: { not: 'WITHDRAWN' },
       createdAt: { gte: expect.any(Date) },
     });
+    expect((countArg.where as Record<string, unknown>).status).toBeUndefined();
   });
 });
 

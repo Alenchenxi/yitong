@@ -1020,6 +1020,19 @@ export class AdminService {
           content: `通知标题：${n.title} · 类型：${n.type} · 目标：${n.targetType ?? '无'}/${n.targetId ?? '无'} · 时间：${n.createdAt.toISOString()}`,
         };
       }
+      // P28 秋波消息举报：仅展示消息内容/状态/时间（匿名暗号，不暴露真实身份）
+      case 'qiubo-message': {
+        const m = await this.prisma.qiuBoMessage.findUnique({
+          where: { id: targetId },
+          select: { content: true, status: true, createdAt: true },
+        });
+        if (!m) return { summary: '', content: '' };
+        const brief = (m.content || '秋波暗号').slice(0, 20);
+        return {
+          summary: `秋波消息「${brief}」`,
+          content: `内容：${m.content || '（无附言）'} · 状态：${m.status} · 时间：${m.createdAt.toISOString()}`,
+        };
+      }
       default:
         return { summary: '', content: '' };
     }
@@ -1102,6 +1115,16 @@ export class AdminService {
       });
       for (const n of notifications) {
         map.set(`notification:${n.id}`, `通知「${n.title.slice(0, 20)}」(${n.type})`);
+      }
+    }
+    const qiuboIds = byType('qiubo-message');
+    if (qiuboIds.length) {
+      const messages = await this.prisma.qiuBoMessage.findMany({
+        where: { id: { in: qiuboIds } },
+        select: { id: true, content: true },
+      });
+      for (const m of messages) {
+        map.set(`qiubo-message:${m.id}`, `秋波消息「${(m.content || '秋波暗号').slice(0, 20)}」`);
       }
     }
     return map;
@@ -1411,6 +1434,30 @@ export class AdminService {
       });
       didTakedown = true;
       bottleAuthorAnonId = target.anonId;
+    } else if (approved && record.targetType === 'qiubo-message' && dto.takedown === true) {
+      // P28 秋波消息举报成立下架：撤回消息（WITHDRAWN），不再展示给接收方
+      const target = await this.prisma.qiuBoMessage.findUnique({
+        where: { id: record.targetId },
+        select: { id: true, status: true },
+      });
+      if (!target) throw new BizException(40001, '秋波消息不存在', HttpStatus.NOT_FOUND);
+      await this.prisma.$transaction(async (tx) => {
+        const changed = await tx.qiuBoMessage.updateMany({
+          where: { id: target.id, status: { not: 'WITHDRAWN' } },
+          data: { status: 'WITHDRAWN' },
+        });
+        if (changed.count !== 1) {
+          throw new BizException(40004, '秋波消息已撤回，请刷新后重试', HttpStatus.CONFLICT);
+        }
+        const resolution = await tx.moderationRecord.updateMany({
+          where: { id, status: ModerationStatus.PENDING },
+          data: resolutionData,
+        });
+        if (resolution.count !== 1) {
+          throw new BizException(40004, '举报已被其他管理员处理', HttpStatus.CONFLICT);
+        }
+      });
+      didTakedown = true;
     } else if (approved && record.targetType === 'notification' && dto.takedown === true) {
       // P27 通知举报成立下架：软删通知（deletedAt），不再出现在列表/未读计数
       const target = await this.prisma.notification.findUnique({
@@ -1709,7 +1756,9 @@ export class AdminService {
     };
   }
 
-  async listCredentials(status?: string, page = 1, pageSize = 20) {
+  async listCredentials(status: string | undefined, page: number, pageSize: number, access: AdminAccessContext) {
+    // 学生证件含实名/学号/证件照等敏感信息：仅平台管理员可查看与审核（不向圈子管理员开放）
+    this.accessService.assertPlatform(access);
     const where: Prisma.StudentCredentialWhereInput = {};
     if (status === 'PENDING' || status === 'APPROVED' || status === 'REJECTED') {
       where.status = status as CredentialStatus;
@@ -1734,7 +1783,8 @@ export class AdminService {
     };
   }
 
-  async approveCredential(id: string, reviewerId: string, access?: AdminAccessContext) {
+  async approveCredential(id: string, reviewerId: string, access: AdminAccessContext) {
+    this.accessService.assertPlatform(access);
     const row = await this.prisma.studentCredential.findUnique({ where: { id } });
     if (!row) throw new BizException(40001, '认证申请不存在', HttpStatus.NOT_FOUND);
     if (row.status !== CredentialStatus.PENDING) {
@@ -1784,9 +1834,10 @@ export class AdminService {
   async rejectCredential(
     id: string,
     reviewerId: string,
-    reason?: string,
-    access?: AdminAccessContext,
+    reason: string | undefined,
+    access: AdminAccessContext,
   ) {
+    this.accessService.assertPlatform(access);
     const row = await this.prisma.studentCredential.findUnique({ where: { id } });
     if (!row) throw new BizException(40001, '认证申请不存在', HttpStatus.NOT_FOUND);
     if (row.status !== CredentialStatus.PENDING) {
