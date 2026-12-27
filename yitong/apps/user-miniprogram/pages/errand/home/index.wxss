@@ -315,3 +315,34 @@
   font-size: 24rpx;
   color: var(--color-text-disabled);
 }
+
+/* P26-W3 列表卡快捷操作 */
+.card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16rpx;
+  margin-top: 16rpx;
+  padding-top: 16rpx;
+  border-top: 1rpx solid var(--color-border);
+}
+
+.card-action {
+  height: 56rpx;
+  line-height: 56rpx;
+  padding: 0 28rpx;
+  border-radius: 999rpx;
+  font-size: 24rpx;
+  font-weight: 600;
+}
+
+.card-action-ghost {
+  border: 1rpx solid var(--color-border);
+  background: var(--color-bg-1);
+  color: var(--color-text-base);
+}
+
+.card-action-primary {
+  background: var(--yt-primary);
+  color: var(--color-text-base);
+}

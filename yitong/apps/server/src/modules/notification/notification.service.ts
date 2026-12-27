@@ -1,10 +1,12 @@
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
 import { Prisma, PostStatus, PostVisibility } from '@prisma/client';
 import { WxSubscribeMessageService } from '../../common/wx/wx-subscribe-message.service';
 import type { SubscribeNotificationPayload, SubscribeSendOutcome } from '../../common/wx/wx-subscribe-message.service';
+import { BizException } from '../../common/exceptions/biz.exception';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ChatGateway } from '../chat/chat.gateway';
 import { TRADE_GROUP_ID } from '../confession/trade';
+import { ModerationService } from '../moderation/moderation.service';
 import { PublicationPolicyService } from '../publication/publication-policy.service';
 
 export type NotificationCategory = 'apply' | 'system' | 'order' | 'interact';
@@ -285,6 +287,7 @@ export class NotificationService {
     private readonly wxSubscribe: WxSubscribeMessageService,
     @Optional() private readonly publicationPolicy?: PublicationPolicyService,
     @Optional() private readonly gateway?: ChatGateway,
+    @Optional() private readonly moderation?: ModerationService,
   ) {}
 
   private get publication(): PublicationPolicyService {
@@ -867,6 +870,40 @@ export class NotificationService {
       data: { read: true },
     });
     return { updated: result.count };
+  }
+
+  // P26-W3 通知长按删除：仅删除本人通知（不存在/非本人统一 40001）
+  async removeNotification(userId: string, id: string): Promise<{ deleted: boolean }> {
+    const target = await this.prisma.notification.findFirst({
+      where: { id, userId },
+      select: { id: true },
+    });
+    if (!target) throw new BizException(40001, '通知不存在', HttpStatus.NOT_FOUND);
+    await this.prisma.notification.delete({ where: { id: target.id } });
+    return { deleted: true };
+  }
+
+  // P26-W3 通知长按举报：本人通知才可举报；原因落 ModerationRecord 供后台审核
+  async reportNotification(userId: string, id: string, reason?: string): Promise<{ reported: boolean }> {
+    const target = await this.prisma.notification.findFirst({
+      where: { id, userId },
+      select: { id: true },
+    });
+    if (!target) throw new BizException(40001, '通知不存在', HttpStatus.NOT_FOUND);
+    const finalReason = reason?.trim() || '用户举报';
+    if (this.moderation && reason?.trim()) {
+      const reporter = await this.prisma.user.findUnique({ where: { id: userId }, select: { openid: true } });
+      await this.moderation.checkText(finalReason, reporter?.openid);
+    }
+    await this.prisma.moderationRecord.create({
+      data: {
+        targetType: 'notification',
+        targetId: target.id,
+        reason: finalReason,
+        reporterId: userId,
+      },
+    });
+    return { reported: true };
   }
 
   private toVo(n: {

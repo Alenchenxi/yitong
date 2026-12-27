@@ -96,6 +96,14 @@ export interface PartySeatVo {
   card: PartyProfileCardVo | null;
 }
 
+// P26-W3 局内「补充」内容（逆向 content_extra 多条内容流；后端 schema 暂未落表，字段可选，前端先行兼容展示）
+export interface PartySupplementVo {
+  id?: string;
+  content: string;
+  images?: string[];
+  timeText?: string;
+}
+
 export interface PartyDetailVo {
   id: string;
   communityId: string | null;
@@ -106,6 +114,7 @@ export interface PartyDetailVo {
   badge: string;
   content: string;
   images: string[];
+  supplements?: PartySupplementVo[];
   locationName: string | null;
   addressDetail: string | null;
   latitude: number | null;

@@ -204,4 +204,21 @@ const profileTs = read('pages/profile/index.ts');
 assert.match(profileWxml, /bindtap="goErrand"[\s\S]*?校园跑腿/, '个人页需提供「校园跑腿」入口');
 assert.match(profileTs, /goErrand\(\)\s*\{[\s\S]*?\/pages\/errand\/home\/index/, '个人页 goErrand 跳转跑腿大厅');
 
+// 9. P26-W3：平台服务费 / 列表卡快捷操作 / 服务协议与联系客服
+const detailWxml = read('pages/errand/detail/index.wxml');
+const detailTs = read('pages/errand/detail/index.ts');
+const homeWxml = read('pages/errand/home/index.wxml');
+const homeTs = read('pages/errand/home/index.ts');
+assert.match(service, /platformFeeRate\?: number/, 'services/errand.ts ErrandPriceVo 含 platformFeeRate');
+assert.match(detailTs, /platformFeeText/, '详情页预计算平台服务费文案');
+assert.match(detailWxml, /平台服务费[\s\S]*?\{\{platformFeeText\}\}/, '详情页展示「平台服务费 x%」行');
+assert.match(detailWxml, /bindtap="toggleAgreement"[^>]*>服务协议/, '详情页提供服务协议入口');
+assert.match(detailWxml, /bindtap="goSupport">联系客服/, '详情页提供联系客服入口');
+assert.match(detailTs, /goSupport\(\)\s*\{[\s\S]*?\/pages\/feedback\/index/, '联系客服复用意见反馈工单入口');
+assert.match(homeWxml, /catchtap="onQuickTake"/, '列表卡提供快捷接单（catchtap 阻止冒泡）');
+assert.match(homeWxml, /catchtap="onQuickView"/, '列表卡提供快捷查看（catchtap 阻止冒泡）');
+assert.match(homeTs, /showTake:\s*!card\.isAuthor && !card\.isRunner && card\.state === 'WAITING_TAKE'/, '列表卡按角色/状态展示接单快捷操作');
+assert.match(homeTs, /async doQuickTake\(id: string\)/, '快捷接单调用 takeErrandOrder');
+assert.match(homeTs, /takeErrandOrder\(id\)/, '快捷接单复用接单接口');
+
 console.log('smoke-p22-errand-frontend: ALL PASS');

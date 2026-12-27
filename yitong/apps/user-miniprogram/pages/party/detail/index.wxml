@@ -96,19 +96,23 @@
           </view>
         </view>
 
-        <view class="hero-content">{{detail.content}}</view>
-
-        <view wx:if="{{detail.images.length > 0}}" class="hero-images">
-          <image
-            wx:for="{{detail.images}}"
-            wx:key="index"
-            class="hero-image"
-            src="{{item}}"
-            mode="aspectFill"
-            data-url="{{item}}"
-            bindtap="onPreviewImage"
-          />
-        </view>
+        <block wx:for="{{contentBlocks}}" wx:key="key">
+          <view class="hero-content" wx:if="{{item.content}}">{{item.content}}</view>
+          <view wx:if="{{item.images.length > 0}}" class="hero-images">
+            <image
+              wx:for="{{item.images}}"
+              wx:for-item="img"
+              wx:for-index="imgIndex"
+              wx:key="*this"
+              class="hero-image"
+              src="{{img}}"
+              mode="aspectFill"
+              data-url="{{img}}"
+              bindtap="onPreviewImage"
+            />
+          </view>
+          <view wx:if="{{item.isSupplement}}" class="supplement-time">{{item.timeText}}补充</view>
+        </block>
 
         <view wx:if="{{detail.locationName}}" class="location-row" bindtap="onOpenLocation">
           <text class="location-icon">📍</text>
@@ -371,6 +375,18 @@
         <view class="card-btn card-btn-primary" bindtap="toFullProfile">查看完整资料</view>
         <view wx:if="{{cardCanExpel}}" class="card-btn card-btn-danger" bindtap="expelFromCard">踢出</view>
       </view>
+    </view>
+  </view>
+
+  <!-- P26-W3 擦亮弹窗（对齐逆向弹窗交互，保留校园豆消耗） -->
+  <view wx:if="{{showRefreshModal}}" class="modal-mask" catchtap="closeRefreshModal">
+    <view class="refresh-modal" catchtap="noop">
+      <view class="refresh-modal-title">请选择刷新攒局方式</view>
+      <view class="refresh-modal-desc">{{refreshTip}}</view>
+      <view class="refresh-modal-option {{refreshModalBusy ? 'refresh-modal-disabled' : ''}}" bindtap="confirmRefresh">
+        {{refreshModalBusy ? '擦亮中…' : '消耗 ' + config.refreshCost + ' 校园豆'}}
+      </view>
+      <view class="refresh-modal-cancel" bindtap="closeRefreshModal">取消</view>
     </view>
   </view>
 

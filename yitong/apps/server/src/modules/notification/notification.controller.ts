@@ -1,15 +1,20 @@
-import { Controller, Get, HttpStatus, Param, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpStatus, Optional, Param, Post, Query, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import { ok } from '../../common/dto/api-response';
+import { ReportDto } from '../../common/dto/report.dto';
 import { BizException } from '../../common/exceptions/biz.exception';
 import type { AuthenticatedRequest } from '../auth/types';
+import { AppConfigService } from '../app-config/app-config.service';
 import { NotificationService, type NotificationCategory } from './notification.service';
 
 const NOTIFICATION_CATEGORIES: readonly NotificationCategory[] = ['apply', 'system', 'order', 'interact'];
 
 @Controller('notifications')
 export class NotificationController {
-  constructor(private readonly notification: NotificationService) {}
+  constructor(
+    private readonly notification: NotificationService,
+    @Optional() private readonly appConfig?: AppConfigService,
+  ) {}
 
   @Get('subscribe-templates')
   async subscribeTemplates() {
@@ -65,6 +70,25 @@ export class NotificationController {
   async markRead(@Param('id') id: string, @Req() req: Request) {
     const uid = (req as AuthenticatedRequest).user!.uid;
     return ok(await this.notification.markRead(id, uid));
+  }
+
+  // P26-W3 通知长按举报：复用统一举报原因配置，落 ModerationRecord（targetType=notification）
+  @Post(':id/report')
+  async reportNotification(
+    @Param('id') id: string,
+    @Body() dto: ReportDto,
+    @Req() req: Request,
+  ) {
+    const uid = (req as AuthenticatedRequest).user!.uid;
+    const reason = this.appConfig ? await this.appConfig.resolveReportReason(dto) : dto.reason;
+    return ok(await this.notification.reportNotification(uid, id, reason));
+  }
+
+  // P26-W3 通知长按删除：仅允许删除自己的通知
+  @Delete(':id')
+  async removeNotification(@Param('id') id: string, @Req() req: Request) {
+    const uid = (req as AuthenticatedRequest).user!.uid;
+    return ok(await this.notification.removeNotification(uid, id));
   }
 
   @Post('read-all')

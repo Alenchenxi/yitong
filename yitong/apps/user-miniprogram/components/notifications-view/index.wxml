@@ -88,7 +88,7 @@
 
     <block wx:else>
       <view class="list">
-        <view class="item {{item.read ? '' : 'unread'}}" wx:for="{{notifications}}" wx:key="id" data-id="{{item.id}}" bindtap="tapNotification">
+        <view class="item {{item.read ? '' : 'unread'}}" wx:for="{{notifications}}" wx:key="id" data-id="{{item.id}}" bindtap="tapNotification" bindlongpress="onNotificationLongPress">
           <view class="avatar-wrap">
             <image wx:if="{{item.avatarUrl}}" class="avatar-img" src="{{item.avatarUrl}}" mode="aspectFill" />
             <view wx:else class="avatar-placeholder">{{item.avatarText}}</view>
@@ -123,7 +123,7 @@
     </view>
 
     <view class="list">
-      <view class="item {{item.read ? '' : 'unread'}}" wx:for="{{notifications}}" wx:key="id" data-id="{{item.id}}" bindtap="tapNotification">
+      <view class="item {{item.read ? '' : 'unread'}}" wx:for="{{notifications}}" wx:key="id" data-id="{{item.id}}" bindtap="tapNotification" bindlongpress="onNotificationLongPress">
         <view class="avatar-wrap">
           <image wx:if="{{item.avatarUrl}}" class="avatar-img" src="{{item.avatarUrl}}" mode="aspectFill" />
           <view wx:else class="avatar-placeholder">{{item.avatarText}}</view>
@@ -146,3 +146,6 @@
     </view>
   </block>
 </view>
+
+<!-- P26-W3 通知长按举报：复用统一举报原因弹层 -->
+<report-sheet id="notificationReportSheet" bind:submit="onNotificationReportSubmit" />

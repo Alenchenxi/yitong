@@ -147,6 +147,17 @@ assert.match(streamWxml, /catchtap="openComment"/, '流水页评论入口');
 assert.match(streamWxss, /\.card-media/, '流水页媒体区样式');
 assert.match(streamWxss, /var\(--color-bg-1\)/, '流水页使用主题 token');
 
+// 6b. P26-W3 流水页：顶部当前/总数进度 + 点赞/赞赏操作
+assert.match(streamWxml, /class="progress-pill"[^>]*>\{\{positionText\}\}/, '流水页顶部展示当前/总数进度');
+assert.match(streamWxml, /catchtap="onLikeTap"/, '流水页补点赞操作（复用帖子点赞接口）');
+assert.match(streamTs, /toggleLike\(item\.id\)/, '点赞调用 toggleLike');
+assert.match(streamWxml, /catchtap="openAdmireSheet"/, '流水页补赞赏操作');
+assert.match(streamTs, /admirePost\(targetId, amount, requestId\)/, '赞赏复用 /points/admire');
+assert.match(societyService, /liked: boolean;[\s\S]*?admireCount: number;[\s\S]*?admireTotal: number;[\s\S]*?admired: boolean;/, 'SocietyPostVo 下发互动态');
+assert.match(streamTs, /isAuthor: p\.isAuthor === true/, '流水页映射 isAuthor');
+assert.match(streamWxml, /currentItem\.liked \? '♥' : '♡'/, '点赞激活态图标');
+assert.ok(!/catchtap="onHateTap"/.test(streamWxml), '后端无踩/反对能力，不造假踩按钮');
+
 // 7. post-detail 管理员删评/删帖入口
 assert.match(postDetailTs, /canManage: false, \/\/ P24-05/, 'post-detail 增加 canManage 状态');
 assert.match(postDetailTs, /canManage: post\.canManage === true/, 'load 读取 VO canManage');

@@ -66,6 +66,7 @@ export interface ErrandPriceVo {
   totalFen: number;
   runnerIncomeFen: number;
   runnerIncome: string;
+  platformFeeRate?: number; // P26-W3 平台服务费率（0~0.5，随订单计价快照下发；旧订单缺省）
   priceList: ErrandPriceItem[];
   breakdown: {
     initPriceFen: number;

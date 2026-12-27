@@ -275,3 +275,124 @@
   opacity: 0.8;
   pointer-events: none;
 }
+
+/* P26-W3 顶部「当前/总数」进度 */
+.progress-pill {
+  flex-shrink: 0;
+  min-width: 84rpx;
+  padding: 6rpx 20rpx;
+  border-radius: 999rpx;
+  font-size: 24rpx;
+  font-weight: 700;
+  text-align: center;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.4);
+  font-family: 'DINAlternate-Bold', sans-serif;
+}
+
+/* P26-W3 操作栏互动激活态 */
+.operate-item.liked {
+  color: #ff6b81;
+}
+.operate-item.admired {
+  color: var(--yt-primary);
+}
+
+/* P26-W3 赞赏弹层（绝对定位在页面内，避免原生输入层级穿透） */
+.admire-mask {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 40;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(0, 0, 0, 0.5);
+}
+.admire-sheet {
+  width: 100%;
+  padding: 32rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
+  border-radius: 28rpx 28rpx 0 0;
+  background: var(--color-bg-1);
+  color: var(--color-text-base);
+  box-sizing: border-box;
+}
+.admire-title {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: var(--color-text-base);
+}
+.admire-balance {
+  margin-top: 10rpx;
+  font-size: 24rpx;
+  color: var(--color-text-desc);
+}
+.admire-presets {
+  display: flex;
+  gap: 16rpx;
+  margin-top: 24rpx;
+}
+.admire-preset {
+  flex: 1;
+  height: 72rpx;
+  line-height: 72rpx;
+  text-align: center;
+  border-radius: 16rpx;
+  border: 2rpx solid var(--color-border);
+  background: var(--color-bg-2);
+  font-size: 26rpx;
+  color: var(--color-text-base);
+}
+.admire-preset.active {
+  border-color: var(--yt-primary);
+  background: var(--yt-primary-light);
+  font-weight: 700;
+}
+.admire-custom-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin-top: 24rpx;
+}
+.admire-custom-label {
+  font-size: 26rpx;
+  color: var(--color-text-desc);
+}
+.admire-input {
+  flex: 1;
+  height: 72rpx;
+  padding: 0 20rpx;
+  border-radius: 16rpx;
+  border: 2rpx solid var(--color-border);
+  background: var(--color-bg-2);
+  font-size: 28rpx;
+  color: var(--color-text-base);
+  box-sizing: border-box;
+}
+.admire-actions {
+  display: flex;
+  gap: 20rpx;
+  margin-top: 28rpx;
+}
+.admire-btn {
+  flex: 1;
+  height: 80rpx;
+  line-height: 80rpx;
+  text-align: center;
+  border-radius: 999rpx;
+  font-size: 28rpx;
+  font-weight: 700;
+}
+.admire-btn-ghost {
+  border: 1rpx solid var(--color-border);
+  background: var(--color-bg-1);
+  color: var(--color-text-base);
+}
+.admire-btn-primary {
+  background: var(--yt-primary);
+  color: var(--color-text-base);
+}
+.admire-btn-disabled {
+  opacity: 0.6;
+}

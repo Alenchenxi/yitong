@@ -65,7 +65,16 @@ for (const [i, src] of posterSources.entries()) {
 
 // 3. post-detail：入口 / 离屏画布 / scene 兼容 / 匿名安全 / 保留 P14+P18-1
 assert.match(postDetailWxml, /canvas-id="postPoster" class="poster-canvas"/, 'post-detail 缺少海报离屏 canvas');
-assert.match(postDetailWxml, /class="poster-link" wx:if="\{\{!singlePage\}\}" catchtap="onOpenPoster"/, 'post-detail 缺少海报入口（单页隐藏）');
+assert.match(postDetailWxml, /class="op-item op-more" wx:if="\{\{!singlePage\}\}" bindtap="onOpenMoreMenu"/, 'P26-W3 海报入口迁入操作栏更多菜单（单页隐藏）');
+assert.match(postDetailWxml, /class="op-icon op-icon-more"/, '更多菜单使用 CSS 图标');
+assert.ok(!/class="poster-link"/.test(postDetailWxml), '帖子头不再保留旧海报入口');
+assert.match(postDetailTs, /onOpenMoreMenu\(\)[\s\S]*?label: '生成海报'[\s\S]*?this\.onOpenPoster\(\)/, '更多菜单提供生成海报动作');
+assert.match(postDetailTs, /showPosterActionSheet\(path, \{ saveOnly: true \}\)/, 'P26-W3 帖子海报操作精简为保存');
+assert.match(postDetailTs, /statsText: p\.vote[\s\S]*?人投票[\s\S]*?人围观/, '海报支持投票/围观数（有数据才显示）');
+assert.match(poster, /共 \$\{input\.images\.length\} 图/, 'P26-W3 海报多图第 2 张叠加「共 N 图」遮罩');
+assert.match(poster, /input\.images\.slice\(0, 2\)/, 'P26-W3 海报改为最多 2 张缩略图');
+assert.match(poster, /postWatermarkText\(\)[\s\S]*?温州大学/, 'P26-W3 海报增加校名水印');
+assert.match(poster, /if \(options\?\.saveOnly\)[\s\S]*?savePosterToAlbum\(path\)/, 'P26-W3 saveOnly 直接保存相册');
 assert.match(postDetailWxml, /class="op-item op-share" open-type="share"/, 'P14/P18-1 操作栏分享按钮被改动');
 assert.match(postDetailTs, /async onOpenPoster\(\)[\s\S]*?if \(this\.guardSinglePage\(\)\) return;[\s\S]*?getSharePosterQrcode\('post', p\.id\)\.catch\(\(\) => null\)/, 'post 海报需单页守卫 + 小程序码失败静默降级');
 assert.match(postDetailTs, /if \(qr\?\.mock\) mockHint = qr\.hint/, 'dev mock 小程序码需提示占位说明');

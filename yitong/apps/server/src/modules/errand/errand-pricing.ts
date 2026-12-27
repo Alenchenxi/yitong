@@ -49,6 +49,8 @@ export interface ComputedPrice {
   totalFen: number;
   runnerIncomeFen: number;
   runnerIncome: string;
+  // P26-W3 详情页「平台服务费 x%」：随订单 pricing 快照落库（0~0.5）
+  platformFeeRate: number;
   priceList: PriceBreakdownItem[];
   breakdown: {
     initPriceFen: number;
@@ -300,6 +302,7 @@ function buildResult(
     totalFen: p.totalFen,
     runnerIncomeFen,
     runnerIncome: fenToYuan(runnerIncomeFen),
+    platformFeeRate: rules.platformFeeRate,
     priceList,
     breakdown: {
       initPriceFen: p.initFen,

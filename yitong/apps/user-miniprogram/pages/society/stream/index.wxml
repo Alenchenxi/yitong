@@ -28,8 +28,9 @@
       <view class="back-btn" catchtap="onBack">‹</view>
       <view class="nav-text">
         <view class="nav-title">{{societyName}}</view>
-        <view class="nav-sub">社团流水<text wx:if="{{positionText}}"> · {{positionText}}</text></view>
+        <view class="nav-sub">社团流水</view>
       </view>
+      <view wx:if="{{positionText}}" class="progress-pill">{{positionText}}</view>
     </view>
     <view class="sort-bar">
       <view
@@ -61,14 +62,51 @@
         <text class="operate-icon">💬</text>
         <text class="operate-text">评论 {{currentItem.commentCount}}</text>
       </view>
-      <view class="operate-item" data-id="{{currentItem.id}}" catchtap="openPost">
-        <text class="operate-icon">♡</text>
-        <text class="operate-text">点赞 {{currentItem.likeCount}}</text>
-      </view>
       <button class="operate-item share-btn" open-type="share" catchtap="onShareTap">
         <text class="operate-icon">↗</text>
         <text class="operate-text">分享</text>
       </button>
+      <view class="operate-item {{currentItem.admired ? 'admired' : ''}}" wx:if="{{!currentItem.isAuthor}}" catchtap="openAdmireSheet">
+        <text class="operate-icon">🎁</text>
+        <text class="operate-text">{{currentItem.admireBarText}}</text>
+      </view>
+      <view class="operate-item {{currentItem.liked ? 'liked' : ''}}" catchtap="onLikeTap">
+        <text class="operate-icon">{{currentItem.liked ? '♥' : '♡'}}</text>
+        <text class="operate-text">{{currentItem.likeCount > 0 ? currentItem.likeCount : '点赞'}}</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- P26-W3 人品赞赏弹层（预设 20/66/99/233 + 自定义，复用 /points/admire） -->
+  <view wx:if="{{admireSheetVisible}}" class="admire-mask" catchtap="closeAdmireSheet">
+    <view class="admire-sheet" catchtap="stopBubble">
+      <view class="admire-title">赞赏帖子</view>
+      <view class="admire-balance">当前校园豆：{{admireScoreLoaded ? admireAllScore : '加载中…'}}</view>
+      <view class="admire-presets">
+        <view
+          wx:for="{{admirePresets}}"
+          wx:key="*this"
+          class="admire-preset {{selectedAdmireIndex === index ? 'active' : ''}}"
+          data-index="{{index}}"
+          catchtap="selectAdmirePreset"
+        >{{item}} 豆</view>
+      </view>
+      <view class="admire-custom-row">
+        <text class="admire-custom-label">自定义</text>
+        <input
+          class="admire-input"
+          type="number"
+          maxlength="6"
+          value="{{customAdmireValue}}"
+          placeholder="输入校园豆数量"
+          bindinput="onCustomAdmireInput"
+          bindfocus="onFocusCustomAdmire"
+        />
+      </view>
+      <view class="admire-actions">
+        <view class="admire-btn admire-btn-ghost" catchtap="closeAdmireSheet">取消</view>
+        <view class="admire-btn admire-btn-primary {{admiring ? 'admire-btn-disabled' : ''}}" catchtap="confirmAdmire">{{admiring ? '赞赏中…' : '确认赞赏'}}</view>
+      </view>
     </view>
   </view>
 

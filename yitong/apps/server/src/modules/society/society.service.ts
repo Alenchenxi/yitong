@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Optional } from '@nestjs/common';
 import {
   ActivityScope,
   ActivityStatus,
@@ -14,6 +14,7 @@ import { BizException } from '../../common/exceptions/biz.exception';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CommunityService } from '../community/community.service';
 import { ModerationService } from '../moderation/moderation.service';
+import { PointsService, type AdmireStats } from '../points/points.service';
 import { PublicationPolicyService } from '../publication/publication-policy.service';
 import type {
   ActivityFeedQueryDto,
@@ -91,6 +92,7 @@ export class SocietyService {
     private readonly community: CommunityService,
     private readonly publicationPolicy: PublicationPolicyService,
     private readonly moderation: ModerationService,
+    @Optional() private readonly points?: PointsService,
   ) {}
 
   // 登录失败计数（内存态：uid + 社团 / uid + 登录码查询；成功登录或到期后清除）
@@ -645,9 +647,9 @@ export class SocietyService {
       }),
       this.prisma.societyPost.count({ where }),
     ]);
-    void uid;
+    const extra = await this.loadPostExtra(uid, rows.map((row) => row.post.id));
     return {
-      list: rows.map((row) => this.mapSocietyPost(row)),
+      list: rows.map((row) => this.mapSocietyPost(row, uid, extra.likedSet, extra.admireMap)),
       total,
       page,
       pageSize,
@@ -676,20 +678,46 @@ export class SocietyService {
       take: limit + 1,
       include: SOCIETY_POST_INCLUDE,
     });
-    void uid;
+    const pageRows = rows.slice(0, limit);
+    const extra = await this.loadPostExtra(uid, pageRows.map((row) => row.post.id));
     const hasMore = rows.length > limit;
     return {
-      list: rows.slice(0, limit).map((row) => this.mapSocietyPost(row)),
+      list: pageRows.map((row) => this.mapSocietyPost(row, uid, extra.likedSet, extra.admireMap)),
       nextCursor: hasMore ? String(offset + limit) : null,
       hasMore,
     };
   }
 
+  // P26-W3：批量加载当前用户点赞态 + 人品赞赏统计（复用帖子点赞 / PointsService，无新表）
+  private async loadPostExtra(
+    uid: string,
+    postIds: string[],
+  ): Promise<{ likedSet: Set<string>; admireMap: Map<string, AdmireStats> }> {
+    const ids = [...new Set(postIds.filter((id) => !!id))];
+    if (ids.length === 0 || !uid) {
+      return { likedSet: new Set<string>(), admireMap: new Map<string, AdmireStats>() };
+    }
+    const [likes, admireMap] = await Promise.all([
+      this.prisma.postLike.findMany({
+        where: { userId: uid, postId: { in: ids } },
+        select: { postId: true },
+      }),
+      this.points
+        ? this.points.getAdmireStatsMap('POST', ids, uid)
+        : Promise.resolve(new Map<string, AdmireStats>()),
+    ]);
+    return { likedSet: new Set(likes.map((row) => row.postId)), admireMap };
+  }
+
   private mapSocietyPost(
     row: Prisma.SocietyPostGetPayload<{ include: typeof SOCIETY_POST_INCLUDE }>,
+    uid: string,
+    likedSet: Set<string>,
+    admireMap: Map<string, AdmireStats>,
   ): SocietyPostVo {
     // P0 匿名帖去匿名化：匿名帖绝不返回作者 id/昵称/头像（与表白墙/树洞掩码口径一致）
     const anonymous = !!row.post.isAnonymous;
+    const admire = admireMap.get(row.post.id);
     return {
       id: row.post.id,
       content: row.post.content,
@@ -697,6 +725,11 @@ export class SocietyService {
       createdAt: row.post.createdAt.toISOString(),
       likeCount: row.post.likeCount,
       commentCount: row.post._count.comments,
+      liked: likedSet.has(row.post.id),
+      admireCount: admire?.count ?? 0,
+      admireTotal: admire?.total ?? 0,
+      admired: admire?.admired ?? false,
+      isAuthor: row.post.author.id === uid,
       authorId: anonymous ? null : row.post.author.id,
       authorNickname: anonymous ? null : row.post.author.nickname,
       authorAvatarUrl: anonymous ? null : row.post.author.avatarUrl,

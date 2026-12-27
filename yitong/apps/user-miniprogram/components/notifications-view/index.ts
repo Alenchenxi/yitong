@@ -1,15 +1,18 @@
 import type { AppInstance } from '../../app';
 import {
+  deleteNotification,
   listNotifications,
   listTrackedPosts,
   markNotificationRead,
   markAllNotificationsRead,
   getUnreadCounts,
+  reportNotification,
   type NotificationVo,
   type NotificationCategory,
   type UnreadCounts,
   type InteractGroup,
 } from '../../services/notification';
+import type { ReportSheetInstance, ReportSubmitDetail } from '../../services/report';
 import { toggleFavorite } from '../../services/favorite';
 import { requestJobApplySubscribe, requestJobStatusSubscribe } from '../../services/subscribe-message';
 import { checkApplyReminder } from '../../services/merchant';
@@ -252,6 +255,7 @@ Component({
     anonymousContentEnabled: false,
     readAllEnabled: false,
     emptyText: LIST_EMPTY_TEXT,
+    pendingReportId: '',
   },
 
   lifetimes: {
@@ -546,6 +550,58 @@ Component({
       }
       if (item?.targetType && item.targetId) {
         this.goTarget(item.targetType, item.targetId, item.extraId, item.type);
+      }
+    },
+
+    // P26-W3 通知长按操作：举报（复用 report-sheet / 最小接口）与删除（DELETE /notifications/:id）；拉黑按拍板不做
+    onNotificationLongPress(e: WechatMiniprogram.TouchEvent) {
+      const id = String(e.currentTarget.dataset.id ?? '');
+      if (!id) return;
+      const item = this.data.notifications.find((n) => n.id === id);
+      if (!item) return;
+      wx.showActionSheet({
+        itemList: ['举报', '删除'],
+        success: (res) => {
+          if (res.tapIndex === 0) this.openNotificationReport(item);
+          else if (res.tapIndex === 1) this.confirmDeleteNotification(item);
+        },
+      });
+    },
+
+    openNotificationReport(item: NotificationDisplayItem) {
+      this.setData({ pendingReportId: item.id });
+      const sheet = this.selectComponent('#notificationReportSheet') as unknown as ReportSheetInstance | null;
+      if (sheet) void sheet.open({ title: '举报消息' });
+    },
+
+    onNotificationReportSubmit(e: WechatMiniprogram.CustomEvent<ReportSubmitDetail>) {
+      const id = this.data.pendingReportId;
+      if (!id) return;
+      reportNotification(id, e.detail)
+        .then(() => wx.showToast({ title: '举报成功', icon: 'none' }))
+        .catch(() => undefined)
+        .finally(() => this.setData({ pendingReportId: '' }));
+    },
+
+    confirmDeleteNotification(item: NotificationDisplayItem) {
+      wx.showModal({
+        title: '删除通知',
+        content: '删除后不可恢复，确认删除该通知？',
+        confirmText: '删除',
+        confirmColor: '#FA5051',
+        success: (r) => {
+          if (r.confirm) void this.doDeleteNotification(item.id);
+        },
+      });
+    },
+
+    async doDeleteNotification(id: string) {
+      try {
+        await deleteNotification(id);
+        wx.showToast({ title: '已删除', icon: 'success' });
+        await Promise.all([this.load(), this.loadUnreadCounts()]);
+      } catch {
+        /* request 已 toast */
       }
     },
 

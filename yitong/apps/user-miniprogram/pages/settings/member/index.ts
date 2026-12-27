@@ -66,6 +66,36 @@ const RENEW_STATUS_TEXT: Record<string, string> = {
   REFUNDED: '已退款',
 };
 
+// P26-W3 会员页常见问题（静态说明，仅描述现有会员/自动续费/支付行为，不新增付费权益）
+const MEMBER_FAQS: Array<{ question: string; answer: string }> = [
+  {
+    question: '开通会员后多久生效？',
+    answer: '选择套餐并完成支付后立即生效，有效期内可使用页面展示的全部会员权益；续费将在当前到期日基础上顺延。',
+  },
+  {
+    question: '自动续费是怎么扣款的？',
+    answer: '开启自动续费后，由微信支付委托代扣在会员到期前自动扣款续费对应套餐；可在本页随时关闭，关闭后当前会员到期不再扣款。',
+  },
+  {
+    question: '关闭自动续费后会员还能用吗？',
+    answer: '可以。关闭后已开通的会员权益仍可使用至到期日，到期后不会自动续费扣款。',
+  },
+  {
+    question: '会员开通后可以退款吗？',
+    answer: '会员属于虚拟服务，开通后不支持自助退款；如遇支付异常或重复扣款，请通过「我的-意见反馈」联系客服处理。',
+  },
+  {
+    question: 'iOS 用户支付/续费有什么不同？',
+    answer: 'iOS 用户的支付与自动续费以微信虚拟支付页及微信支付签约页展示为准，也可在本页查看和关闭自动续费。',
+  },
+];
+
+interface MemberFaqView {
+  question: string;
+  answer: string;
+  open: boolean;
+}
+
 function toPlanView(plan: VipPlanVo, selectedCode: string): PlanView {
   const price = Number(plan.price) || 0;
   const perDay = plan.days > 0 ? (price / plan.days).toFixed(1) : '0';
@@ -119,6 +149,9 @@ Page({
     autoRenewNotice: '开启即同意《自动续费服务协议》，由微信支付委托代扣在会员到期前自动扣款；可随时在本页关闭，关闭后当前会员到期不再续费。',
     autoRenewIosTip: 'iOS 用户自动续费以微信支付签约页展示为准，可随时在本页关闭。',
     isIos: false,
+    faqList: [] as MemberFaqView[],
+    faqAllExpanded: false,
+    benefitsDetailVisible: false,
   },
 
   themeUnsubscribe: null as (() => void) | null,
@@ -134,7 +167,12 @@ Page({
     } catch {
       platform = '';
     }
-    this.setData({ theme: state.theme, themeColorName: state.themeColorName, isIos: platform === 'ios' });
+    this.setData({
+      theme: state.theme,
+      themeColorName: state.themeColorName,
+      isIos: platform === 'ios',
+      faqList: MEMBER_FAQS.map((faq) => ({ ...faq, open: false })),
+    });
     void this.loadAll();
   },
 
@@ -397,6 +435,30 @@ Page({
       this.setData({ paying: false });
     }
   },
+
+  // P26-W3 会员页：常见问题折叠 + 权益详情弹层（静态说明，不新增付费权益）
+  toggleFaq(e: WechatMiniprogram.TouchEvent) {
+    const index = Number(e.currentTarget.dataset.index);
+    if (!Number.isInteger(index) || index < 0 || index >= this.data.faqList.length) return;
+    const faqList = this.data.faqList.map((item, i) => (i === index ? { ...item, open: !item.open } : item));
+    this.setData({ faqList, faqAllExpanded: faqList.every((item) => item.open) });
+  },
+
+  toggleAllFaq() {
+    const open = !this.data.faqAllExpanded;
+    const faqList = this.data.faqList.map((item) => ({ ...item, open }));
+    this.setData({ faqList, faqAllExpanded: open });
+  },
+
+  openBenefitsDetail() {
+    this.setData({ benefitsDetailVisible: true });
+  },
+
+  closeBenefitsDetail() {
+    this.setData({ benefitsDetailVisible: false });
+  },
+
+  noop() {},
 
   goChatTheme() {
     wx.navigateTo({ url: '/pages/treehole/chat-theme/index' });

@@ -41,6 +41,7 @@ describe('P22-04 跑腿计价 calPrice（服务端算价）', () => {
     expect(result.totalFen).toBe(2060);
     expect(result.distanceKm).toBe('1.7');
     expect(result.priceList.find((p) => p.key === 'distancePrice')?.name).toContain('1.7公里');
+    expect(result.platformFeeRate).toBe(rules.platformFeeRate);
   });
 
   it('电梯直达不收楼层费；外卖按份数计费', () => {
@@ -123,6 +124,7 @@ describe('P22-04 跑腿计价 calPrice（服务端算价）', () => {
     });
     expect(result.totalPrice).toBe('10.00');
     expect(result.runnerIncome).toBe('9.00');
+    expect(result.platformFeeRate).toBe(0.1);
   });
 
   it('计价规则归一化：缺省/负数/超限回落或截断，忽略客户端金额字段', () => {

@@ -1,3 +1,6 @@
 {
-  "component": true
+  "component": true,
+  "usingComponents": {
+    "report-sheet": "/components/report-sheet/index"
+  }
 }

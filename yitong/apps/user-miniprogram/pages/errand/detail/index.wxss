@@ -447,3 +447,41 @@
 .btn-ghost.btn-disabled {
   opacity: 0.6;
 }
+
+/* P26-W3 服务协议 / 联系客服入口 */
+.service-card {
+  margin-top: 20rpx;
+}
+
+.service-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
+}
+
+.service-link {
+  font-size: 26rpx;
+  color: var(--color-text-link);
+}
+
+.agreement-box {
+  margin-top: 20rpx;
+  padding: 20rpx;
+  border-radius: 12rpx;
+  background: var(--color-bg-2);
+}
+
+.agreement-title {
+  margin-bottom: 12rpx;
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--color-text-base);
+}
+
+.agreement-line {
+  margin-top: 8rpx;
+  font-size: 24rpx;
+  line-height: 38rpx;
+  color: var(--color-text-desc);
+}

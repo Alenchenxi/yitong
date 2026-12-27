@@ -50,7 +50,6 @@
       </block>
       <view class="header-right">
         <view class="follow-btn {{post.following ? 'followed' : ''}}" wx:if="{{!post.isAnonymous}}" catchtap="onFollow">{{post.following ? '已关注' : '关注'}}</view>
-        <text class="poster-link" wx:if="{{!singlePage}}" catchtap="onOpenPoster">海报</text>
         <text class="report-link" catchtap="onReport">举报</text>
       </view>
     </view>
@@ -137,6 +136,10 @@
       <view class="op-item {{post.tracked ? 'active op-track-active' : ''}}" bindtap="onTrack">
         <view class="op-icon op-icon-track {{post.tracked ? 'on' : ''}}"></view>
         <text class="op-text">{{post.tracked ? '已马住' : '马住'}}</text>
+      </view>
+      <view class="op-item op-more" wx:if="{{!singlePage}}" bindtap="onOpenMoreMenu">
+        <view class="op-icon op-icon-more"></view>
+        <text class="op-text">更多</text>
       </view>
     </view>
     <view class="op-group op-right">

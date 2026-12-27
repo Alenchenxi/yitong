@@ -25,8 +25,11 @@ function societyRow(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function buildService(overrides: Record<string, unknown> = {}) {
+function buildService(overrides: Record<string, unknown> = {}, points?: unknown) {
   const prisma: Record<string, any> = {
+    postLike: {
+      findMany: jest.fn().mockResolvedValue([]),
+    },
     society: {
       findMany: jest.fn().mockResolvedValue([]),
       findUnique: jest.fn().mockResolvedValue(null),
@@ -72,6 +75,7 @@ function buildService(overrides: Record<string, unknown> = {}) {
     community as never,
     publicationPolicy as never,
     moderation as never,
+    points as never,
   );
   return { service, prisma, community, publicationPolicy, moderation };
 }
@@ -579,6 +583,70 @@ describe('SocietyService (P11)', () => {
     expect(call2.skip).toBe(2);
     expect(second).toMatchObject({ hasMore: false, nextCursor: null });
     expect(second.list.map((p) => p.id)).toEqual(['p3']);
+  });
+
+  it('P26-W3 stream：填充 liked/isAuthor/admireCount/admireTotal/admired（复用帖子点赞 + 人品赞赏）', async () => {
+    const points = {
+      getAdmireStatsMap: jest.fn().mockResolvedValue(
+        new Map([
+          ['p1', { count: 2, total: 30, admired: true }],
+        ]),
+      ),
+    };
+    const { service, prisma } = buildService({}, points);
+    prisma.society.findUnique.mockResolvedValue(societyRow());
+    prisma.postLike.findMany.mockResolvedValue([{ postId: 'p1' }]);
+    prisma.societyPost.findMany.mockResolvedValue([
+      {
+        post: {
+          id: 'p1',
+          content: '我的帖子',
+          images: [],
+          createdAt: now,
+          likeCount: 3,
+          isAnonymous: false,
+          author: { id: 'uid_1', nickname: '我', avatarUrl: null },
+          board: null,
+          _count: { comments: 0 },
+        },
+      },
+      {
+        post: {
+          id: 'p2',
+          content: '他人帖子',
+          images: [],
+          createdAt: now,
+          likeCount: 0,
+          isAnonymous: false,
+          author: { id: 'uid_2', nickname: '他人', avatarUrl: null },
+          board: null,
+          _count: { comments: 0 },
+        },
+      },
+    ]);
+
+    const res = await service.stream('uid_1', 'soc_1', { sort: 'hot', limit: 10 });
+    expect(prisma.postLike.findMany).toHaveBeenCalledWith({
+      where: { userId: 'uid_1', postId: { in: ['p1', 'p2'] } },
+      select: { postId: true },
+    });
+    expect(points.getAdmireStatsMap).toHaveBeenCalledWith('POST', ['p1', 'p2'], 'uid_1');
+    expect(res.list[0]).toMatchObject({
+      id: 'p1',
+      liked: true,
+      isAuthor: true,
+      admireCount: 2,
+      admireTotal: 30,
+      admired: true,
+    });
+    expect(res.list[1]).toMatchObject({
+      id: 'p2',
+      liked: false,
+      isAuthor: false,
+      admireCount: 0,
+      admireTotal: 0,
+      admired: false,
+    });
   });
 
   it('P24-05 stream：非法游标按 0 处理；社团不存在/停用 71001', async () => {

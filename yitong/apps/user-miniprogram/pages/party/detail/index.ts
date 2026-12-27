@@ -58,6 +58,15 @@ interface AtItem {
   avatarText: string;
 }
 
+// P26-W3 局内多条内容流：首条为发起内容，后续为「补充」（兼容后端未来下发 supplements）
+interface PartyContentBlock {
+  key: string;
+  content: string;
+  images: string[];
+  timeText: string;
+  isSupplement: boolean;
+}
+
 const DEFAULT_CONFIG: PartyConfigVo = {
   publishCost: 10,
   extraCost: 20,
@@ -132,6 +141,9 @@ Page({
     joinGuideText: '',
     exitGuideText: '',
     refreshTip: '',
+    contentBlocks: [] as PartyContentBlock[],
+    showRefreshModal: false,
+    refreshModalBusy: false,
     sendPlaceholder: '在此输入公开讨论内容',
     chatModeText: '群聊·数字提醒',
     chatModeHint: '数字提醒：新消息按未读条数展示',
@@ -239,6 +251,27 @@ Page({
     const joinGuideText = `● 确认入局则代表你与局长和其他成员建立契约，请慎重！\n● 入局状态及个人资料仅对局长和其他组员开放\n● 入局后可以进行局内私聊\n● 入局后${config.leaveFreeHours}小时内退局，将会扣除${config.earlyLeaveCost}校园豆`;
     const exitGuideText = `● 入局${config.leaveFreeHours}小时内退局将自动扣除${config.earlyLeaveCost}校园豆\n● 多次恶意退局可能会受到封禁\n● 局内成员在线下活动有违规违法等行为可以保留证据进行举报`;
     const refreshTip = `继续擦亮将消耗 ${config.refreshCost} 校园豆，每日最多擦亮三次（当前第 ${detail.refreshCount + 1} 次）`;
+    const contentBlocks: PartyContentBlock[] = [
+      {
+        key: 'main',
+        content: detail.content ?? '',
+        images: detail.images ?? [],
+        timeText: '',
+        isSupplement: false,
+      },
+    ];
+    (detail.supplements ?? []).forEach((sup, index) => {
+      const supContent = sup.content ?? '';
+      const supImages = sup.images ?? [];
+      if (!supContent.trim() && supImages.length === 0) return;
+      contentBlocks.push({
+        key: sup.id || `supplement-${index}`,
+        content: supContent,
+        images: supImages,
+        timeText: sup.timeText || '',
+        isSupplement: true,
+      });
+    });
     const tab = this.data.tab === 'private' && !detail.isIn ? 'public' : this.data.tab;
     // P24-07b 详情形态提示按用户级 chatForm 展示（旧 detail.chatMode 仅兼容）
     const chatForm = detail.chatForm === 'DOT' ? 'DOT' : detail.chatForm === 'NONE' ? 'NONE' : 'NUM';
@@ -250,6 +283,7 @@ Page({
       joinGuideText,
       exitGuideText,
       refreshTip,
+      contentBlocks,
       hostAvatarText: avatarTextOf(detail.hostCard.nickname),
       hostGenderSymbol: genderSymbolOf(detail.hostCard.gender),
       chatModeText:
@@ -674,18 +708,28 @@ Page({
       wx.showToast({ title: '最多擦亮三次', icon: 'none' });
       return;
     }
-    wx.showModal({
-      title: '擦亮攒局',
-      content: this.data.refreshTip,
-      confirmText: '消耗校园豆擦亮',
-      success: (res) => {
-        if (!res.confirm) return;
-        void refreshParty(this.data.id).then(() => {
-          wx.showToast({ title: '擦亮成功', icon: 'success' });
-          void this.reloadDetail();
-        }).catch(() => undefined);
-      },
-    });
+    // P26-W3 对齐逆向：擦亮改为弹窗选择（保留校园豆消耗，不引入视频/人品替代）
+    this.setData({ showRefreshModal: true });
+  },
+
+  closeRefreshModal() {
+    if (this.data.refreshModalBusy) return;
+    this.setData({ showRefreshModal: false });
+  },
+
+  confirmRefresh() {
+    if (this.data.refreshModalBusy) return;
+    this.setData({ refreshModalBusy: true });
+    void refreshParty(this.data.id)
+      .then(() => {
+        this.setData({ showRefreshModal: false });
+        wx.showToast({ title: '擦亮成功', icon: 'success' });
+        void this.reloadDetail();
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        this.setData({ refreshModalBusy: false });
+      });
   },
 
   onStart() {

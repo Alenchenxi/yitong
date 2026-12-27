@@ -87,6 +87,11 @@
         </view>
         <text class="card-meta">{{item.metaText}}</text>
       </view>
+      <!-- P26-W3 列表卡快捷操作：阻止冒泡，不影响整卡进详情 -->
+      <view class="card-actions">
+        <view class="card-action card-action-ghost" data-id="{{item.id}}" catchtap="onQuickView">查看</view>
+        <view wx:if="{{item.showTake}}" class="card-action card-action-primary" data-id="{{item.id}}" catchtap="onQuickTake">{{takingId === item.id ? '接单中…' : '接单'}}</view>
+      </view>
     </view>
     <view wx:if="{{loadingMore}}" class="more-text">加载中…</view>
     <view wx:elif="{{hasMore}}" class="more-text">上拉加载更多</view>

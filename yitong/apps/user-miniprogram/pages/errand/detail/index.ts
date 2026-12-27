@@ -27,6 +27,16 @@ const CARGO_TYPE_TEXT: Record<string, string> = {
   other: '其他',
 };
 
+// P26-W3 服务协议入口：静态说明（对齐实际下单/接单/取货/确认/退款流程，不造假外部协议页）
+const ERRAND_AGREEMENT_TITLE = '校园跑腿服务协议';
+const ERRAND_AGREEMENT_SECTIONS: string[] = [
+  '1. 发单与支付：填写物品、起终点地址与配送要求后在线支付，支付成功后订单进入任务大厅等待接单员接单。',
+  '2. 接单与配送：接单员接单后按约定取货，并在取货与送达时上传凭证照片；发单人与接单员应如实沟通物品与地址信息。',
+  '3. 确认与结算：送达后由发单人确认完成，平台按下单时计价规则结算接单员酬金（平台服务费率见订单金额）。',
+  '4. 取消与退款：待接单订单超时未接单将自动取消并原路退款；接单后如需取消，需发起申请关闭订单并由平台审核处理。',
+  '5. 争议处理：如遇物品损坏、送错或线下纠纷，请保留订单号与凭证照片，通过「联系客服」提交反馈工单，平台将协助核实处理。',
+];
+
 function genderText(gender: number | undefined): string {
   if (gender === 1) return '男';
   if (gender === 2) return '女';
@@ -86,6 +96,10 @@ Page({
     elevatorText: '',
     floorsText: '',
     priceList: [] as ErrandPriceItem[],
+    platformFeeText: '',
+    agreementExpanded: false,
+    agreementTitle: ERRAND_AGREEMENT_TITLE,
+    agreementSections: ERRAND_AGREEMENT_SECTIONS,
     amountText: '0.00',
     expireText: '',
     timeCreated: '',
@@ -155,6 +169,10 @@ Page({
     const images = privateInfo?.images || [];
     const content = privateInfo?.content || '';
     const hasExpire = order.expireAt && order.state === 'WAITING_TAKE';
+    const feeRate = order.pricing?.platformFeeRate;
+    const platformFeeText = typeof feeRate === 'number' && Number.isFinite(feeRate)
+      ? `${Math.round(feeRate * 1000) / 10}%`
+      : '';
     this.setData({
       order,
       loading: false,
@@ -169,6 +187,7 @@ Page({
       elevatorText: req.elevator === 0 ? '无电梯' : '有电梯',
       floorsText: req.floors || '',
       priceList: order.pricing?.priceList || [],
+      platformFeeText,
       amountText: order.amount || '0.00',
       expireText: hasExpire ? `${formatErrandTime(order.expireAt)} 前未接单自动退款` : '',
       timeCreated: formatErrandTime(order.createdAt),
@@ -464,5 +483,14 @@ Page({
     const url = e.currentTarget.dataset.url as string;
     if (!url) return;
     wx.previewImage({ current: url, urls: [url] });
+  },
+
+  toggleAgreement() {
+    this.setData({ agreementExpanded: !this.data.agreementExpanded });
+  },
+
+  // 联系客服：复用现有意见反馈/客服工单入口（/pages/feedback/index → POST /support/tickets）
+  goSupport() {
+    wx.navigateTo({ url: '/pages/feedback/index' });
   },
 });

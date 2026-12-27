@@ -1,10 +1,13 @@
 import type { AppInstance } from '../../../app';
 import { bindThemePage, themePageInitData } from '../../../stores/theme';
 import {
+  errCode,
+  errMsg,
   formatErrandTime,
   getErrandActiveCount,
   getRunnerMe,
   listErrandHall,
+  takeErrandOrder,
   type ErrandActiveCountVo,
   type ErrandCardVo,
   type ErrandRunnerVo,
@@ -23,6 +26,7 @@ interface HomeCard extends ErrandCardVo {
   endText: string;
   amountText: string;
   metaText: string;
+  showTake: boolean;
 }
 
 function decorateCard(card: ErrandCardVo): HomeCard {
@@ -37,6 +41,8 @@ function decorateCard(card: ErrandCardVo): HomeCard {
     endText,
     amountText: card.amount || '0.00',
     metaText,
+    // 大厅仅展示他人待接单任务：非本人且等待接单时提供快捷接单
+    showTake: !card.isAuthor && !card.isRunner && card.state === 'WAITING_TAKE',
   };
 }
 
@@ -70,6 +76,7 @@ Page({
     runnerBannerText: '成为跑腿员，接单赚酬金',
     mineBadge: '',
     takenBadge: '',
+    takingId: '',
   },
 
   themeUnsubscribe: null as (() => void) | null,
@@ -170,6 +177,50 @@ Page({
     const id = e.currentTarget.dataset.id as string;
     if (!id) return;
     wx.navigateTo({ url: `/pages/errand/detail/index?id=${encodeURIComponent(id)}` });
+  },
+
+  // P26-W3 列表卡快捷操作（catchtap 阻止冒泡，不破坏整卡进详情）
+  onQuickView(e: WechatMiniprogram.TouchEvent) {
+    const id = e.currentTarget.dataset.id as string;
+    if (!id) return;
+    wx.navigateTo({ url: `/pages/errand/detail/index?id=${encodeURIComponent(id)}` });
+  },
+
+  onQuickTake(e: WechatMiniprogram.TouchEvent) {
+    const id = e.currentTarget.dataset.id as string;
+    if (!id || this.data.takingId) return;
+    wx.showModal({
+      title: '确认接单',
+      content: '接单后请按时取货并配送，确认接单？',
+      confirmText: '确认接单',
+      success: (res) => {
+        if (res.confirm) void this.doQuickTake(id);
+      },
+    });
+  },
+
+  async doQuickTake(id: string) {
+    if (this.data.takingId) return;
+    this.setData({ takingId: id });
+    try {
+      await takeErrandOrder(id);
+      wx.showToast({ title: '接单成功', icon: 'success' });
+      await this.reload();
+    } catch (e) {
+      const code = errCode(e);
+      if (code === 73004 || code === 73013 || code === 73014) {
+        wx.showModal({
+          title: '需要先成为接单员',
+          content: errMsg(e, '请先完成跑者入驻并开启接单开关'),
+          confirmText: '去入驻',
+          success: (res) => {
+            if (res.confirm) wx.navigateTo({ url: '/pages/errand/runner/index' });
+          },
+        });
+      }
+    } finally {
+      this.setData({ takingId: '' });
+    }
   },
 
   goPublish() {

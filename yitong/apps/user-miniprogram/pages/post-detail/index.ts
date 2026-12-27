@@ -364,6 +364,9 @@ function buildPostPosterInput(p: PostVoView): PostPosterInput {
     authorAvatarUrl: p.isAnonymous ? null : p.authorAvatarUrl,
     isAnonymous: p.isAnonymous,
     timeText: p.timeText,
+    statsText: p.vote
+      ? `${p.vote.totalCount} 人投票`
+      : (p.viewCount > 0 ? `${p.viewCount} 人围观` : ''),
   };
 }
 
@@ -1739,6 +1742,19 @@ Page({
     this.openReportSheet('举报', { type: 'post' });
   },
 
+  // P26-W3 帖子操作菜单（更多 › 生成海报）：入口从帖子头迁移到操作栏更多菜单
+  onOpenMoreMenu() {
+    if (this.guardSinglePage()) return;
+    const items = [{ key: 'poster', label: '生成海报' }];
+    wx.showActionSheet({
+      itemList: items.map((item) => item.label),
+      success: (res) => {
+        const item = items[res.tapIndex];
+        if (item?.key === 'poster') void this.onOpenPoster();
+      },
+    });
+  },
+
   // P24-04 帖子长图分享海报：文字/多图/视频封面/投票/版块/作者/品牌/小程序码（匿名帖仅用匿名名+首字头像）
   async onOpenPoster() {
     if (this.guardSinglePage()) return;
@@ -1770,7 +1786,7 @@ Page({
       );
       wx.hideLoading();
       if (mockHint) wx.showToast({ title: mockHint, icon: 'none' });
-      showPosterActionSheet(path);
+      showPosterActionSheet(path, { saveOnly: true });
     } catch {
       wx.hideLoading();
       wx.showToast({ title: '海报生成失败，请重试', icon: 'none' });

@@ -1,4 +1,5 @@
 import { request } from './request';
+import { toReportPayload, type ReportReasonPayload } from './report';
 
 export type InteractGroup = 'comment' | 'like' | 'party';
 
@@ -80,5 +81,18 @@ export function markAllNotificationsRead(category?: NotificationCategory) {
   return request({
     url: `/notifications/read-all${category ? `?category=${category}` : ''}`,
     method: 'POST',
+  });
+}
+
+// P26-W3 通知长按删除 / 举报（仅本人通知）
+export function deleteNotification(id: string) {
+  return request<{ deleted: boolean }>({ url: `/notifications/${encodeURIComponent(id)}`, method: 'DELETE' });
+}
+
+export function reportNotification(id: string, payload?: ReportReasonPayload) {
+  return request<{ reported: boolean }>({
+    url: `/notifications/${encodeURIComponent(id)}/report`,
+    method: 'POST',
+    data: toReportPayload(payload),
   });
 }

@@ -1447,3 +1447,50 @@ page {
 
 /* 暗色下 primary-dark 文字改浅色，保证可读 */
 .page.theme-dark { --yt-primary-dark: var(--yt-text-main); }
+
+/* P26-W3 局内补充内容时间标注 */
+.supplement-time {
+  margin-top: 12rpx;
+  font-size: 22rpx;
+  color: var(--color-text-desc, #86909c);
+}
+
+/* P26-W3 擦亮弹窗（复用 modal-mask，普通居中卡片） */
+.refresh-modal {
+  width: 100%;
+  padding: 32rpx 28rpx;
+  border-radius: 24rpx;
+  background: var(--color-bg-1, #ffffff);
+  box-sizing: border-box;
+  text-align: center;
+}
+.refresh-modal-title {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: var(--color-text-base, #1d2129);
+}
+.refresh-modal-desc {
+  margin-top: 16rpx;
+  font-size: 24rpx;
+  line-height: 36rpx;
+  color: var(--color-text-desc, #86909c);
+}
+.refresh-modal-option {
+  margin-top: 28rpx;
+  height: 84rpx;
+  line-height: 84rpx;
+  border-radius: 999rpx;
+  background: var(--yt-primary, #f9c801);
+  color: var(--color-text-base, #1d2129);
+  font-size: 30rpx;
+  font-weight: 700;
+}
+.refresh-modal-disabled {
+  opacity: 0.6;
+}
+.refresh-modal-cancel {
+  margin-top: 20rpx;
+  padding: 12rpx 0;
+  font-size: 28rpx;
+  color: var(--color-text-disabled, #86909c);
+}

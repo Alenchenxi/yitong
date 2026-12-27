@@ -65,6 +65,8 @@ export interface PostPosterInput {
   authorAvatarUrl: string | null;
   isAnonymous: boolean;
   timeText: string;
+  // P26-W3 围观/投票数（有数据才显示：有投票取 N 人投票，否则取 N 人围观）
+  statsText: string;
 }
 
 export interface PartyPosterInput {
@@ -427,15 +429,13 @@ function footerHint(): string {
 
 // ===== 帖子长图海报 =====
 
-function postMediaPlan(input: PostPosterInput): { height: number; extraNote: boolean } {
+// P26-W3 帖子海报图片对齐逆向 imageShare：最多 2 张缩略图（多图时第 2 张叠「共 N 图」遮罩）
+function postMediaPlan(input: PostPosterInput): { height: number } {
   if (input.images.length > 0) {
-    const count = Math.min(input.images.length, POSTER_IMAGES_MAX);
-    if (count === 1) return { height: 190, extraNote: false };
-    const rows = count <= 2 ? 1 : 2;
-    return { height: rows * 128 + (rows - 1) * 8, extraNote: input.images.length > POSTER_IMAGES_MAX };
+    return { height: input.images.length === 1 ? 190 : 128 };
   }
-  if (input.videoUrl) return { height: 168, extraNote: false };
-  return { height: 0, extraNote: false };
+  if (input.videoUrl) return { height: 168 };
+  return { height: 0 };
 }
 
 function postVotePlanHeight(input: PostPosterInput): number {
@@ -451,13 +451,16 @@ function postMetaText(input: PostPosterInput): string {
   return parts.join('  ');
 }
 
+function postWatermarkText(): string {
+  return '温州大学';
+}
+
 export function planPostPosterHeight(input: PostPosterInput): number {
   let y = 92 + 18 + 44 + 12;
   const lines = estimatePosterLines(input.content, 17, POST_CONTENT_MAX_LINES);
   if (lines > 0) y += lines * POST_CONTENT_LINE_HEIGHT + 14;
   const media = postMediaPlan(input);
   if (media.height > 0) y += media.height + 12;
-  if (media.extraNote) y += 22;
   const voteH = postVotePlanHeight(input);
   if (voteH > 0) y += voteH + 12;
   if (postMetaText(input)) y += 24 + 12;
@@ -473,6 +476,17 @@ export async function drawPostPoster(opts: PosterDrawOptions, input: PostPosterI
   ctx.setFillStyle(palette.bg);
   ctx.fillRect(0, 0, width, height);
   drawBrandBand(ctx, palette, width, s, 92, '温州大学校园墙', '分享自校园墙');
+
+  // P26-W3 校名水印（对齐逆向 imageShare watermarking「温州大学」）
+  ctx.save();
+  ctx.translate(width / 2, px(230));
+  ctx.rotate(-0.2);
+  ctx.setFillStyle(palette.onDark ? 'rgba(255,255,255,0.1)' : 'rgba(29,33,41,0.07)');
+  ctx.setTextAlign('center');
+  ctx.setTextBaseline('middle');
+  ctx.setFontSize(px(54));
+  ctx.fillText(postWatermarkText(), 0, 0);
+  ctx.restore();
 
   // 作者行：匿名帖只用匿名昵称 + 主题色首字头像，不读取真实头像
   let y = 110;
@@ -501,7 +515,17 @@ export async function drawPostPoster(opts: PosterDrawOptions, input: PostPosterI
   ctx.setFillStyle(palette.textMuted);
   ctx.setFontSize(px(11));
   const subText = `${input.isAnonymous ? '匿名发布 · ' : ''}${input.timeText || ''}`;
-  ctx.fillText(fitPosterText(ctx, subText, px(250)), avatarX + avatarSize + px(10), px(y + 24));
+  const statsText = input.statsText || '';
+  ctx.fillText(
+    fitPosterText(ctx, subText, px(statsText ? 190 : 250)),
+    avatarX + avatarSize + px(10),
+    px(y + 24),
+  );
+  if (statsText) {
+    ctx.setTextAlign('right');
+    ctx.fillText(fitPosterText(ctx, statsText, px(90)), px(351), px(y + 24));
+    ctx.setTextAlign('left');
+  }
   y = 110 + 44 + 12;
 
   // 正文（超长截断，最多 8 行）
@@ -513,11 +537,11 @@ export async function drawPostPoster(opts: PosterDrawOptions, input: PostPosterI
   lines.forEach((line, i) => ctx.fillText(line, px(24), px(y + i * POST_CONTENT_LINE_HEIGHT)));
   if (lines.length > 0) y += lines.length * POST_CONTENT_LINE_HEIGHT + 14;
 
-  // 图片（最多 4 张，多图 2 列网格；超 4 张在末格标 +N）/ 视频封面
+  // 图片（P26-W3：对齐逆向 2 图缩略；多图时第 2 张叠「共 N 图」遮罩）/ 视频封面
   const media = postMediaPlan(input);
   if (media.height > 0) {
     if (input.images.length > 0) {
-      const visible = input.images.slice(0, POSTER_IMAGES_MAX);
+      const visible = input.images.slice(0, 2);
       const resolved = await Promise.all(visible.map((src) => resolvePosterImage(src)));
       if (visible.length === 1) {
         const single = resolved[0];
@@ -528,35 +552,25 @@ export async function drawPostPoster(opts: PosterDrawOptions, input: PostPosterI
         const cellW = (px(327) - gap) / 2;
         const cellH = px(128);
         resolved.forEach((img, i) => {
-          const col = i % 2;
-          const row = Math.floor(i / 2);
-          const cx = px(24) + col * (cellW + gap);
-          const cy = px(y) + row * (cellH + gap);
+          const cx = px(24) + i * (cellW + gap);
+          const cy = px(y);
           if (img) drawImageCover(ctx, img, cx, cy, cellW, cellH, px(10));
           else drawPlaceholderBox(ctx, palette, cx, cy, cellW, cellH, px(10), '图片加载失败', px(12));
-          if (i === POSTER_IMAGES_MAX - 1 && input.images.length > POSTER_IMAGES_MAX) {
+          if (i === 1 && input.images.length > 2) {
             ctx.setFillStyle('rgba(0,0,0,0.45)');
             traceRoundedRect(ctx, cx, cy, cellW, cellH, px(10));
             ctx.fill();
             ctx.setFillStyle('#FFFFFF');
             ctx.setTextAlign('center');
             ctx.setTextBaseline('middle');
-            ctx.setFontSize(px(18));
-            ctx.fillText(`+${input.images.length - POSTER_IMAGES_MAX}`, cx + cellW / 2, cy + cellH / 2);
+            ctx.setFontSize(px(14));
+            ctx.fillText(`共 ${input.images.length} 图`, cx + cellW / 2, cy + cellH / 2);
             ctx.setTextAlign('left');
             ctx.setTextBaseline('top');
           }
         });
       }
       y += media.height + 12;
-      if (media.extraNote) {
-        ctx.setFillStyle(palette.textMuted);
-        ctx.setFontSize(px(11));
-        ctx.setTextAlign('left');
-        ctx.setTextBaseline('top');
-        ctx.fillText(`共 ${input.images.length} 张图片，完整内容请在详情查看`, px(24), px(y));
-        y += 22;
-      }
     } else if (input.videoUrl) {
       const cover = await resolvePosterImage(input.videoCover);
       if (cover) drawImageCover(ctx, cover, px(24), px(y), px(327), px(168), px(12));
@@ -887,7 +901,12 @@ function previewPosterForShare(path: string): void {
   wx.showToast({ title: '长按图片可转发给好友', icon: 'none' });
 }
 
-export function showPosterActionSheet(path: string): void {
+export function showPosterActionSheet(path: string, options?: { saveOnly?: boolean }): void {
+  // P26-W3 帖子海报对齐逆向仅保留保存；其他海报入口默认仍提供保存/转发
+  if (options?.saveOnly) {
+    savePosterToAlbum(path);
+    return;
+  }
   wx.showActionSheet({
     itemList: ['保存到相册', '转发给好友'],
     success: (res) => {

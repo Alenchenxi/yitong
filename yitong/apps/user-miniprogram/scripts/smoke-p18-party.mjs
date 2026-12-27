@@ -46,6 +46,13 @@ assert.match(detailWxss, /height:\s*100vh/, '详情保留 100vh 几何隔离');
 assert.ok(!/class="page-body"[^>]*style="[^"]*fixed/.test(detailWxml), '详情底栏不 fixed');
 assert.match(detailTs, /pendingHostCard/, '详情支持 hostCard=1 自动打开局长卡');
 assert.match(detailTs, /openCard\(detail\.hostCard, 0\)/, '自动打开局长卡复用 openCard');
+// P26-W3：多条「补充」内容流前端兼容 + 擦亮弹窗
+assert.match(detailTs, /interface PartyContentBlock[\s\S]*?isSupplement: boolean;/, '详情定义多条内容块视图');
+assert.match(detailTs, /\(detail\.supplements \?\? \[\]\)\.forEach/, '详情兼容展示 supplements 多条补充');
+assert.match(detailWxml, /wx:for="\{\{contentBlocks\}\}"[\s\S]*?supplement-time[\s\S]*?补充/, '详情渲染多条内容与「补充」标注');
+assert.match(detailWxml, /wx:if="\{\{showRefreshModal\}\}"/, '擦亮改为页内弹窗');
+assert.match(detailWxml, /bindtap="confirmRefresh"[\s\S]*?config\.refreshCost[\s\S]*?校园豆/, '擦亮弹窗保留校园豆消耗');
+assert.match(detailTs, /confirmRefresh\(\)[\s\S]*?refreshParty\(this\.data\.id\)/, '确认擦亮调用 refreshParty');
 
 // 发布：色条 chip + 单按钮
 assert.match(publishWxml, /bottom-bar/, '发布保留 bottom-bar');

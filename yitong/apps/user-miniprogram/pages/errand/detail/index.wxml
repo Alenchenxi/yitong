@@ -99,6 +99,10 @@
               <text class="price-row-value">{{item.value}}</text>
             </view>
           </view>
+          <view wx:if="{{platformFeeText}}" class="info-row">
+            <text class="info-k">平台服务费</text>
+            <text class="info-v">{{platformFeeText}}</text>
+          </view>
           <view wx:if="{{order.isRunner && order.runnerIncome !== null}}" class="info-row">
             <text class="info-k">到手酬金</text>
             <text class="info-v like-text">¥{{order.runnerIncome}}</text>
@@ -148,6 +152,18 @@
       <block wx:if="{{!order.isRelated}}">
         <view class="card tip-card">接单并完成配送后，可查看发单人联系方式与隐私信息</view>
       </block>
+
+      <!-- P26-W3 服务协议 / 联系客服入口（协议为页内折叠说明，客服复用意见反馈工单） -->
+      <view class="card service-card">
+        <view class="service-links">
+          <text class="service-link" bindtap="toggleAgreement">服务协议 {{agreementExpanded ? '收起' : '查看'}}</text>
+          <text class="service-link" bindtap="goSupport">联系客服</text>
+        </view>
+        <view wx:if="{{agreementExpanded}}" class="agreement-box">
+          <view class="agreement-title">{{agreementTitle}}</view>
+          <view class="agreement-line" wx:for="{{agreementSections}}" wx:key="*this">{{item}}</view>
+        </view>
+      </view>
 
       <view class="bottom-space"></view>
     </block>

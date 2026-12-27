@@ -42,6 +42,12 @@ export interface SocietyPostVo {
   createdAt: string;
   likeCount: number;
   commentCount: number;
+  // P26-W3 流水页互动态（复用帖子点赞 / 人品赞赏）
+  liked: boolean;
+  admireCount: number;
+  admireTotal: number;
+  admired: boolean;
+  isAuthor: boolean;
   authorId: string | null; // 匿名帖为 null
   authorNickname: string | null; // 匿名帖为 null
   authorAvatarUrl: string | null;
