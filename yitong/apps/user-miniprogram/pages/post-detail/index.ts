@@ -165,6 +165,7 @@ interface PageData {
   reply: ReplyState | null;
   anchorId: string; // P1-01 定位高亮的评论/回复 id
   isAuthor: boolean; // P1-10 当前用户是否为帖子作者
+  canManage: boolean; // P24-05 平台管理员/帖子所属社团管理员（评论/帖子管理删除入口）
   singlePage: boolean; // P14 朋友圈单页模式（scene 1154）：免登录只读正文
   notFound: boolean; // P0-31 分享进入的帖子已删除/下架（20003）明确状态
   singlePageGuide: boolean; // P14 单页模式缺少 snsId/id 时的兜底引导
@@ -426,6 +427,7 @@ Page({
     reply: null,
     anchorId: '',
     isAuthor: false,
+    canManage: false, // P24-05 管理员删评/删帖入口
     singlePage: false, // 朋友圈单页模式（scene 1154）：免登录只读正文
     singlePageGuide: false, // 单页模式缺少 snsId/id 的兜底引导
     hideComment: false, // 单页未登录且评论≥3 授权墙
@@ -657,6 +659,7 @@ Page({
         page: 1,
         hasMore: false,
         isAuthor: false,
+        canManage: false,
         myUserId: '',
         hideComment: comments.length >= 3,
         loadError: false,
@@ -719,6 +722,7 @@ Page({
         hasMore: commentsResp.list.length < commentsResp.total,
         // 匿名帖 authorId 对外置空：以后端回传的 isAuthor 兜底判定本人（隐藏赞赏入口/展示作者操作）
         isAuthor: post.isAuthor === true || (!!post.authorId && post.authorId === meId),
+        canManage: post.canManage === true,
         myUserId: meId,
       });
       if (this.anchorCommentId) {
@@ -841,6 +845,7 @@ Page({
           track?.favorited ?? this.data.post?.tracked ?? false,
         ),
         isAuthor: p.isAuthor === true || (!!p.authorId && p.authorId === meId),
+        canManage: p.canManage === true,
         myUserId: meId,
       });
     } catch {
@@ -1133,7 +1138,8 @@ Page({
     // P7：不能赞赏自己的评论（对齐逆向 commentContent：本人评论菜单不出现「赞赏」）
     if (comment.authorId !== myId) items.push({ key: 'admire', label: '赞赏' });
     items.push({ key: 'report', label: '举报' });
-    if (comment.authorId === myId) items.push({ key: 'delete', label: '删除' });
+    // P24-05：本人或管理员（平台管理员/帖子所属社团管理员）可删除评论
+    if (comment.authorId === myId || this.data.canManage) items.push({ key: 'delete', label: '删除' });
     if (!parent && this.data.isAuthor) items.push({ key: 'setTop', label: comment.pinned ? '取消置顶' : '置顶' });
     wx.showActionSheet({
       itemList: items.map((i) => i.label),

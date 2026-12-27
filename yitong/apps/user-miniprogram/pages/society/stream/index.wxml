@@ -1,0 +1,55 @@
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <view class="stream-header">
+    <view class="back-btn" bindtap="onBack">‹</view>
+    <view class="header-title">{{societyName}}</view>
+    <view class="header-sub">社团流水</view>
+  </view>
+
+  <view class="sort-bar">
+    <view
+      wx:for="{{sortList}}"
+      wx:key="key"
+      class="sort-chip {{sortIndex === index ? 'active' : ''}}"
+      data-index="{{index}}"
+      bindtap="onChangeSort"
+    >{{item.title}}</view>
+  </view>
+
+  <view class="stream-list">
+    <view class="stream-card" wx:for="{{list}}" wx:key="id" data-id="{{item.id}}" bindtap="openPost">
+      <view class="card-head">
+        <image wx:if="{{item.hasAvatar}}" class="card-avatar" src="{{item.authorAvatarUrl}}" mode="aspectFill" />
+        <view wx:else class="card-avatar card-avatar-ph">{{item.avatarChar}}</view>
+        <view class="card-author">
+          <view class="card-nick">{{item.authorNickname}}</view>
+          <view class="card-time">{{item.timeLine}}</view>
+        </view>
+      </view>
+
+      <view class="card-media" wx:if="{{item.hasImages}}">
+        <image class="card-cover" src="{{item.coverImage}}" mode="aspectFill" />
+        <view class="card-more-badge" wx:if="{{item.hasExtra}}">+{{item.extraCount}}</view>
+      </view>
+
+      <view class="card-content" wx:if="{{item.hasContent}}">{{item.content}}</view>
+
+      <view class="card-foot">
+        <view class="foot-action" data-id="{{item.id}}" catchtap="openPost">
+          <text class="foot-icon">♡</text>
+          <text>{{item.likeCount}}</text>
+        </view>
+        <view class="foot-action" data-id="{{item.id}}" catchtap="openComment">
+          <text class="foot-icon">💬</text>
+          <text>{{item.commentCount}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="empty-box" wx:if="{{hasLoaded && !loading && list.length === 0}}">
+      <view class="empty-glyph">🌊</view>
+      <view class="empty-text">暂无社团流水</view>
+    </view>
+    <view class="list-tip" wx:if="{{loading}}">加载中...</view>
+    <view class="list-tip" wx:if="{{!loading && list.length > 0 && !hasMore}}">没有更多内容</view>
+  </view>
+</view>

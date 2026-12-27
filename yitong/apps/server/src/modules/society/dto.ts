@@ -232,6 +232,32 @@ export class AttachSocietyPostDto {
   postId!: string;
 }
 
+// P24-05 管理列表（adminLife）：可选圈子筛选（平台管理员跨圈/按圈）
+export class ManagedSocietiesQueryDto {
+  @IsOptional()
+  @IsString()
+  communityId?: string;
+}
+
+// P24-05 社团流水（blockStream）：排序 hot/time + 游标分页（游标为 offset 字符串）
+export class SocietyStreamQueryDto {
+  @IsOptional()
+  @IsIn(['hot', 'time'])
+  sort?: 'hot' | 'time';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(32)
+  cursor?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(30)
+  limit?: number;
+}
+
 export class ActivityFeedQueryDto {
   @IsOptional()
   @IsString()

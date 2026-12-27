@@ -57,6 +57,19 @@
           <text>社团活动</text>
           <text class="activity-arrow">查看该社团活动 ›</text>
         </view>
+        <!-- P24-05 管理态（canManage 或本设备社团管理员登录态） -->
+        <view class="admin-tools" wx:if="{{canManage}}">
+          <view class="admin-head">
+            <text class="admin-title">管理员模式</text>
+            <text class="admin-badge" wx:if="{{adminSessionActive}}">本设备已登录</text>
+          </view>
+          <view class="admin-actions">
+            <view class="admin-btn primary" bindtap="goCreatePost">发帖</view>
+            <view class="admin-btn" bindtap="goStream">社团流水</view>
+            <view class="admin-btn" bindtap="openAdminMore">更多操作</view>
+          </view>
+          <view class="admin-hint">帖子卡片「管理」可删帖；进入详情长按评论可删评</view>
+        </view>
       </view>
 
       <!-- 帖子 / 相册 tab（滑块） -->
@@ -92,6 +105,7 @@
               <view class="post-nickname">{{item.authorNickname}}</view>
               <view class="post-time">{{item.timeLine}}</view>
             </view>
+            <view class="post-manage" wx:if="{{canManage}}" data-id="{{item.id}}" catchtap="openPostManage">管理</view>
           </view>
           <view class="post-content">{{item.displayContent}}</view>
           <view class="post-expand" wx:if="{{item.needsExpand}}" data-index="{{index}}" catchtap="togglePostExpand">

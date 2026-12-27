@@ -20,18 +20,22 @@ import type {
   CreateSocietyDto,
   ListSocietyPostsDto,
   ListSocietiesDto,
+  ManagedSocietiesQueryDto,
   SocietyLeaderboardDto,
   SocietyLoginDto,
   SocietyLoginListDto,
   SocietyRandomDto,
+  SocietyStreamQueryDto,
   TrackSocietyDto,
   UpdateSocietyDto,
 } from './dto';
 import type {
+  ManagedSocietyVo,
   SocietyActivityVo,
   SocietyLeaderboardItemVo,
   SocietyLoginResultVo,
   SocietyPostVo,
+  SocietyStreamResultVo,
   SocietyTagVo,
   SocietyVo,
 } from './types';
@@ -62,6 +66,23 @@ type SocietyRow = Society & {
   members: Array<{ level: number; role: SocietyMemberRole }>;
   _count: { posts: number };
 };
+
+// P24-05 社团帖子/流水共用 select（匿名帖 isAnonymous 用于去匿名化判定）
+const SOCIETY_POST_INCLUDE = {
+  post: {
+    select: {
+      id: true,
+      content: true,
+      images: true,
+      createdAt: true,
+      likeCount: true,
+      isAnonymous: true,
+      author: { select: { id: true, nickname: true, avatarUrl: true } },
+      board: { select: { name: true } },
+      _count: { select: { comments: { where: { deletedAt: null } } } },
+    },
+  },
+} satisfies Prisma.SocietyPostInclude;
 
 @Injectable()
 export class SocietyService {
@@ -125,6 +146,24 @@ export class SocietyService {
     const scope = await this.managementScope(uid);
     if (scope.platform || scope.managed.has(communityId)) return;
     throw new BizException(...ERR.MANAGE_REQUIRED, HttpStatus.FORBIDDEN);
+  }
+
+  // P24-05：社团后台登录后写入 SocietyMember.role=ADMIN，视为该社团管理员（可管理主页内容）
+  private async societyAdminIds(uid: string): Promise<Set<string>> {
+    const rows = await this.prisma.societyMember.findMany({
+      where: { userId: uid, role: 'ADMIN' },
+      select: { societyId: true },
+    });
+    return new Set(rows.map((r) => r.societyId));
+  }
+
+  /** 当前用户是否该社团的 ADMIN 成员（登录码/管理范围提权后写入） */
+  private async isSocietyAdmin(uid: string, societyId: string): Promise<boolean> {
+    const row = await this.prisma.societyMember.findUnique({
+      where: { societyId_userId: { societyId, userId: uid } },
+      select: { role: true },
+    });
+    return row?.role === 'ADMIN';
   }
 
   private societyInclude(uid: string) {
@@ -201,7 +240,7 @@ export class SocietyService {
         { intro: { contains: keyword, mode: 'insensitive' } },
       ];
     }
-    const [rows, scope] = await Promise.all([
+    const [rows, scope, adminIds] = await Promise.all([
       this.prisma.society.findMany({
         where,
         include: this.societyInclude(uid),
@@ -209,9 +248,10 @@ export class SocietyService {
         take: Math.min(query.limit ?? 100, 200),
       }),
       this.managementScope(uid),
+      this.societyAdminIds(uid),
     ]);
     return {
-      list: rows.map((row) => this.toSocietyVo(row, scope.platform || scope.managed.has(row.communityId))),
+      list: rows.map((row) => this.toSocietyVo(row, scope.platform || scope.managed.has(row.communityId) || adminIds.has(row.id))),
     };
   }
 
@@ -289,12 +329,12 @@ export class SocietyService {
       include: this.societyInclude(uid),
     });
     const map = new Map(rows.map((r) => [r.id, r]));
-    const scope = await this.managementScope(uid);
+    const [scope, adminIds] = await Promise.all([this.managementScope(uid), this.societyAdminIds(uid)]);
     return {
       list: picked
         .map((id) => map.get(id))
         .filter((r): r is SocietyRow => !!r)
-        .map((row) => this.toSocietyVo(row, scope.platform || scope.managed.has(row.communityId))),
+        .map((row) => this.toSocietyVo(row, scope.platform || scope.managed.has(row.communityId) || adminIds.has(row.id))),
     };
   }
 
@@ -307,8 +347,10 @@ export class SocietyService {
     });
     if (!row) throw new BizException(...ERR.NOT_FOUND, HttpStatus.NOT_FOUND);
     const scope = await this.managementScope(uid);
-    const canManage = scope.platform || scope.managed.has(row.communityId);
-    if (row.status !== 'ACTIVE' && !canManage) {
+    const communityManage = scope.platform || scope.managed.has(row.communityId);
+    const canManage = communityManage || (await this.isSocietyAdmin(uid, row.id));
+    // 停用社团仅平台/圈子管理员可见；社团后台管理员不再可见（与停用语义一致）
+    if (row.status !== 'ACTIVE' && !communityManage) {
       throw new BizException(...ERR.NOT_FOUND, HttpStatus.NOT_FOUND);
     }
     return this.toSocietyVo(row, canManage);
@@ -464,7 +506,59 @@ export class SocietyService {
       orderBy: [{ name: 'asc' }],
     });
     return {
-      list: rows.map((row) => this.toSocietyVo(row, scope.platform || scope.managed.has(row.communityId))),
+      list: rows.map((row) =>
+        this.toSocietyVo(row, scope.platform || scope.managed.has(row.communityId) || adminIds.has(row.id)),
+      ),
+    };
+  }
+
+  // P24-05 adminLife：我管理的社团（平台管理员全部 / 圈子管理员所管圈 / 社团后台 ADMIN 成员），含成员数与帖子数
+  async managed(uid: string, query: ManagedSocietiesQueryDto): Promise<{ list: ManagedSocietyVo[] }> {
+    const scope = await this.managementScope(uid);
+    const adminIds = await this.societyAdminIds(uid);
+    let where: Prisma.SocietyWhereInput;
+    if (scope.platform) {
+      const cid = query.communityId
+        ? await this.community.resolveFeedCommunityId(uid, query.communityId)
+        : undefined;
+      where = { status: 'ACTIVE', ...(cid ? { communityId: cid } : {}) };
+    } else {
+      const ids = new Set<string>(adminIds);
+      if (scope.managed.size > 0) {
+        const rows = await this.prisma.society.findMany({
+          where: { status: 'ACTIVE', communityId: { in: [...scope.managed] } },
+          select: { id: true },
+        });
+        for (const r of rows) ids.add(r.id);
+      }
+      where = { status: 'ACTIVE', id: { in: [...ids] } };
+    }
+    const rows = await this.prisma.society.findMany({
+      where,
+      include: {
+        members: { where: { userId: uid }, select: { level: true, role: true } },
+        _count: {
+          select: {
+            posts: {
+              where: {
+                post: {
+                  deletedAt: null,
+                  status: PostStatus.APPROVED,
+                  visibility: PostVisibility.PUBLIC,
+                },
+              },
+            },
+            members: { where: { level: { gte: 0 } } },
+          },
+        },
+      },
+      orderBy: [{ name: 'asc' }],
+    });
+    return {
+      list: rows.map((row) => ({
+        ...this.toSocietyVo(row as SocietyRow, true),
+        memberCount: row._count.members,
+      })),
     };
   }
 
@@ -547,46 +641,66 @@ export class SocietyService {
           : [{ post: { createdAt: 'desc' } }],
         skip: (page - 1) * pageSize,
         take: pageSize,
-        include: {
-          post: {
-            select: {
-              id: true,
-              content: true,
-              images: true,
-              createdAt: true,
-              likeCount: true,
-              isAnonymous: true,
-              author: { select: { id: true, nickname: true, avatarUrl: true } },
-              board: { select: { name: true } },
-              _count: { select: { comments: { where: { deletedAt: null } } } },
-            },
-          },
-        },
+        include: SOCIETY_POST_INCLUDE,
       }),
       this.prisma.societyPost.count({ where }),
     ]);
     void uid;
     return {
-      list: rows.map((row) => {
-        // P0 匿名帖去匿名化：匿名帖绝不返回作者 id/昵称/头像（与表白墙/树洞掩码口径一致）
-        const anonymous = !!row.post.isAnonymous;
-        return {
-          id: row.post.id,
-          content: row.post.content,
-          images: row.post.images,
-          createdAt: row.post.createdAt.toISOString(),
-          likeCount: row.post.likeCount,
-          commentCount: row.post._count.comments,
-          authorId: anonymous ? null : row.post.author.id,
-          authorNickname: anonymous ? null : row.post.author.nickname,
-          authorAvatarUrl: anonymous ? null : row.post.author.avatarUrl,
-          boardName: row.post.board?.name ?? null,
-        };
-      }),
+      list: rows.map((row) => this.mapSocietyPost(row)),
       total,
       page,
       pageSize,
       hasMore: page * pageSize < total,
+    };
+  }
+
+  // P24-05 社团流水（blockStream）：复用帖子可见性/排序，游标分页（offset 字符串，零迁移）
+  async stream(uid: string, id: string, query: SocietyStreamQueryDto): Promise<SocietyStreamResultVo> {
+    const society = await this.getActiveSociety(id);
+    const sort = query.sort ?? 'hot';
+    const limit = Math.min(query.limit ?? 10, 30);
+    const offset = Math.max(0, Number.parseInt(query.cursor ?? '', 10) || 0);
+    const postWhere: Prisma.PostWhereInput = {
+      status: PostStatus.APPROVED,
+      deletedAt: null,
+      visibility: PostVisibility.PUBLIC,
+      AND: [this.publicationPolicy.postVisibilityFilter(society.communityId)],
+    };
+    const rows = await this.prisma.societyPost.findMany({
+      where: { societyId: id, post: postWhere },
+      orderBy: sort === 'hot'
+        ? [{ post: { likeCount: 'desc' } }, { post: { createdAt: 'desc' } }, { postId: 'asc' }]
+        : [{ post: { createdAt: 'desc' } }, { postId: 'asc' }],
+      skip: offset,
+      take: limit + 1,
+      include: SOCIETY_POST_INCLUDE,
+    });
+    void uid;
+    const hasMore = rows.length > limit;
+    return {
+      list: rows.slice(0, limit).map((row) => this.mapSocietyPost(row)),
+      nextCursor: hasMore ? String(offset + limit) : null,
+      hasMore,
+    };
+  }
+
+  private mapSocietyPost(
+    row: Prisma.SocietyPostGetPayload<{ include: typeof SOCIETY_POST_INCLUDE }>,
+  ): SocietyPostVo {
+    // P0 匿名帖去匿名化：匿名帖绝不返回作者 id/昵称/头像（与表白墙/树洞掩码口径一致）
+    const anonymous = !!row.post.isAnonymous;
+    return {
+      id: row.post.id,
+      content: row.post.content,
+      images: row.post.images,
+      createdAt: row.post.createdAt.toISOString(),
+      likeCount: row.post.likeCount,
+      commentCount: row.post._count.comments,
+      authorId: anonymous ? null : row.post.author.id,
+      authorNickname: anonymous ? null : row.post.author.nickname,
+      authorAvatarUrl: anonymous ? null : row.post.author.avatarUrl,
+      boardName: row.post.board?.name ?? null,
     };
   }
 

@@ -70,6 +70,18 @@ export interface SocietyPostListVo {
   hasMore: boolean;
 }
 
+// P24-05 管理列表（adminLife）：在社团 VO 上附加成员数
+export interface ManagedSocietyVo extends SocietyVo {
+  memberCount: number;
+}
+
+// P24-05 社团流水（blockStream）：同社团帖子 VO + 游标分页
+export interface SocietyStreamResultVo {
+  list: SocietyPostVo[];
+  nextCursor: string | null;
+  hasMore: boolean;
+}
+
 export interface SaveSocietyPayload {
   name: string;
   abbr?: string;
@@ -174,6 +186,26 @@ export function loginSociety(id: string, code?: string): Promise<{ society: Soci
 
 export function getSocietyActivities(id: string): Promise<{ list: SocietyActivityVo[] }> {
   return request<{ list: SocietyActivityVo[] }>({ url: `/societies/${encodeURIComponent(id)}/activities` });
+}
+
+// P24-05 adminLife：我管理的社团（平台管理员/圈子管理员/社团后台 ADMIN），含成员数与帖子数
+export function getManagedSocieties(communityId?: string): Promise<{ list: ManagedSocietyVo[] }> {
+  const q = communityId ? `?communityId=${encodeURIComponent(communityId)}` : '';
+  return request<{ list: ManagedSocietyVo[] }>({ url: `/societies/managed${q}` });
+}
+
+// P24-05 社团流水（blockStream）：sort=hot|time + cursor 分页
+export function getSocietyStream(
+  id: string,
+  params?: { sort?: 'hot' | 'time'; cursor?: string | null; limit?: number },
+): Promise<SocietyStreamResultVo> {
+  const query: string[] = [];
+  if (params?.sort) query.push(`sort=${params.sort}`);
+  if (params?.cursor) query.push(`cursor=${encodeURIComponent(params.cursor)}`);
+  if (params?.limit) query.push(`limit=${params.limit}`);
+  return request<SocietyStreamResultVo>({
+    url: `/societies/${encodeURIComponent(id)}/stream${query.length ? `?${query.join('&')}` : ''}`,
+  });
 }
 
 export function getSocietyActivityFeed(societyId?: string): Promise<{ list: SocietyActivityVo[] }> {

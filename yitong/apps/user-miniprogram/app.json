@@ -98,7 +98,9 @@
         "leaderboard/index",
         "homepage/index",
         "login/index",
-        "activity/index"
+        "activity/index",
+        "admin-life/index",
+        "stream/index"
       ]
     },
     {

@@ -431,3 +431,66 @@
 .safe-bottom {
   height: env(safe-area-inset-bottom);
 }
+
+/* ===== P24-05 管理员模式 ===== */
+.admin-tools {
+  margin-top: 20rpx;
+  padding: 20rpx 24rpx;
+  border-radius: 16rpx;
+  background: var(--color-bg-2);
+  border: 1rpx solid var(--color-border);
+}
+.admin-head {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+.admin-title {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: var(--color-text-base);
+}
+.admin-badge {
+  padding: 2rpx 12rpx;
+  border-radius: 999rpx;
+  font-size: 20rpx;
+  color: var(--yt-primary-dark);
+  background: var(--yt-primary-light);
+}
+.admin-actions {
+  display: flex;
+  gap: 14rpx;
+  margin-top: 16rpx;
+}
+.admin-btn {
+  flex: 1;
+  height: 62rpx;
+  line-height: 62rpx;
+  text-align: center;
+  border-radius: 12rpx;
+  font-size: 25rpx;
+  font-weight: 600;
+  color: var(--color-text-base);
+  background: var(--color-bg-1);
+  border: 1rpx solid var(--color-border);
+}
+.admin-btn.primary {
+  color: var(--yt-primary-dark);
+  background: var(--yt-primary-light);
+  border-color: transparent;
+}
+.admin-hint {
+  margin-top: 14rpx;
+  font-size: 21rpx;
+  line-height: 32rpx;
+  color: var(--color-text-desc);
+}
+.post-manage {
+  flex-shrink: 0;
+  margin-left: 12rpx;
+  padding: 6rpx 18rpx;
+  border-radius: 999rpx;
+  font-size: 22rpx;
+  color: var(--color-text-link);
+  background: var(--color-bg-2);
+}

@@ -584,6 +584,8 @@ export class ConfessionService {
       recentRewarders,
       // 匿名帖 authorId 对外置空；isAuthor 仅回给请求者本人，用于隐藏赞赏入口/展示作者操作
       isAuthor: post.authorId === uid,
+      // P24-05 管理标记：平台管理员或帖子所属社团管理员（评论/帖子删除入口）
+      canManage: await this.canManagePostContent(uid, id),
       ...(admireDetail
         ? {
             admireCount: admireDetail.count,
@@ -913,19 +915,40 @@ export class ConfessionService {
     return this.toPostVo(updated);
   }
 
-  // P1-10 帖子软删（仅作者；deletedAt=now；listMyPosts 仍可见；getPost/listFeed/getCircle 不可见）
+  // P24-05 帖子内容管理权限：平台管理员，或帖子所属社团的 ADMIN 成员（登录码/管理范围提权后写入）
+  private async canManagePostContent(uid: string, postId: string): Promise<boolean> {
+    if (!uid) return false;
+    if (await this.publicationPolicy.isPlatformUser(uid)) return true;
+    const link = await this.prisma.societyPost.findFirst({
+      where: {
+        postId,
+        society: { status: 'ACTIVE', members: { some: { userId: uid, role: 'ADMIN' } } },
+      },
+      select: { id: true },
+    });
+    return !!link;
+  }
+
+  // P1-10 帖子软删（作者本人；P24-05 扩展：平台管理员或帖子所属社团管理员；deletedAt=now；listMyPosts 仍可见；getPost/listFeed/getCircle 不可见）
   async deletePost(uid: string, postId: string) {
     const post = await this.prisma.post.findFirst({
       where: { id: postId, deletedAt: null },
       select: { id: true, authorId: true, communityId: true, publisherScope: true },
     });
     if (!post) throw new BizException(20003, '帖子不存在', HttpStatus.NOT_FOUND);
-    if (post.authorId !== uid) throw new BizException(10003, '只有作者可删除', HttpStatus.FORBIDDEN);
-    await this.publicationPolicy.assertOwnerCanManage(uid, post.publisherScope);
-    await this.publicationPolicy.assertCommunityInteractionAllowed(uid, post.communityId);
+    const isAuthor = post.authorId === uid;
+    if (!isAuthor) {
+      // P24-05：非作者仅平台管理员/帖子所属社团管理员可删（拉黑/越权 10003）
+      if (!(await this.canManagePostContent(uid, postId))) {
+        throw new BizException(10003, '只有作者可删除', HttpStatus.FORBIDDEN);
+      }
+    } else {
+      await this.publicationPolicy.assertOwnerCanManage(uid, post.publisherScope);
+      await this.publicationPolicy.assertCommunityInteractionAllowed(uid, post.communityId);
+    }
     await this.prisma.post.update({ where: { id: postId }, data: { deletedAt: new Date() } });
-    // 人品风控：作者删帖扣回该帖发帖奖励（POST+FIRST_POST）；失败不阻断删帖
-    if (this.points) {
+    // 人品风控：作者删帖扣回该帖发帖奖励（POST+FIRST_POST）；失败不阻断删帖（管理员删帖不扣回作者奖励）
+    if (isAuthor && this.points) {
       await this.points.revokePostReward(uid, postId).catch((e) =>
         this.logger.warn(`points revokePostReward failed: ${e instanceof Error ? e.message : String(e)}`),
       );
@@ -2144,14 +2167,15 @@ export class ConfessionService {
     return { id: commentId, pinned };
   }
 
-  // P6 删除自己的评论（软删占位：保留线程与楼中楼，内容替换为「该评论已删除」）
+  // P6 删除评论（软删占位：保留线程与楼中楼，内容替换为「该评论已删除」）
+  // P24-05 权限扩展：评论作者本人 OR 帖子所属社团管理员 OR 平台管理员
   async deleteComment(uid: string, commentId: string): Promise<{ deleted: boolean }> {
     const comment = await this.prisma.comment.findFirst({
       where: { id: commentId },
-      select: { id: true, authorId: true, deletedAt: true },
+      select: { id: true, authorId: true, deletedAt: true, postId: true },
     });
     if (!comment) throw new BizException(20005, '评论不存在', HttpStatus.NOT_FOUND);
-    if (comment.authorId !== uid) {
+    if (comment.authorId !== uid && !(await this.canManagePostContent(uid, comment.postId))) {
       throw new BizException(10003, '只有评论作者可删除', HttpStatus.FORBIDDEN);
     }
     if (comment.deletedAt) return { deleted: true };

@@ -7,10 +7,12 @@ import {
   CreateSocietyDto,
   ListSocietyPostsDto,
   ListSocietiesDto,
+  ManagedSocietiesQueryDto,
   SocietyLeaderboardDto,
   SocietyLoginDto,
   SocietyLoginListDto,
   SocietyRandomDto,
+  SocietyStreamQueryDto,
   TrackSocietyDto,
   UpdateSocietyDto,
 } from './dto';
@@ -53,6 +55,12 @@ export class SocietyController {
     return ok(await this.society.loginList(req.user!.uid, query));
   }
 
+  // P24-05 adminLife：我管理的社团列表（静态段，先于 :id）
+  @Get('managed')
+  async managed(@Req() req: AuthenticatedRequest, @Query() query: ManagedSocietiesQueryDto) {
+    return ok(await this.society.managed(req.user!.uid, query));
+  }
+
   @Get('activity-feed')
   async activityFeed(@Req() req: AuthenticatedRequest, @Query() query: ActivityFeedQueryDto) {
     return ok(await this.society.activityFeed(req.user!.uid, query));
@@ -93,6 +101,12 @@ export class SocietyController {
   @Get(':id/posts')
   async listPosts(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Query() query: ListSocietyPostsDto) {
     return ok(await this.society.listPosts(req.user!.uid, id, query));
+  }
+
+  // P24-05 社团流水（blockStream）：sort=hot|time + cursor 分页
+  @Get(':id/stream')
+  async stream(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Query() query: SocietyStreamQueryDto) {
+    return ok(await this.society.stream(req.user!.uid, id, query));
   }
 
   @Post(':id/posts')

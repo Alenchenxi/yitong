@@ -1,0 +1,45 @@
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <view class="content-wrap">
+    <view class="header-card">
+      <view class="header-title">我管理的社团</view>
+      <view class="header-desc">进入社团主页可发帖、管理评论/帖子与查看社团流水</view>
+      <view class="session-row" wx:if="{{hasSession}}">
+        <text class="session-dot">●</text>
+        <text class="session-text">当前设备管理员登录态：{{sessionName}}</text>
+      </view>
+    </view>
+
+    <block wx:if="{{list.length > 0}}">
+      <view
+        wx:for="{{list}}"
+        wx:key="id"
+        class="society-card"
+        data-id="{{item.id}}"
+        bindtap="openSociety"
+      >
+        <image class="society-logo" src="{{item.logo}}" mode="aspectFill" />
+        <view class="society-main">
+          <view class="society-name-row">
+            <text class="society-name">{{item.name}}</text>
+            <text class="current-tag" wx:if="{{item.isCurrent}}">当前</text>
+          </view>
+          <view class="society-meta">{{item.category}} · 成员 {{item.memberCount}} · 帖子 {{item.postCount}}</view>
+          <view class="society-slogan" wx:if="{{item.slogan}}">{{item.slogan}}</view>
+        </view>
+        <view class="society-actions">
+          <view class="arrow-btn" data-id="{{item.id}}" catchtap="openSociety">进入管理 ›</view>
+          <view class="stream-btn" data-id="{{item.id}}" catchtap="goStream">社团流水</view>
+        </view>
+      </view>
+    </block>
+
+    <view class="empty-box" wx:elif="{{hasLoaded && !loading}}">
+      <view class="empty-glyph">🏛️</view>
+      <view class="empty-title">暂未管理任何社团</view>
+      <view class="empty-desc">使用社团登录码登录后，在此进入社团后台管理</view>
+    </view>
+    <view class="loading-tip" wx:if="{{loading}}">加载中...</view>
+
+    <view class="login-entry" bindtap="goLogin">使用登录码登录 / 添加社团</view>
+  </view>
+</view>

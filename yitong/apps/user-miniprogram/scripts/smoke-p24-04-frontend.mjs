@@ -119,7 +119,12 @@ const registered = [
   ...(appConfig.pages ?? []),
   ...(appConfig.subPackages ?? []).flatMap((sub) => sub.pages.map((page) => `${sub.root}/${page}`)),
 ];
-assert.equal(registered.length, 119, '总路由数应保持 119（不新增页面路由）');
+// P24-04 本身不新增页面路由；P24-05 社团管理列表/流水新增 2 页（admin-life / stream），总数 119 + 2 = 121
+assert.equal(registered.length, 121, '总路由数应为 121（P24-04 不新增路由；P24-05 新增 society admin-life/stream 2 页）');
+assert.ok(
+  registered.includes('pages/society/admin-life/index') && registered.includes('pages/society/stream/index'),
+  'P24-05 社团管理列表/流水页面需已注册',
+);
 assert.ok(!registered.some((route) => /poster/i.test(route)), '不得新增海报页面路由');
 
 // 7. WXML 合规：无方法调用 / 无数组对象字面量

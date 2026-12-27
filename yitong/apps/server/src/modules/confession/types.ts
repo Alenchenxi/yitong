@@ -63,6 +63,7 @@ export interface PostVo {
   admired?: boolean; // 当前用户已赞赏该帖
   recentAdmirers?: RecentAdmirerVo[]; // 最近 8 个赞赏者公开资料（仅详情接口返回）
   isAuthor?: boolean; // 当前用户是否帖子作者（仅详情接口返回；匿名帖 authorId 置空时仍可判定本人，隐藏赞赏入口）
+  canManage?: boolean; // P24-05 当前用户是否可管理该帖内容（平台管理员或帖子所属社团 ADMIN；仅详情接口返回，用于评论/帖子管理入口）
 }
 
 // P7 人品赞赏者公开信息（头像昵称 + isMe；无 phone/wechat）

@@ -1,6 +1,7 @@
 import type { AppInstance } from '../../../app';
 import {
   getRandomSocieties,
+  getSocietyAdminSession,
   getSocietyLeaderboard,
   getSocietyList,
   getSocietyTags,
@@ -223,6 +224,11 @@ Page({
   },
 
   goLogin() {
+    // P24-05：进入管理入口时读取本设备社团管理员登录态，命中直接进入管理列表
+    if (getSocietyAdminSession()) {
+      wx.navigateTo({ url: '/pages/society/admin-life/index' });
+      return;
+    }
     wx.navigateTo({ url: '/pages/society/login/index' });
   },
 

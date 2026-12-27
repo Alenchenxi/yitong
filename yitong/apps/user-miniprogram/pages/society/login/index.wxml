@@ -1,5 +1,16 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
   <view class="content-wrap">
+    <!-- P24-05 原设备登录态提示：读取本地社团管理员登录态 -->
+    <view class="session-card" wx:if="{{hasSession}}">
+      <view class="session-title">本设备已登录社团后台</view>
+      <view class="session-name">{{session ? session.societyName : ''}}</view>
+      <view class="session-actions">
+        <view class="session-btn primary" bindtap="goAdminLife">进入后台管理</view>
+        <view class="session-btn" bindtap="onLogoutSession">退出登录态</view>
+      </view>
+      <view class="session-tip">如需切换社团，可在下方输入新的登录码或直接选择其他社团登录</view>
+    </view>
+
     <view class="code-row" wx:if="{{!code}}">
       <input
         class="code-input"
@@ -12,6 +23,10 @@
       />
       <view class="code-btn" bindtap="onQueryCode">查询</view>
     </view>
+    <view class="code-chip-row" wx:else>
+      <text class="code-chip-text">当前登录码：{{code}}</text>
+      <view class="code-chip-btn" bindtap="onClearCode">更换登录码</view>
+    </view>
 
     <block wx:if="{{societyList.length > 0}}">
       <view class="content-title">请选择要登录的社团</view>
@@ -23,7 +38,10 @@
         bindtap="onClickLogin"
       >
         <image class="cover" src="{{item.logo}}" mode="aspectFill" />
-        <view class="item-name">{{item.name}}</view>
+        <view class="item-main">
+          <view class="item-name">{{item.name}}</view>
+          <view class="item-meta">关注 {{item.followerCount}} · 帖子 {{item.postCount}}</view>
+        </view>
         <view class="item-arrow">登录 ›</view>
       </view>
     </block>

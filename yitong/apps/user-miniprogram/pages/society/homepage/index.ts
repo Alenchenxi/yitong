@@ -1,11 +1,14 @@
 import type { AppInstance } from '../../../app';
 import {
+  getSocietyAdminSession,
   getSocietyDetail,
   getSocietyPosts,
+  setSocietyAdminSession,
   trackSociety,
   type SocietyPostVo,
   type SocietyVo,
 } from '../../../services/society';
+import { deletePost } from '../../../services/confession';
 import { bindThemePage, themePageInitData } from '../../../stores/theme';
 import { formatTime } from '../../../utils/auth';
 import { getNavigationLayout } from '../../../utils/navigation';
@@ -59,6 +62,8 @@ Page({
     avatarOpacity: 1,
     societyId: '',
     society: null as SocietyVo | null,
+    canManage: false, // P24-05：后台 canManage 或本设备社团管理员登录态命中当前社团
+    adminSessionActive: false,
     loading: true,
     showAllIntro: false,
     hasMoreIntro: false,
@@ -136,10 +141,15 @@ Page({
     try {
       const society = await getSocietyDetail(this.data.societyId);
       const intro = society.intro ?? '';
+      // 读取本设备社团管理员登录态（登录成功写入）；命中当前社团即视为管理态
+      const session = getSocietyAdminSession();
+      const adminSessionActive = !!session && session.societyId === society.id;
       this.setData({
         society,
         introText: intro || '暂无简介',
         hasMoreIntro: intro.includes('\n') || intro.length > 60,
+        adminSessionActive,
+        canManage: society.canManage || adminSessionActive,
       });
       await this.loadPosts(true);
     } catch {
@@ -285,6 +295,75 @@ Page({
 
   goActivities() {
     wx.navigateTo({ url: `/pages/society/activity/index?societyId=${encodeURIComponent(this.data.societyId)}` });
+  },
+
+  // ===== P24-05 社团主页管理能力（canManage 或本设备管理员登录态） =====
+
+  goStream() {
+    const name = this.data.society?.name ?? '';
+    wx.navigateTo({
+      url: `/pages/society/stream/index?societyId=${encodeURIComponent(this.data.societyId)}&name=${encodeURIComponent(name)}`,
+    });
+  },
+
+  goCreatePost() {
+    wx.navigateTo({ url: '/pages/post-create/index' });
+  },
+
+  openAdminMore() {
+    const items: Array<{ key: string; label: string }> = [
+      { key: 'stream', label: '社团流水' },
+      { key: 'post', label: '发布帖子' },
+    ];
+    if (this.data.society?.loginCode) items.push({ key: 'code', label: '复制社团登录码' });
+    if (this.data.adminSessionActive) items.push({ key: 'logout', label: '退出管理员登录态' });
+    wx.showActionSheet({
+      itemList: items.map((i) => i.label),
+      success: (res) => {
+        const item = items[res.tapIndex];
+        if (!item) return;
+        if (item.key === 'stream') this.goStream();
+        else if (item.key === 'post') this.goCreatePost();
+        else if (item.key === 'code') {
+          wx.setClipboardData({
+            data: this.data.society?.loginCode ?? '',
+            success: () => wx.showToast({ title: '登录码已复制', icon: 'none' }),
+          });
+        } else if (item.key === 'logout') {
+          setSocietyAdminSession(null);
+          this.setData({ adminSessionActive: false, canManage: !!this.data.society?.canManage });
+          wx.showToast({ title: '已退出管理员登录态', icon: 'none' });
+        }
+      },
+    });
+  },
+
+  // 管理态帖子操作：删除帖子（后端校验平台管理员/帖子所属社团管理员/作者）
+  openPostManage(e: WechatMiniprogram.TouchEvent) {
+    const id = String(e.currentTarget.dataset.id ?? '');
+    if (!id) return;
+    wx.showActionSheet({
+      itemList: ['删除帖子'],
+      success: (res) => {
+        if (res.tapIndex !== 0) return;
+        wx.showModal({
+          title: '删除帖子',
+          content: '确定删除该社团帖子吗？删除后不可恢复。',
+          confirmText: '删除',
+          confirmColor: '#E63946',
+          success: async (r) => {
+            if (!r.confirm) return;
+            try {
+              await deletePost(id);
+              wx.showToast({ title: '已删除', icon: 'success' });
+              await this.reload();
+            } catch {
+              /* toast 已由 request 处理 */
+            }
+          },
+        });
+      },
+    });
   },
 
   onShareAppMessage() {

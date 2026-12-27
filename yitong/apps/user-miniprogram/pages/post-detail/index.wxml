@@ -194,11 +194,11 @@
     </view>
     <text class="admire-wall-more">查看全部 ›</text>
   </view>
-  <!-- P1-10 作者操作（自己的帖） -->
-  <view class="author-actions" wx:if="{{isAuthor}}">
-    <text class="author-btn" bindtap="onEdit">编辑</text>
-    <text class="author-btn" wx:if="{{post.isTrade}}" bindtap="onToggleTradeStatus">{{tradeStatusUpdating ? '处理中…' : post.tradeActionText}}</text>
-    <text class="author-btn" bindtap="onBoost">提升曝光</text>
+  <!-- P1-10 作者操作（自己的帖）；P24-05 管理员（平台管理员/帖子所属社团管理员）可删除帖子 -->
+  <view class="author-actions" wx:if="{{isAuthor || canManage}}">
+    <text class="author-btn" wx:if="{{isAuthor}}" bindtap="onEdit">编辑</text>
+    <text class="author-btn" wx:if="{{isAuthor && post.isTrade}}" bindtap="onToggleTradeStatus">{{tradeStatusUpdating ? '处理中…' : post.tradeActionText}}</text>
+    <text class="author-btn" wx:if="{{isAuthor}}" bindtap="onBoost">提升曝光</text>
     <text class="author-btn danger" bindtap="onDelete">删除</text>
   </view>
 

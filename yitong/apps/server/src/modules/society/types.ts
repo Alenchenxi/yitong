@@ -64,3 +64,15 @@ export interface SocietyLoginResultVo {
   society: SocietyVo;
   role: 'ADMIN';
 }
+
+// P24-05 管理列表（adminLife）：在社团 VO 上附加成员数（level >= 0 的关注/成员）
+export interface ManagedSocietyVo extends SocietyVo {
+  memberCount: number;
+}
+
+// P24-05 社团流水（blockStream）：与社团帖子流同口径（匿名帖去匿名化）
+export interface SocietyStreamResultVo {
+  list: SocietyPostVo[];
+  nextCursor: string | null;
+  hasMore: boolean;
+}

@@ -97,4 +97,30 @@ assert.deepEqual(
   'pages/bottle 分包页面集合必须与计划一致',
 );
 
-console.log(`smoke-subpackages 通过：主包 ${mainPages.length} 页 / 分包 ${subpackages.length} 个 / 路由 ${registered.length} 条（磁盘一致）`);
+// 8. P24-05 社团分包：精确路由集合（原 6 页 + 新增 admin-life/stream 共 8 页）
+const societySub = subpackages.find((sub) => sub.root === 'pages/society');
+assert.ok(societySub, 'app.json 必须注册 pages/society 分包');
+assert.deepEqual(
+  [...societySub.pages].sort(),
+  [
+    'activity/index',
+    'admin-life/index',
+    'homepage/index',
+    'index/index',
+    'leaderboard/index',
+    'login/index',
+    'search/index',
+    'stream/index',
+  ],
+  'pages/society 分包页面集合必须为 8 页（含 P24-05 新增 admin-life/stream）',
+);
+assert.equal(societySub.pages.length, 8, 'pages/society 必须精确为 8 页（原 6 + 新增 admin-life/stream 2）');
+assert.equal(subpackages.length, 39, '分包数必须保持 39 个');
+assert.equal(registered.length, 121, '路由总数必须为 121 条（原 119 + P24-05 新增 2 页）');
+assert.equal(
+  registered.length,
+  mainPages.length + subpackages.reduce((sum, sub) => sum + sub.pages.length, 0),
+  '路由总数必须等于主包 + 各分包页面数之和',
+);
+
+console.log(`smoke-subpackages 通过：主包 ${mainPages.length} 页 / 分包 ${subpackages.length} 个 / 路由 ${registered.length} 条（磁盘一致，society 分包 8 页）`);

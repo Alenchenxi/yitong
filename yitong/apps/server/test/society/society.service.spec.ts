@@ -449,4 +449,155 @@ describe('SocietyService (P11)', () => {
     ]);
     expect(res.list).toEqual([]);
   });
+
+  // ===== P24-05 社团运营后台与流水 =====
+
+  it('P24-05 detail：社团后台 ADMIN 可管理（canManage=true / loginCode 下发）；停用社团仍 71001', async () => {
+    const { service, prisma } = buildService();
+    prisma.society.findUnique.mockResolvedValue(societyRow());
+    prisma.societyMember.findUnique.mockResolvedValue({ role: 'ADMIN' });
+    const res = await service.detail('uid_admin', 'soc_1');
+    expect(res.canManage).toBe(true);
+    expect(res.loginCode).toBe('code_123');
+
+    prisma.society.findUnique.mockResolvedValue(societyRow({ status: 'DISABLED' }));
+    await expectBiz(service.detail('uid_admin', 'soc_1'), 71001);
+  });
+
+  it('P24-05 managed：平台管理员返回全部 ACTIVE + memberCount；非管理用户空列表', async () => {
+    const { service, prisma, publicationPolicy } = buildService();
+    publicationPolicy.isPlatformUser.mockResolvedValue(true);
+    prisma.society.findMany.mockResolvedValue([
+      societyRow({
+        members: [{ level: 1, role: 'ADMIN' }],
+        _count: { posts: 2, members: 5 },
+      }),
+    ]);
+    const res = await service.managed('uid_platform', {});
+    const where = prisma.society.findMany.mock.calls[0][0].where;
+    expect(where).toEqual({ status: 'ACTIVE' });
+    expect(res.list[0]).toMatchObject({
+      id: 'soc_1',
+      postCount: 2,
+      memberCount: 5,
+      canManage: true,
+    });
+  });
+
+  it('P24-05 managed：圈子管理员含所管圈社团；社团 ADMIN 含其管理社团；普通用户空', async () => {
+    const { service, prisma } = buildService();
+    prisma.communityMember.findMany.mockResolvedValue([{ communityId: 'cm_managed' }]);
+    prisma.societyMember.findMany.mockResolvedValue([{ societyId: 'soc_admin' }]);
+    prisma.society.findMany
+      .mockResolvedValueOnce([{ id: 'soc_cm' }])
+      .mockResolvedValueOnce([
+        societyRow({ id: 'soc_cm', members: [], _count: { posts: 1, members: 3 } }),
+        societyRow({ id: 'soc_admin', members: [], _count: { posts: 0, members: 1 } }),
+      ]);
+    const res = await service.managed('uid_community_admin', {});
+    const mainCall = prisma.society.findMany.mock.calls[1][0];
+    expect(mainCall.where).toEqual({ status: 'ACTIVE', id: { in: ['soc_admin', 'soc_cm'] } });
+    expect(res.list.map((s) => s.id)).toEqual(['soc_cm', 'soc_admin']);
+    expect(res.list.every((s) => s.canManage)).toBe(true);
+
+    // 普通用户：无管理圈子、无 ADMIN 成员
+    const { service: svc2, prisma: p2 } = buildService();
+    p2.society.findMany.mockResolvedValue([]);
+    const empty = await svc2.managed('uid_normal', {});
+    expect(p2.society.findMany.mock.calls[0][0].where).toEqual({ status: 'ACTIVE', id: { in: [] } });
+    expect(empty.list).toEqual([]);
+  });
+
+  it('P24-05 stream：sort=hot/time 排序 + 游标分页 + 复用可见性过滤 + 匿名帖去匿名化', async () => {
+    const { service, prisma, publicationPolicy } = buildService();
+    prisma.society.findUnique.mockResolvedValue(societyRow());
+    const rows = [
+      {
+        post: {
+          id: 'p1',
+          content: '热帖1',
+          images: ['a.jpg'],
+          createdAt: now,
+          likeCount: 9,
+          isAnonymous: false,
+          author: { id: 'u1', nickname: '作者', avatarUrl: null },
+          board: { name: '校园' },
+          _count: { comments: 2 },
+        },
+      },
+      {
+        post: {
+          id: 'p2',
+          content: '匿名帖',
+          images: [],
+          createdAt: now,
+          likeCount: 8,
+          isAnonymous: true,
+          author: { id: 'secret', nickname: '真名', avatarUrl: 'secret.png' },
+          board: null,
+          _count: { comments: 0 },
+        },
+      },
+      {
+        post: {
+          id: 'p3',
+          content: '多出的分页探测行',
+          images: [],
+          createdAt: now,
+          likeCount: 7,
+          isAnonymous: false,
+          author: { id: 'u3', nickname: '作者3', avatarUrl: null },
+          board: null,
+          _count: { comments: 0 },
+        },
+      },
+    ];
+    prisma.societyPost.findMany.mockResolvedValueOnce(rows);
+    const first = await service.stream('uid_1', 'soc_1', { sort: 'hot', limit: 2 });
+    const call = prisma.societyPost.findMany.mock.calls[0][0];
+    expect(call.where.post).toMatchObject({
+      status: 'APPROVED',
+      deletedAt: null,
+      visibility: 'PUBLIC',
+      AND: [{ marker: 'visible' }],
+    });
+    expect(publicationPolicy.postVisibilityFilter).toHaveBeenCalledWith('cm_default');
+    expect(call.orderBy[0]).toEqual({ post: { likeCount: 'desc' } });
+    expect(call.orderBy[1]).toEqual({ post: { createdAt: 'desc' } });
+    expect(call.skip).toBe(0);
+    expect(call.take).toBe(3);
+    expect(first.list.map((p) => p.id)).toEqual(['p1', 'p2']);
+    expect(first.hasMore).toBe(true);
+    expect(first.nextCursor).toBe('2');
+    expect(first.list[1]).toMatchObject({ authorId: null, authorNickname: null, authorAvatarUrl: null });
+    expect(JSON.stringify(first.list[1])).not.toContain('secret');
+
+    prisma.societyPost.findMany.mockResolvedValueOnce([rows[2]]);
+    const second = await service.stream('uid_1', 'soc_1', { sort: 'time', cursor: '2', limit: 2 });
+    const call2 = prisma.societyPost.findMany.mock.calls[1][0];
+    expect(call2.orderBy[0]).toEqual({ post: { createdAt: 'desc' } });
+    expect(call2.skip).toBe(2);
+    expect(second).toMatchObject({ hasMore: false, nextCursor: null });
+    expect(second.list.map((p) => p.id)).toEqual(['p3']);
+  });
+
+  it('P24-05 stream：非法游标按 0 处理；社团不存在/停用 71001', async () => {
+    const { service, prisma } = buildService();
+    prisma.society.findUnique.mockResolvedValue(societyRow());
+    prisma.societyPost.findMany.mockResolvedValue([]);
+    await service.stream('uid_1', 'soc_1', { cursor: 'not-a-number', limit: 100 as never });
+    expect(prisma.societyPost.findMany.mock.calls[0][0].skip).toBe(0);
+    expect(prisma.societyPost.findMany.mock.calls[0][0].take).toBe(31);
+
+    prisma.society.findUnique.mockResolvedValue(null);
+    await expectBiz(service.stream('uid_1', 'missing', {}), 71001);
+  });
+
+  it('P24-05 loginList：社团 ADMIN 无 code 列表 canManage=true', async () => {
+    const { service, prisma } = buildService();
+    prisma.societyMember.findMany.mockResolvedValue([{ societyId: 'soc_1' }]);
+    prisma.society.findMany.mockResolvedValue([societyRow({ members: [{ level: 1, role: 'ADMIN' }] })]);
+    const res = await service.loginList('uid_admin', {});
+    expect(res.list[0]?.canManage).toBe(true);
+  });
 });
