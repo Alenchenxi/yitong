@@ -84,6 +84,13 @@ export interface JobPostVo {
   canFreeRepublish?: boolean;
   // 用户端"最近"tab：距离（km，仅 sort=nearest 时返回）
   distance?: number;
+  // P26 详情/卡片展示字段（后端现有 toPostVo 已透出，前端类型补齐）
+  locationLng?: number | null;
+  locationLat?: number | null;
+  locationCity?: string | null;
+  // P26 展示字段：后端未提供时 fallback 字符占位（不造假）
+  merchantLogoUrl?: string | null;
+  publisherAvatarUrl?: string | null;
 }
 
 export interface JobListResult {

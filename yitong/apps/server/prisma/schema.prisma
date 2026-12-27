@@ -562,10 +562,28 @@ model AnonComment {
   createdAt      DateTime          @default(now()) @map("created_at")
   post           AnonymousPost     @relation(fields: [postId], references: [id])
   likes          AnonCommentLike[]
+  rewards        AnonCommentReward[]
 
   @@index([postId, createdAt])
   @@index([postId, parentId, createdAt])
   @@map("anon_comments")
+}
+
+// P26 树洞匿名评论赞赏记录（校园豆）：仅存 anonId，0 真实 uid/openid（匿名红线）；
+// 资金扣减/入账走 points 流水（ADMIRE / ADMIRE_INCOME，bizType=admire_anon_comment），本表只做匿名墙展示与幂等留痕。
+model AnonCommentReward {
+  id          String      @id @default(cuid())
+  commentId   String      @map("comment_id")
+  payerAnonId String      @map("payer_anon_id") // 赞赏者匿名 id（不含真实 uid/openid）
+  amount      Int // 校园豆金额（正整数）
+  requestId   String      @map("request_id") // 客户端幂等键
+  createdAt   DateTime    @default(now()) @map("created_at")
+  comment     AnonComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, payerAnonId, requestId])
+  @@index([commentId, createdAt])
+  @@index([payerAnonId, createdAt])
+  @@map("anon_comment_rewards")
 }
 
 // 树洞匿名评论点赞（commentId+anonId 唯一，支持去重/取消）

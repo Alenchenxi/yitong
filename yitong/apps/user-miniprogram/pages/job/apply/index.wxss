@@ -257,6 +257,34 @@
 .success-btn-primary { background: var(--yt-primary); color: var(--yt-text-main); }
 .success-btn-icon { width: 32rpx; height: 32rpx; }
 
+/* P26 授权查看手机号勾选卡 */
+.auth-card { padding: 20rpx 24rpx; }
+.auth-row { display: flex; align-items: flex-start; gap: 16rpx; }
+.auth-check {
+  flex-shrink: 0;
+  width: 36rpx;
+  height: 36rpx;
+  line-height: 36rpx;
+  text-align: center;
+  margin-top: 2rpx;
+  border-radius: 8rpx;
+  border: 2rpx solid var(--yt-border);
+  background: var(--color-bg-2);
+  color: var(--yt-text-main);
+  font-size: 24rpx;
+  font-weight: 700;
+  box-sizing: border-box;
+}
+.auth-check.checked {
+  background: var(--yt-primary);
+  border-color: var(--yt-primary);
+  color: var(--yt-text-main);
+}
+.auth-main { flex: 1; min-width: 0; }
+.auth-title { font-size: 27rpx; font-weight: 600; color: var(--yt-text-main); }
+.auth-desc { margin-top: 6rpx; font-size: 23rpx; color: var(--yt-text-sub); line-height: 1.5; }
+
 /* 暗色下 primary-dark 文字改浅色，保证可读 */
 .page.theme-dark { --yt-primary-dark: var(--yt-text-main); }
 .page-theme-root.theme-dark { --yt-primary-dark: var(--yt-text-main); }
+.theme-dark .auth-check.checked { background: var(--yt-primary-light); border-color: var(--yt-primary-light); }

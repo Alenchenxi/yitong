@@ -17,6 +17,7 @@ import { AnonCommentRepliesQueryDto } from './dto/anon-comment-replies-query.dto
 import { DirectChatDto } from './dto/direct-chat.dto';
 import { SetChatSettingDto } from './dto/set-chat-setting.dto';
 import { AdmireAnonPostDto } from './dto/admire-anon-post.dto';
+import { AdmireAnonCommentDto } from './dto/admire-anon-comment.dto';
 
 @Controller('treehole')
 export class TreeholeController {
@@ -276,6 +277,28 @@ export class TreeholeController {
     return ok(
       await this.treehole.listCommentReplies(anonId, id, commentId, q.page ?? 1, q.pageSize ?? 10),
     );
+  }
+
+  // P26 匿名评论赞赏：信息（人数/累计/已赞/匿名名单）与提交（校园豆余额扣减，anonToken 鉴权）
+  @Public()
+  @UseGuards(AnonGuard)
+  @Get('comments/:id/admire')
+  async getAnonCommentAdmire(@Param('id') id: string, @Req() req: Request) {
+    const anonId = (req as AuthenticatedRequest).user!.uid;
+    return ok(await this.treehole.getAnonCommentAdmireInfo(anonId, id));
+  }
+
+  @Public()
+  @UseGuards(AnonGuard)
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
+  @Post('comments/:id/admire')
+  async admireAnonComment(
+    @Param('id') id: string,
+    @Body() dto: AdmireAnonCommentDto,
+    @Req() req: Request,
+  ) {
+    const anonId = (req as AuthenticatedRequest).user!.uid;
+    return ok(await this.treehole.admireAnonComment(anonId, id, dto.amount, dto.requestId));
   }
 
   @Public()

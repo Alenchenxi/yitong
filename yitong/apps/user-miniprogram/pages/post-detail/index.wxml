@@ -257,7 +257,7 @@
           wx:if="{{item.replies.length < item.replyCount}}"
           data-id="{{item.id}}"
           catchtap="loadMoreReplies"
-        >{{item.replyLoading ? '加载中…' : (item.replyPage <= 1 ? '查看全部 ' + item.replyCount + ' 条回复' : '展开更多回复（剩余 ' + (item.replyCount - item.replies.length) + ' 条）')}}</view>
+        >{{item.replyLoading ? '加载中…' : (item.replyPage <= 1 ? '展开 ' + item.replyCount + ' 条回复' : '展开更多回复（剩余 ' + (item.replyCount - item.replies.length) + ' 条）')}}</view>
       </view>
       <!-- P18-1 右侧竖排点赞盒（图标 54rpx，数字 0 不显示）+ 赞赏入口同列 -->
       <view class="c-side" wx:if="{{!item.deleted}}">
@@ -306,7 +306,7 @@
     </view>
     <block wx:else>
       <view class="reply-bar" wx:if="{{reply}}">
-        <text class="reply-hint">回复 {{reply.nickname}}</text>
+        <text class="reply-hint">回复: {{reply.nickname}}</text>
         <text class="reply-cancel" catchtap="cancelReply">×</text>
       </view>
       <!-- P6 评论图片预览 + 移除 -->
@@ -318,7 +318,7 @@
         <view class="img-btn" bindtap="chooseCommentImage"><view class="img-btn-icon"></view></view>
         <input
           class="input"
-          placeholder="{{reply ? '回复 ' + reply.nickname + '…' : (focus ? '写下你的评论…' : '说点什么…')}}"
+          placeholder="{{reply ? '回复: ' + reply.nickname : (focus ? '写下你的评论…' : '说点什么…')}}"
           value="{{commentText}}"
           bindinput="onInput"
           focus="{{focus}}"

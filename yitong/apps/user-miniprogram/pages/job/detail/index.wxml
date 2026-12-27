@@ -35,6 +35,42 @@
         <view class="info-row" wx:if="{{post.location}}"><text class="info-k">工作地点</text><text class="info-v">{{post.location}}</text></view>
       </view>
 
+      <!-- P26 企业信息卡：字段取现有商家/岗位数据；类型/规模/行业无字段不展示（不造假） -->
+      <view class="yt-card company-card" wx:if="{{!post.isExternalSource}}">
+        <view class="card-head">企业信息</view>
+        <view class="company-head">
+          <view class="company-logo">
+            <image wx:if="{{post.merchantLogoUrl}}" class="company-logo-img" src="{{post.merchantLogoUrl}}" mode="aspectFill" />
+            <text wx:else class="company-logo-ph">{{companyInitial}}</text>
+          </view>
+          <view class="company-main">
+            <view class="company-name">{{post.merchantShopName}}</view>
+            <view class="company-sub" wx:if="{{post.publisherName}}">发布人：{{post.publisherName}}</view>
+          </view>
+        </view>
+        <map
+          wx:if="{{mapMarkers.length > 0}}"
+          class="company-map"
+          latitude="{{post.locationLat}}"
+          longitude="{{post.locationLng}}"
+          markers="{{mapMarkers}}"
+          enable-scroll="{{false}}"
+          enable-zoom="{{false}}"
+          bindtap="openLocation"
+        ></map>
+        <view class="company-location" wx:if="{{post.location}}">📍 {{post.location}}</view>
+        <view class="company-other" wx:if="{{otherJobs.length > 0}}">
+          <view class="company-other-title">其他在招岗位（{{otherJobs.length}}）</view>
+          <view class="company-job" wx:for="{{otherJobs}}" wx:key="id" data-id="{{item.id}}" catchtap="goOtherJob">
+            <view class="company-job-main">
+              <text class="company-job-title">{{item.title}}</text>
+              <text class="company-job-loc">{{item.location}}</text>
+            </view>
+            <text class="company-job-salary">{{item.salary}}</text>
+          </view>
+        </view>
+      </view>
+
       <!-- 工作内容 / 任职要求 -->
       <view class="yt-card section" wx:if="{{post.description}}">
         <view class="card-head">工作内容</view>
@@ -173,7 +209,7 @@
       class="apply-btn"
       bindtap="apply"
       disabled="{{applying}}"
-    >{{applying ? '进入中…' : (post.myApplication ? '去沟通' : '立即报名')}}</button>
+    >{{applying ? '进入中…' : (post.myApplication ? (post.myApplication.conversationId ? '聊一聊' : '已投递') : '立即报名')}}</button>
     <button wx:else class="apply-btn" disabled="{{true}}">请联系发布方报名</button>
   </view>
 </block>

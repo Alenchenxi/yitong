@@ -47,9 +47,12 @@ export interface AnonCommentVo {
   replies: AnonCommentVo[]; // P24-10 顶层评论预览回复（最多 3 条，时间正序）
   replyCount: number; // P24-10 顶层评论回复总数
   createdAt: string;
+  admireCount: number; // P26 评论赞赏人数（软删恒 0）
+  admireTotal: number; // P26 评论累计校园豆（软删恒 0）
+  admired: boolean; // P26 当前匿名态是否已赞赏该评论
 }
 
-export type AnonCommentSort = 'hot' | 'latest';
+export type AnonCommentSort = 'hot' | 'latest' | 'time_asc' | 'time_desc';
 
 // 本地分页结果（与后端 PageResult<T> 对齐）
 export interface PageResult<T> {
@@ -396,6 +399,53 @@ export function admireAnonPost(
 ): Promise<AnonPostAdmireResultVo> {
   return anonRequest({
     url: `/treehole/posts/${encodeURIComponent(postId)}/admire`,
+    method: 'POST',
+    data: { amount, requestId },
+  });
+}
+
+// P26 匿名评论校园豆赞赏（anonToken 鉴权；名单仅匿名昵称/头像，0 真实 uid）
+export interface AnonCommentAdmirerVo {
+  nickname: string;
+  avatar: string | null;
+  amount: number;
+  isMe: boolean;
+  createdAt: string;
+}
+
+export interface AnonCommentAdmireInfoVo {
+  commentId: string;
+  count: number;
+  total: number;
+  admired: boolean;
+  list: AnonCommentAdmirerVo[];
+}
+
+export interface AnonCommentAdmireResultVo {
+  commentId: string;
+  amount: number;
+  total: number;
+  count: number;
+  admired: boolean;
+  balance: number;
+  already: boolean;
+}
+
+export function getAnonCommentAdmireInfo(commentId: string): Promise<AnonCommentAdmireInfoVo> {
+  return anonRequest({
+    url: `/treehole/comments/${encodeURIComponent(commentId)}/admire`,
+    method: 'GET',
+  });
+}
+
+// requestId 为客户端幂等键（重复提交/网络重试复用同一值）
+export function admireAnonComment(
+  commentId: string,
+  amount: number,
+  requestId: string,
+): Promise<AnonCommentAdmireResultVo> {
+  return anonRequest({
+    url: `/treehole/comments/${encodeURIComponent(commentId)}/admire`,
     method: 'POST',
     data: { amount, requestId },
   });

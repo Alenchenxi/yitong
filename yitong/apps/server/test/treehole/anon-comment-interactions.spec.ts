@@ -159,6 +159,9 @@ function buildFake() {
       findUnique: jest.fn(async () => null),
       findFirst: jest.fn(async () => null),
     },
+    anonCommentReward: {
+      findMany: jest.fn(async () => []),
+    },
     moderationRecord: {
       findFirst: jest.fn(async (args: { where: Record<string, unknown> }) =>
         moderationRecords.find((r) => {

@@ -4,6 +4,7 @@ import { bindJobModulePageGuard, requireJobModuleVisibility } from '../../../uti
 import { isSinglePageMode } from '../../../utils/single-page';
 import {
   getJobPost,
+  listJobPosts,
   listPostReviews,
   listPostApplications,
   transitionApp,
@@ -59,6 +60,10 @@ Page({
     reviewedIds: [] as string[], // 已评过的报名 id 前端隐去按钮
     singlePage: false, // 朋友圈单页模式（scene 1154）：展示兜底引导
     reportSheetVisible: false, // P13 返工：举报弹层打开时隐藏底部原生输入区
+    // P26 企业信息卡（字段取现有商家/岗位数据，无字段不造假）
+    companyInitial: '',
+    mapMarkers: [] as Array<{ latitude: number; longitude: number; width: number; height: number }>,
+    otherJobs: [] as Array<Pick<JobPostVo, 'id' | 'title' | 'salary' | 'location'>>,
   },
   postId: '',
   pendingReport: null as { type: 'job' | 'merchant' | 'application'; id: string } | null,
@@ -127,6 +132,8 @@ Page({
       const post = await getJobPost(this.postId);
       const reviews = await listPostReviews(this.postId).catch(() => []);
       const favorite = await checkFavorite('job_post', this.postId).catch(() => null);
+      const hasCoords = typeof post.locationLat === 'number' && typeof post.locationLng === 'number';
+      const companyName = (post.merchantShopName || post.publisherName || '企').trim();
       this.setData({
         post: {
           ...post,
@@ -138,8 +145,14 @@ Page({
           workDatesText: post.workDates.join('、'),
           workPeriodsText: post.workPeriods.join('、'),
         },
+        companyInitial: companyName.slice(0, 1) || '企',
+        mapMarkers: hasCoords
+          ? [{ latitude: post.locationLat as number, longitude: post.locationLng as number, width: 28, height: 28 }]
+          : [],
+        otherJobs: [],
         reviews: reviews.map((r) => ({ ...r, stars: '★'.repeat(r.rating) })),
       });
+      void this.loadOtherJobs(post);
       const app = getApp<AppInstance>();
       if (app.globalData.currentRole === 'MERCHANT') {
         try {
@@ -165,6 +178,45 @@ Page({
     } catch {
       /* toast */
     }
+  },
+
+  // P26 其他在招岗位：复用岗位列表接口（关键词=商家名），客户端按 merchantId 过滤并排除当前岗
+  async loadOtherJobs(post: JobPostVo) {
+    const keyword = (post.merchantShopName || '').trim();
+    if (!keyword) return;
+    try {
+      const resp = await listJobPosts({ keyword });
+      const list = (resp.list ?? [])
+        .filter((item) => item.id !== post.id && item.merchantId === post.merchantId)
+        .slice(0, 5)
+        .map((item) => ({
+          id: item.id,
+          title: item.title,
+          salary: item.salary,
+          location: item.location,
+        }));
+      if (this.postId === post.id) this.setData({ otherJobs: list });
+    } catch {
+      /* 静默失败不影响详情 */
+    }
+  },
+
+  openLocation() {
+    const post = this.data.post;
+    if (!post || typeof post.locationLat !== 'number' || typeof post.locationLng !== 'number') return;
+    wx.openLocation({
+      latitude: post.locationLat,
+      longitude: post.locationLng,
+      name: post.merchantShopName || post.title,
+      address: post.location,
+      scale: 16,
+    });
+  },
+
+  goOtherJob(e: WechatMiniprogram.TouchEvent) {
+    const id = e.currentTarget.dataset.id as string;
+    if (!id) return;
+    wx.navigateTo({ url: `/pages/job/detail/index?id=${id}` });
   },
 
   async apply() {

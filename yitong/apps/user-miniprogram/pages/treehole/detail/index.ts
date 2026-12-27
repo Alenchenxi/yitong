@@ -16,11 +16,15 @@ import {
   reportAnonComment,
   getAnonPostAdmireInfo,
   admireAnonPost,
+  getAnonCommentAdmireInfo,
+  admireAnonComment,
   type AnonPostVo,
   type AnonCommentVo,
   type AnonCommentSort,
   type AnonPostAdmireInfoVo,
   type AnonPostAdmirerVo,
+  type AnonCommentAdmireInfoVo,
+  type AnonCommentAdmirerVo,
 } from '../../../services/treehole';
 import { uploadImages } from '../../../services/upload';
 import { formatTime } from '../../../utils/auth';
@@ -65,7 +69,9 @@ type AnonAdmirerView = AnonPostAdmirerVo & {
   timeText: string;
 };
 
-function toAdmirerView(item: AnonPostAdmirerVo): AnonAdmirerView {
+type AdmireListItem = AnonPostAdmirerVo | AnonCommentAdmirerVo;
+
+function toAdmirerView(item: AdmireListItem): AnonAdmirerView {
   const nickname = item.nickname || '匿名同学';
   return {
     ...item,
@@ -97,6 +103,9 @@ function toCommentView(c: AnonCommentVo): AnonCommentView {
     replyToNickname: c.replyToNickname ?? null,
     deleted: c.deleted === true,
     replyCount: c.replyCount ?? 0,
+    admireCount: c.admireCount ?? 0,
+    admireTotal: c.admireTotal ?? 0,
+    admired: c.admired === true,
     replies: (c.replies ?? []).map(toCommentView),
     timeText: formatTime(c.createdAt),
     anonShort: c.authorAnonId.slice(0, 8),
@@ -120,7 +129,7 @@ Page({
     commentTotal: 0,
     hasMoreComments: true,
     loadingComments: false,
-    commentSort: 'latest' as AnonCommentSort,
+    commentSort: 'time_desc' as AnonCommentSort, // P26 三态：热门 hot / 正序 time_asc / 倒序 time_desc（兼容 latest）
     commentText: '',
     commentImages: [] as string[], // 待上传本地图片（≤9）
     sendingComment: false,
@@ -147,11 +156,26 @@ Page({
     admireBalanceLoaded: false,
     admireBalanceText: '',
     admiring: false,
+    // P26 评论级赞赏（目标评论 id + 弹层/名单态）
+    commentAdmireTargetId: '',
+    commentAdmireSheetVisible: false,
+    commentAdmireWallVisible: false,
+    selectedCommentAdmireIndex: 0,
+    customCommentAdmireValue: '',
+    commentAdmireBalance: 0,
+    commentAdmireBalanceLoaded: false,
+    commentAdmireBalanceText: '',
+    commentAdmiring: false,
+    commentAdmirers: [] as AnonAdmirerView[],
+    commentAdmireSummaryText: '',
+    commentAdmireCount: 0,
+    commentAdmireTotal: 0,
   },
 
   themeUnsubscribe: null as (() => void) | null,
   commentSeq: 0, // 排序切换请求序号，防旧请求回写
   admireRequestId: '', // 赞赏幂等键（同笔提交重试复用；金额/目标变更或成功后重置）
+  commentAdmireRequestId: '', // P26 评论赞赏幂等键
   pendingReport: null as { type: 'post' } | { type: 'comment'; commentId: string } | null,
 
   async onLoad(query: Record<string, string | undefined>) {
@@ -271,6 +295,8 @@ Page({
     this.setData({
       admireSheetVisible: true,
       admireWallVisible: false,
+      commentAdmireSheetVisible: false,
+      commentAdmireWallVisible: false,
       commentFocus: false,
       selectedAdmireIndex: 0,
       customAdmireValue: '',
@@ -367,12 +393,181 @@ Page({
   openAdmireWall() {
     if (this.data.admireCount <= 0) return;
     this.admireRequestId = '';
-    this.setData({ admireWallVisible: true, admireSheetVisible: false, commentFocus: false });
+    this.setData({
+      admireWallVisible: true,
+      admireSheetVisible: false,
+      commentAdmireSheetVisible: false,
+      commentAdmireWallVisible: false,
+      commentFocus: false,
+    });
     void this.loadAdmire();
   },
 
   closeAdmireWall() {
     this.setData({ admireWallVisible: false });
+  },
+
+  // ===== P26 评论级赞赏（对齐匿名帖赞赏：预设档位 + 自定义 + 幂等键 + 名单）=====
+
+  buildCommentAdmireSummary(count: number, total: number): string {
+    return count > 0 ? `${count} 人已赞赏 · 共 ${total} 校园豆` : '';
+  },
+
+  openCommentAdmire(e: WechatMiniprogram.TouchEvent) {
+    const { id } = e.currentTarget.dataset as { id: string };
+    const found = this.findComment(id);
+    if (!found || found.view.deleted) return;
+    if (found.view.isMine) {
+      wx.showToast({ title: '不能给自己赞赏', icon: 'none' });
+      return;
+    }
+    this.commentAdmireRequestId = '';
+    this.setData({
+      commentAdmireTargetId: id,
+      commentAdmireSheetVisible: true,
+      commentAdmireWallVisible: false,
+      admireSheetVisible: false,
+      admireWallVisible: false,
+      commentFocus: false,
+      selectedCommentAdmireIndex: 0,
+      customCommentAdmireValue: '',
+      commentAdmireBalance: 0,
+      commentAdmireBalanceLoaded: false,
+      commentAdmireBalanceText: '',
+    });
+    getPointsSummary()
+      .then((summary) => {
+        if (!this.data.commentAdmireSheetVisible) return;
+        const balance = summary?.balance ?? 0;
+        this.setData({
+          commentAdmireBalance: balance,
+          commentAdmireBalanceLoaded: true,
+          commentAdmireBalanceText: `当前校园豆：${balance}`,
+        });
+      })
+      .catch(() => undefined);
+  },
+
+  closeCommentAdmireSheet() {
+    this.commentAdmireRequestId = '';
+    this.setData({ commentAdmireSheetVisible: false });
+  },
+
+  selectCommentAdmirePreset(e: WechatMiniprogram.TouchEvent) {
+    const index = Number(e.currentTarget.dataset.index);
+    if (!Number.isInteger(index) || index < 0 || index >= ADMIRE_PRESETS.length) return;
+    this.commentAdmireRequestId = '';
+    this.setData({ selectedCommentAdmireIndex: index, customCommentAdmireValue: '' });
+  },
+
+  onFocusCustomCommentAdmire() {
+    if (this.data.selectedCommentAdmireIndex !== -1) {
+      this.commentAdmireRequestId = '';
+      this.setData({ selectedCommentAdmireIndex: -1 });
+    }
+  },
+
+  onCustomCommentAdmireInput(e: WechatMiniprogram.Input) {
+    const value = (e.detail.value ?? '').replace(/[^\d]/g, '');
+    this.commentAdmireRequestId = '';
+    this.setData({ selectedCommentAdmireIndex: -1, customCommentAdmireValue: value });
+  },
+
+  resolveCommentAdmireAmount(): number {
+    if (this.data.selectedCommentAdmireIndex >= 0) {
+      return ADMIRE_PRESETS[this.data.selectedCommentAdmireIndex] ?? 0;
+    }
+    return parseInt(this.data.customCommentAdmireValue, 10) || 0;
+  },
+
+  applyCommentAdmireInfo(info: AnonCommentAdmireInfoVo | null) {
+    if (!info) return;
+    const count = info.count ?? 0;
+    const total = info.total ?? 0;
+    this.setData({
+      commentAdmireCount: count,
+      commentAdmireTotal: total,
+      commentAdmirers: (info.list ?? []).map(toAdmirerView),
+      commentAdmireSummaryText: this.buildCommentAdmireSummary(count, total),
+    });
+  },
+
+  async loadCommentAdmireInfo(commentId: string) {
+    try {
+      const info = await getAnonCommentAdmireInfo(commentId);
+      if (this.data.commentAdmireTargetId !== commentId) return;
+      this.applyCommentAdmireInfo(info);
+    } catch {
+      /* 静默失败不影响评论列表 */
+    }
+  },
+
+  async confirmCommentAdmire() {
+    if (this.data.commentAdmiring) return;
+    const commentId = this.data.commentAdmireTargetId;
+    if (!commentId) return;
+    const amount = this.resolveCommentAdmireAmount();
+    if (!Number.isInteger(amount) || amount <= 0 || amount > 999999) {
+      wx.showToast({ title: '请输入有效的校园豆数量', icon: 'none' });
+      return;
+    }
+    if (this.data.commentAdmireBalanceLoaded && amount > this.data.commentAdmireBalance) {
+      wx.showToast({ title: '校园豆不足', icon: 'none' });
+      return;
+    }
+    this.setData({ commentAdmiring: true });
+    try {
+      if (!this.commentAdmireRequestId) {
+        this.commentAdmireRequestId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+      }
+      const result = await admireAnonComment(commentId, amount, this.commentAdmireRequestId);
+      this.commentAdmireRequestId = '';
+      const found = this.findComment(commentId);
+      const patch: Record<string, unknown> = {
+        commentAdmireSheetVisible: false,
+        commentAdmireBalance: result.balance,
+        commentAdmireBalanceLoaded: true,
+        commentAdmireBalanceText: `当前校园豆：${result.balance}`,
+        commentAdmireCount: result.count,
+        commentAdmireTotal: result.total,
+        commentAdmireSummaryText: this.buildCommentAdmireSummary(result.count, result.total),
+      };
+      if (found) {
+        patch[`${found.path}.admired`] = true;
+        patch[`${found.path}.admireCount`] = result.count;
+        patch[`${found.path}.admireTotal`] = result.total;
+      }
+      this.setData(patch);
+      wx.showToast({ title: result.already ? '已赞赏' : '赞赏成功', icon: 'success' });
+      void this.loadCommentAdmireInfo(commentId);
+    } catch {
+      /* 错误文案由 anonRequest 统一 toast（如校园豆不足） */
+    } finally {
+      this.setData({ commentAdmiring: false });
+    }
+  },
+
+  openCommentAdmireWall(e: WechatMiniprogram.TouchEvent) {
+    const { id } = e.currentTarget.dataset as { id: string };
+    const found = this.findComment(id);
+    if (!found || found.view.admireCount <= 0) return;
+    this.commentAdmireRequestId = '';
+    this.setData({
+      commentAdmireTargetId: id,
+      commentAdmireCount: found.view.admireCount,
+      commentAdmireTotal: found.view.admireTotal,
+      commentAdmireSummaryText: this.buildCommentAdmireSummary(found.view.admireCount, found.view.admireTotal),
+      commentAdmireWallVisible: true,
+      commentAdmireSheetVisible: false,
+      admireSheetVisible: false,
+      admireWallVisible: false,
+      commentFocus: false,
+    });
+    void this.loadCommentAdmireInfo(id);
+  },
+
+  closeCommentAdmireWall() {
+    this.setData({ commentAdmireWallVisible: false });
   },
 
   async loadComments(page: number) {
@@ -403,10 +598,10 @@ Page({
     if (this.data.hasMoreComments) this.loadComments(this.data.commentPage + 1);
   },
 
-  // P24-10 排序切换：热门（点赞倒序）/ 最新（时间倒序）
+  // P26 评论排序三态：热门（点赞倒序）/ 正序（时间升序）/ 倒序（时间降序）
   onSwitchSort(e: WechatMiniprogram.TouchEvent) {
     const sort = e.currentTarget.dataset.sort as AnonCommentSort;
-    if (sort !== 'hot' && sort !== 'latest') return;
+    if (sort !== 'hot' && sort !== 'time_asc' && sort !== 'time_desc') return;
     if (sort === this.data.commentSort) return;
     this.commentSeq += 1;
     this.setData({
@@ -656,6 +851,9 @@ Page({
               [`${current.path}.images`]: [],
               [`${current.path}.liked`]: false,
               [`${current.path}.isLZ`]: false,
+              [`${current.path}.admired`]: false,
+              [`${current.path}.admireCount`]: 0,
+              [`${current.path}.admireTotal`]: 0,
             });
           }
           wx.showToast({ title: '已删除', icon: 'success' });

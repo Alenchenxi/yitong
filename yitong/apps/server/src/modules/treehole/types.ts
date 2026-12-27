@@ -50,6 +50,33 @@ export interface AnonPostAdmireResultVo {
   already: boolean; // 幂等重放（未重复扣加）
 }
 
+// P26 树洞匿名评论赞赏者 VO（红线：仅匿名昵称/头像，0 真实 uid/openid）
+export interface AnonCommentAdmirerVo {
+  nickname: string;
+  avatar: string | null;
+  amount: number;
+  isMe: boolean;
+  createdAt: string;
+}
+
+export interface AnonCommentAdmireInfoVo {
+  commentId: string;
+  count: number; // 赞赏人数（按 anonId 去重）
+  total: number; // 累计获得校园豆
+  admired: boolean; // 当前匿名用户是否已赞赏
+  list: AnonCommentAdmirerVo[];
+}
+
+export interface AnonCommentAdmireResultVo {
+  commentId: string;
+  amount: number; // 本次赞赏校园豆（幂等重放为原始金额）
+  total: number;
+  count: number;
+  admired: boolean;
+  balance: number; // 赞赏后当前用户校园豆余额
+  already: boolean; // 幂等重放（未重复扣加）
+}
+
 // 树洞匿名评论 VO（红线：authorAnonId / replyToAnonId 均为匿名 id，不含真实 uid）
 export interface AnonCommentVo {
   id: string;
@@ -66,5 +93,8 @@ export interface AnonCommentVo {
   deleted: boolean; // P24-10 软删占位标记
   replies: AnonCommentVo[]; // P24-10 顶层评论预览回复（最多 3 条，时间正序）；回复为空数组
   replyCount: number; // P24-10 顶层评论回复总数；回复恒为 0
+  admireCount: number; // P26 评论赞赏人数（按 anonId 去重；软删恒 0）
+  admireTotal: number; // P26 评论累计获得校园豆（软删恒 0）
+  admired: boolean; // P26 当前匿名态是否已赞赏该评论（软删恒 false）
   createdAt: string; // ISO 字符串
 }

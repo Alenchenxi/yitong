@@ -15,6 +15,29 @@
   align-items: flex-start;
   gap: 20rpx;
 }
+/* P26 商家 logo（有图则图，无则字符占位） */
+.logo-box {
+  flex-shrink: 0;
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 16rpx;
+  overflow: hidden;
+  background: var(--yt-primary-light);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 4rpx;
+}
+.logo-img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.logo-ph {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: var(--yt-text-main);
+}
 .title-wrap {
   flex: 1;
   min-width: 0;
@@ -81,6 +104,10 @@
   background: var(--yt-disabled-bg);
   color: var(--yt-text-sub);
 }
+.bd-settlement {
+  background: var(--yt-disabled-bg);
+  color: var(--yt-text-body);
+}
 /* CR-008 商家编辑过的岗位徽标 */
 .bd-updated {
   background: var(--yt-primary-light);
@@ -98,14 +125,30 @@
   justify-content: space-between;
   gap: 16rpx;
 }
-.shop {
+.shop-main {
   flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+.shop {
   min-width: 0;
   font-size: 26rpx;
   color: var(--yt-text-body);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* P26 城市标签 */
+.city {
+  flex-shrink: 0;
+  font-size: 20rpx;
+  color: var(--yt-text-sub);
+  background: var(--yt-disabled-bg);
+  border-radius: 999rpx;
+  padding: 2rpx 12rpx;
+  line-height: 1.4;
 }
 .validity {
   flex-shrink: 0;
@@ -116,7 +159,44 @@
   margin-top: 10rpx;
   display: flex;
   align-items: center;
-  gap: 20rpx;
+  gap: 16rpx;
+}
+/* P26 作者头像 + 昵称（无头像 URL 用字符占位） */
+.author {
+  flex-shrink: 0;
+  max-width: 44%;
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+.author-avatar {
+  width: 36rpx;
+  height: 36rpx;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--yt-primary-light);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.author-avatar-img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.author-avatar-ph {
+  font-size: 20rpx;
+  font-weight: 600;
+  color: var(--yt-text-main);
+  line-height: 1;
+}
+.author-name {
+  font-size: 22rpx;
+  color: var(--yt-text-sub);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .meta-item {
   font-size: 23rpx;

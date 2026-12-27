@@ -25,6 +25,9 @@ import type { CreateAnonPostDto } from './dto/create-anon-post.dto';
 import type { CreateAnonCommentDto } from './dto/create-anon-comment.dto';
 import type { UpdateAnonProfileDto } from './dto/update-anon-profile.dto';
 import type {
+  AnonCommentAdmireInfoVo,
+  AnonCommentAdmireResultVo,
+  AnonCommentAdmirerVo,
   AnonCommentVo,
   AnonPostAdmireInfoVo,
   AnonPostAdmireResultVo,
@@ -1777,6 +1780,252 @@ export class TreeholeService {
     return { post, communityId };
   }
 
+  // ===== P26 树洞匿名评论校园豆赞赏（匿名红线：记录仅 anonId，不落真实 uid/openid）=====
+
+  /**
+   * 获取匿名评论赞赏信息：人数（按 anonId 去重）/ 累计校园豆 / 当前匿名用户是否已赞 / 最近赞赏名单（匿名昵称+头像）。
+   * 读路径与评论列表同口径可见性 + 屏蔽隔离；不校验赞赏者封禁（对齐帖赞赏读路径）。
+   */
+  async getAnonCommentAdmireInfo(
+    anonId: string,
+    commentId: string,
+  ): Promise<AnonCommentAdmireInfoVo> {
+    const { comment } = await this.loadAdmirableAnonComment(anonId, commentId, false);
+    const where = { commentId: comment.id };
+    const [groups, sum, rows, mine] = await Promise.all([
+      this.prisma.anonCommentReward.groupBy({ by: ['payerAnonId'], where }),
+      this.prisma.anonCommentReward.aggregate({ where, _sum: { amount: true } }),
+      this.prisma.anonCommentReward.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: ANON_ADMIRE_LIST_LIMIT * ANON_ADMIRE_SCAN_FACTOR,
+        select: { payerAnonId: true, amount: true, createdAt: true },
+      }),
+      this.prisma.anonCommentReward.findFirst({
+        where: { ...where, payerAnonId: anonId },
+        select: { id: true },
+      }),
+    ]);
+    const count = groups.length;
+    const total = sum._sum.amount ?? 0;
+    const order: string[] = [];
+    const amountByPayer = new Map<string, number>();
+    const latestAtByPayer = new Map<string, Date>();
+    for (const row of rows) {
+      if (!latestAtByPayer.has(row.payerAnonId)) {
+        if (order.length >= ANON_ADMIRE_LIST_LIMIT) continue;
+        order.push(row.payerAnonId);
+        latestAtByPayer.set(row.payerAnonId, row.createdAt);
+      }
+      amountByPayer.set(row.payerAnonId, (amountByPayer.get(row.payerAnonId) ?? 0) + row.amount);
+    }
+    const profiles = order.length
+      ? await this.prisma.anonymousProfile.findMany({
+          where: { anonId: { in: order } },
+          select: { anonId: true, nickname: true, avatar: true },
+        })
+      : [];
+    const profileMap = new Map(profiles.map((p) => [p.anonId, p]));
+    const list: AnonCommentAdmirerVo[] = order.map((payerAnonId) => {
+      const profile = profileMap.get(payerAnonId);
+      return {
+        nickname: profile?.nickname ?? '匿名同学',
+        avatar: profile?.avatar ?? null,
+        amount: amountByPayer.get(payerAnonId) ?? 0,
+        isMe: payerAnonId === anonId,
+        createdAt: (latestAtByPayer.get(payerAnonId) ?? new Date()).toISOString(),
+      };
+    });
+    return { commentId: comment.id, count, total, admired: !!mine, list };
+  }
+
+  /**
+   * 匿名评论校园豆赞赏：服务端按匿名身份解析真实用户做余额扣减/入账（复用 points.transfer），
+   * 响应与赞赏记录（anon_comment_rewards）只含匿名信息；幂等键 user+comment+requestId；禁自赏；余额不足 81001。
+   */
+  async admireAnonComment(
+    anonId: string,
+    commentId: string,
+    amount: number,
+    requestId?: string,
+  ): Promise<AnonCommentAdmireResultVo> {
+    if (
+      !Number.isInteger(amount)
+      || amount < ADMIRE_AMOUNT_MIN
+      || amount > ADMIRE_AMOUNT_MAX
+    ) {
+      throw new BizException(81005, '校园豆变动数量无效', HttpStatus.BAD_REQUEST);
+    }
+    const { comment, communityId } = await this.loadAdmirableAnonComment(anonId, commentId, true);
+    await this.publicationPolicy.assertAnonCommunityInteractionAllowed(anonId, communityId);
+    const [payerProfile, ownerProfile] = await Promise.all([
+      this.prisma.anonymousProfile.findUnique({
+        where: { anonId },
+        select: { userId: true, nickname: true },
+      }),
+      this.prisma.anonymousProfile.findUnique({
+        where: { anonId: comment.anonId },
+        select: { userId: true },
+      }),
+    ]);
+    if (!payerProfile) {
+      throw new BizException(30001, '匿名态失效，请重新获取', HttpStatus.UNAUTHORIZED);
+    }
+    if (!ownerProfile) throw new BizException(30010, '评论不存在', HttpStatus.NOT_FOUND);
+    // 禁自赏：匿名身份或真实账号任一命中即拒绝（不向响应泄露真实 uid）
+    if (anonId === comment.anonId || payerProfile.userId === ownerProfile.userId) {
+      throw new BizException(81006, '不能给自己赞赏', HttpStatus.BAD_REQUEST);
+    }
+    const owner = await this.prisma.user.findUnique({
+      where: { id: ownerProfile.userId },
+      select: { deletedAt: true },
+    });
+    if (!owner || owner.deletedAt) throw new BizException(30010, '评论不存在', HttpStatus.NOT_FOUND);
+    if (!this.points) {
+      throw new BizException(90003, '积分服务暂不可用', HttpStatus.SERVICE_UNAVAILABLE);
+    }
+    const rid =
+      requestId?.trim() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    const idempotencyKey = `admire_anon_comment:${payerProfile.userId}:${comment.id}:${rid}`;
+    let res;
+    try {
+      res = await this.points.transfer({
+        fromUid: payerProfile.userId,
+        toUid: ownerProfile.userId,
+        amount,
+        sourceOut: PointSource.ADMIRE,
+        sourceIn: PointSource.ADMIRE_INCOME,
+        idempotencyKey,
+        bizType: ADMIRE_BIZ_TYPE.ANON_COMMENT,
+        bizId: comment.id,
+        remark: '秘密校园匿名评论校园豆赞赏',
+      });
+    } catch (e) {
+      if (e instanceof BizException && e.bizCode === 81001) {
+        throw new BizException(81001, ADMIRE_INSUFFICIENT_MESSAGE, e.getStatus());
+      }
+      throw e;
+    }
+    const paidAmount = res.already ? res.amount : amount;
+    // 匿名赞赏留痕：仅写 anonId，0 真实 uid/openid；重复 requestId 唯一键冲突幂等忽略
+    try {
+      await this.prisma.anonCommentReward.create({
+        data: { commentId: comment.id, payerAnonId: anonId, amount: paidAmount, requestId: rid },
+      });
+    } catch (e) {
+      if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002')) throw e;
+    }
+    const [stats, balance] = await Promise.all([
+      this.getAnonCommentAdmireStats(comment.id, anonId),
+      res.already ? this.points.getBalance(payerProfile.userId) : Promise.resolve(res.fromBalance),
+    ]);
+    // 通知评论作者：匿名来源（仅匿名昵称快照，头像/真实 uid 不落通知，不泄露赞赏者身份）
+    if (!res.already && this.notification) {
+      void this.notification
+        .createFromActor({
+          actorUid: payerProfile.userId,
+          targetUid: ownerProfile.userId,
+          type: NotificationType.COMMENT_REWARD,
+          title: '秘密校园 · 新赞赏',
+          content: (a) => `${a} 赞赏了你的匿名评论（${paidAmount} 校园豆）`,
+          targetType: 'anon-post',
+          targetId: comment.postId,
+          extraId: comment.id,
+          actorAnonymous: true,
+          actorNickname: payerProfile.nickname || '匿名同学',
+        })
+        .catch(() => undefined);
+    }
+    return {
+      commentId: comment.id,
+      amount: paidAmount,
+      total: stats.total,
+      count: stats.count,
+      admired: true,
+      balance,
+      already: res.already,
+    };
+  }
+
+  private async getAnonCommentAdmireStats(
+    commentId: string,
+    anonId: string,
+  ): Promise<{ count: number; total: number; admired: boolean }> {
+    const where = { commentId };
+    const [groups, sum, mine] = await Promise.all([
+      this.prisma.anonCommentReward.groupBy({ by: ['payerAnonId'], where }),
+      this.prisma.anonCommentReward.aggregate({ where, _sum: { amount: true } }),
+      this.prisma.anonCommentReward.findFirst({
+        where: { commentId, payerAnonId: anonId },
+        select: { id: true },
+      }),
+    ]);
+    return { count: groups.length, total: sum._sum.amount ?? 0, admired: !!mine };
+  }
+
+  private async getAnonCommentAdmireStatsMap(
+    commentIds: string[],
+    anonId: string,
+  ): Promise<Map<string, { count: number; total: number; admired: boolean }>> {
+    const map = new Map<string, { count: number; total: number; admired: boolean }>();
+    if (commentIds.length === 0) return map;
+    const rows = await this.prisma.anonCommentReward.findMany({
+      where: { commentId: { in: commentIds } },
+      select: { commentId: true, payerAnonId: true, amount: true },
+    });
+    const payersByComment = new Map<string, Set<string>>();
+    const totalByComment = new Map<string, number>();
+    const admiredByComment = new Set<string>();
+    for (const row of rows) {
+      const set = payersByComment.get(row.commentId) ?? new Set<string>();
+      set.add(row.payerAnonId);
+      payersByComment.set(row.commentId, set);
+      totalByComment.set(row.commentId, (totalByComment.get(row.commentId) ?? 0) + row.amount);
+      if (row.payerAnonId === anonId) admiredByComment.add(row.commentId);
+    }
+    for (const id of commentIds) {
+      map.set(id, {
+        count: payersByComment.get(id)?.size ?? 0,
+        total: totalByComment.get(id) ?? 0,
+        admired: admiredByComment.has(id),
+      });
+    }
+    return map;
+  }
+
+  private async loadAdmirableAnonComment(
+    anonId: string,
+    commentId: string,
+    interaction: boolean,
+  ): Promise<{
+    comment: { id: string; anonId: string; postId: string };
+    communityId: string;
+  }> {
+    const communityId = interaction
+      ? await this.resolveInteractionCommunity(anonId)
+      : await this.resolveListCommunity(anonId);
+    const comment = await this.prisma.anonComment.findFirst({
+      where: {
+        id: commentId,
+        deletedAt: null,
+        post: {
+          status: PostStatus.APPROVED,
+          deletedAt: null,
+          AND: [
+            this.publicationPolicy.anonymousPostVisibilityFilter(communityId),
+            { OR: [{ visibility: 'PUBLIC' }, { anonId }] },
+          ],
+        },
+      },
+      select: { id: true, anonId: true, postId: true },
+    });
+    if (!comment) throw new BizException(30010, '评论不存在', HttpStatus.NOT_FOUND);
+    if (await this.isBlockedEither(anonId, comment.anonId)) {
+      throw new BizException(30005, '内容不可见', HttpStatus.FORBIDDEN);
+    }
+    return { comment, communityId };
+  }
+
   // ===== 树洞匿名评论（P24-10：二级回复 / 图片 / 排序 / 软删 / 举报）=====
 
   // 创建评论：验帖 + 屏蔽 + 内容安全（命中抛 90002），写 anonId（0 真实 uid）
@@ -1878,19 +2127,21 @@ export class TreeholeService {
     return this.toCommentVo(comment, post.anonId, [], 0, nicknameMap);
   }
 
-  // 评论列表：按顶层评论聚合（回复预览最多 3 条 + replyCount）；page 分页；sort hot/latest
+  // 评论列表：按顶层评论聚合（回复预览最多 3 条 + replyCount）；page 分页；sort 三态 hot/time_asc/time_desc（latest 兼容=time_desc）
   async listComments(
     anonId: string,
     postId: string,
     page: number,
     pageSize: number,
-    sort: 'hot' | 'latest' = 'latest',
+    sort: 'hot' | 'latest' | 'time_asc' | 'time_desc' = 'latest',
   ) {
     const post = await this.loadCommentablePost(anonId, postId);
     const orderBy: Prisma.AnonCommentOrderByWithRelationInput[] =
       sort === 'hot'
         ? [{ likeCount: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }]
-        : [{ createdAt: 'desc' }, { id: 'desc' }];
+        : sort === 'time_asc'
+          ? [{ createdAt: 'asc' }, { id: 'asc' }]
+          : [{ createdAt: 'desc' }, { id: 'desc' }];
     const [parents, total] = await Promise.all([
       this.prisma.anonComment.findMany({
         where: { postId, parentId: null },
@@ -1920,10 +2171,16 @@ export class TreeholeService {
       ...parents.map((p) => p.replyToAnonId),
       ...replies.map((r) => r.replyToAnonId),
     ]);
+    const admireStats = await this.getAnonCommentAdmireStatsMap(
+      [...parents.map((p) => p.id), ...replies.map((r) => r.id)],
+      anonId,
+    );
     const list = parents.map((p) => {
       const all = repliesByParent.get(p.id) ?? [];
-      const preview = all.slice(0, 3).map((r) => this.toCommentVo(r, post.anonId, [], 0, nicknameMap));
-      return this.toCommentVo(p, post.anonId, preview, all.length, nicknameMap);
+      const preview = all
+        .slice(0, 3)
+        .map((r) => this.toCommentVo(r, post.anonId, [], 0, nicknameMap, admireStats.get(r.id)));
+      return this.toCommentVo(p, post.anonId, preview, all.length, nicknameMap, admireStats.get(p.id));
     });
     return { list, total, page, pageSize };
   }
@@ -1953,8 +2210,11 @@ export class TreeholeService {
       this.prisma.anonComment.count({ where: { postId, parentId: commentId } }),
     ]);
     const nicknameMap = await this.resolveAnonNicknames(replies.map((r) => r.replyToAnonId));
+    const admireStats = await this.getAnonCommentAdmireStatsMap(replies.map((r) => r.id), anonId);
     return {
-      list: replies.map((r) => this.toCommentVo(r, post.anonId, [], 0, nicknameMap)),
+      list: replies.map((r) =>
+        this.toCommentVo(r, post.anonId, [], 0, nicknameMap, admireStats.get(r.id)),
+      ),
       total,
       page,
       pageSize,
@@ -2141,6 +2401,7 @@ export class TreeholeService {
     replies: AnonCommentVo[] = [],
     replyCount = 0,
     nicknameMap?: Map<string, string>,
+    admireStats?: { count: number; total: number; admired: boolean },
   ): AnonCommentVo {
     const deleted = !!c.deletedAt;
     const replyToAnonId = deleted ? null : (c.replyToAnonId ?? null);
@@ -2159,6 +2420,9 @@ export class TreeholeService {
       deleted,
       replies,
       replyCount,
+      admireCount: deleted ? 0 : (admireStats?.count ?? 0),
+      admireTotal: deleted ? 0 : (admireStats?.total ?? 0),
+      admired: !deleted && (admireStats?.admired ?? false),
       createdAt: c.createdAt.toISOString(),
     };
   }

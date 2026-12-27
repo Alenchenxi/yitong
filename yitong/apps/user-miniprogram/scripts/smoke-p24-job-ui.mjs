@@ -100,7 +100,7 @@ assert.match(detailWxml, /class="bottom-bar"/, '详情页底部操作栏普通�
 assert.ok(!/position:\s*fixed/.test(ruleBlock(detailWxss, '.bottom-bar')), '详情底栏不得使用 fixed');
 assert.match(ruleBlock(detailWxss, '.page'), /height:\s*100vh/, '详情页根容器定高');
 assert.match(ruleBlock(detailWxss, '.page'), /display:\s*flex/, '详情页纵向 flex 几何隔离');
-assert.match(detailWxml, /post\.myApplication \? '去沟通' : '立即报名'/, '详情报名按钮主文案保留');
+assert.match(detailWxml, /post\.myApplication \? \(post\.myApplication\.conversationId \? '聊一聊' : '已投递'\) : '立即报名'/, 'P26 详情报名按钮按状态显示 聊一聊/已投递/立即报名');
 assert.match(detailWxml, /请联系发布方报名/, 'CONTACT_ONLY 状态保留');
 assert.match(detailWxml, /bindtap="onFavorite"/, '详情保留收藏');
 assert.match(detailWxml, /open-type="share"/, '详情保留分享');

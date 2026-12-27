@@ -123,7 +123,7 @@ assert.match(detailWxml, /catchtap="onDeleteComment"/, 'WXML 删除评论入口'
 assert.match(detailWxml, /catchtap="chooseCommentImages"/, 'WXML 选择评论图片入口');
 assert.match(detailWxml, /catchtap="previewCommentImage"/, 'WXML 评论图片预览');
 assert.match(detailWxml, /c-deleted/, 'WXML 软删占位展示');
-assert.match(detailWxml, /回复 @\{\{r\.replyToName\}\}/, 'WXML 回复对象展示');
+assert.match(detailWxml, /回复 \{\{r\.replyToName\}\}/, 'WXML 回复对象展示（P26 对齐逆向无 @ 前缀）');
 assert.match(detailWxml, /class="bar" wx:if="\{\{post && !reportSheetVisible\}\}"/, '保留底栏显隐契约');
 assert.match(detailWxml, /disabled="\{\{!commentText \|\| sendingComment\}\}"/, '保留发送按钮禁用逻辑');
 assert.ok(!/position:\s*fixed/.test(detailWxss), '保持几何隔离骨架（无 fixed）');

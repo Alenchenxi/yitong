@@ -1,10 +1,15 @@
 <view class="job-card yt-card" bindtap="onTap" hover-class="job-card-hover" hover-stay-time="80">
   <view class="head">
+    <view class="logo-box">
+      <image wx:if="{{meta.logoUrl}}" class="logo-img" src="{{meta.logoUrl}}" mode="aspectFill" />
+      <text wx:else class="logo-ph">{{meta.merchantInitial}}</text>
+    </view>
     <view class="title-wrap">
       <text class="title">{{job.title}}</text>
-      <view class="badges" wx:if="{{job.platformPublished || job.urgent || job.online || job.categoryLabel || (job.updatedAt && job.updatedAt !== job.createdAt)}}">
+      <view class="badges" wx:if="{{job.platformPublished || job.urgent || job.online || meta.categoryLabel || meta.settlementLabel || (job.updatedAt && job.updatedAt !== job.createdAt)}}">
         <text class="bd bd-platform" wx:if="{{job.platformPublished}}">平台发布</text>
-        <text class="bd bd-category" wx:if="{{job.categoryLabel}}">{{job.categoryLabel}}</text>
+        <text class="bd bd-category" wx:if="{{meta.categoryLabel}}">{{meta.categoryLabel}}</text>
+        <text class="bd bd-settlement" wx:if="{{meta.settlementLabel}}">{{meta.settlementLabel}}</text>
         <text class="bd bd-urgent" wx:if="{{job.urgent}}">急招</text>
         <text class="bd bd-online" wx:if="{{job.online}}">可线上</text>
         <!-- CR-008 商家编辑过的岗位 -->
@@ -18,10 +23,20 @@
   </view>
   <view class="footer">
     <view class="shop-row">
-      <text class="shop">{{job.merchantShopName}}</text>
+      <view class="shop-main">
+        <text class="shop">{{job.merchantShopName}}</text>
+        <text class="city" wx:if="{{meta.cityText}}">{{meta.cityText}}</text>
+      </view>
       <text class="validity">⏱ {{job.validityText}}</text>
     </view>
     <view class="meta">
+      <view class="author">
+        <view class="author-avatar">
+          <image wx:if="{{meta.avatarUrl}}" class="author-avatar-img" src="{{meta.avatarUrl}}" mode="aspectFill" />
+          <text wx:else class="author-avatar-ph">{{meta.authorInitial}}</text>
+        </view>
+        <text class="author-name">{{meta.authorName}}</text>
+      </view>
       <text class="meta-item meta-location">📍 {{job.location}}</text>
       <text class="meta-item meta-distance" wx:if="{{job.distance != null}}">距你 {{job.distance}} km</text>
     </view>

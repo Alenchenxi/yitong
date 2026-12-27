@@ -22,6 +22,7 @@ Page({
     applying: false,
     loaded: false,
     application: null as JobAppVo | null,
+    phoneAuthorized: false, // P26 授权查看手机号（前端确认，不传后端新字段以兼容 forbidNonWhitelisted）
   },
 
   themeUnsubscribe: null as (() => void) | null,
@@ -81,8 +82,17 @@ Page({
     wx.navigateTo({ url: '/pages/resume/index' });
   },
 
+  // P26 授权查看手机号勾选（对齐逆向投递确认弹窗）
+  togglePhoneAuthorized() {
+    this.setData({ phoneAuthorized: !this.data.phoneAuthorized });
+  },
+
   async submit() {
     if (this.data.applying || !this.data.post) return;
+    if (!this.data.phoneAuthorized) {
+      wx.showToast({ title: '请先勾选授权查看手机号', icon: 'none' });
+      return;
+    }
     const questions = this.data.post.questions ?? [];
     for (let i = 0; i < questions.length; i += 1) {
       const a = this.data.answers[i] ?? '';

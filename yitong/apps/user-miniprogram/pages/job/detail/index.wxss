@@ -124,6 +124,61 @@
   line-height: 1.5;
 }
 
+/* P26 企业信息卡（复用现有字段；无字段模块不渲染） */
+.company-card { margin-top: 20rpx; padding: 24rpx; }
+.company-head { display: flex; align-items: center; gap: 20rpx; }
+.company-logo {
+  flex-shrink: 0;
+  width: 88rpx;
+  height: 88rpx;
+  border-radius: 18rpx;
+  overflow: hidden;
+  background: var(--yt-primary-light);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.company-logo-img { width: 100%; height: 100%; display: block; }
+.company-logo-ph { font-size: 36rpx; font-weight: 700; color: var(--yt-text-main); }
+.company-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6rpx; }
+.company-name { font-size: 30rpx; font-weight: 600; color: var(--yt-text-main); word-break: break-all; }
+.company-sub { font-size: 24rpx; color: var(--yt-text-sub); }
+.company-map {
+  width: 100%;
+  height: 260rpx;
+  margin-top: 20rpx;
+  border-radius: 12rpx;
+  overflow: hidden;
+}
+.company-location { margin-top: 14rpx; font-size: 26rpx; color: var(--yt-text-body); line-height: 1.5; }
+.company-other { margin-top: 20rpx; padding-top: 16rpx; border-top: 1rpx solid var(--yt-border); }
+.company-other-title { font-size: 26rpx; color: var(--yt-text-sub); margin-bottom: 8rpx; }
+.company-job {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding: 14rpx 0;
+  border-bottom: 1rpx solid var(--yt-border);
+}
+.company-job:last-child { border-bottom: none; }
+.company-job-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4rpx; }
+.company-job-title {
+  font-size: 27rpx;
+  color: var(--yt-text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.company-job-loc {
+  font-size: 22rpx;
+  color: var(--yt-text-sub);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.company-job-salary { flex-shrink: 0; font-size: 26rpx; font-weight: 600; color: var(--yt-danger); }
+
 /* 风险提示 */
 .risk {
   background: var(--yt-primary-lighter);

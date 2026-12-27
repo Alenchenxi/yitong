@@ -65,10 +65,11 @@
     <!-- 评论区（P24-10：顶层聚合 + 二级回复 + 图片 + 排序 + 软删占位） -->
     <view class="comments" wx:if="{{post}}">
       <view class="comments-head">
-        <view class="comments-title">评论 ({{post.commentCount}})</view>
+        <view class="comments-title">共 {{post.commentCount}} 条评论</view>
         <view class="sort-tabs">
           <text class="sort-tab {{commentSort === 'hot' ? 'active' : ''}}" data-sort="hot" catchtap="onSwitchSort">热门</text>
-          <text class="sort-tab {{commentSort === 'latest' ? 'active' : ''}}" data-sort="latest" catchtap="onSwitchSort">最新</text>
+          <text class="sort-tab {{commentSort === 'time_asc' ? 'active' : ''}}" data-sort="time_asc" catchtap="onSwitchSort">正序</text>
+          <text class="sort-tab {{commentSort === 'time_desc' ? 'active' : ''}}" data-sort="time_desc" catchtap="onSwitchSort">倒序</text>
         </view>
       </view>
       <view class="comments-closed" wx:if="{{!commentEnabled}}">作者已关闭评论</view>
@@ -84,6 +85,7 @@
           <image wx:for="{{item.images}}" wx:for-item="img" wx:key="*this" class="c-image" src="{{img}}" mode="aspectFill" data-src="{{img}}" data-comment-id="{{item.id}}" catchtap="previewCommentImage" />
         </view>
         <view class="c-actions" wx:if="{{!item.deleted}}">
+          <text class="c-admire {{item.admired ? 'active' : ''}}" wx:if="{{!item.isMine}}" data-id="{{item.id}}" catchtap="openCommentAdmire">{{item.admired ? '已赞赏' : '赞赏'}}{{item.admireCount > 0 ? ' ' + item.admireCount : ''}}</text>
           <text class="c-like {{item.liked ? 'liked' : ''}}" data-id="{{item.id}}" catchtap="onCommentLike">
             {{item.liked ? '♥' : '♡'}} {{item.likeCount || ''}}
           </text>
@@ -91,13 +93,16 @@
           <text class="c-report" wx:if="{{!item.isMine}}" data-id="{{item.id}}" catchtap="onReportComment">举报</text>
           <text class="c-delete" wx:if="{{item.isMine}}" data-id="{{item.id}}" catchtap="onDeleteComment">删除</text>
         </view>
+        <view class="c-admire-strip" wx:if="{{!item.deleted && item.admireCount > 0}}" data-id="{{item.id}}" catchtap="openCommentAdmireWall">
+          {{item.admireCount}} 人已赞赏 · 共 {{item.admireTotal}} 校园豆 ›
+        </view>
         <!-- 二级回复（预览最多 3 条；展开后分页加载） -->
         <view class="replies" wx:if="{{item.replies.length > 0}}">
           <view class="reply {{r.deleted ? 'deleted' : ''}}" wx:for="{{item.replies}}" wx:for-item="r" wx:key="id">
             <view class="r-head">
               <text class="c-lz" wx:if="{{r.isLZ && !r.deleted}}">楼主</text>
               <text class="r-anon">{{r.anonShort}}</text>
-              <text class="r-reply-to" wx:if="{{r.replyToName && !r.deleted}}">回复 @{{r.replyToName}}</text>
+              <text class="r-reply-to" wx:if="{{r.replyToName && !r.deleted}}">回复 {{r.replyToName}}</text>
               <text class="c-time">{{r.timeText}}</text>
             </view>
             <view class="c-content" wx:if="{{!r.deleted}}">{{r.content}}</view>
@@ -106,6 +111,7 @@
               <image wx:for="{{r.images}}" wx:for-item="img" wx:key="*this" class="c-image" src="{{img}}" mode="aspectFill" data-src="{{img}}" data-comment-id="{{r.id}}" catchtap="previewCommentImage" />
             </view>
             <view class="c-actions" wx:if="{{!r.deleted}}">
+              <text class="c-admire {{r.admired ? 'active' : ''}}" wx:if="{{!r.isMine}}" data-id="{{r.id}}" catchtap="openCommentAdmire">{{r.admired ? '已赞赏' : '赞赏'}}{{r.admireCount > 0 ? ' ' + r.admireCount : ''}}</text>
               <text class="c-like {{r.liked ? 'liked' : ''}}" data-id="{{r.id}}" catchtap="onCommentLike">
                 {{r.liked ? '♥' : '♡'}} {{r.likeCount || ''}}
               </text>
@@ -113,10 +119,13 @@
               <text class="c-report" wx:if="{{!r.isMine}}" data-id="{{r.id}}" catchtap="onReportComment">举报</text>
               <text class="c-delete" wx:if="{{r.isMine}}" data-id="{{r.id}}" catchtap="onDeleteComment">删除</text>
             </view>
+            <view class="c-admire-strip" wx:if="{{!r.deleted && r.admireCount > 0}}" data-id="{{r.id}}" catchtap="openCommentAdmireWall">
+              {{r.admireCount}} 人已赞赏 · 共 {{r.admireTotal}} 校园豆 ›
+            </view>
           </view>
         </view>
         <view class="reply-more" wx:if="{{item.replies.length < item.replyCount}}" data-id="{{item.id}}" catchtap="onLoadReplies">
-          {{item.replyLoading ? '加载中…' : (item.replyPage === 1 ? '查看全部 ' + item.replyCount + ' 条回复' : '展开更多回复（剩余 ' + (item.replyCount - item.replies.length) + ' 条）')}}
+          {{item.replyLoading ? '加载中…' : (item.replyPage === 1 ? '展开 ' + item.replyCount + ' 条回复' : '展开更多回复（剩余 ' + (item.replyCount - item.replies.length) + ' 条）')}}
         </view>
       </view>
       <view class="tip" wx:if="{{comments.length === 0 && !loadingComments}}">{{commentEnabled ? '还没有评论，来说点什么吧' : '评论已关闭'}}</view>
@@ -181,7 +190,63 @@
       </scroll-view>
     </view>
 
-    <block wx:if="{{!admireSheetVisible && !admireWallVisible}}">
+    <!-- P26 评论级赞赏操作面板（普通布局常驻底部，非 fixed；几何隔离不遮挡内容） -->
+    <view class="admire-panel" wx:if="{{post && commentAdmireSheetVisible && !reportSheetVisible}}">
+      <view class="admire-panel-head">
+        <text class="admire-panel-title">赞赏评论</text>
+        <text class="admire-panel-close" catchtap="closeCommentAdmireSheet">×</text>
+      </view>
+      <view class="admire-presets">
+        <view class="admire-preset {{selectedCommentAdmireIndex === index ? 'on' : ''}}" wx:for="{{admirePresets}}" wx:key="*this" data-index="{{index}}" catchtap="selectCommentAdmirePreset">
+          <text class="admire-preset-num">{{item}}</text>
+          <text class="admire-preset-unit">校园豆</text>
+        </view>
+        <view class="admire-preset admire-custom {{selectedCommentAdmireIndex === -1 ? 'on' : ''}}" catchtap="onFocusCustomCommentAdmire">
+          <input
+            class="admire-custom-input"
+            type="number"
+            maxlength="6"
+            value="{{customCommentAdmireValue}}"
+            bindinput="onCustomCommentAdmireInput"
+            placeholder="自定义"
+            placeholder-class="admire-custom-placeholder"
+          />
+        </view>
+      </view>
+      <view class="admire-panel-tip">赞赏为自愿赠予对方的校园豆，赞赏后不可撤回{{commentAdmireBalanceText ? ' · ' + commentAdmireBalanceText : ''}}</view>
+      <view class="admire-panel-actions">
+        <button class="admire-btn-cancel" catchtap="closeCommentAdmireSheet">取消</button>
+        <button class="admire-btn-confirm" catchtap="confirmCommentAdmire" disabled="{{commentAdmiring}}">{{commentAdmiring ? '赞赏中…' : '确认赞赏'}}</button>
+      </view>
+    </view>
+
+    <!-- P26 评论赞赏名单面板（仅匿名昵称/头像） -->
+    <view class="admire-wall-panel" wx:if="{{post && commentAdmireWallVisible && !reportSheetVisible}}">
+      <view class="admire-panel-head">
+        <text class="admire-panel-title">赞赏名单</text>
+        <text class="admire-panel-close" catchtap="closeCommentAdmireWall">×</text>
+      </view>
+      <view class="admire-wall-summary">{{commentAdmireSummaryText}}</view>
+      <scroll-view class="admire-wall-list" scroll-y>
+        <view class="admirer" wx:for="{{commentAdmirers}}" wx:key="index">
+          <view class="admirer-avatar">
+            <image wx:if="{{item.avatar}}" class="admirer-avatar-img" src="{{item.avatar}}" mode="aspectFill" />
+            <view wx:else class="admirer-avatar-ph">{{item.avatarText}}</view>
+          </view>
+          <view class="admirer-info">
+            <view class="admirer-name-row">
+              <text class="admirer-name">{{item.nickname}}</text>
+              <text class="admirer-me" wx:if="{{item.isMe}}">我</text>
+            </view>
+            <text class="admirer-time">{{item.timeText}}</text>
+          </view>
+          <text class="admirer-amount">{{item.amountText}}</text>
+        </view>
+        <view class="tip" wx:if="{{commentAdmirers.length === 0}}">还没有人赞赏</view>
+      </scroll-view>
+    </view>
+
+    <block wx:if="{{!admireSheetVisible && !admireWallVisible && !commentAdmireSheetVisible && !commentAdmireWallVisible}}">
     <!-- 底部评论输入条（普通布局常驻底部，不再 fixed） -->
     <view class="bar" wx:if="{{post && !reportSheetVisible}}">
       <view class="bar-closed" wx:if="{{!commentEnabled}}">
@@ -189,7 +254,7 @@
       </view>
       <block wx:else>
       <view class="bar-reply" wx:if="{{reply}}">
-        <text class="bar-reply-text">回复 @{{reply.nickname}}</text>
+        <text class="bar-reply-text">回复: {{reply.nickname}}</text>
         <text class="bar-reply-cancel" catchtap="cancelReply">×</text>
       </view>
       <view class="bar-images" wx:if="{{commentImages.length > 0}}">
@@ -202,7 +267,7 @@
         <view class="bar-img-btn" catchtap="chooseCommentImages">图</view>
         <input
           class="bar-input"
-          placeholder="{{reply ? '回复 @' + reply.nickname + '…' : '写下你的评论…'}}"
+          placeholder="{{reply ? '回复: ' + reply.nickname : '写下你的评论…'}}"
           value="{{commentText}}"
           bindinput="onCommentInput"
           focus="{{commentFocus}}"

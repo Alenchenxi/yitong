@@ -136,6 +136,16 @@
 .c-images { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10rpx; margin-top: 12rpx; }
 .c-image { width: 100%; height: 180rpx; border-radius: 10rpx; background: var(--color-bg-2); }
 .c-actions { display: flex; justify-content: flex-end; align-items: center; gap: 24rpx; margin-top: 10rpx; }
+.c-admire { font-size: 24rpx; color: var(--yt-primary-dark); font-weight: 600; }
+.c-admire.active { color: var(--yt-primary-dark); }
+.c-admire-strip {
+  margin-top: 10rpx;
+  padding: 10rpx 16rpx;
+  border-radius: 12rpx;
+  background: var(--color-bg-2);
+  font-size: 22rpx;
+  color: var(--yt-text-body);
+}
 .c-like { font-size: 24rpx; color: var(--yt-text-sub); }
 .c-like.liked { color: var(--yt-primary-dark); }
 .c-reply { font-size: 24rpx; color: var(--yt-text-sub); }
@@ -271,7 +281,7 @@
 .anon-guide-title { margin-top: 24rpx; font-size: 32rpx; font-weight: 600; color: var(--color-text-base); }
 .anon-guide-desc { margin-top: 12rpx; font-size: 26rpx; color: var(--yt-text-sub); }
 .anon-guide-btn { margin-top: 48rpx; background: var(--yt-primary); color: var(--yt-text-main); font-size: 30rpx; font-weight: 600; border-radius: 999rpx; width: 400rpx; }
-.theme-dark .anon, .theme-dark .boost, .theme-dark .like.liked, .theme-dark .favorite.favorited, .theme-dark .c-anon, .theme-dark .c-like.liked, .theme-dark .r-anon, .theme-dark .reply-more { color: var(--yt-text-main); }
+.theme-dark .anon, .theme-dark .boost, .theme-dark .like.liked, .theme-dark .favorite.favorited, .theme-dark .c-anon, .theme-dark .c-admire, .theme-dark .c-admire.active, .theme-dark .c-like.liked, .theme-dark .r-anon, .theme-dark .reply-more { color: var(--yt-text-main); }
 /* P24 暗色赞赏样式：主色文字改浅色，实心按钮/徽标用 primary-light 保证对比度 */
 .theme-dark .admire, .theme-dark .admire.active, .theme-dark .admire-strip-more, .theme-dark .admirer-amount { color: var(--yt-text-main); }
 .theme-dark .admire-preset.on { background: var(--yt-primary-light); border-color: var(--yt-primary-light); }

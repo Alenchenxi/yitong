@@ -97,6 +97,17 @@
           </view>
         </view>
 
+        <!-- P26 授权查看手机号（前端确认，对齐逆向投递确认弹窗） -->
+        <view class="yt-card form-card auth-card">
+          <view class="auth-row" bindtap="togglePhoneAuthorized">
+            <view class="auth-check {{phoneAuthorized ? 'checked' : ''}}">{{phoneAuthorized ? '✓' : ''}}</view>
+            <view class="auth-main">
+              <view class="auth-title">授权查看手机号</view>
+              <view class="auth-desc">提交后商家可查看你简历中填写的手机号</view>
+            </view>
+          </view>
+        </view>
+
         <view class="apply-tip">提交后商家可查看你的简历与报名回答，请确认信息真实有效。</view>
       </view>
     </scroll-view>

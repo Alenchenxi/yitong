@@ -60,6 +60,7 @@ export const ADMIRE_BIZ_TYPE = {
   POST: 'admire_post',
   COMMENT: 'admire_comment',
   ANON_POST: 'admire_anon_post', // P24 树洞匿名帖赞赏（流水 bizType；不新增枚举值）
+  ANON_COMMENT: 'admire_anon_comment', // P26 树洞匿名评论赞赏（流水 bizType；不新增枚举值）
 } as const;
 export type AdmireTargetType = 'POST' | 'COMMENT';
 export const ADMIRE_TARGET_TYPES: AdmireTargetType[] = ['POST', 'COMMENT'];
