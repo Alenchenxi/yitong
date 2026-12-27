@@ -1,27 +1,44 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
   <scroll-view class="page-body" scroll-y>
     <view class="hero-card">
-      <view class="hero-title">发一条秋波</view>
-      <view class="hero-sub">输入对方暗号，把想说的话悄悄送达</view>
+      <view class="hero-title">暗送秋波</view>
+      <view class="hero-sub">填上 TA 的秋波暗号和你的秋波暗号，双向匿名传递心意</view>
     </view>
 
     <view class="card">
-      <view class="field-label">对方秋波暗号</view>
+      <view class="field-label">TO · 对方秋波暗号</view>
       <input
         class="field-input"
-        value="{{code}}"
+        value="{{toCode}}"
         placeholder="如 2024-ZS-XJJ"
         placeholder-class="field-ph"
-        bindinput="onCodeInput"
+        bindinput="onToCodeInput"
       />
       <view class="field-hint">不知道对方暗号？<text class="link-text" bindtap="goSearch">去搜索暗号 ›</text></view>
 
-      <view class="field-label second">秋波内容</view>
+      <view class="field-label second">FROM · 我的秋波暗号</view>
+      <input
+        class="field-input"
+        value="{{fromCode}}"
+        placeholder="如 2024-ZS-XGG"
+        placeholder-class="field-ph"
+        bindinput="onFromCodeInput"
+      />
+      <view class="field-hint" wx:if="{{hasMyCode}}">
+        我的暗号唯一不可修改
+        <text class="link-text" bindtap="fillMyCode">一键带入我的暗号 ›</text>
+      </view>
+      <view class="field-hint" wx:else>
+        还没有我的秋波暗号？
+        <text class="link-text" bindtap="goSetCode">去设置我的暗号 ›</text>
+      </view>
+
+      <view class="field-label second">附一句话（选填）</view>
       <textarea
         class="content-input"
         value="{{content}}"
         maxlength="{{maxLength}}"
-        placeholder="写下你想说的话…"
+        placeholder="可留空，也可以写一句想说的话…"
         placeholder-class="field-ph"
         bindinput="onContentInput"
       />
@@ -35,9 +52,9 @@
 
     <view class="card">
       <view class="card-title">小提示</view>
-      <view class="tip-line">· 内容会经过安全审核，请勿包含联系方式或隐私信息</view>
-      <view class="tip-line">· 对方收到的只是你的匿名身份，不会暴露真实资料</view>
-      <view class="tip-line">· 对方可以在收到的秋波里举报违规内容</view>
+      <view class="tip-line">· 互送秋波（对方也曾给你发过秋波）会提示匹配成功</view>
+      <view class="tip-line">· 每条秋波只展示 FROM / TO 暗号，不会暴露真实资料</view>
+      <view class="tip-line">· 对方可以在收到的秋波里举报，发出后也可在记录里撤回</view>
       <view class="link-row" bindtap="goReceived">
         <text>查看我收到的秋波</text>
         <text class="link-arrow">›</text>
@@ -45,4 +62,25 @@
     </view>
     <view class="footer-space" />
   </scroll-view>
+
+  <view class="match-mask" wx:if="{{matchVisible}}" bindtap="closeMatch">
+    <view class="match-card" catchtap="noop">
+      <view class="match-emoji">💘</view>
+      <view class="match-title">互送了秋波 匹配成功</view>
+      <view class="match-codes">
+        <view class="match-code-line">
+          <text class="match-code-label">TA 的暗号</text>
+          <text class="match-code">{{matchToCode}}</text>
+        </view>
+        <view class="match-code-line">
+          <text class="match-code-label">我的暗号</text>
+          <text class="match-code">{{matchFromCode}}</text>
+        </view>
+      </view>
+      <view class="match-actions">
+        <view class="match-btn" bindtap="goReceived">查看收到的秋波</view>
+        <view class="match-btn match-btn-primary" bindtap="closeMatch">知道了</view>
+      </view>
+    </view>
+  </view>
 </view>

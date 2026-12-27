@@ -49,6 +49,7 @@ function createQiuboMocks() {
     },
     qiuBoMessage: {
       findUnique: jest.fn(),
+      findFirst: jest.fn().mockResolvedValue(null),
       create: jest.fn(),
       update: jest.fn(),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -62,6 +63,7 @@ function createQiuboMocks() {
     },
     qiuBoApplaud: {
       findUnique: jest.fn().mockResolvedValue(null),
+      findMany: jest.fn().mockResolvedValue([]),
       create: jest.fn(),
       count: jest.fn().mockResolvedValue(0),
     },
@@ -165,7 +167,11 @@ describe('P24-03 秋波暗号', () => {
 
   it('sendQiuBo：月免费 1 次不扣豆且传 openid 审核；超出后扣 20 豆', async () => {
     const { service, prisma, moderation, notification } = createQiuboMocks();
-    prisma.qiuBoCode.findUnique.mockResolvedValue(codeRow());
+    prisma.qiuBoCode.findUnique.mockImplementation(async ({ where }: any) => {
+      if (where.code) return codeRow();
+      if (where.userId === 'u1') return codeRow({ id: 'c0', userId: 'u1', code: '2024-ZXL-XJJ', genderTag: 'XJJ' });
+      return null;
+    });
     prisma.qiuBoMessage.findUnique.mockResolvedValue(null);
     prisma.qiuBoMessage.create.mockResolvedValue({
       id: 'm1', content: '你好呀', status: 'ACTIVE', createdAt: new Date('2026-12-27T03:00:00.000Z'),
@@ -173,10 +179,17 @@ describe('P24-03 秋波暗号', () => {
     prisma.qiuBoCode.update.mockResolvedValue({});
     prisma.qiuBoMessage.count.mockResolvedValue(0);
 
-    const free = await service.sendQiuBo('u1', { code: '2024-zxl-xgg', content: '你好呀' });
+    const free = await service.sendQiuBo('u1', { toCode: '2024-zxl-xgg', fromCode: '2024-zxl-xjj', content: '你好呀' });
 
     expect(moderation.checkText).toHaveBeenCalledWith('你好呀', 'openid_1');
-    expect(free).toMatchObject({ usedFree: true, costBeans: 0, code: '2024-ZXL-XGG' });
+    expect(free).toMatchObject({
+      usedFree: true,
+      costBeans: 0,
+      code: '2024-ZXL-XGG',
+      toCode: '2024-ZXL-XGG',
+      fromCode: '2024-ZXL-XJJ',
+      matched: false,
+    });
     expect(notification.create).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'qiubo_received', actorAnonymous: true, actorNickname: '我' }),
     );
@@ -187,9 +200,40 @@ describe('P24-03 秋波暗号', () => {
       id: 'm2', content: '再来一条', status: 'ACTIVE', createdAt: new Date('2026-12-27T04:00:00.000Z'),
     });
     const paid = await service.sendQiuBo('u1', { code: '2024-ZXL-XGG', content: '再来一条' });
-    expect(paid).toMatchObject({ usedFree: false, costBeans: 20 });
+    expect(paid).toMatchObject({ usedFree: false, costBeans: 20, toCode: '2024-ZXL-XGG', fromCode: '2024-ZXL-XJJ' });
     expect(wallet.state.beanPerm).toBe(0);
     expect(wallet.logs[0]).toMatchObject({ source: 'QIU_BO_SEND', delta: -20 });
+  });
+
+  it('P26 双向暗号：无正文不调 checkText；对方曾发给自己则 matched=true；fromCode 不匹配/未设置我的暗号拒绝', async () => {
+    const { service, prisma, moderation } = createQiuboMocks();
+    prisma.qiuBoCode.findUnique.mockImplementation(async ({ where }: any) => {
+      if (where.code) return codeRow();
+      if (where.userId === 'u1') return codeRow({ id: 'c0', userId: 'u1', code: '2024-ZXL-XJJ', genderTag: 'XJJ' });
+      return null;
+    });
+    prisma.qiuBoMessage.findUnique.mockResolvedValue(null);
+    prisma.qiuBoMessage.findFirst.mockResolvedValueOnce({ id: 'in_1' });
+    prisma.qiuBoMessage.create.mockResolvedValue({
+      id: 'm3', content: '', status: 'ACTIVE', createdAt: new Date('2026-12-27T05:00:00.000Z'),
+    });
+    prisma.qiuBoCode.update.mockResolvedValue({});
+    prisma.qiuBoMessage.count.mockResolvedValue(0);
+
+    const res = await service.sendQiuBo('u1', { toCode: '2024-ZXL-XGG', fromCode: '2024-ZXL-XJJ' });
+    expect(res).toMatchObject({ toCode: '2024-ZXL-XGG', fromCode: '2024-ZXL-XJJ', matched: true, content: '' });
+    expect(moderation.checkText).not.toHaveBeenCalled();
+
+    await expectBizError(
+      () => service.sendQiuBo('u1', { toCode: '2024-ZXL-XGG', fromCode: '2024-ABC-XJJ' }),
+      30026,
+    );
+
+    prisma.qiuBoCode.findUnique.mockImplementation(async ({ where }: any) => {
+      if (where.code) return codeRow();
+      return null;
+    });
+    await expectBizError(() => service.sendQiuBo('u1', { toCode: '2024-ZXL-XGG' }), 30025);
   });
 
   it('sendQiuBo：给自己发送/暗号不存在/内容违规均被拒绝', async () => {
@@ -200,7 +244,9 @@ describe('P24-03 秋波暗号', () => {
     prisma.qiuBoCode.findUnique.mockResolvedValueOnce(null);
     await expectBizError(() => service.sendQiuBo('u1', { code: '2024-ZXL-XGG', content: 'hi' }), 30025);
 
-    prisma.qiuBoCode.findUnique.mockResolvedValueOnce(codeRow());
+    prisma.qiuBoCode.findUnique
+      .mockResolvedValueOnce(codeRow())
+      .mockResolvedValueOnce(codeRow({ id: 'c0', userId: 'u1', code: '2024-ZXL-XJJ', genderTag: 'XJJ' }));
     moderation.checkText.mockRejectedValueOnce(new BizException(90002, '违规', 400));
     await expectBizError(() => service.sendQiuBo('u1', { code: '2024-ZXL-XGG', content: 'bad' }), 90002);
   });
@@ -249,15 +295,26 @@ describe('P24-03 秋波暗号', () => {
 
   it('search / leaderboard / statistics：匿名输出不泄露真实 uid', async () => {
     const { service, prisma } = createQiuboMocks();
-    const row = codeRow({ userId: 'u2' });
+    const row = codeRow({ userId: 'u2', sendCount: 3, applaudCount: 2 });
     prisma.qiuBoCode.findMany.mockResolvedValue([row]);
+    prisma.qiuBoApplaud.findMany.mockResolvedValue([{ toUserId: 'u2' }]);
 
     const search = await service.searchQiuBoCode('u1', { keyword: 'ZXL' });
-    expect(search.list[0]).toMatchObject({ code: '2024-ZXL-XGG', card: expect.objectContaining({ anonId: 'anon_2' }) });
+    expect(search.list[0]).toMatchObject({
+      code: '2024-ZXL-XGG',
+      count: 3,
+      sendCount: 3,
+      applauded: true,
+      poster: expect.objectContaining({ code: '2024-ZXL-XGG' }),
+    });
+    expect((search.list[0] as Record<string, unknown>).card).toBeUndefined();
     const searchJson = JSON.stringify(search);
     expect(searchJson).not.toContain('u2');
+    expect(searchJson).not.toContain('anon_2');
     expect(searchJson).not.toContain('真实对方');
     expect(searchJson).not.toContain('openid_2');
+    expect(searchJson).not.toContain('温州大学');
+    expect(searchJson).not.toContain('INFP');
 
     const board = await service.leaderboard('u1', 'applaud');
     expect(board.list[0]).toMatchObject({ rank: 1, code: '2024-ZXL-XGG' });
@@ -273,7 +330,7 @@ describe('P24-03 秋波暗号', () => {
     expect(stats).toEqual({ allCount: 3, matchCount: 2, guessCount: 5, sendCount: 7, applaudCount: 9 });
   });
 
-  it('withdrawQiubo 仅发送者可撤回；received 列表输出匿名卡', async () => {
+  it('withdrawQiubo 仅发送者可撤回；received 列表输出匿名卡与 FROM/TO 暗号/匹配标记', async () => {
     const { service, prisma } = createQiuboMocks();
     prisma.qiuBoMessage.findUnique.mockResolvedValueOnce({
       id: 'm1', fromAnonId: 'anon_2', toAnonId: 'anon_1', content: 'x', status: 'ACTIVE',
@@ -286,13 +343,40 @@ describe('P24-03 秋波暗号', () => {
     prisma.qiuBoMessage.update.mockResolvedValue({ id: 'm1', status: 'WITHDRAWN' });
     expect(await service.withdrawQiubo('u1', 'm1')).toEqual({ id: 'm1', status: 'WITHDRAWN' });
 
-    prisma.qiuBoMessage.findMany.mockResolvedValue([
-      { id: 'm2', fromAnonId: 'anon_2', content: 'hi', status: 'ACTIVE', createdAt: new Date('2026-12-27T03:00:00.000Z') },
-    ]);
+    prisma.qiuBoMessage.findMany.mockImplementation(async ({ where, orderBy }: any) => {
+      if (where?.toAnonId === 'anon_1' && orderBy) {
+        return [{ id: 'm2', fromAnonId: 'anon_2', content: '', status: 'ACTIVE', createdAt: new Date('2026-12-27T03:00:00.000Z') }];
+      }
+      if (where?.fromAnonId === 'anon_1' && !orderBy) return [{ toAnonId: 'anon_2' }];
+      return [];
+    });
+    prisma.qiuBoCode.findUnique.mockResolvedValue({ code: '2024-ZXL-XJJ' });
+    prisma.qiuBoCode.findMany.mockResolvedValue([{ userId: 'u2', code: '2024-ZXL-XGG' }]);
     const received = await service.receivedQiuBoList('u1');
     expect(received.unreadCount).toBe(1);
     expect(received.list[0]?.from?.anonId).toBe('anon_2');
+    expect(received.list[0]).toMatchObject({
+      fromCode: '2024-ZXL-XGG',
+      toCode: '2024-ZXL-XJJ',
+      matched: true,
+    });
     expect(JSON.stringify(received)).not.toContain('u2');
+
+    // records：发出记录带 FROM/TO 暗号与匹配标记，不含真实 uid
+    prisma.qiuBoMessage.findMany.mockImplementation(async ({ where, orderBy }: any) => {
+      if (where?.fromAnonId === 'anon_1' && orderBy) {
+        return [{ id: 'm3', toAnonId: 'anon_2', content: '', status: 'ACTIVE', createdAt: new Date('2026-12-27T03:00:00.000Z') }];
+      }
+      if (where?.toAnonId === 'anon_1' && !orderBy) return [{ fromAnonId: 'anon_2' }];
+      return [];
+    });
+    const records = await service.records('u1');
+    expect(records.sent[0]).toMatchObject({
+      fromCode: '2024-ZXL-XJJ',
+      toCode: '2024-ZXL-XGG',
+      matched: true,
+    });
+    expect(JSON.stringify(records)).not.toContain('u2');
   });
 });
 

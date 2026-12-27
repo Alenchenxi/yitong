@@ -61,6 +61,7 @@ export const BOTTLE_FULL_ERROR_CODES = {
   UNLOCK_PENDING: 30032,
   UNLOCK_NOT_ALLOWED: 30033,
   QIU_BO_CODE_TAKEN: 30034,
+  PICK_NEED_THROW: 30035,
 } as const;
 
 // 临时豆每日 4:00（北京时间）清空
@@ -79,7 +80,7 @@ export const BOTTLE_MATCH_EXPAND_COST_BEANS = 50;
 export const BOTTLE_MATCH_SEARCH_TTL_MS = 30_000;
 export const BOTTLE_MATCH_RECORD_TTL_MS = 10 * 60_000;
 
-// 快问快答 5 题（每题 5 秒，前端计时；服务端只校验答题结构并落库）
+// 快问快答 5 题（每题二选一「还是」式，5 秒，前端计时；服务端只校验答题结构并落库）
 export interface MatchExamItem {
   id: string;
   question: string;
@@ -90,56 +91,46 @@ export interface MatchExamItem {
 export const BOTTLE_MATCH_EXAMS: readonly MatchExamItem[] = [
   {
     id: 'q1',
-    question: '周末更想怎么过？',
+    question: '周末更想宅在宿舍追剧，还是出门散步拍照？',
     options: [
       { key: 'A', label: '宅在宿舍追剧' },
       { key: 'B', label: '出门散步拍照' },
-      { key: 'C', label: '约朋友吃顿好的' },
-      { key: 'D', label: '去图书馆安静一天' },
     ],
     seconds: 5,
   },
   {
     id: 'q2',
-    question: '认识新朋友时你通常？',
+    question: '认识新朋友时，你会主动开口，还是等对方先说？',
     options: [
       { key: 'A', label: '主动开口' },
       { key: 'B', label: '等对方先说' },
-      { key: 'C', label: '看眼缘' },
-      { key: 'D', label: '默默观察' },
     ],
     seconds: 5,
   },
   {
     id: 'q3',
-    question: '更喜欢哪种聊天节奏？',
+    question: '更喜欢秒回不停聊，还是慢慢回但认真？',
     options: [
       { key: 'A', label: '秒回不停聊' },
       { key: 'B', label: '慢慢回但认真' },
-      { key: 'C', label: '偶尔冒个泡' },
-      { key: 'D', label: '语音更自在' },
     ],
     seconds: 5,
   },
   {
     id: 'q4',
-    question: '你更看重对方的？',
+    question: '你更看重对方有趣好玩，还是温柔体贴？',
     options: [
       { key: 'A', label: '有趣好玩' },
       { key: 'B', label: '温柔体贴' },
-      { key: 'C', label: '三观合拍' },
-      { key: 'D', label: '共同爱好' },
     ],
     seconds: 5,
   },
   {
     id: 'q5',
-    question: '理想中的第一次见面是？',
+    question: '理想中的第一次见面是食堂吃顿饭，还是操场一起走走？',
     options: [
       { key: 'A', label: '食堂吃顿饭' },
       { key: 'B', label: '操场一起走走' },
-      { key: 'C', label: '咖啡店聊聊天' },
-      { key: 'D', label: '先线上多聊聊' },
     ],
     seconds: 5,
   },

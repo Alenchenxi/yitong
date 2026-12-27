@@ -267,6 +267,8 @@ describe('P23-04 漂流瓶：捞瓶子', () => {
       .mockResolvedValueOnce(profileRow('anon_a', 'user_a'))
       // buildCard(chosen.anonId)
       .mockResolvedValueOnce(profileRow('anon_c', 'user_c', '拾星人'));
+    // P26 捞瓶前置门槛：已扔过至少一个瓶子
+    mocks.prisma.driftBottle.count!.mockResolvedValueOnce(1);
     mocks.prisma.anonBlock.findMany!.mockResolvedValueOnce([
       { blockerAnonId: 'anon_a', blockedAnonId: 'anon_b' },
     ]);
@@ -303,12 +305,23 @@ describe('P23-04 漂流瓶：捞瓶子', () => {
     expect(JSON.stringify(res)).not.toContain('user_a');
   });
 
+  it('P26 捞瓶前置门槛：从未扔过瓶子抛 30035 且不捞瓶', async () => {
+    const { service, mocks } = createMocks();
+    mocks.prisma.anonymousProfile.findUnique!.mockResolvedValue(profileRow());
+    mocks.prisma.driftBottle.count!.mockResolvedValueOnce(0);
+    await expectBizError(() => service.pickBottle('anon_a', {}), 30035, '未扔过瓶子', 403);
+    expect(mocks.prisma.driftBottle.findMany).not.toHaveBeenCalled();
+    expect(mocks.prisma.driftBottlePick.create).not.toHaveBeenCalled();
+  });
+
   it('无可用瓶子抛 30002；每日捞瓶上限抛 30019', async () => {
     const { service, mocks } = createMocks();
     mocks.prisma.anonymousProfile.findUnique!.mockResolvedValue(profileRow());
+    mocks.prisma.driftBottle.count!.mockResolvedValueOnce(1);
     mocks.prisma.driftBottle.findMany!.mockResolvedValueOnce([]);
     await expectBizError(() => service.pickBottle('anon_a', {}), 30002, '无瓶子');
 
+    mocks.prisma.driftBottle.count!.mockResolvedValueOnce(1);
     mocks.prisma.driftBottlePick.count!.mockResolvedValueOnce(30);
     await expectBizError(() => service.pickBottle('anon_a', {}), 30019, '每日捞瓶上限');
   });
@@ -318,6 +331,7 @@ describe('P23-04 漂流瓶：捞瓶子', () => {
     mocks.prisma.anonymousProfile.findUnique
       .mockResolvedValueOnce(profileRow('anon_a', 'user_a'))
       .mockResolvedValueOnce(profileRow('anon_d', 'user_d', '同校人'));
+    mocks.prisma.driftBottle.count!.mockResolvedValueOnce(1);
     mocks.prisma.driftBottle.findMany!.mockResolvedValueOnce([
       bottleRow({ id: 'b_same', anonId: 'anon_d', channel: 3 }),
       bottleRow({ id: 'b_other', anonId: 'anon_e', channel: 3 }),
@@ -606,10 +620,11 @@ describe('P23-04 匹配池与匿名片卡', () => {
       tags: ['摄影'],
     });
     mocks.prisma.bottleMatchPool.findUnique!.mockResolvedValueOnce({ isInPool: true });
-    mocks.prisma.driftBottle.count!.mockResolvedValueOnce(1);
+    mocks.prisma.driftBottle.count!.mockResolvedValueOnce(1).mockResolvedValueOnce(1);
     mocks.prisma.driftBottlePick.count!.mockResolvedValueOnce(2);
 
     const res = await service.getMyCard('anon_a');
+    expect(res.hasThrown).toBe(true);
     expect(res.card).toEqual(
       expect.objectContaining({
         anonId: 'anon_a',

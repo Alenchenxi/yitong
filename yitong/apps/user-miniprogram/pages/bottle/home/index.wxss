@@ -553,6 +553,216 @@
   font-weight: 700;
 }
 
+.credential-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  margin: 16rpx 32rpx 0;
+  padding: 18rpx 22rpx;
+  border-radius: 20rpx;
+  background: var(--yt-primary-light);
+  border: 1rpx solid var(--yt-primary);
+}
+
+.credential-left {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  flex: 1;
+  min-width: 0;
+}
+
+.credential-icon {
+  font-size: 30rpx;
+}
+
+.credential-text {
+  font-size: 23rpx;
+  color: var(--yt-text-body);
+  line-height: 1.45;
+}
+
+.credential-link {
+  font-size: 24rpx;
+  font-weight: 700;
+  color: var(--yt-primary-dark);
+  flex-shrink: 0;
+}
+
+.profile-card {
+  margin: 20rpx 32rpx 0;
+  padding: 24rpx 26rpx;
+  border-radius: 24rpx;
+  background: var(--yt-card);
+  border: 1rpx solid var(--yt-border);
+}
+
+.profile-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12rpx;
+}
+
+.profile-card-title {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: var(--yt-text-main);
+}
+
+.link-text {
+  font-size: 24rpx;
+  color: var(--yt-primary-dark);
+}
+
+.tag-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+}
+
+.profile-tag {
+  padding: 6rpx 18rpx;
+  border-radius: 20rpx;
+  background: var(--yt-primary-light);
+  color: var(--yt-text-body);
+  font-size: 23rpx;
+}
+
+.profile-tag-empty {
+  font-size: 24rpx;
+  color: var(--yt-text-sub);
+}
+
+.degree-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin-top: 18rpx;
+}
+
+.degree-bar {
+  flex: 1;
+  height: 14rpx;
+  border-radius: 7rpx;
+  background: var(--yt-bg);
+  overflow: hidden;
+}
+
+.degree-fill {
+  height: 100%;
+  border-radius: 7rpx;
+  background: var(--yt-primary);
+}
+
+.degree-text {
+  font-size: 23rpx;
+  color: var(--yt-text-sub);
+  flex-shrink: 0;
+}
+
+.tasks-card {
+  padding-bottom: 20rpx;
+}
+
+.task-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  padding: 14rpx 0;
+  border-bottom: 1rpx solid var(--yt-border);
+}
+
+.task-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.task-name {
+  font-size: 27rpx;
+  font-weight: 600;
+  color: var(--yt-text-main);
+}
+
+.task-reward {
+  margin-left: 8rpx;
+  font-size: 22rpx;
+  color: var(--yt-primary-dark);
+  font-weight: 700;
+}
+
+.task-desc {
+  margin-top: 4rpx;
+  font-size: 22rpx;
+  color: var(--yt-text-sub);
+}
+
+.task-status {
+  font-size: 23rpx;
+  color: var(--yt-text-body);
+  flex-shrink: 0;
+}
+
+.task-empty {
+  padding: 12rpx 0;
+  font-size: 24rpx;
+  color: var(--yt-text-sub);
+}
+
+.faq-item {
+  padding: 14rpx 0;
+  border-bottom: 1rpx solid var(--yt-border);
+}
+
+.faq-q {
+  font-size: 27rpx;
+  font-weight: 700;
+  color: var(--yt-text-main);
+}
+
+.faq-a {
+  margin-top: 6rpx;
+  font-size: 24rpx;
+  color: var(--yt-text-sub);
+  line-height: 1.55;
+}
+
+.rule-mask {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 30;
+}
+
+.rule-card {
+  width: 600rpx;
+  padding: 36rpx 30rpx;
+  border-radius: 28rpx;
+  background: var(--yt-card);
+  text-align: center;
+}
+
+.rule-title {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: var(--yt-text-main);
+  line-height: 1.5;
+}
+
+.rule-actions {
+  display: flex;
+  gap: 16rpx;
+  margin-top: 26rpx;
+}
+
 .footer-space {
   height: 60rpx;
 }

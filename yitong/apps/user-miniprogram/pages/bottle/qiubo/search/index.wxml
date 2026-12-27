@@ -14,7 +14,7 @@
     </view>
   </view>
 
-  <view class="content">
+  <scroll-view class="content" scroll-y>
     <view class="result-head" wx:if="{{searched}}">
       <text>共找到 {{total}} 个暗号</text>
       <text class="link-text" bindtap="goLeaderboard">查看排行榜 ›</text>
@@ -22,26 +22,21 @@
 
     <view class="list" wx:if="{{list.length > 0}}">
       <view class="item-card" wx:for="{{list}}" wx:key="code">
-        <view class="item-head">
-          <view class="item-avatar">{{item.avatarText}}</view>
-          <view class="item-info">
-            <view class="item-name">{{item.nickname}} <text wx:if="{{item.genderLabel}}" class="item-gender">{{item.genderLabel}}</text></view>
-            <view class="item-meta">{{item.school}} {{item.mbti}}</view>
-          </view>
+        <view class="item-code-wrap">
           <view class="item-code">{{item.code}}</view>
+          <view class="item-applaud-tag" wx:if="{{item.applaudCount > 0}}">{{item.applauseText}}</view>
         </view>
-        <view class="item-stats">
-          <text>被鼓掌 {{item.applaudCount}}</text>
-          <text>被猜 {{item.guessCount}}</text>
-          <text>收到 {{item.sendCount}}</text>
-        </view>
+        <view class="item-count">{{item.countText}}</view>
         <view class="item-actions">
           <view
             class="action-btn {{item.applauded ? 'action-done' : ''}}"
             data-code="{{item.code}}"
             bindtap="applaud"
-          >{{item.applauded ? '已鼓掌' : '👏 鼓掌'}}</view>
+          >{{item.applauded ? '已送祝福' : '👏 送祝福'}}</view>
           <view class="action-btn" data-code="{{item.code}}" bindtap="goGuess">猜一猜</view>
+          <view class="action-btn" data-code="{{item.code}}" bindtap="openPoster">海报分享</view>
+        </view>
+        <view class="item-actions item-actions-second">
           <view class="action-btn action-primary" data-code="{{item.code}}" bindtap="goSend">发秋波</view>
         </view>
       </view>
@@ -55,7 +50,22 @@
     <view class="empty" wx:else>
       <view class="empty-emoji">💘</view>
       <view class="empty-title">搜索秋波暗号</view>
-      <view class="empty-tip">找到暗号后可以鼓掌、猜码或发送秋波</view>
+      <view class="empty-tip">输入暗号即可查看它收获了多少次秋波</view>
+    </view>
+  </scroll-view>
+
+  <view class="poster-mask" wx:if="{{posterVisible}}" bindtap="closePoster">
+    <view class="poster-modal" catchtap="noop">
+      <view class="poster-title">秋波暗号海报</view>
+      <view class="poster-code">{{posterCode}}</view>
+      <view class="poster-line" wx:for="{{posterLines}}" wx:key="*this">{{item}}</view>
+      <view class="poster-actions">
+        <button class="poster-btn" open-type="share">分享到微信</button>
+        <view class="poster-btn poster-btn-primary" bindtap="savePoster">保存海报</view>
+      </view>
+      <view class="poster-close" bindtap="closePoster">关闭</view>
     </view>
   </view>
+
+  <canvas canvas-id="qiuboPoster" class="poster-canvas" />
 </view>

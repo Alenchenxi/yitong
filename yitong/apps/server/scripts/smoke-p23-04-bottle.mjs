@@ -177,6 +177,8 @@ for (const marker of [
 assert.match(constants, /BOTTLE_REPORT_TARGET_TYPE = 'drift-bottle'/);
 assert.match(constants, /NOT_FOUND: 30018/);
 assert.match(constants, /DAILY_LIMIT: 30019/);
+assert.match(constants, /PICK_NEED_THROW: 30035/, 'P26 捞瓶前置门槛错误码');
+assert.match(service, /PICK_NEED_THROW/, 'P26 捞瓶前置门槛校验');
 
 // 9. 瓶聊复用 chat + 通知类型归类
 assert.match(service, /this\.chat\.sendMessage\(/);

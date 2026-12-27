@@ -21,19 +21,19 @@
         <text class="exam-countdown">{{countdown}}s</text>
       </view>
       <view class="exam-question">{{currentQuestion}}</view>
-      <view class="exam-options">
-        <view
-          wx:for="{{currentOptions}}"
-          wx:key="key"
-          class="exam-option"
-          data-key="{{item.key}}"
-          bindtap="chooseOption"
-        >
-          <text class="exam-key">{{item.key}}</text>
-          <text class="exam-label">{{item.label}}</text>
-        </view>
+      <view class="exam-options exam-options-vs">
+        <block wx:for="{{currentOptions}}" wx:key="key">
+          <view class="exam-vs" wx:if="{{index > 0}}">还是</view>
+          <view
+            class="exam-option exam-option-vs"
+            data-key="{{item.key}}"
+            bindtap="chooseOption"
+          >
+            <text class="exam-label exam-label-vs">{{item.label}}</text>
+          </view>
+        </block>
       </view>
-      <view class="exam-tip">每题 {{questionSeconds}} 秒，超时自动选择第一项</view>
+      <view class="exam-tip">二选一 · 每题 {{questionSeconds}} 秒，超时自动选择第一项</view>
       <view class="ghost-btn" bindtap="cancelFlow">取消匹配</view>
     </view>
 

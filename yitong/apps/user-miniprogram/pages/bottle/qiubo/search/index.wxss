@@ -48,7 +48,7 @@
 .content {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
+  height: 0;
   padding: 24rpx;
   box-sizing: border-box;
 }
@@ -72,6 +72,116 @@
   border-radius: 22rpx;
   background: var(--yt-card);
   border: 1rpx solid var(--yt-border);
+}
+
+.item-code-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.item-code {
+  font-size: 34rpx;
+  font-weight: 800;
+  color: var(--yt-primary-dark);
+}
+
+.item-applaud-tag {
+  font-size: 22rpx;
+  color: var(--yt-text-sub);
+}
+
+.item-count {
+  margin-top: 14rpx;
+  font-size: 27rpx;
+  color: var(--yt-text-body);
+  line-height: 1.5;
+}
+
+.item-actions-second {
+  margin-top: 12rpx;
+}
+
+.poster-mask {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 20;
+}
+
+.poster-modal {
+  width: 620rpx;
+  padding: 36rpx 32rpx;
+  border-radius: 28rpx;
+  background: var(--yt-card);
+  text-align: center;
+}
+
+.poster-title {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: var(--yt-text-main);
+}
+
+.poster-code {
+  margin-top: 20rpx;
+  font-size: 44rpx;
+  font-weight: 800;
+  color: var(--yt-primary-dark);
+}
+
+.poster-line {
+  margin-top: 12rpx;
+  font-size: 25rpx;
+  color: var(--yt-text-body);
+  line-height: 1.5;
+}
+
+.poster-actions {
+  display: flex;
+  gap: 16rpx;
+  margin-top: 26rpx;
+}
+
+.poster-btn {
+  flex: 1;
+  height: 76rpx;
+  line-height: 76rpx;
+  border-radius: 38rpx;
+  background: var(--yt-bg);
+  border: 1rpx solid var(--yt-border);
+  color: var(--yt-text-body);
+  font-size: 26rpx;
+  margin: 0;
+  padding: 0;
+}
+
+.poster-btn-primary {
+  background: var(--yt-primary);
+  border-color: var(--yt-primary);
+  color: var(--yt-text-main);
+  font-weight: 700;
+}
+
+.poster-close {
+  margin-top: 20rpx;
+  font-size: 25rpx;
+  color: var(--yt-text-sub);
+}
+
+.poster-canvas {
+  position: absolute;
+  left: -9999rpx;
+  top: -9999rpx;
+  width: 600px;
+  height: 800px;
 }
 
 .item-head {

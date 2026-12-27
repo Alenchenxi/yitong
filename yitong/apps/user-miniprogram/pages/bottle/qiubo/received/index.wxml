@@ -14,11 +14,12 @@
             <view class="item-avatar">{{item.fromAvatar}}</view>
             <view class="item-from">
               <view class="item-name">{{item.fromName}}</view>
-              <view class="item-meta">{{item.fromSchool}} {{item.fromMbti}}</view>
+              <view class="item-codes">FROM {{item.fromCode}} → TO {{item.toCode}}</view>
             </view>
             <view class="item-status">{{item.statusText}}</view>
           </view>
-          <view class="item-content">{{item.content}}</view>
+          <view class="match-tag" wx:if="{{item.matched}}">互送秋波 · 匹配成功</view>
+          <view class="item-content" wx:if="{{item.content}}">{{item.content}}</view>
           <view class="item-foot">
             <text class="item-time">{{item.timeText}}</text>
             <text class="item-action" data-id="{{item.id}}" bindtap="report">举报</text>
@@ -44,7 +45,9 @@
             <view class="item-name">我发出的秋波</view>
             <view class="item-status">{{item.statusText}}</view>
           </view>
-          <view class="item-content">{{item.content}}</view>
+          <view class="item-codes">FROM {{item.fromCode}} → TO {{item.toCode}}</view>
+          <view class="match-tag" wx:if="{{item.matched}}">互送秋波 · 匹配成功</view>
+          <view class="item-content" wx:if="{{item.content}}">{{item.content}}</view>
           <view class="item-foot">
             <text class="item-time">{{item.timeText}}</text>
             <text wx:if="{{item.canWithdraw}}" class="item-action" data-id="{{item.id}}" bindtap="withdraw">撤回</text>

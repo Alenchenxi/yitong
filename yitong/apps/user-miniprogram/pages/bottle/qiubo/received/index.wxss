@@ -100,6 +100,24 @@
   flex-shrink: 0;
 }
 
+.item-codes {
+  margin-top: 4rpx;
+  font-size: 23rpx;
+  color: var(--yt-primary-dark);
+  font-weight: 600;
+}
+
+.match-tag {
+  display: inline-block;
+  margin-top: 14rpx;
+  padding: 4rpx 16rpx;
+  border-radius: 20rpx;
+  background: var(--yt-primary-light);
+  color: var(--yt-primary-dark);
+  font-size: 22rpx;
+  font-weight: 700;
+}
+
 .item-content {
   margin-top: 16rpx;
   font-size: 29rpx;

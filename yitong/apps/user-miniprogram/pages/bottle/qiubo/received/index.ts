@@ -21,10 +21,11 @@ interface ReceivedView {
   status: string;
   statusText: string;
   timeText: string;
+  fromCode: string;
+  toCode: string;
+  matched: boolean;
   fromName: string;
   fromAvatar: string;
-  fromSchool: string;
-  fromMbti: string;
 }
 
 interface SentView {
@@ -33,6 +34,9 @@ interface SentView {
   status: string;
   statusText: string;
   timeText: string;
+  fromCode: string;
+  toCode: string;
+  matched: boolean;
   canWithdraw: boolean;
 }
 
@@ -48,24 +52,28 @@ function toReceivedView(item: QiuboReceivedItem, markedRead: boolean): ReceivedV
   const from = item.from;
   return {
     id: item.id,
-    content: item.content,
+    content: item.content || '',
     status,
     statusText: statusLabel(status),
     timeText: formatTime(item.createdAt),
+    fromCode: item.fromCode || '',
+    toCode: item.toCode || '',
+    matched: !!item.matched,
     fromName: from ? from.nickname || '匿名同学' : '匿名同学',
     fromAvatar: from && from.avatar ? from.avatar : '🌊',
-    fromSchool: from && from.school ? from.school : '',
-    fromMbti: from && from.mbti ? from.mbti : '',
   };
 }
 
 function toSentView(item: QiuboRecordsResp['sent'][number]): SentView {
   return {
     id: item.id,
-    content: item.content,
+    content: item.content || '',
     status: item.status,
     statusText: statusLabel(item.status),
     timeText: formatTime(item.createdAt),
+    fromCode: item.fromCode || '',
+    toCode: item.toCode || '',
+    matched: !!item.matched,
     canWithdraw: item.status === 'ACTIVE' || item.status === 'READ',
   };
 }

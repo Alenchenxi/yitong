@@ -343,4 +343,43 @@ assert.ok(service.includes('VirtualPayParams'), 'services/bottle.ts 需对接虚
   assert.match(profileTs, /goBottleAccount\(\)\s*\{[\s\S]*?\/pages\/bottle\/account\/index/, '个人页 goBottleAccount 跳转账户');
 }
 
+// 14. P26 逆向对齐：秋波搜索隐私 / 双向暗号 / 首页补齐 / 捞瓶门槛 / 快问快答二选一
+{
+  const searchTs = read('pages/bottle/qiubo/search/index.ts');
+  const searchWxml = read('pages/bottle/qiubo/search/index.wxml');
+  assert.ok(!/nickname|school|mbti|avatarText/.test(searchTs), 'P26 秋波搜索页不得展示昵称/头像/学校/MBTI');
+  assert.match(searchWxml, /共收获|countText/, 'P26 搜索结果显示收获秋波数');
+  assert.match(searchWxml, /openPoster|海报分享/, 'P26 搜索结果提供海报分享入口');
+  assert.match(searchTs, /onShareAppMessage/, 'P26 搜索页支持分享');
+
+  const sendTs = read('pages/bottle/qiubo/send/index.ts');
+  const sendWxml = read('pages/bottle/qiubo/send/index.wxml');
+  assert.match(sendTs, /toCode/, 'P26 发送页对接 TO 暗号');
+  assert.match(sendTs, /fromCode/, 'P26 发送页对接 FROM 暗号');
+  assert.match(sendTs, /getMyQiuboCode\(/, 'P26 发送页带入我的暗号');
+  assert.match(sendWxml, /TO|toCode/, 'P26 发送页展示 TO 暗号');
+  assert.match(sendWxml, /FROM|fromCode/, 'P26 发送页展示 FROM 暗号');
+  assert.match(sendWxml, /互送了秋波 匹配成功/, 'P26 发送页匹配成功提示');
+
+  const recWxml = read('pages/bottle/qiubo/received/index.wxml');
+  const recTs = read('pages/bottle/qiubo/received/index.ts');
+  assert.match(recWxml, /fromCode/, 'P26 秋波信箱展示 FROM 暗号');
+  assert.match(recWxml, /toCode/, 'P26 秋波信箱展示 TO 暗号');
+  assert.match(recWxml, /匹配成功/, 'P26 秋波信箱展示匹配提示');
+  assert.match(recTs, /matched/, 'P26 秋波信箱处理匹配标记');
+
+  const homeWxml = read('pages/bottle/home/index.wxml');
+  const homeTs = read('pages/bottle/home/index.ts');
+  assert.match(homeWxml, /我的标签/, 'P26 首页补我的标签');
+  assert.match(homeWxml, /诚意度/, 'P26 首页补诚意度');
+  assert.match(homeWxml, /FAQ/, 'P26 首页补 FAQ');
+  assert.match(homeWxml, /证件认证/, 'P26 首页补证件认证说明入口');
+  assert.match(homeTs, /getBottleTasks\(/, 'P26 首页任务复用既有任务接口');
+  assert.match(homeWxml, /至少先扔一个瓶子/, 'P26 首页捞瓶前置门槛提示');
+  assert.match(homeTs, /ruleModalVisible|hasThrown/, 'P26 首页捞瓶门槛交互');
+
+  const matchWxml = read('pages/bottle/match/index.wxml');
+  assert.match(matchWxml, /还是/, 'P26 快问快答二选一「还是」式');
+}
+
 console.log('smoke-p24-03-frontend: ALL PASS');

@@ -193,27 +193,44 @@ export class QiuboService {
     return { hasCode: true, ...(await this.codeVo(row, card)), unreadCount };
   }
 
-  // sendQiuBo：每月免费 1 次，超出扣豆；内容安全 checkText 必传真实 openid
+  // sendQiuBo：P26 逆向双向暗号（TO 对方暗号 + FROM 我的暗号，无正文）；每月免费 1 次，超出扣豆；
+  // 支持反向兼容旧 code/content 字段；若对方此前已给自己发过秋波则 matched=true（互送匹配成功）
   async sendQiuBo(uid: string, dto: SendQiuBoDto) {
     const user = await this.getCaller(uid);
-    const code = this.normalizeCode(dto.code);
-    const content = dto.content.trim();
-    if (!content) {
-      throw new BizException(30004, '请输入秋波内容', HttpStatus.BAD_REQUEST);
+    const toCode = this.normalizeCode((dto.toCode ?? dto.code ?? '').trim());
+    if (!QIU_BO_CODE_RE.test(toCode)) {
+      throw new BizException(BOTTLE_FULL_ERROR_CODES.QIU_BO_CODE_INVALID, '对方秋波暗号格式错误', HttpStatus.BAD_REQUEST);
     }
+    const content = (dto.content ?? '').trim();
     if (content.length > QIU_BO_MAX_CONTENT_LENGTH) {
       throw new BizException(30004, `秋波内容最多 ${QIU_BO_MAX_CONTENT_LENGTH} 字`, HttpStatus.BAD_REQUEST);
     }
-    const targetCode = await this.prisma.qiuBoCode.findUnique({ where: { code } });
+    const targetCode = await this.prisma.qiuBoCode.findUnique({ where: { code: toCode } });
     if (!targetCode) {
       throw new BizException(BOTTLE_FULL_ERROR_CODES.QIU_BO_CODE_NOT_FOUND, '秋波暗号不存在', HttpStatus.NOT_FOUND);
     }
     if (targetCode.userId === uid) {
       throw new BizException(30004, '不能给自己发送秋波', HttpStatus.BAD_REQUEST);
     }
-    await this.moderation.checkText(content, user.openid ?? undefined);
+    const myCode = await this.prisma.qiuBoCode.findUnique({ where: { userId: uid } });
+    if (!myCode) {
+      throw new BizException(BOTTLE_FULL_ERROR_CODES.QIU_BO_CODE_NOT_FOUND, '请先设置我的秋波暗号', HttpStatus.BAD_REQUEST);
+    }
+    const fromCode = myCode.code;
+    if (dto.fromCode !== undefined && this.normalizeCode(dto.fromCode) !== fromCode) {
+      throw new BizException(BOTTLE_FULL_ERROR_CODES.QIU_BO_CODE_INVALID, '我的秋波暗号填写有误', HttpStatus.BAD_REQUEST);
+    }
+    if (content) {
+      await this.moderation.checkText(content, user.openid ?? undefined);
+    }
     const me = await ensureUserAnonIdentity(this.prisma, this.treehole, uid);
     const target = await ensureUserAnonIdentity(this.prisma, this.treehole, targetCode.userId);
+    // 互送判定：对方此前已有一条未撤回的秋波发给我
+    const priorFromTarget = await this.prisma.qiuBoMessage.findFirst({
+      where: { fromAnonId: target.anonId, toAnonId: me.anonId, status: { not: 'WITHDRAWN' } },
+      select: { id: true },
+    });
+    const matched = !!priorFromTarget;
     const requestId = dto.requestId?.trim() || null;
     if (requestId) {
       const existing = await this.prisma.qiuBoMessage.findUnique({
@@ -222,7 +239,10 @@ export class QiuboService {
       if (existing) {
         return {
           id: existing.id,
-          code,
+          code: toCode,
+          toCode,
+          fromCode,
+          matched,
           content: existing.content,
           status: existing.status,
           usedFree: false,
@@ -258,7 +278,7 @@ export class QiuboService {
         },
       });
       await tx.qiuBoCode.update({
-        where: { code },
+        where: { code: toCode },
         data: { sendCount: { increment: 1 } },
       });
       return created;
@@ -268,7 +288,9 @@ export class QiuboService {
         userId: targetCode.userId,
         type: NotificationType.QIU_BO_RECEIVED,
         title: '秋波暗号 · 收到一条秋波',
-        content: `「${me.nickname}」通过秋波暗号给你发来消息，快去看看吧`,
+        content: matched
+          ? `「${me.nickname}」的秋波暗号 ${fromCode} 与你互送了秋波，匹配成功，快去看看吧`
+          : `「${me.nickname}」用秋波暗号 ${fromCode} 给你发来一条秋波，快去看看吧`,
         targetType: 'qiubo',
         targetId: message.id,
         actorNickname: me.nickname,
@@ -279,7 +301,10 @@ export class QiuboService {
     }
     return {
       id: message.id,
-      code,
+      code: toCode,
+      toCode,
+      fromCode,
+      matched,
       content: message.content,
       status: message.status,
       usedFree,
@@ -309,6 +334,29 @@ export class QiuboService {
     return { id: updated.id, status: updated.status };
   }
 
+  // 按匿名身份反查其秋波暗号（仅服务端内部映射，不返回真实 uid）
+  private async codesByAnonIds(anonIds: string[]): Promise<Map<string, string>> {
+    const unique = Array.from(new Set(anonIds.filter(Boolean)));
+    const result = new Map<string, string>();
+    if (unique.length === 0) return result;
+    const profiles = await this.prisma.anonymousProfile.findMany({
+      where: { anonId: { in: unique } },
+      select: { anonId: true, userId: true },
+    });
+    const userIds = Array.from(new Set(profiles.map((p) => p.userId).filter(Boolean)));
+    if (userIds.length === 0) return result;
+    const codes = await this.prisma.qiuBoCode.findMany({
+      where: { userId: { in: userIds } },
+      select: { userId: true, code: true },
+    });
+    const codeByUser = new Map(codes.map((c) => [c.userId, c.code]));
+    for (const p of profiles) {
+      const code = codeByUser.get(p.userId);
+      if (code) result.set(p.anonId, code);
+    }
+    return result;
+  }
+
   async receivedQiuBoList(uid: string) {
     await this.getCaller(uid);
     const me = await ensureUserAnonIdentity(this.prisma, this.treehole, uid);
@@ -317,10 +365,20 @@ export class QiuboService {
       orderBy: { createdAt: 'desc' },
       take: 50,
     });
-    const cards = await buildAnonCards(
-      this.prisma,
-      rows.map((r) => r.fromAnonId),
-    );
+    const [cards, fromCodes, myCodeRow, mySent] = await Promise.all([
+      buildAnonCards(
+        this.prisma,
+        rows.map((r) => r.fromAnonId),
+      ),
+      this.codesByAnonIds(rows.map((r) => r.fromAnonId)),
+      this.prisma.qiuBoCode.findUnique({ where: { userId: uid }, select: { code: true } }),
+      this.prisma.qiuBoMessage.findMany({
+        where: { fromAnonId: me.anonId, status: { not: 'WITHDRAWN' } },
+        select: { toAnonId: true },
+      }),
+    ]);
+    const sentTo = new Set(mySent.map((m) => m.toAnonId));
+    const myCode = myCodeRow?.code ?? null;
     const unreadCount = rows.filter((r) => r.status === 'ACTIVE').length;
     return {
       list: rows.map((r) => ({
@@ -328,6 +386,9 @@ export class QiuboService {
         content: r.content,
         status: r.status,
         createdAt: r.createdAt.toISOString(),
+        fromCode: fromCodes.get(r.fromAnonId) ?? null,
+        toCode: myCode,
+        matched: sentTo.has(r.fromAnonId),
         from: cards.get(r.fromAnonId) ?? null,
       })),
       unreadCount,
@@ -403,7 +464,8 @@ export class QiuboService {
     };
   }
 
-  // searchQiuBoCode：暗号模糊搜索（输出匿名卡 + 海报文案数据）
+  // searchQiuBoCode：P26 秋波搜索隐私脱敏——只返回暗号 + 秋波收获数 + 点赞/猜码必要操作数据 + 海报文案；
+  // 不返回任何匿名卡/昵称/头像/学校/MBTI（身份信息）
   async searchQiuBoCode(uid: string, dto: SearchQiuBoDto) {
     await this.getCaller(uid);
     const keyword = this.normalizeCode(dto.keyword);
@@ -413,20 +475,31 @@ export class QiuboService {
       orderBy: [{ applaudCount: 'desc' }, { createdAt: 'asc' }],
       take: 20,
     });
-    const cards = await this.cardsForUsers(rows.map((r) => r.userId));
+    const userIds = rows.map((r) => r.userId).filter(Boolean);
+    const applauds = userIds.length > 0
+      ? await this.prisma.qiuBoApplaud.findMany({
+          where: { fromUserId: uid, toUserId: { in: userIds } },
+          select: { toUserId: true },
+        })
+      : [];
+    const applaudedSet = new Set(applauds.map((a) => a.toUserId));
     return {
       list: rows.map((r) => ({
         code: r.code,
         enrollYear: r.enrollYear,
         genderTag: r.genderTag,
-        applaudCount: r.applaudCount,
-        guessCount: r.guessCount,
+        count: r.sendCount,
         sendCount: r.sendCount,
-        card: cards.get(r.userId) ?? null,
+        guessCount: r.guessCount,
+        applaudCount: r.applaudCount,
+        applauded: applaudedSet.has(r.userId),
         poster: {
           title: '秋波暗号',
           code: r.code,
-          lines: [`${r.enrollYear} 级`, '来猜猜我是谁'],
+          lines: [
+            r.sendCount > 0 ? `共收获 ${r.sendCount} 次秋波` : '还未收获秋波，别急，秋波正在传来的路上',
+            '是谁在偷偷暗恋着 TA 呢？',
+          ],
         },
       })),
       total: rows.length,
@@ -519,11 +592,11 @@ export class QiuboService {
     return { allCount, matchCount, guessCount, sendCount, applaudCount };
   }
 
-  // record：我的猜码记录 + 发出的秋波（均只输出匿名信息，不含真实 uid）
+  // record：我的猜码记录 + 发出的秋波（均只输出匿名信息/暗号，不含真实 uid）
   async records(uid: string) {
     await this.getCaller(uid);
     const me = await ensureUserAnonIdentity(this.prisma, this.treehole, uid);
-    const [guesses, sent] = await Promise.all([
+    const [guesses, sent, myCodeRow, incoming] = await Promise.all([
       this.prisma.qiuBoGuessLog.findMany({
         where: { userId: uid },
         orderBy: { createdAt: 'desc' },
@@ -534,7 +607,15 @@ export class QiuboService {
         orderBy: { createdAt: 'desc' },
         take: 20,
       }),
+      this.prisma.qiuBoCode.findUnique({ where: { userId: uid }, select: { code: true } }),
+      this.prisma.qiuBoMessage.findMany({
+        where: { toAnonId: me.anonId, status: { not: 'WITHDRAWN' } },
+        select: { fromAnonId: true },
+      }),
     ]);
+    const toCodes = await this.codesByAnonIds(sent.map((m) => m.toAnonId));
+    const incomingFrom = new Set(incoming.map((m) => m.fromAnonId));
+    const myCode = myCodeRow?.code ?? null;
     return {
       guesses: guesses.map((g) => ({
         id: g.id,
@@ -546,6 +627,9 @@ export class QiuboService {
         id: m.id,
         content: m.content,
         status: m.status,
+        fromCode: myCode,
+        toCode: toCodes.get(m.toAnonId) ?? null,
+        matched: incomingFrom.has(m.toAnonId),
         createdAt: m.createdAt.toISOString(),
       })),
     };

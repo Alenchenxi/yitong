@@ -84,6 +84,7 @@ export interface BottleLimits {
 export interface BottleProfileResp {
   card: BottleCardVo;
   isInPool: boolean;
+  hasThrown?: boolean;
   limits: BottleLimits;
 }
 
@@ -463,14 +464,16 @@ export interface QiuboMyCodeResp {
   unreadCount: number;
 }
 
+// P26 搜索隐私脱敏：不再返回匿名卡/昵称/头像/学校/MBTI
 export interface QiuboSearchItem {
   code: string;
-  enrollYear: number;
-  genderTag: string;
+  enrollYear?: number;
+  genderTag?: string;
+  count: number;
   applaudCount: number;
   guessCount: number;
   sendCount: number;
-  card: BottleCardVo | null;
+  applauded?: boolean;
   poster: QiuboPosterVo;
 }
 
@@ -479,6 +482,9 @@ export interface QiuboReceivedItem {
   content: string;
   status: string;
   createdAt: string;
+  fromCode?: string | null;
+  toCode?: string | null;
+  matched?: boolean;
   from: BottleCardVo | null;
 }
 
@@ -503,7 +509,15 @@ export interface QiuboStatistics {
 
 export interface QiuboRecordsResp {
   guesses: Array<{ id: string; code: string; matched: boolean; createdAt: string }>;
-  sent: Array<{ id: string; content: string; status: string; createdAt: string }>;
+  sent: Array<{
+    id: string;
+    content: string;
+    status: string;
+    createdAt: string;
+    fromCode?: string | null;
+    toCode?: string | null;
+    matched?: boolean;
+  }>;
 }
 
 export interface BottleUnlockPeerProfile {
@@ -686,13 +700,18 @@ export function searchQiubo(keyword: string): Promise<{ list: QiuboSearchItem[];
   });
 }
 
+// P26 双向暗号：TO 对方暗号 + FROM 我的暗号；content 可选（旧契约兼容）
 export function sendQiubo(data: {
-  code: string;
-  content: string;
+  toCode: string;
+  fromCode?: string;
+  content?: string;
   requestId?: string;
 }): Promise<{
   id: string;
   code: string;
+  toCode: string;
+  fromCode: string;
+  matched: boolean;
   content: string;
   status: string;
   usedFree: boolean;

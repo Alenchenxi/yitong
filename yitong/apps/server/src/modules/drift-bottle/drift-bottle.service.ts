@@ -18,6 +18,7 @@ import {
   BOTTLE_DAILY_PICK_LIMIT,
   BOTTLE_DAILY_THROW_LIMIT,
   BOTTLE_ERROR_CODES,
+  BOTTLE_FULL_ERROR_CODES,
   BOTTLE_MATCH_CANDIDATE_LIMIT,
   BOTTLE_MAX_CONTENT_LENGTH,
   BOTTLE_PICK_CANDIDATE_LIMIT,
@@ -296,6 +297,15 @@ export class DriftBottleService {
     const channel = dto.channel;
     if (channel !== undefined && !isBottleChannel(channel)) {
       throw new BizException(30004, '漂流频道无效', HttpStatus.BAD_REQUEST);
+    }
+    // P26 捞瓶前置门槛（对齐逆向）：至少先扔过一个瓶子，才能开启捞瓶权限
+    const thrownCount = await this.prisma.driftBottle.count({ where: { anonId } });
+    if (thrownCount === 0) {
+      throw new BizException(
+        BOTTLE_FULL_ERROR_CODES.PICK_NEED_THROW,
+        '至少先扔一个瓶子，才能开启捞瓶权限',
+        HttpStatus.FORBIDDEN,
+      );
     }
     const dayStart = startOfShanghaiDay();
     const todayPicks = await this.prisma.driftBottlePick.count({
@@ -813,9 +823,10 @@ export class DriftBottleService {
       select: { isInPool: true },
     });
     const dayStart = startOfShanghaiDay();
-    const [todayThrows, todayPicks] = await Promise.all([
+    const [todayThrows, todayPicks, totalThrows] = await Promise.all([
       this.prisma.driftBottle.count({ where: { anonId, createdAt: { gte: dayStart } } }),
       this.prisma.driftBottlePick.count({ where: { pickerAnonId: anonId, createdAt: { gte: dayStart } } }),
+      this.prisma.driftBottle.count({ where: { anonId } }),
     ]);
     return {
       card: card ?? {
@@ -831,6 +842,7 @@ export class DriftBottleService {
         moodState: profile.moodState,
       },
       isInPool: !!pool?.isInPool,
+      hasThrown: totalThrows > 0,
       limits: {
         dailyThrowLimit: BOTTLE_DAILY_THROW_LIMIT,
         dailyPickLimit: BOTTLE_DAILY_PICK_LIMIT,

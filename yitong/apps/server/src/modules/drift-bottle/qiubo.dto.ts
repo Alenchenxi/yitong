@@ -24,16 +24,32 @@ export class SetQiuBoCodeDto {
   initials!: string;
 }
 
+// P26 双向暗号：toCode（对方暗号）+ fromCode（我的暗号，缺省取本人已设置的暗号）；code/content 保留旧契约兼容
 export class SendQiuBoDto {
+  @IsOptional()
   @IsString()
   @MinLength(1)
   @MaxLength(32)
-  code!: string;
+  toCode?: string;
 
+  // 旧字段别名（等价 toCode），保留兼容
+  @IsOptional()
   @IsString()
   @MinLength(1)
+  @MaxLength(32)
+  code?: string;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(32)
+  fromCode?: string;
+
+  // 逆向双向暗号无正文；content 可选（旧契约兼容）
+  @IsOptional()
+  @IsString()
   @MaxLength(QIU_BO_MAX_CONTENT_LENGTH)
-  content!: string;
+  content?: string;
 
   @IsOptional()
   @IsString()

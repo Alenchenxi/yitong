@@ -172,7 +172,7 @@ Page({
   },
 
   goSend() {
-    wx.navigateTo({ url: `/pages/bottle/qiubo/send/index${this.data.code ? `?code=${encodeURIComponent(this.data.code)}` : ''}` });
+    wx.navigateTo({ url: '/pages/bottle/qiubo/send/index' });
   },
 
   goReceived() {

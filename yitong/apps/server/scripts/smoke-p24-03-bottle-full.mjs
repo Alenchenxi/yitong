@@ -262,6 +262,32 @@ check('秋波：内容安全 checkText 传真实 openid；输出仅匿名卡 + �
   /checkText\(content,\s*user\.openid/.test(qiuboService) &&
   qiuboService.includes('buildAnonCard') &&
   !/return\s*\{[^}]*\buserId:/.test(qiuboService.slice(qiuboService.indexOf('private async codeVo'), qiuboService.indexOf('async getConfig'))));
+check('P26 秋波搜索隐私：searchQiuBoCode 不返回匿名卡/身份字段（仅暗号 + 收获数 + 点赞/猜码数据 + 海报）',
+  (() => {
+    const start = qiuboService.indexOf('async searchQiuBoCode');
+    const end = qiuboService.indexOf('async applaud', start);
+    const block = qiuboService.slice(start, end);
+    return start >= 0 && end > start && !/cardsForUsers|buildAnonCard|\bcard:/.test(block) && block.includes('count: r.sendCount') && block.includes('poster:');
+  })());
+check('P26 秋波双向暗号：toCode/fromCode 校验、互送 matched、兼容旧 code/content',
+  qiuboService.includes('toCode ?? dto.code') &&
+  qiuboService.includes('fromCode') &&
+  qiuboService.includes('matched') &&
+  qiuboService.includes('findFirst') &&
+  qiuboService.includes('codesByAnonIds') &&
+  /QIU_BO_CODE_INVALID/.test(qiuboService));
+check('P26 捞瓶前置门槛：至少先扔一个瓶子（30035）',
+  constantsTs.includes('PICK_NEED_THROW: 30035') &&
+  /pickBottle[\s\S]*?thrownCount[\s\S]*?PICK_NEED_THROW/.test(await read('apps/server/src/modules/drift-bottle/drift-bottle.service.ts')));
+check('P26 快问快答二选一「还是」式：每题 2 个选项 + 5 秒',
+  (() => {
+    const start = constantsTs.indexOf('export const BOTTLE_MATCH_EXAMS');
+    const end = constantsTs.indexOf('// 匿名钱包任务', start);
+    const block = constantsTs.slice(start, end);
+    const questions = (block.match(/question:/g) ?? []).length;
+    const options = (block.match(/\{ key: '[AB]', label:/g) ?? []).length;
+    return questions === 5 && options === 10 && (block.match(/seconds: 5/g) ?? []).length === 5 && /还是/.test(block);
+  })());
 
 console.log('== 5. 掉马 / 解冻 ==');
 check('掉马控制器：AnonGuard；status/request/respond/perpetuate 路由',

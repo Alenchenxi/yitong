@@ -14,6 +14,33 @@
       </view>
     </view>
 
+    <!-- P26 首页：证件认证说明（不造假字段，入口完善资料） -->
+    <view class="credential-banner" bindtap="goProfileEdit">
+      <view class="credential-left">
+        <text class="credential-icon">🪪</text>
+        <text class="credential-text">{{credentialTip}}</text>
+      </view>
+      <text class="credential-link">去完善 ›</text>
+    </view>
+
+    <!-- P26 首页：我的标签 + 诚意度（数据取自现有资料卡） -->
+    <view class="profile-card">
+      <view class="profile-card-head">
+        <text class="profile-card-title">我的标签</text>
+        <text class="link-text" bindtap="goProfileEdit">完善 ›</text>
+      </view>
+      <view class="tag-wrap" wx:if="{{myTags.length > 0}}">
+        <text class="profile-tag" wx:for="{{myTags}}" wx:for-item="tag" wx:key="*this">{{tag}}</text>
+      </view>
+      <view class="profile-tag-empty" wx:else>还没有标签，去完善资料认识更多同频同学吧</view>
+      <view class="degree-row">
+        <view class="degree-bar">
+          <view class="degree-fill" style="width: {{degree}}%;"></view>
+        </view>
+        <text class="degree-text">诚意度：{{degree}}%</text>
+      </view>
+    </view>
+
     <!-- 免费领 crush 入口 -->
     <view class="crush-banner" bindtap="goBeforeMatch">
       <view class="crush-left">
@@ -95,6 +122,34 @@
       <text class="vip-entry-arrow">开通/续费 ›</text>
     </view>
 
+    <!-- P26 首页：任务（复用既有账户任务接口） -->
+    <view class="paper-card tasks-card">
+      <view class="profile-card-head">
+        <text class="profile-card-title">做任务，领校园豆</text>
+        <text class="link-text" bindtap="goAccount">去账户页 ›</text>
+      </view>
+      <view class="task-row" wx:for="{{tasks}}" wx:key="code">
+        <view class="task-info">
+          <view class="task-name">{{item.name}} <text class="task-reward">{{item.rewardText}}</text></view>
+          <view class="task-desc">{{item.description}}</view>
+        </view>
+        <text class="task-status">{{item.statusText}}</text>
+      </view>
+      <view class="task-empty" wx:if="{{tasks.length === 0}}">登录后可在账户页查看并领取任务奖励</view>
+    </view>
+
+    <!-- P26 首页：FAQ（静态说明） -->
+    <view class="paper-card faq-card">
+      <view class="profile-card-head">
+        <text class="profile-card-title">FAQ</text>
+        <text class="link-text" bindtap="goHelp">更多帮助 ›</text>
+      </view>
+      <view class="faq-item" wx:for="{{faqList}}" wx:key="q">
+        <view class="faq-q">{{item.q}}</view>
+        <view class="faq-a">{{item.a}}</view>
+      </view>
+    </view>
+
     <!-- 扔瓶子表单（普通文档流，避开原生输入层级问题） -->
     <view class="paper-card throw-card" wx:if="{{showThrowForm}}">
       <view class="paper-title">写一张瓶纸</view>
@@ -153,6 +208,17 @@
 
     <view class="footer-space" />
   </scroll-view>
+
+  <!-- P26 捞瓶前置门槛弹层（对齐逆向：至少先扔一个瓶子） -->
+  <view class="rule-mask" wx:if="{{ruleModalVisible}}" bindtap="closeRuleModal">
+    <view class="rule-card" catchtap="noop">
+      <view class="rule-title">至少先扔一个瓶子，才能永久开启捞瓶权限</view>
+      <view class="rule-actions">
+        <view class="ghost-btn" bindtap="closeRuleModal">先看看</view>
+        <view class="primary-btn" bindtap="goThrowFromRule">去扔一个</view>
+      </view>
+    </view>
+  </view>
 
   <report-sheet
     id="reportSheet"

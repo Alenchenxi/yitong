@@ -11,6 +11,8 @@ import {
   channelLabel,
   createBottle,
   genderText,
+  getBottleProfile,
+  getBottleTasks,
   getQiuboUnread,
   keepBottle,
   listBottleConversations,
@@ -21,6 +23,7 @@ import {
   type BottleCardVo,
   type BottleChannel,
   type BottlePickResp,
+  type BottleTaskVo,
 } from '../../../services/bottle';
 import { getAnonymousToken, hasAnonToken } from '../../../services/treehole';
 
@@ -38,6 +41,56 @@ interface PickedView extends BottlePickResp {
   channelText: string;
   timeText: string;
   authorView: AuthorView | null;
+}
+
+interface TaskView {
+  code: string;
+  name: string;
+  description: string;
+  rewardText: string;
+  statusText: string;
+}
+
+interface FaqItem {
+  q: string;
+  a: string;
+}
+
+// 首页静态 FAQ（对齐逆向 FAQ 区块；不依赖后端新字段）
+const BOTTLE_FAQ: FaqItem[] = [
+  { q: '捞瓶为什么要先扔一个瓶子？', a: '至少先扔一个瓶子，才能开启捞瓶权限，让海里一直有新的心事可捞。' },
+  { q: '收下瓶子后对方会知道我是谁吗？', a: '不会。瓶聊全程使用匿名身份，只有双方同意解锁或付费永久解冻后才会看到真实资料。' },
+  { q: '秋波暗号会被别人看到我的身份吗？', a: '不会。搜索和收到秋波只展示暗号（FROM / TO），不会展示头像、昵称、学校或 MBTI。' },
+  { q: '校园豆可以用来做什么？', a: '校园豆可用于漂流瓶匹配、扩大匹配范围、兑换飞行卡、发送秋波与永久解冻等站内功能，不可提现。' },
+  { q: '遇到违规内容怎么办？', a: '可在瓶子、瓶聊或秋波记录中直接举报，平台会按内容安全规则审核处理。' },
+];
+
+function computeDegree(card: BottleCardVo | null): number {
+  if (!card) return 0;
+  let score = 0;
+  if (card.avatar) score += 20;
+  if (card.gender) score += 15;
+  if (card.school) score += 20;
+  if (card.mbti) score += 20;
+  const tagCount = (card.tags || []).length;
+  if (tagCount >= 3) score += 15;
+  else if (tagCount > 0) score += 8;
+  if (card.moodState) score += 10;
+  return Math.min(100, score);
+}
+
+function toTaskView(task: BottleTaskVo): TaskView {
+  let statusText = '去完成';
+  if (task.claimed) statusText = '已领取';
+  else if (task.done) statusText = '待领取';
+  else if (!task.claimable) statusText = '未完成';
+  return {
+    code: task.code,
+    name: task.name,
+    description: task.description,
+    rewardText: `+${task.rewardBeans} 豆`,
+    statusText,
+  };
 }
 
 function buildAuthor(author: BottleCardVo | null): AuthorView | null {
@@ -72,6 +125,16 @@ Page({
     unreadTotal: 0,
     qiuboUnread: 0,
     reportSheetVisible: false,
+    // P26 首页补齐：我的标签 / 诚意度 / 任务 / FAQ / 证件认证说明 / 捞瓶门槛
+    myTags: [] as string[],
+    degree: 0,
+    hasThrown: false,
+    profileLoaded: false,
+    tasks: [] as TaskView[],
+    tasksLoaded: false,
+    faqList: BOTTLE_FAQ,
+    credentialTip: '参与游戏前须完成个人证件认证（线上证件认证暂未开放，完善资料可提升诚意度）',
+    ruleModalVisible: false,
   },
 
   themeUnsubscribe: null as (() => void) | null,
@@ -95,6 +158,39 @@ Page({
     if (!(await requireAnonymousContentVisibility())) return;
     if (!(await this.ensureAnonToken())) return;
     void this.loadUnread();
+    void this.loadProfile();
+    void this.loadTasks();
+  },
+
+  async loadProfile() {
+    try {
+      const resp = await getBottleProfile();
+      const card = resp.card || null;
+      const tags = card && card.tags ? card.tags.slice(0, 8) : [];
+      this.setData({
+        myTags: tags,
+        degree: computeDegree(card),
+        hasThrown: !!resp.hasThrown,
+        profileLoaded: true,
+      });
+    } catch {
+      this.setData({ profileLoaded: true });
+    }
+  },
+
+  async loadTasks() {
+    const app = getApp<AppInstance>();
+    if (!app.globalData.token) {
+      this.setData({ tasksLoaded: true });
+      return;
+    }
+    try {
+      const resp = await getBottleTasks();
+      const list = (resp.list || []).slice(0, 5).map(toTaskView);
+      this.setData({ tasks: list, tasksLoaded: true });
+    } catch {
+      this.setData({ tasksLoaded: true });
+    }
   },
 
   async ensureAnonToken(): Promise<boolean> {
@@ -179,6 +275,7 @@ Page({
         imageUrl: '',
         showThrowForm: false,
         throwAni: true,
+        hasThrown: true,
       });
       if (this.throwTimer) clearTimeout(this.throwTimer);
       this.throwTimer = setTimeout(() => this.setData({ throwAni: false }), 900);
@@ -193,6 +290,11 @@ Page({
   async doPick() {
     if (this.data.picking) return;
     if (!(await this.ensureAnonToken())) return;
+    // P26 捞瓶前置门槛（对齐逆向）：至少先扔一个瓶子，才能开启捞瓶权限
+    if (!this.data.hasThrown) {
+      this.setData({ ruleModalVisible: true });
+      return;
+    }
     this.setData({ picking: true, picked: null });
     try {
       const resp = await pickBottle(this.data.selectedChannel);
@@ -207,11 +309,35 @@ Page({
       });
       if (this.pickTimer) clearTimeout(this.pickTimer);
       this.pickTimer = setTimeout(() => this.setData({ getAni: false }), 900);
-    } catch {
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : '';
+      if (msg.indexOf('先扔一个') >= 0) {
+        this.setData({ ruleModalVisible: true });
+      }
       /* 无瓶子等错误已由 anonRequest toast */
     } finally {
       this.setData({ picking: false });
     }
+  },
+
+  closeRuleModal() {
+    this.setData({ ruleModalVisible: false });
+  },
+
+  noop() {
+    /* 阻止弹层点击冒泡关闭 */
+  },
+
+  goThrowFromRule() {
+    this.setData({ ruleModalVisible: false, showThrowForm: true });
+  },
+
+  goProfileEdit() {
+    wx.navigateTo({ url: '/pages/profile/edit/index' });
+  },
+
+  goHelp() {
+    wx.navigateTo({ url: '/pages/help/faq/index' });
   },
 
   async keepPicked() {
