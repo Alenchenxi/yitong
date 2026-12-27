@@ -209,6 +209,14 @@
   opacity: 0.5;
 }
 
+/* P25-W2 树洞匿名帖关闭评论：评论入口弱化展示 */
+.action-closed {
+  opacity: 0.75;
+}
+.action-closed .icon {
+  font-size: 24rpx;
+}
+
 .card-disabled {
   opacity: 0.85;
 }

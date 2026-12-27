@@ -97,6 +97,10 @@ Component({
     questionInput: '',
     duration: 'D30',
     submitting: false,
+    // P25-W2 表单分区/步骤头与校验提示
+    categoryLabel: '',
+    settlementLabel: '',
+    formError: '',
   },
 
   methods: {
@@ -114,6 +118,25 @@ Component({
     onPanelShow() {
       const app = getApp<AppInstance>();
       if (!app.requireAuth()) return;
+    },
+
+    // P25-W2 预计算顶部标签（分类/结算当前选中名）
+    syncLabels(categoryOptions: Opt[], settlementOptions: Opt[], customSelected: boolean, customCategory: string) {
+      const cat = categoryOptions.find((o) => o.selected);
+      const set = settlementOptions.find((o) => o.selected);
+      const categoryLabel = !cat
+        ? ''
+        : cat.value === 'CUSTOM'
+          ? (customCategory.trim() || '自定义岗位')
+          : cat.label;
+      this.setData({
+        categoryLabel,
+        settlementLabel: set ? set.label : '',
+      });
+    },
+
+    clearFormError() {
+      if (this.data.formError) this.setData({ formError: '' });
     },
 
     // M3-04 加载岗位详情回填表单
@@ -152,7 +175,9 @@ Component({
           questions: post.questions ?? [],
           duration: post.duration,
           editingDuration: post.duration,
+          formError: '',
         });
+        this.syncLabels(categoryOptions, settlementOptions, customSelected, post.customCategory ?? '');
       } catch {
         wx.showToast({ title: '加载岗位失败', icon: 'none' });
       } finally {
@@ -162,6 +187,8 @@ Component({
 
     // 重置空表单（等价回到新建态）：编辑保存成功后调用
     resetForm() {
+      const categoryOptions = CATEGORY_OPTIONS.map((o) => ({ ...o }));
+      const settlementOptions = SETTLEMENT_OPTIONS.map((o) => ({ ...o }));
       this.setData({
         editId: '',
         isEdit: false,
@@ -174,10 +201,10 @@ Component({
         locationName: '',
         locationLng: 0,
         locationLat: 0,
-        categoryOptions: CATEGORY_OPTIONS.map((o) => ({ ...o })),
+        categoryOptions,
         customSelected: false,
         customCategory: '',
-        settlementOptions: SETTLEMENT_OPTIONS.map((o) => ({ ...o })),
+        settlementOptions,
         workDateOptions: WORK_DATE_OPTIONS.map((o) => ({ ...o })),
         workPeriodOptions: WORK_PERIOD_OPTIONS.map((o) => ({ ...o })),
         headcount: '1',
@@ -187,6 +214,9 @@ Component({
         questionInput: '',
         duration: 'D30',
         submitting: false,
+        categoryLabel: '',
+        settlementLabel: '',
+        formError: '',
       });
     },
 
@@ -200,12 +230,13 @@ Component({
         location: `${loc.name} ${loc.address}`.trim(),
         locationLng: loc.lng,
         locationLat: loc.lat,
+        formError: '',
       });
     },
 
     onInput(e: WechatMiniprogram.Input) {
       const field = e.currentTarget.dataset.field as string;
-      this.setData({ [field]: e.detail.value } as Record<string, string>);
+      this.setData({ [field]: e.detail.value, formError: '' } as Record<string, string>);
     },
 
     pickDuration(e: WechatMiniprogram.TouchEvent) {
@@ -220,29 +251,35 @@ Component({
       if (this.data.isEdit) return;
       const value = e.currentTarget.dataset.value as string;
       const customSelected = value === 'CUSTOM';
+      const categoryOptions = this.data.categoryOptions.map((o) => ({ ...o, selected: o.value === value }));
+      const customCategory = customSelected ? this.data.customCategory : '';
       this.setData({
-        categoryOptions: this.data.categoryOptions.map((o) => ({ ...o, selected: o.value === value })),
+        categoryOptions,
         customSelected,
         customCategory: customSelected ? this.data.customCategory : '',
+        formError: '',
       });
+      this.syncLabels(categoryOptions, this.data.settlementOptions, customSelected, customCategory);
     },
     onCustomCategoryInput(e: WechatMiniprogram.Input) {
-      this.setData({ customCategory: e.detail.value });
+      const customCategory = e.detail.value;
+      this.setData({ customCategory, formError: '' });
+      this.syncLabels(this.data.categoryOptions, this.data.settlementOptions, this.data.customSelected, customCategory);
     },
     pickSettlement(e: WechatMiniprogram.TouchEvent) {
       const value = e.currentTarget.dataset.value as string;
-      this.setData({
-        settlementOptions: this.data.settlementOptions.map((o) => ({ ...o, selected: o.value === value })),
-      });
+      const settlementOptions = this.data.settlementOptions.map((o) => ({ ...o, selected: o.value === value }));
+      this.setData({ settlementOptions, formError: '' });
+      this.syncLabels(this.data.categoryOptions, settlementOptions, this.data.customSelected, this.data.customCategory);
     },
     // P0-17 工作日期 / 工作时段（多选）
     toggleWorkDate(e: WechatMiniprogram.TouchEvent) {
       const label = e.currentTarget.dataset.label as string;
-      this.setData({ workDateOptions: this.toggleTag(this.data.workDateOptions, label) });
+      this.setData({ workDateOptions: this.toggleTag(this.data.workDateOptions, label), formError: '' });
     },
     toggleWorkPeriod(e: WechatMiniprogram.TouchEvent) {
       const label = e.currentTarget.dataset.label as string;
-      this.setData({ workPeriodOptions: this.toggleTag(this.data.workPeriodOptions, label) });
+      this.setData({ workPeriodOptions: this.toggleTag(this.data.workPeriodOptions, label), formError: '' });
     },
     toggleTag(opts: TagOpt[], label: string): TagOpt[] {
       return opts.map((o) => (o.label === label ? { ...o, selected: !o.selected } : o));
@@ -250,7 +287,7 @@ Component({
 
     onHeadcountInput(e: WechatMiniprogram.Input) {
       const raw = (e.detail.value as string).replace(/[^0-9]/g, '');
-      this.setData({ headcount: raw });
+      this.setData({ headcount: raw, formError: '' });
     },
     toggleUrgent() {
       this.setData({ urgent: !this.data.urgent });
@@ -270,7 +307,7 @@ Component({
         this.setData({ questionInput: '' });
         return;
       }
-      this.setData({ questions: [...this.data.questions, q], questionInput: '' });
+      this.setData({ questions: [...this.data.questions, q], questionInput: '', formError: '' });
     },
     removeQuestion(e: WechatMiniprogram.TouchEvent) {
       const idx = Number(e.currentTarget.dataset.idx);
@@ -282,29 +319,47 @@ Component({
       const { title, description, requirements, salary, location, locationName, locationLng, locationLat, duration, headcount, urgent, online, isEdit, editId, customCategory } = this.data;
       const category = this.data.categoryOptions.find((o) => o.selected)?.value;
       const settlement = this.data.settlementOptions.find((o) => o.selected)?.value;
-      if (!title.trim() || !description.trim() || !salary.trim() || !location.trim()) {
-        wx.showToast({ title: '请填完整', icon: 'none' });
+      // P25-W2 分区校验提示：同时 toast + 底栏 formError
+      const fail = (titleText: string) => {
+        this.setData({ formError: titleText });
+        wx.showToast({ title: titleText, icon: 'none' });
+      };
+      if (!title.trim()) {
+        fail('请填写职位标题');
+        return;
+      }
+      if (!salary.trim()) {
+        fail('请填写薪资');
+        return;
+      }
+      if (!description.trim()) {
+        fail('请填写工作内容');
+        return;
+      }
+      if (!location.trim()) {
+        fail('请选择工作地点');
         return;
       }
       if (!category || !settlement) {
-        wx.showToast({ title: '请选择分类和结算方式', icon: 'none' });
+        fail('请选择分类和结算方式');
         return;
       }
       if (category === 'CUSTOM' && !customCategory.trim()) {
         wx.showToast({ title: '请输入岗位类型', icon: 'none' });
+        this.setData({ formError: '请输入岗位类型' });
         return;
       }
       const persistedCategory = (category === 'CUSTOM' ? 'LONG_TERM' : category) as JobCategory;
       const persistedCustomCategory = category === 'CUSTOM' ? customCategory.trim() : '';
       // P2-79:新增岗位必须经地图选点(locationName 为选点标志);编辑只需地址文本(历史行为)
       if (!isEdit && (!location.trim() || !locationName)) {
-        wx.showToast({ title: '请先选择工作地点', icon: 'none' });
+        fail('请先选择工作地点');
         return;
       }
       const workDates = this.data.workDateOptions.filter((o) => o.selected).map((o) => o.label);
       const workPeriods = this.data.workPeriodOptions.filter((o) => o.selected).map((o) => o.label);
       const hc = Math.max(1, Math.min(999, Number(headcount) || 1));
-      this.setData({ submitting: true });
+      this.setData({ submitting: true, formError: '' });
       try {
         if (isEdit && editId) {
           // M3-04 编辑岗位（title 2026-11-27 放开可改；分类仍创建后不可改，不随编辑提交）
@@ -359,6 +414,7 @@ Component({
       } catch (e) {
         // 2026-08-11:catch 错误不再静默,显示具体消息
         const msg = (e as { message?: string })?.message || '提交失败,请重试';
+        this.setData({ formError: msg });
         wx.showModal({
           title: '提交失败',
           content: msg,

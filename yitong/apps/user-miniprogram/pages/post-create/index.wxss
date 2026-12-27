@@ -680,3 +680,13 @@
   font-size: 30rpx;
   font-weight: 600;
 }
+
+/* P25-W2 社团主页发帖提示条 */
+.society-post-tip {
+  margin-bottom: 12rpx;
+  padding: 20rpx 30rpx;
+  background: var(--yt-primary-light);
+  color: var(--yt-text-main);
+  font-size: 24rpx;
+  line-height: 1.5;
+}

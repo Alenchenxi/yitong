@@ -1,55 +1,84 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
-  <view class="stream-header">
-    <view class="back-btn" bindtap="onBack">‹</view>
-    <view class="header-title">{{societyName}}</view>
-    <view class="header-sub">社团流水</view>
-  </view>
-
-  <view class="sort-bar">
-    <view
-      wx:for="{{sortList}}"
-      wx:key="key"
-      class="sort-chip {{sortIndex === index ? 'active' : ''}}"
-      data-index="{{index}}"
-      bindtap="onChangeSort"
-    >{{item.title}}</view>
-  </view>
-
-  <view class="stream-list">
-    <view class="stream-card" wx:for="{{list}}" wx:key="id" data-id="{{item.id}}" bindtap="openPost">
-      <view class="card-head">
-        <image wx:if="{{item.hasAvatar}}" class="card-avatar" src="{{item.authorAvatarUrl}}" mode="aspectFill" />
-        <view wx:else class="card-avatar card-avatar-ph">{{item.avatarChar}}</view>
-        <view class="card-author">
-          <view class="card-nick">{{item.authorNickname}}</view>
-          <view class="card-time">{{item.timeLine}}</view>
+  <!-- 全屏竖向 swiper：媒体/文字帖流水 -->
+  <swiper
+    wx:if="{{list.length > 0}}"
+    class="stream-swiper"
+    vertical="{{true}}"
+    current="{{currentIndex}}"
+    duration="300"
+    bindchange="onSwiperChange"
+  >
+    <swiper-item wx:for="{{list}}" wx:key="id" class="stream-slide">
+      <view class="stream-card" data-id="{{item.id}}" bindtap="openPost">
+        <image wx:if="{{item.hasImages}}" class="card-media" src="{{item.coverImage}}" mode="aspectFill" />
+        <view wx:else class="card-media card-media-fallback">
+          <text class="fallback-glyph">🌊</text>
+          <text class="fallback-title">社团动态</text>
+          <text class="fallback-tip">点击查看详情</text>
         </view>
+        <view class="card-mask"></view>
+        <view class="media-badge" wx:if="{{item.hasMoreImages}}">{{item.imageCount}} 张图</view>
       </view>
+    </swiper-item>
+  </swiper>
 
-      <view class="card-media" wx:if="{{item.hasImages}}">
-        <image class="card-cover" src="{{item.coverImage}}" mode="aspectFill" />
-        <view class="card-more-badge" wx:if="{{item.hasExtra}}">+{{item.extraCount}}</view>
-      </view>
-
-      <view class="card-content" wx:if="{{item.hasContent}}">{{item.content}}</view>
-
-      <view class="card-foot">
-        <view class="foot-action" data-id="{{item.id}}" catchtap="openPost">
-          <text class="foot-icon">♡</text>
-          <text>{{item.likeCount}}</text>
-        </view>
-        <view class="foot-action" data-id="{{item.id}}" catchtap="openComment">
-          <text class="foot-icon">💬</text>
-          <text>{{item.commentCount}}</text>
-        </view>
+  <!-- 顶部透明导航 + 排序 chips -->
+  <view class="stream-top" style="padding-top: {{navTop}}px;">
+    <view class="nav-inner" style="height: {{navHeight}}px; padding-right: {{navRight}}px;">
+      <view class="back-btn" catchtap="onBack">‹</view>
+      <view class="nav-text">
+        <view class="nav-title">{{societyName}}</view>
+        <view class="nav-sub">社团流水<text wx:if="{{positionText}}"> · {{positionText}}</text></view>
       </view>
     </view>
-
-    <view class="empty-box" wx:if="{{hasLoaded && !loading && list.length === 0}}">
-      <view class="empty-glyph">🌊</view>
-      <view class="empty-text">暂无社团流水</view>
+    <view class="sort-bar">
+      <view
+        wx:for="{{sortList}}"
+        wx:key="key"
+        class="sort-chip {{sortIndex === index ? 'active' : ''}}"
+        data-index="{{index}}"
+        bindtap="onChangeSort"
+      >{{item.title}}</view>
     </view>
-    <view class="list-tip" wx:if="{{loading}}">加载中...</view>
-    <view class="list-tip" wx:if="{{!loading && list.length > 0 && !hasMore}}">没有更多内容</view>
   </view>
+
+  <!-- 底部信息与操作叠层 -->
+  <view class="stream-bottom" wx:if="{{hasCurrent}}" style="padding-bottom: calc(24rpx + env(safe-area-inset-bottom));">
+    <view class="author-row">
+      <image wx:if="{{currentItem.hasAvatar}}" class="author-avatar" src="{{currentItem.authorAvatarUrl}}" mode="aspectFill" />
+      <view wx:else class="author-avatar author-avatar-ph">{{currentItem.avatarChar}}</view>
+      <view class="author-info">
+        <view class="author-name">{{currentItem.authorNickname}}</view>
+        <view class="author-time">{{currentItem.timeLine}}</view>
+      </view>
+    </view>
+    <view class="stream-content" wx:if="{{currentItem.hasContent}}">
+      <text>{{currentItem.displayContent}}</text>
+      <text class="text-toggle" wx:if="{{currentItem.needsExpand}}" catchtap="toggleExpand">{{currentItem.expanded ? '收起' : '展开'}}</text>
+    </view>
+    <view class="operate-bar">
+      <view class="operate-item" data-id="{{currentItem.id}}" catchtap="openComment">
+        <text class="operate-icon">💬</text>
+        <text class="operate-text">评论 {{currentItem.commentCount}}</text>
+      </view>
+      <view class="operate-item" data-id="{{currentItem.id}}" catchtap="openPost">
+        <text class="operate-icon">♡</text>
+        <text class="operate-text">点赞 {{currentItem.likeCount}}</text>
+      </view>
+      <button class="operate-item share-btn" open-type="share" catchtap="onShareTap">
+        <text class="operate-icon">↗</text>
+        <text class="operate-text">分享</text>
+      </button>
+    </view>
+  </view>
+
+  <!-- 空态 / 加载态 -->
+  <view class="empty-box" wx:if="{{hasLoaded && !loading && list.length === 0}}">
+    <view class="empty-glyph">🌊</view>
+    <view class="empty-text">暂无社团流水</view>
+    <view class="empty-back" bindtap="onBack">返回社团主页</view>
+  </view>
+  <view class="list-tip" wx:if="{{loading && list.length === 0}}">加载中...</view>
+  <view class="load-more-tip" wx:if="{{loading && list.length > 0}}">加载中...</view>
+  <view class="load-more-tip" wx:if="{{!loading && list.length > 0 && !hasMore}}">没有更多内容</view>
 </view>

@@ -84,9 +84,10 @@
       <text class="icon {{post.liked ? 'liked' : ''}}">{{post.liked ? '♥' : '♡'}}</text>
       <text class="count">{{post.likeCount || 0}}</text>
     </view>
-    <view class="action {{disabled ? 'action-disabled' : ''}}" catchtap="onComment">
-      <text class="icon">💬</text>
-      <text class="count">{{post.commentCount || 0}}</text>
+    <view class="action {{disabled ? 'action-disabled' : ''}} {{commentClosed ? 'action-closed' : ''}}" catchtap="onComment">
+      <text class="icon">{{commentClosed ? '🔒' : '💬'}}</text>
+      <text class="count" wx:if="{{!commentClosed}}">{{post.commentCount || 0}}</text>
+      <text class="count" wx:else>评论已关闭</text>
     </view>
     <view class="action">
       <text class="icon">👁</text>

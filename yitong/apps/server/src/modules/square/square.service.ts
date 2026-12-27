@@ -468,6 +468,7 @@ export class SquareService {
       locationDistrict?: string | null; // CR-006 发布地·区
       likeCount: number;
       viewCount: number;
+      allowComment?: boolean; // P24 开放评论（存量调用方可能未带字段，可选入参）
       publisherScope: PublicationScope;
       boostUntil: Date | null;
       createdAt: Date;
@@ -490,6 +491,7 @@ export class SquareService {
       likeCount: p.likeCount,
       commentCount: p._count?.comments ?? 0,
       viewCount: p.viewCount,
+      allowComment: p.allowComment !== false, // P25-W2 广场匿名卡透出开放评论（存量默认 true）
       platformPublished: p.publisherScope === PublicationScope.PLATFORM,
       // anonId 缺失时 liked 恒 false；有 anonId 时按 likes 关联判断
       liked: anonId ? (p.likes?.length ?? 0) > 0 : false,

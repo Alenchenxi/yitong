@@ -307,7 +307,10 @@ Page({
   },
 
   goCreatePost() {
-    wx.navigateTo({ url: '/pages/post-create/index' });
+    // P25-W2 主页发帖带 societyId：发帖成功后同时挂到当前社团主页
+    wx.navigateTo({
+      url: `/pages/post-create/index?societyId=${encodeURIComponent(this.data.societyId)}`,
+    });
   },
 
   openAdminMore() {

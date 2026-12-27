@@ -122,6 +122,7 @@
 .updated-tag { margin-left: 8rpx; font-size: 20rpx; color: var(--yt-primary-dark); }
 .row-stats { display: flex; align-items: center; gap: 20rpx; }
 .stat { font-size: 22rpx; color: var(--yt-text-sub); }
+.stat-closed { opacity: 0.75; }
 .share-btn { font-size: 26rpx; color: var(--yt-text-sub) !important; background: transparent !important; line-height: normal; padding: 0; margin: 0; }
 .share-btn::after { border: none; }
 .like { font-size: 26rpx; color: var(--yt-text-sub); }

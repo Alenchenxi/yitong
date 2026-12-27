@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
 import {
   BoardStatus,
+  CommunityMemberRole,
   ContentVisibilityScope,
   Prisma,
   PublicationScope,
@@ -266,6 +267,10 @@ export class ConfessionService {
       }
       if (society.communityId !== communityId) {
         throw new BizException(20003, '社团不属于当前圈子', HttpStatus.BAD_REQUEST);
+      }
+      // P25-W2 越权防护：仅平台管理员 / 本圈 OWNER|ADMIN / 该社团成员（ADMIN 或已关注 level>=0）可带 societyId 发帖
+      if (!(await this.canPostToSociety(uid, societyId, communityId))) {
+        throw new BizException(20003, '仅社团管理员或成员可向该社团发帖', HttpStatus.FORBIDDEN);
       }
     }
 
@@ -913,6 +918,30 @@ export class ConfessionService {
       }
     }
     return this.toPostVo(updated);
+  }
+
+  // P25-W2 社团发帖权限：平台管理员 / 本圈 OWNER|ADMIN / 该社团成员（role=ADMIN 或已关注 level>=0）
+  private async canPostToSociety(uid: string, societyId: string, communityId: string): Promise<boolean> {
+    if (!uid) return false;
+    if (await this.publicationPolicy.isPlatformUser(uid)) return true;
+    const communityManager = await this.prisma.communityMember.findFirst({
+      where: {
+        communityId,
+        userId: uid,
+        role: { in: [CommunityMemberRole.OWNER, CommunityMemberRole.ADMIN] },
+      },
+      select: { id: true },
+    });
+    if (communityManager) return true;
+    const member = await this.prisma.societyMember.findFirst({
+      where: {
+        societyId,
+        userId: uid,
+        OR: [{ role: 'ADMIN' }, { level: { gte: 0 } }],
+      },
+      select: { id: true },
+    });
+    return !!member;
   }
 
   // P24-05 帖子内容管理权限：平台管理员，或帖子所属社团的 ADMIN 成员（登录码/管理范围提权后写入）

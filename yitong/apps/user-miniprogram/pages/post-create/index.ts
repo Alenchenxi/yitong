@@ -108,6 +108,7 @@ interface PageData {
   keptVideoUrl: string; // CR-007 编辑模式：保留原视频（未替换则透传，修复编辑丢视频）
   keptVideoCover: string;
   editId: string; // P1-10 编辑模式：被编辑帖子 id（空=新建）
+  societyId: string; // P25-W2 社团主页发帖：来源社团 id（空=普通发帖）
   visibility: 'PUBLIC' | 'PRIVATE'; // P1-11 可见性选择（P24-01：草稿改本地 Storage，服务端 DRAFT 入口移除）
   allowComment: boolean; // P3 开放评论（默认 true）
   hotKeywords: Array<{ text: string; business: boolean }>; // P3 热搜词条（DuoRelease hot-keyword-box；business=P21-04 商业词标记）
@@ -229,6 +230,7 @@ Page({
     keptVideoUrl: '',
     keptVideoCover: '',
     editId: '',
+    societyId: '',
     visibility: 'PUBLIC',
     allowComment: true, // P3 开放评论（默认开放）
     hotKeywords: [],
@@ -274,10 +276,16 @@ Page({
   draftSaveTimer: null as ReturnType<typeof setTimeout> | null,
   draftSubmitted: false,
 
-  async onLoad(options: { circleId?: string; editId?: string; boardId?: string; boardName?: string }) {
+  async onLoad(options: { circleId?: string; editId?: string; boardId?: string; boardName?: string; societyId?: string }) {
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
     this.draftSubmitted = false;
+    let societyId = '';
+    try {
+      societyId = options.societyId ? decodeURIComponent(options.societyId) : '';
+    } catch {
+      societyId = options.societyId ?? '';
+    }
     // P4 主题骨架：跟随全局主题（切主题广播实时刷新）
     this.themeUnsubscribe = app.subscribeTheme((theme) => {
       const themeState = app.getThemeState();
@@ -307,6 +315,7 @@ Page({
       circles,
       selectedCircleId: selectedId,
       selectedCircleName: selectedName,
+      societyId: options.editId ? '' : societyId, // 编辑不改社团关联，仅新建携带
     };
 
     // P1-10 编辑模式：从 storage 取出被编辑帖
@@ -533,7 +542,7 @@ Page({
       originalImages: [],
       tags,
       tagCount: tags.filter((t) => t.selected).length,
-      isAnonymous: !!saved.isAnonymous && this.data.showAnonymousPublish,
+      isAnonymous: !!saved.isAnonymous && this.data.showAnonymousPublish && !this.data.societyId,
       video: saved.video ?? null,
       keptVideoUrl: '',
       keptVideoCover: '',
@@ -1000,8 +1009,12 @@ Page({
     this.scheduleDraftSave();
   },
 
-  // 匿名开关联动：开匿名自动关投票（匿名帖不允许带投票）
+  // 匿名开关联动：开匿名自动关投票（匿名帖不允许带投票）；社团主页发帖不支持匿名
   toggleAnonymous() {
+    if (this.data.societyId && !this.data.isAnonymous) {
+      wx.showToast({ title: '匿名帖不支持关联社团', icon: 'none' });
+      return;
+    }
     const next = !this.data.isAnonymous;
     this.setData({ isAnonymous: next, ...(next ? { voteEnabled: false } : {}) });
     this.scheduleDraftSave();
@@ -1078,9 +1091,10 @@ Page({
   },
 
   updateAnonymousContentVisibility(enabled: boolean) {
+    const canAnonymous = enabled && !this.data.societyId;
     this.setData({
       showAnonymousPublish: enabled,
-      ...(!enabled ? { isAnonymous: false } : {}),
+      ...(!canAnonymous ? { isAnonymous: false } : {}),
       // CR-007 匿名内容关闭时隐藏私密发布选项；已选私密则重置为公开
       ...(!enabled && this.data.visibility === 'PRIVATE' ? { visibility: 'PUBLIC' } : {}),
     });
@@ -1358,7 +1372,7 @@ Page({
           content: this.data.content.trim(),
           images: finalImageUrls,
           tags: selectedTagNames,
-          isAnonymous: this.data.showAnonymousPublish && this.data.isAnonymous,
+          isAnonymous: this.data.showAnonymousPublish && this.data.isAnonymous && !this.data.societyId,
           videoUrl,
           videoCover,
           visibility: this.data.visibility,
@@ -1366,6 +1380,7 @@ Page({
           boardId, // P0-30/P3：必选版块（子版块优先）
           peizhenInfo, // P0-30：仅陪诊版块携带（服务端强校验）
           vote, // P0-31/P3：发起投票（可空；匿名帖服务端 20008 拒）
+          societyId: this.data.societyId || undefined, // P25-W2 社团主页发帖关联（服务端校验成员/管理员权限）
         });
         const t = this.data.visibility === 'PRIVATE' ? '已存为私密' : '发布成功';
         successToast = t;

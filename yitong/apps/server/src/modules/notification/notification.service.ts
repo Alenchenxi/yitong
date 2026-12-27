@@ -150,6 +150,10 @@ export const REALTIME_PUSH_TYPE_MAP: Readonly<Record<string, RealtimePushType>> 
   member_purchased: 'notify',
   member_expiring: 'notify',
   member_expired: 'notify',
+  // P25-W2 漂流瓶完整版补充通用 notify 帧（无专用帧类型；bottle_received 等保持不映射，避免破坏 P24-02 契约）
+  bottle_unlock_request: 'notify',
+  bottle_unlock_approved: 'notify',
+  qiubo_received: 'notify',
 };
 
 export interface RealtimePushFrame {

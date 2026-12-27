@@ -42,6 +42,7 @@ Component({
     isSold: false, // P22 W2 闲置交易：已售出（SOLD）标记 + 卡片置灰
     avatarChar: '',
     hasAvatar: false,
+    commentClosed: false, // P25-W2 树洞匿名帖作者关闭评论（与详情页展示一致）
     // 图片九宫格布局：1 张大图 / 2-4 张 2 列 / 5-9 张 3 列
     imgLayout: '' as '' | 'one' | 'two' | 'three',
     // P0-30 陪诊信息小卡：TS 预计算展示行（WXML 无表达式，标签+值拼好整行透出）
@@ -67,6 +68,7 @@ Component({
       mood?: string | null; // CR-001 树洞 mood
       boardName?: string | null; // P0-30 版块名标签
       tradeStatus?: 'ON_SALE' | 'SOLD' | null; // P22 W2 闲置交易状态
+      allowComment?: boolean; // P25-W2 树洞开放评论（false=作者关闭评论）
       peizhenInfo?: {
         hospital?: string | null;
         visitDate?: string | null;
@@ -102,6 +104,7 @@ Component({
         isSold: p.tradeStatus === 'SOLD',
         avatarChar: isAnon ? '?' : ((p.authorNickname ?? '?').slice(0, 1)),
         hasAvatar: !isAnon && !!p.authorAvatarUrl,
+        commentClosed: isAnon && p.allowComment === false,
         imgLayout: this.calcLayout(p.images?.length ?? 0),
         peizhenLines: lines,
         hasPeizhen: lines.length > 0,

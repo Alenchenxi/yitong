@@ -364,6 +364,7 @@ export class BottleMatchService {
       record.state !== BottleMatchState.INIT
       && record.state !== BottleMatchState.SEARCHING
       && record.state !== BottleMatchState.FAILED
+      && record.state !== BottleMatchState.EXPIRED // P25-W2 超时后允许扩大范围重试
     ) {
       throw new BizException(BOTTLE_FULL_ERROR_CODES.MATCH_STATE_INVALID, '当前匹配状态无法扩大范围', HttpStatus.CONFLICT);
     }

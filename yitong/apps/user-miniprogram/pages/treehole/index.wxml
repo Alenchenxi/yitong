@@ -95,7 +95,8 @@
       <view class="row">
         <text class="time">{{item.timeText}}<text wx:if="{{item.isUpdated}}" class="updated-tag">已更新</text></text>
         <view class="row-stats">
-          <text class="stat">💬 {{item.commentCount || 0}}</text>
+          <text class="stat" wx:if="{{item.allowComment !== false}}">💬 {{item.commentCount || 0}}</text>
+          <text class="stat stat-closed" wx:else>评论已关闭</text>
           <text class="stat">👁 {{item.viewCount || 0}}</text>
           <!-- 转发给微信好友：open-type=share 触发宿主页 onShareAppMessage；catchtap 吞冒泡防跳详情 -->
           <button class="share-btn" open-type="share" data-id="{{item.id}}" catchtap="onShareTap">↗</button>

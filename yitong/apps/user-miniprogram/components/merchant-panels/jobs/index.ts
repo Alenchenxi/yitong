@@ -5,6 +5,7 @@ import {
   listJobPosts,
   takeDownJobPost,
   publishJobPost,
+  JOB_CATEGORY_LABELS,
   type JobPostVo,
   type MerchantDashboardVo,
 } from '../../../services/job';
@@ -38,6 +39,8 @@ type RangeValue = (typeof RANGE_FILTERS)[number]['value'];
 interface PostItem extends JobPostVo {
   statusText: string;
   pendingCount: number;
+  categoryText: string;
+  workTimeText: string;
 }
 
 Component({
@@ -61,9 +64,12 @@ Component({
     activeStatus: '' as string,
     activeRange: 'all' as RangeValue,
     keyword: '' as string,
+    hasActiveFilter: false,
+    skeletonItems: [1, 2, 3],
     posts: [] as PostItem[],
     dashboard: null as MerchantDashboardVo | null,
     loading: false,
+    loadedOnce: false,
   },
 
   methods: {
@@ -105,8 +111,12 @@ Component({
           ...p,
           statusText: STATUS_TEXT[p.status] ?? p.status,
           pendingCount: p.pendingApplicationCount ?? 0,
+          categoryText: p.customCategory?.trim()
+            || (p.category ? JOB_CATEGORY_LABELS[p.category] : '')
+            || '',
+          workTimeText: (p.workPeriods ?? []).join(' / '),
         }));
-        this.setData({ posts, dashboard });
+        this.setData({ posts, dashboard, loadedOnce: true });
       } finally {
         this.setData({ loading: false });
       }
@@ -116,7 +126,10 @@ Component({
     onStatusTap(e: WechatMiniprogram.TouchEvent) {
       const value = (e.currentTarget.dataset.value as string) ?? '';
       if (value === this.data.activeStatus) return;
-      this.setData({ activeStatus: value });
+      this.setData({
+        activeStatus: value,
+        hasActiveFilter: !!(value || this.data.keyword.trim()),
+      });
       this.load();
     },
 
@@ -130,9 +143,28 @@ Component({
 
     // M3-02 搜索
     onKeywordInput(e: WechatMiniprogram.Input) {
-      this.setData({ keyword: e.detail.value });
+      const keyword = e.detail.value;
+      this.setData({
+        keyword,
+        hasActiveFilter: !!(this.data.activeStatus || keyword.trim()),
+      });
     },
     onSearch() {
+      this.load();
+    },
+    clearKeyword() {
+      this.setData({
+        keyword: '',
+        hasActiveFilter: !!this.data.activeStatus,
+      });
+      this.load();
+    },
+    clearFilters() {
+      this.setData({
+        activeStatus: '',
+        keyword: '',
+        hasActiveFilter: false,
+      });
       this.load();
     },
 

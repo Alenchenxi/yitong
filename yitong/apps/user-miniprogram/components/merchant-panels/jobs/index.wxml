@@ -1,13 +1,19 @@
 <view class="page">
   <!-- 顶部 banner + 发岗按钮 -->
   <view class="banner">
-    <view class="banner-title">商家招聘工作台</view>
-    <view class="banner-sub">发布岗位 · 收到报名 · 录用学生</view>
-    <button class="post-btn" bindtap="goPost">+ 发布新岗位</button>
+    <view class="banner-text">
+      <view class="banner-title">商家招聘工作台</view>
+      <view class="banner-sub">发布岗位 · 收到报名 · 录用学生</view>
+    </view>
+    <button class="post-btn" bindtap="goPost">＋ 发布新岗位</button>
   </view>
 
   <!-- M3-01 数据看板：时间范围 tab + 4 列概览 -->
-  <view class="dashboard yt-card" wx:if="{{dashboard}}">
+  <view class="dashboard yt-card">
+    <view class="dash-head">
+      <text class="dash-title">数据看板</text>
+      <text class="dash-sub">岗位表现一览</text>
+    </view>
     <scroll-view class="range-scroll" scroll-x enhanced show-scrollbar="{{false}}">
       <view class="range-row">
         <view
@@ -19,7 +25,7 @@
         >{{item.label}}</view>
       </view>
     </scroll-view>
-    <view class="stats">
+    <view class="stats" wx:if="{{dashboard}}">
       <view class="stat">
         <text class="stat-num">{{dashboard.viewCount}}</text>
         <text class="stat-label">浏览</text>
@@ -37,6 +43,7 @@
         <text class="stat-label">已录用</text>
       </view>
     </view>
+    <view class="dash-loading" wx:else>数据加载中...</view>
   </view>
 
   <!-- M3-02 搜索 + M3-03 状态筛选 -->
@@ -50,6 +57,7 @@
         bindinput="onKeywordInput"
         bindconfirm="onSearch"
       />
+      <view class="search-clear" wx:if="{{keyword}}" catchtap="clearKeyword">✕</view>
       <view class="search-btn" catchtap="onSearch">搜索</view>
     </view>
     <scroll-view class="status-scroll" scroll-x enhanced show-scrollbar="{{false}}">
@@ -63,64 +71,103 @@
         >{{item.label}}</view>
       </view>
     </scroll-view>
+    <view class="filter-summary" wx:if="{{hasActiveFilter}}">
+      <text class="filter-summary-text">已应用筛选条件</text>
+      <text class="filter-clear" catchtap="clearFilters">清除筛选</text>
+    </view>
   </view>
 
   <view class="section-title">
     <text>我的岗位</text>
     <text class="section-extra">{{posts.length}} 个</text>
   </view>
-  <view class="card" wx:for="{{posts}}" wx:key="id">
-    <view class="card-main" data-id="{{item.id}}" bindtap="goDetail">
-      <view class="title">{{item.title}}</view>
-      <view class="meta">
-        <text class="salary">{{item.salary}}</text>
-        <text class="status status-{{item.status}}">{{item.statusText}}</text>
+
+  <!-- 首屏骨架 -->
+  <block wx:if="{{loading && !loadedOnce}}">
+    <view class="skeleton-card" wx:for="{{skeletonItems}}" wx:key="*this">
+      <view class="skeleton-line w60"></view>
+      <view class="skeleton-line w40"></view>
+      <view class="skeleton-line w80"></view>
+    </view>
+  </block>
+
+  <block wx:else>
+    <view class="card" wx:for="{{posts}}" wx:key="id">
+      <view class="card-main" data-id="{{item.id}}" bindtap="goDetail">
+        <view class="card-head">
+          <view class="title">{{item.title}}</view>
+          <text class="status-pill status-{{item.status}}">{{item.statusText}}</text>
+        </view>
+        <view class="card-tags" wx:if="{{item.urgent || item.online || item.platformPublished || item.status === 'PENDING'}}">
+          <text class="mini-chip urgent" wx:if="{{item.urgent}}">急招</text>
+          <text class="mini-chip online" wx:if="{{item.online}}">可线上</text>
+          <text class="mini-chip" wx:if="{{item.platformPublished}}">平台发布</text>
+          <text class="mini-chip accent" wx:if="{{item.status === 'PENDING'}}">{{item.canFreeRepublish ? '可免费重发' : '待付费发布'}}</text>
+        </view>
+        <view class="meta">
+          <text class="salary">{{item.salary}}</text>
+        </view>
+        <view class="dur-row">
+          <text class="dur">{{item.duration === 'D90' ? '90 天' : '30 天'}}</text>
+          <text class="dur-dot" wx:if="{{item.location}}">·</text>
+          <text class="dur loc" wx:if="{{item.location}}">{{item.location}}</text>
+        </view>
+        <view class="sub-row" wx:if="{{item.categoryText || item.workTimeText}}">
+          <text class="sub-chip" wx:if="{{item.categoryText}}">{{item.categoryText}}</text>
+          <text class="sub-chip" wx:if="{{item.workTimeText}}">{{item.workTimeText}}</text>
+        </view>
       </view>
-      <view class="dur">{{item.duration === 'D90' ? '90 天' : '30 天'}} · {{item.location}}</view>
+      <!-- M3-06 报名管理入口：待处理数 badge，点击跳候选人 tab 预筛选 -->
+      <view
+        wx:if="{{item.pendingCount > 0}}"
+        class="pending-badge"
+        data-id="{{item.id}}"
+        catchtap="goCandidates"
+      >{{item.pendingCount}} 条待处理报名 ›</view>
+      <!-- M3-04 编辑 / M3-05 下架 / 付费发布（同行） -->
+      <view class="card-actions" wx:if="{{item.status === 'PENDING' || item.status === 'PUBLISHED'}}">
+        <button
+          class="action-btn edit-btn"
+          size="mini"
+          catchtap="goEdit"
+          data-id="{{item.id}}"
+        >编辑</button>
+        <!-- P2-74 有效期内已发布过（编辑回退）→「发布」免付费直发；新草稿 →「付费发布」走支付 -->
+        <button
+          wx:if="{{item.status === 'PENDING' && item.canFreeRepublish}}"
+          class="action-btn pay-btn"
+          size="mini"
+          catchtap="onPublish"
+          data-id="{{item.id}}"
+        >发布</button>
+        <button
+          wx:if="{{item.status === 'PENDING' && !item.canFreeRepublish}}"
+          class="action-btn pay-btn"
+          size="mini"
+          catchtap="goPay"
+          data-id="{{item.id}}"
+          data-dur="{{item.duration}}"
+        >付费发布</button>
+        <button
+          wx:if="{{item.status === 'PUBLISHED'}}"
+          class="action-btn takedown-btn"
+          size="mini"
+          catchtap="onTakeDown"
+          data-id="{{item.id}}"
+          data-title="{{item.title}}"
+        >下架</button>
+      </view>
+      <view class="card-actions" wx:elif="{{item.status === 'TAKEN_DOWN' || item.status === 'EXPIRED'}}">
+        <button class="action-btn ghost-btn" size="mini" catchtap="goDetail" data-id="{{item.id}}">查看详情</button>
+      </view>
     </view>
-    <!-- M3-06 报名管理入口：待处理数 badge，点击跳候选人 tab 预筛选 -->
-    <view
-      wx:if="{{item.pendingCount > 0}}"
-      class="pending-badge"
-      data-id="{{item.id}}"
-      catchtap="goCandidates"
-    >{{item.pendingCount}} 条待处理报名</view>
-    <!-- M3-04 编辑 / M3-05 下架 / 付费发布（同行） -->
-    <view class="card-actions" wx:if="{{item.status === 'PENDING' || item.status === 'PUBLISHED'}}">
-      <button
-        class="action-btn edit-btn"
-        size="mini"
-        catchtap="goEdit"
-        data-id="{{item.id}}"
-      >编辑</button>
-      <!-- P2-74 有效期内已发布过（编辑回退）→「发布」免付费直发；新草稿 →「付费发布」走支付 -->
-      <button
-        wx:if="{{item.status === 'PENDING' && item.canFreeRepublish}}"
-        class="action-btn pay-btn"
-        size="mini"
-        catchtap="onPublish"
-        data-id="{{item.id}}"
-      >发布</button>
-      <button
-        wx:if="{{item.status === 'PENDING' && !item.canFreeRepublish}}"
-        class="action-btn pay-btn"
-        size="mini"
-        catchtap="goPay"
-        data-id="{{item.id}}"
-        data-dur="{{item.duration}}"
-      >付费发布</button>
-      <button
-        wx:if="{{item.status === 'PUBLISHED'}}"
-        class="action-btn takedown-btn"
-        size="mini"
-        catchtap="onTakeDown"
-        data-id="{{item.id}}"
-        data-title="{{item.title}}"
-      >下架</button>
+
+    <view class="empty" wx:if="{{!loading && posts.length === 0}}">
+      <view class="empty-glyph">📋</view>
+      <view class="empty-title">{{hasActiveFilter ? '没有符合条件的岗位' : '还没有岗位'}}</view>
+      <view class="empty-sub">{{hasActiveFilter ? '换个关键词或状态筛选试试' : '点上方按钮发布第一个岗位'}}</view>
+      <view class="empty-action" wx:if="{{hasActiveFilter}}" catchtap="clearFilters">清除筛选</view>
+      <view class="empty-action primary" wx:else catchtap="goPost">发布新岗位</view>
     </view>
-  </view>
-  <view class="empty" wx:if="{{posts.length === 0}}">
-    <view class="empty-title">还没有岗位</view>
-    <view class="empty-sub">点上方按钮发布第一个岗位</view>
-  </view>
+  </block>
 </view>

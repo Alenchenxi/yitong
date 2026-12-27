@@ -218,13 +218,16 @@
     <switch checked="{{allowComment}}" bindchange="onAllowCommentChange" color="{{themeColor}}" />
   </view>
 
+  <!-- P25-W2 社团主页发帖提示（来自社团主页带 societyId 进入） -->
+  <view class="society-post-tip" wx:if="{{societyId}}">将同时发布到社团主页，匿名发布不支持关联社团</view>
+
   <!-- 匿名 -->
   <view class="row-card" wx:if="{{showAnonymousPublish}}">
     <view class="anon-label">
       <text class="label">匿名发布</text>
-      <text class="anon-tip">{{isAnonymous ? '将隐藏真实身份' : '默认显示昵称'}}</text>
+      <text class="anon-tip">{{societyId ? '社团帖不支持匿名' : (isAnonymous ? '将隐藏真实身份' : '默认显示昵称')}}</text>
     </view>
-    <switch checked="{{isAnonymous}}" bindchange="toggleAnonymous" color="{{themeColor}}" disabled="{{visibility !== 'PUBLIC'}}" />
+    <switch checked="{{isAnonymous}}" bindchange="toggleAnonymous" color="{{themeColor}}" disabled="{{visibility !== 'PUBLIC' || societyId !== ''}}" />
   </view>
 
   <!-- P1-11 可见性：公开 / 私密（P24-01 草稿改本地自动保存，不再提供草稿/定时发布入口） -->

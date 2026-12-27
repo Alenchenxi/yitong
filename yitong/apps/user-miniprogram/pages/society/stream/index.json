@@ -1,5 +1,7 @@
 {
+  "navigationStyle": "custom",
   "navigationBarTitleText": "社团流水",
-  "usingComponents": {},
-  "enablePullDownRefresh": true
+  "enablePullDownRefresh": false,
+  "disableScroll": true,
+  "usingComponents": {}
 }

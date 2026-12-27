@@ -591,6 +591,22 @@ Component({
       } else if (targetType === 'party' || targetType === 'party_message') {
         // P9 预留攒局消息跳转（P10 攒局详情页接入）
         wx.navigateTo({ url: `/pages/party/detail/index?id=${targetId}` });
+      } else if (targetType === 'drift-bottle') {
+        // P25-W2 漂流瓶：匿名内容关闭时不跳转；bottle_match=对端 anonId → 名片，其余=瓶子 id → 详情
+        if (!this.data.anonymousContentEnabled) return;
+        if (notificationType === 'bottle_match') {
+          wx.navigateTo({ url: `/pages/bottle/card/index?anonId=${encodeURIComponent(targetId)}` });
+        } else {
+          wx.navigateTo({ url: `/pages/bottle/detail/index?id=${encodeURIComponent(targetId)}` });
+        }
+      } else if (targetType === 'bottle-chat') {
+        // P25-W2 瓶聊/掉马解冻通知：targetId=对端 anonId → 瓶聊会话
+        if (!this.data.anonymousContentEnabled) return;
+        wx.navigateTo({ url: `/pages/bottle/chat/index?peerAnonId=${encodeURIComponent(targetId)}` });
+      } else if (targetType === 'qiubo') {
+        // P25-W2 秋波暗号收到通知：进入「收到的秋波」列表
+        if (!this.data.anonymousContentEnabled) return;
+        wx.navigateTo({ url: '/pages/bottle/qiubo/received/index' });
       }
     },
 

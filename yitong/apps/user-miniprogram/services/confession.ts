@@ -152,6 +152,7 @@ export interface CreatePostPayload {
   boardId?: string | null; // P0-30/P3 版块归属（必选；编辑可省略保持）
   peizhenInfo?: PeizhenInfo | null; // P0-30 陪诊结构化信息（仅陪诊版块；null=清空）
   vote?: PostVotePayload | null; // P0-31 发起投票（仅实名帖；编辑仅可给无投票的帖新增）
+  societyId?: string; // P25-W2 社团主页发帖：同时挂到社团（仅创建；服务端校验成员/管理员权限）
 }
 
 export interface CommentVo {
@@ -313,6 +314,7 @@ export function createPost(circleId: string, payload: CreatePostPayload) {
       boardId: payload.boardId, // P0-30/P3 版块归属
       peizhenInfo: payload.peizhenInfo, // P0-30 陪诊结构化信息
       vote: payload.vote, // P0-31 发起投票（可空）
+      ...(payload.societyId ? { societyId: payload.societyId } : {}), // P25-W2 社团主页发帖（仅传非空）
     },
   });
 }
