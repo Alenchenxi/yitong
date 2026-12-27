@@ -49,6 +49,7 @@
           <text class="msg-time">{{item.timeText}}</text>
         </view>
         <view class="msg-body {{item.unreadCount > 0 && chatForm !== 'NONE' ? 'msg-body-unread' : ''}}">
+          <image wx:if="{{item.thumbUrl}}" class="msg-thumb" src="{{item.thumbUrl}}" mode="aspectFill" lazy-load />
           <text class="msg-text">{{item.targetText}}</text>
         </view>
       </view>

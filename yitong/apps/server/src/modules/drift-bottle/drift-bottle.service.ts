@@ -651,7 +651,7 @@ export class DriftBottleService {
     const [profiles, sessions, blocks] = await Promise.all([
       this.prisma.anonymousProfile.findMany({
         where: { anonId: { in: peerIds } },
-        select: { anonId: true, nickname: true, avatar: true },
+        select: { anonId: true, nickname: true, avatar: true, userId: true },
       }),
       this.prisma.chatSession.findMany({
         where: { ownerId: anonId, peerId: { in: peerIds } },
@@ -662,6 +662,15 @@ export class DriftBottleService {
       }),
     ]);
     const profileMap = new Map(profiles.map((p) => [p.anonId, p]));
+    const userIds = Array.from(new Set(profiles.map((p) => p.userId).filter(Boolean)));
+    const userGenderMap = new Map<string, string | null>();
+    if (userIds.length > 0) {
+      const users = await this.prisma.user.findMany({
+        where: { id: { in: userIds } },
+        select: { id: true, gender: true },
+      });
+      for (const u of users) userGenderMap.set(u.id, u.gender ?? null);
+    }
     const sessionMap = new Map(sessions.map((s) => [s.peerId, s]));
     const blockedSet = new Set<string>();
     for (const b of blocks) {
@@ -679,6 +688,7 @@ export class DriftBottleService {
           peerAnonId: r.peerAnonId,
           peerNickname: profile?.nickname ?? '匿名用户',
           peerAvatar: profile?.avatar ?? null,
+          peerGender: profile?.userId ? userGenderMap.get(profile.userId) ?? null : null,
           bottleId: r.bottleId,
           bottleContent: r.bottleContent,
           bottleImage: r.bottleImage,

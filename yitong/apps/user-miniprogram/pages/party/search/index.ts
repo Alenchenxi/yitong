@@ -46,7 +46,7 @@ Page({
     try {
       const meta = await getPartyMeta();
       const tags: PartyTagVo[] = [
-        { id: -1, name: '热门', color: '#F9C801', badge: '热' },
+        { id: -1, name: '热门', color: '#F9C801', badge: '热', count: 0 },
         ...meta.tags,
       ];
       this.setData({ tags });

@@ -1,12 +1,21 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
   <view class="top-bar">
     <view class="peer-avatar">{{peerAvatar}}</view>
-    <view class="peer-name">{{peerNickname}}</view>
+    <view class="peer-main">
+      <view class="peer-name-row">
+        <text class="peer-name">{{peerNickname}}</text>
+        <image wx:if="{{peerGenderIcon}}" class="peer-gender" src="{{peerGenderIcon}}" mode="aspectFit" />
+      </view>
+      <text wx:if="{{peerSchool}}" class="peer-school">{{peerSchool}}</text>
+    </view>
     <view class="top-actions">
       <view class="top-btn" bindtap="toggleUnlockPanel">{{unlocked ? '已解锁' : '解冻'}}</view>
       <view class="top-btn" bindtap="openReport">举报</view>
       <view class="top-btn" bindtap="blockPeer">屏蔽</view>
     </view>
+  </view>
+  <view wx:if="{{peerTags.length > 0}}" class="peer-tags-row">
+    <text wx:for="{{peerTags}}" wx:key="*this" class="peer-tag">{{item}}</text>
   </view>
 
   <!-- 掉马 / 解冻面板（普通布局节点，非 fixed） -->

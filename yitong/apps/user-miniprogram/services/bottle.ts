@@ -65,6 +65,7 @@ export interface BottleConversationVo {
   peerAnonId: string;
   peerNickname: string;
   peerAvatar: string | null;
+  peerGender?: string | null;
   bottleId: string;
   bottleContent: string;
   bottleImage: string | null;

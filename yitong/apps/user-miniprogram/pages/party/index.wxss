@@ -267,6 +267,13 @@ page {
   font-weight: 700;
   color: var(--color-text-base, #1d2129);
 }
+.chip-count {
+  position: relative;
+  z-index: 1;
+  font-size: 20rpx;
+  font-weight: 400;
+  color: inherit;
+}
 
 .filter-chip-on .chip-text {
   color: #ffffff;

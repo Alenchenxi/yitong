@@ -152,11 +152,19 @@ page {
 .msg-body {
   display: flex;
   align-items: center;
+  gap: 16rpx;
   height: 130rpx;
-  padding: 0 41rpx 0 25rpx;
+  padding: 0 25rpx;
   border-radius: 6rpx;
   background: var(--color-bg-2, #f2f3f5);
   box-sizing: border-box;
+}
+.msg-thumb {
+  flex-shrink: 0;
+  width: 92rpx;
+  height: 92rpx;
+  border-radius: 10rpx;
+  background: var(--color-bg-1, #fff);
 }
 
 .msg-body-unread {
@@ -168,6 +176,8 @@ page {
 }
 
 .msg-text {
+  flex: 1;
+  min-width: 0;
   font-size: 28rpx;
   line-height: 40rpx;
   color: var(--color-text-desc, #86909c);

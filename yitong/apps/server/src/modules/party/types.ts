@@ -8,6 +8,7 @@ export interface PartyTagVo {
   name: string;
   color: string;
   badge: string;
+  count: number;
 }
 
 export interface PartyConfigVo {
@@ -201,6 +202,7 @@ export interface PartyMessageItemVo {
   lastTitle: string;
   lastContent: string;
   targetText: string;
+  thumbUrl: string | null;
 }
 
 export interface PartyMessagesResult {

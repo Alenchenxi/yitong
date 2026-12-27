@@ -96,10 +96,22 @@
   align-items: center;
 }
 
+.conv-nick-row {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  min-width: 0;
+}
 .conv-nick {
   font-size: 30rpx;
   font-weight: 700;
   color: var(--yt-text-main);
+}
+.conv-gender {
+  flex-shrink: 0;
+  width: 28rpx;
+  height: 28rpx;
+  opacity: 0.8;
 }
 
 .conv-time {

@@ -48,8 +48,8 @@ export class PartyController {
   }
 
   @Get('tags')
-  async tags() {
-    return ok(await this.party.getMeta());
+  async tags(@Req() req: AuthenticatedRequest, @Query('communityId') communityId?: string) {
+    return ok(await this.party.getMeta(req.user!.uid, communityId));
   }
 
   @Get('banner')

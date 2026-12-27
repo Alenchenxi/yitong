@@ -20,6 +20,13 @@ interface ConversationItem extends BottleConversationVo {
   avatarUrl: string;
   avatarText: string;
   previewText: string;
+  genderIcon: string;
+}
+
+function genderIconOf(gender: string | null | undefined): string {
+  if (gender === 'male') return '/assets/icons/ui-male.png';
+  if (gender === 'female') return '/assets/icons/ui-female.png';
+  return '';
 }
 
 interface BottleItem extends MyBottleItem {
@@ -77,6 +84,7 @@ Page({
           avatarUrl: /^\/assets\//.test(item.peerAvatar || '') ? item.peerAvatar || '' : '',
           avatarText: (item.peerNickname || '').slice(0, 1) || '匿',
           previewText: item.lastMessage || '收下了你的漂流瓶，打个招呼吧',
+          genderIcon: genderIconOf(item.peerGender),
         })),
         unreadTotal: conv.unreadTotal || 0,
         bottles: (mine.list || []).map((item) => ({

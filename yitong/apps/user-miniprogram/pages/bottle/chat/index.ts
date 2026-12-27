@@ -11,6 +11,7 @@ import {
   reportAnonChat,
 } from '../../../services/treehole';
 import {
+  getBottleCard,
   getBottleImCredential,
   getBottleUnlockStatus,
   listBottleMessages,
@@ -67,6 +68,9 @@ Page({
     bottleId: '',
     peerNickname: '匿名同学',
     peerAvatar: '',
+    peerGenderIcon: '',
+    peerSchool: '',
+    peerTags: [] as string[],
     messages: [] as MessageItem[],
     inputValue: '',
     sending: false,
@@ -132,9 +136,27 @@ Page({
   },
 
   async initChat() {
-    await this.loadHistory();
+    await Promise.all([this.loadHistory(), this.loadPeerCard()]);
     this.setupWs();
     await this.loadUnlockStatus();
+  },
+
+  // 顶栏匿名资料卡：性别/学校/标签（服务端匿名片派生，不含真实 uid）
+  async loadPeerCard() {
+    const peerAnonId = this.data.peerAnonId;
+    if (!peerAnonId) return;
+    try {
+      const card = await getBottleCard(peerAnonId);
+      const gender = card.gender === 'male' ? '/assets/icons/ui-male.png' : card.gender === 'female' ? '/assets/icons/ui-female.png' : '';
+      this.setData({
+        peerNickname: card.nickname || this.data.peerNickname,
+        peerGenderIcon: gender,
+        peerSchool: card.school || '',
+        peerTags: (card.tags || []).slice(0, 4),
+      });
+    } catch {
+      /* 匿名卡加载失败不影响聊天 */
+    }
   },
 
   async loadUnlockStatus() {

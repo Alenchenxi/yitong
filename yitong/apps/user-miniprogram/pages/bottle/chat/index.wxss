@@ -17,6 +17,7 @@
 }
 
 .peer-avatar {
+  flex-shrink: 0;
   width: 64rpx;
   height: 64rpx;
   border-radius: 50%;
@@ -27,8 +28,19 @@
   font-size: 32rpx;
 }
 
-.peer-name {
+.peer-main {
   flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.peer-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  min-width: 0;
+}
+.peer-name {
   min-width: 0;
   font-size: 30rpx;
   font-weight: 700;
@@ -36,6 +48,37 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.peer-gender {
+  flex-shrink: 0;
+  width: 28rpx;
+  height: 28rpx;
+  opacity: 0.8;
+}
+.peer-school {
+  margin-top: 2rpx;
+  font-size: 22rpx;
+  color: var(--yt-text-sub);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.peer-tags-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+  padding: 10rpx 24rpx;
+  background: var(--yt-card);
+  border-bottom: 1rpx solid var(--yt-border);
+  flex-shrink: 0;
+}
+.peer-tag {
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  background: var(--yt-primary-light);
+  color: var(--yt-text-sub);
+  font-size: 20rpx;
+  line-height: 1.5;
 }
 
 .top-actions {

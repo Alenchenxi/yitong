@@ -37,7 +37,10 @@
         <view class="conv-avatar"><image wx:if="{{item.avatarUrl}}" class="bottle-avatar-img" src="{{item.avatarUrl}}" mode="aspectFill" /><block wx:else>{{item.avatarText}}</block></view>
         <view class="conv-info">
           <view class="conv-head">
-            <text class="conv-nick">{{item.peerNickname}}</text>
+            <view class="conv-nick-row">
+              <text class="conv-nick">{{item.peerNickname}}</text>
+              <image wx:if="{{item.genderIcon}}" class="conv-gender" src="{{item.genderIcon}}" mode="aspectFit" />
+            </view>
             <text class="conv-time">{{item.timeText}}</text>
           </view>
           <view class="conv-body">

@@ -203,10 +203,22 @@ export class PartyService {
     };
   }
 
-  async getMeta(): Promise<{ tags: PartyTagVo[]; config: PartyConfigVo }> {
+  async getMeta(uid?: string, communityId?: string): Promise<{ tags: PartyTagVo[]; config: PartyConfigVo }> {
     const cfg = await this.getConfig();
+    let counts = new Map<number, number>();
+    try {
+      const cid = uid ? await this.community.resolveFeedCommunityId(uid, communityId) : undefined;
+      const grouped = await this.prisma.party.groupBy({
+        by: ['tagId'],
+        where: { state: PartyState.OPEN, ...(cid ? { communityId: cid } : {}) },
+        _count: { _all: true },
+      });
+      counts = new Map(grouped.map((g) => [g.tagId, g._count._all]));
+    } catch {
+      // 统计失败不影响标签展示（计数回落 0）
+    }
     return {
-      tags: PARTY_TAGS.map((t) => ({ ...t })),
+      tags: PARTY_TAGS.map((t) => ({ ...t, count: counts.get(t.id) ?? 0 })),
       config: {
         publishCost: cfg.publishCost,
         extraCost: cfg.extraCost,
@@ -1439,7 +1451,17 @@ export class PartyService {
       lastTitle: g.lastTitle,
       lastContent: g.lastContent,
       targetText: `${g.lastTitle}：${g.lastContent}`,
+      thumbUrl: null as string | null,
     }));
+    const partyIds = list.map((g) => g.partyId);
+    if (partyIds.length > 0) {
+      const parties = await this.prisma.party.findMany({
+        where: { id: { in: partyIds } },
+        select: { id: true, images: true },
+      });
+      const thumbMap = new Map(parties.map((p) => [p.id, p.images?.[0] ?? null]));
+      for (const item of list) item.thumbUrl = thumbMap.get(item.partyId) ?? null;
+    }
     return { chatForm, list };
   }
 

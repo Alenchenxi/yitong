@@ -70,7 +70,7 @@
             bindtap="onTagTap"
           >
             <view class="chip-bar" style="background: {{item.color}};"></view>
-            <text class="chip-text {{item.color === '#F9C801' ? 'chip-text-dark' : ''}}">{{item.name}}</text>
+            <text class="chip-text {{item.color === '#F9C801' ? 'chip-text-dark' : ''}}">{{item.name}}<text wx:if="{{item.count > 0}}" class="chip-count"> ({{item.count}})</text></text>
           </view>
         </view>
       </scroll-view>
