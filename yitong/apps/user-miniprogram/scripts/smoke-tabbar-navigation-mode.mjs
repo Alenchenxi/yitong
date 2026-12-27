@@ -26,7 +26,11 @@ assert.match(customTabBarTemplate, /catchtap="goPublish"/u, 'custom tabBar 必�
 assert.match(customTabBarTemplate, /index === 1/u, '中间发帖槽必须位于第 3 槽（首页/消息之后）');
 
 const customTabBarSource = readFileSync(resolve(root, 'custom-tab-bar/index.ts'), 'utf8');
-assert.match(customTabBarSource, /goPublish\(\)\s*\{\s*wx\.navigateTo\(\{ url: '\/pages\/post-create\/index' \}\);/u, '发帖槽点击必须直接进入发帖页');
+assert.match(
+  customTabBarSource,
+  /goPublish\(\)\s*\{[\s\S]*?wx\.navigateTo\(\{ url: '\/pages\/post-create\/index' \}\);/u,
+  '发帖入口必须进入发帖页',
+);
 assert.doesNotMatch(customTabBarSource, /pages\/content-search\/index/u, '搜索不得继续作为 tabBar 项');
 assert.match(customTabBarSource, /text: '首页'/u, '首页槽文案');
 assert.match(customTabBarSource, /text: '攒局'/u, '攒局槽文案');

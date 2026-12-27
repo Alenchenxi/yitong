@@ -60,6 +60,8 @@ Component({
     accentStyle: '',
     items: TAB_ITEMS,
     unreadBadge: '',
+    // P24-09 中间按钮弹层：发帖 / 校园跑腿（参考逆向 duoduo 中间发帖弹层）
+    showPublishMenu: false,
   },
 
   lifetimes: {
@@ -94,8 +96,13 @@ Component({
 
   pageLifetimes: {
     show() {
+      // 页面重新展示时收起弹层，避免返回后遮挡内容
+      if (this.data.showPublishMenu) this.setData({ showPublishMenu: false });
       this.syncSelectedPath();
       void refreshNotificationUnreadTotal();
+    },
+    hide() {
+      if (this.data.showPublishMenu) this.setData({ showPublishMenu: false });
     },
   },
 
@@ -112,8 +119,25 @@ Component({
       wx.switchTab({ url: path });
     },
 
+    togglePublishMenu() {
+      this.setData({ showPublishMenu: !this.data.showPublishMenu });
+    },
+
+    closePublishMenu() {
+      if (this.data.showPublishMenu) this.setData({ showPublishMenu: false });
+    },
+
+    // 弹层遮罩吞掉滚动，防止底层页面穿透滚动
+    noop() {},
+
     goPublish() {
+      this.setData({ showPublishMenu: false });
       wx.navigateTo({ url: '/pages/post-create/index' });
+    },
+
+    goErrand() {
+      this.setData({ showPublishMenu: false });
+      wx.navigateTo({ url: '/pages/errand/home/index' });
     },
   },
 });

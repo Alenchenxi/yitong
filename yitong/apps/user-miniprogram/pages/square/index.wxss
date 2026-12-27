@@ -165,6 +165,7 @@
 .quick-icon-board { background: var(--yt-primary-light); }
 .quick-icon-hot { background: var(--yt-primary-light); }
 .quick-icon-tutor { background: var(--yt-primary-light); }
+.quick-icon-errand { background: var(--yt-primary-light); }
 .quick-icon-glyph { font-size: 44rpx; color: var(--yt-primary-dark); line-height: 1; }
 .quick-text { font-size: 24rpx; color: var(--yt-text-main); margin-top: 10rpx; white-space: nowrap; }
 

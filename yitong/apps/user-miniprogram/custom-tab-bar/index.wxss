@@ -96,6 +96,12 @@
   position: relative;
   width: 36rpx;
   height: 36rpx;
+  transition: transform 0.2s ease;
+}
+
+/* P24-09 弹层展开时中间加号旋转为关闭态 */
+.tabbar-publish.open .tabbar-publish-plus {
+  transform: rotate(45deg);
 }
 
 .tabbar-publish-plus::before,
@@ -152,4 +158,175 @@
 
 .tabbar.theme-dark .tabbar-text.selected {
   color: var(--tb-text-selected);
+}
+
+/* ===== P24-09 中间按钮选择层（发帖 / 校园跑腿 / 取消），主题变量自持 ===== */
+.tabbar-popup {
+  --tb-bg: #ffffff;
+  --tb-border: #e5e6eb;
+  --tb-text: #86909c;
+  --tb-text-selected: #1d2129;
+  --tb-accent: #f9c801;
+  --tb-popup-option-bg: #f7f8fa;
+  --tb-popup-cancel-bg: #ffffff;
+  --tb-popup-mask: rgba(0, 0, 0, 0.45);
+}
+
+.tabbar-popup.theme-dark {
+  --tb-bg: #1a1a2a;
+  --tb-border: #2e2e40;
+  --tb-text: #9a9aa8;
+  --tb-text-selected: #e8e8f0;
+  --tb-accent: #b8862b;
+  --tb-popup-option-bg: #26263a;
+  --tb-popup-cancel-bg: #1a1a2a;
+  --tb-popup-mask: rgba(0, 0, 0, 0.6);
+}
+
+.tabbar-popup-mask {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1001;
+  background: var(--tb-popup-mask);
+}
+
+.tabbar-popup-panel {
+  position: fixed;
+  right: 24rpx;
+  bottom: calc(var(--yt-tabbar-height, 104rpx) + env(safe-area-inset-bottom) + 24rpx);
+  left: 24rpx;
+  z-index: 1002;
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.tabbar-popup-sheet {
+  padding: 12rpx;
+  background: var(--tb-bg);
+  border: 1rpx solid var(--tb-border);
+  border-radius: 24rpx;
+  box-shadow: 0 12rpx 36rpx rgba(0, 0, 0, 0.18);
+  box-sizing: border-box;
+}
+
+.tabbar-popup-option {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 18rpx 16rpx;
+  border-radius: 18rpx;
+  background: var(--tb-popup-option-bg);
+  box-sizing: border-box;
+}
+
+.tabbar-popup-option + .tabbar-popup-option {
+  margin-top: 12rpx;
+}
+
+.tabbar-popup-option-hover {
+  opacity: 0.78;
+}
+
+.tabbar-popup-icon {
+  display: flex;
+  flex: 0 0 auto;
+  width: 76rpx;
+  height: 76rpx;
+  align-items: center;
+  justify-content: center;
+  border-radius: 20rpx;
+}
+
+.tabbar-popup-icon-post {
+  background: var(--tb-accent);
+}
+
+.tabbar-popup-icon-errand {
+  background: var(--tb-popup-option-bg);
+  border: 2rpx solid var(--tb-accent);
+  box-sizing: border-box;
+}
+
+.tabbar-popup-glyph {
+  color: var(--tb-accent);
+  font-size: 38rpx;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.tabbar-popup-plus {
+  position: relative;
+  width: 30rpx;
+  height: 30rpx;
+}
+
+.tabbar-popup-plus::before,
+.tabbar-popup-plus::after {
+  content: '';
+  position: absolute;
+  background: #1d2129;
+  border-radius: 4rpx;
+}
+
+.tabbar-popup-plus::before {
+  top: 0;
+  left: 50%;
+  width: 5rpx;
+  height: 30rpx;
+  margin-left: -2.5rpx;
+}
+
+.tabbar-popup-plus::after {
+  top: 50%;
+  left: 0;
+  width: 30rpx;
+  height: 5rpx;
+  margin-top: -2.5rpx;
+}
+
+.tabbar-popup.theme-dark .tabbar-popup-plus::before,
+.tabbar-popup.theme-dark .tabbar-popup-plus::after {
+  background: #ffffff;
+}
+
+.tabbar-popup-info {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.tabbar-popup-title {
+  color: var(--tb-text-selected);
+  font-size: 30rpx;
+  font-weight: 600;
+  line-height: 40rpx;
+}
+
+.tabbar-popup-desc {
+  margin-top: 4rpx;
+  color: var(--tb-text);
+  font-size: 22rpx;
+  line-height: 30rpx;
+}
+
+.tabbar-popup-cancel {
+  padding: 20rpx 0;
+  border: 1rpx solid var(--tb-border);
+  border-radius: 24rpx;
+  background: var(--tb-popup-cancel-bg);
+  color: var(--tb-text-selected);
+  font-size: 28rpx;
+  line-height: 36rpx;
+  text-align: center;
+  box-shadow: 0 12rpx 36rpx rgba(0, 0, 0, 0.18);
+  box-sizing: border-box;
+}
+
+.tabbar-popup-cancel-hover {
+  background: var(--tb-popup-option-bg);
 }

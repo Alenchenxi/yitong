@@ -21,12 +21,44 @@
         {{item.text}}
       </view>
     </view>
-    <!-- 第 3 槽中间凸起发布按钮：直进发帖页（duoduo 5 槽布局：首页/消息/发帖/攒局/我的） -->
-    <view wx:if="{{index === 1}}" class="tabbar-publish" catchtap="goPublish">
+    <!-- 第 3 槽中间凸起按钮：点击弹出选择层（发帖 / 校园跑腿 / 取消，参考 duoduo 中间发帖弹层） -->
+    <view wx:if="{{index === 1}}" class="tabbar-publish {{showPublishMenu ? 'open' : ''}}" catchtap="togglePublishMenu">
       <view class="tabbar-publish-btn">
         <view class="tabbar-publish-plus"></view>
       </view>
       <view class="tabbar-publish-text">发帖</view>
     </view>
   </block>
+</view>
+<!-- P24-09 中间按钮选择层：遮罩点击/取消关闭，无新增图片（CSS/字符图标） -->
+<view wx:if="{{!hidden}}" class="tabbar-popup {{theme === 'dark' ? 'theme-dark' : ''}}">
+  <view
+    wx:if="{{showPublishMenu}}"
+    class="tabbar-popup-mask"
+    catchtap="closePublishMenu"
+    catchtouchmove="noop"
+  ></view>
+  <view wx:if="{{showPublishMenu}}" class="tabbar-popup-panel">
+    <view class="tabbar-popup-sheet">
+      <view class="tabbar-popup-option" hover-class="tabbar-popup-option-hover" catchtap="goPublish">
+        <view class="tabbar-popup-icon tabbar-popup-icon-post">
+          <view class="tabbar-popup-plus"></view>
+        </view>
+        <view class="tabbar-popup-info">
+          <text class="tabbar-popup-title">发帖</text>
+          <text class="tabbar-popup-desc">求助 吐槽 爆料</text>
+        </view>
+      </view>
+      <view class="tabbar-popup-option" hover-class="tabbar-popup-option-hover" catchtap="goErrand">
+        <view class="tabbar-popup-icon tabbar-popup-icon-errand">
+          <text class="tabbar-popup-glyph">跑</text>
+        </view>
+        <view class="tabbar-popup-info">
+          <text class="tabbar-popup-title">校园跑腿</text>
+          <text class="tabbar-popup-desc">代取 代买 代办</text>
+        </view>
+      </view>
+    </view>
+    <view class="tabbar-popup-cancel" hover-class="tabbar-popup-cancel-hover" catchtap="closePublishMenu">取消</view>
+  </view>
 </view>

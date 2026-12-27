@@ -56,8 +56,12 @@
         </view>
       </view>
 
-      <!-- 二级快捷入口（duoduo quick-entries 形态）：表白墙/树洞/兼职/活动/版块/热榜/家教 -->
+      <!-- 二级快捷入口（duoduo quick-entries 形态）：表白墙/树洞/兼职/活动/跑腿/版块/热榜/家教 -->
       <view class="quick-entries">
+        <view class="quick-item" data-path="/pages/errand/home/index" bindtap="goQuickEntry">
+          <view class="quick-icon quick-icon-errand"><text class="quick-icon-glyph">跑</text></view>
+          <text class="quick-text">校园跑腿</text>
+        </view>
         <view class="quick-item" data-path="/pages/confession/index" bindtap="goQuickEntry">
           <view class="quick-icon"><image class="quick-icon-img" src="/assets/tabbar/confession.png" mode="aspectFit" /></view>
           <text class="quick-text">表白墙</text>
