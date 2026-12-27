@@ -1,29 +1,50 @@
-<wxs src="../../utils/format.wxs" module="fmt" />
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
-  <view class="tabs">
-    <view class="tab {{tab === 'all' ? 'active' : ''}}" data-tab="all" bindtap="switchTab">全部 ({{total}})</view>
-    <view class="tab {{tab === 'post' ? 'active' : ''}}" data-tab="post" bindtap="switchTab">表白墙</view>
-    <view wx:if="{{anonymousContentEnabled}}" class="tab {{tab === 'anon_post' ? 'active' : ''}}" data-tab="anon_post" bindtap="switchTab">秘密校园</view>
-    <view wx:if="{{jobModuleEnabled}}" class="tab {{tab === 'job_post' ? 'active' : ''}}" data-tab="job_post" bindtap="switchTab">兼职</view>
+  <view class="search-bar">
+    <view class="search-box">
+      <text class="search-icon">⌕</text>
+      <input class="search-input" placeholder="搜索收藏内容/作者" value="{{keyword}}" confirm-type="search" bindinput="onKeywordInput" bindconfirm="onSearchConfirm" />
+      <view wx:if="{{keyword}}" class="search-clear" catchtap="onClearKeyword">✕</view>
+    </view>
   </view>
 
+  <scroll-view scroll-x class="tabs-scroll" enhanced show-scrollbar="{{false}}">
+    <view class="tabs">
+      <view class="tab {{tab === 'all' ? 'active' : ''}}" data-tab="all" catchtap="switchTab">全部 ({{total}})</view>
+      <view class="tab {{tab === 'post' ? 'active' : ''}}" data-tab="post" catchtap="switchTab">表白墙</view>
+      <view wx:if="{{anonymousContentEnabled}}" class="tab {{tab === 'anon_post' ? 'active' : ''}}" data-tab="anon_post" catchtap="switchTab">秘密校园</view>
+      <view wx:if="{{jobModuleEnabled}}" class="tab {{tab === 'job_post' ? 'active' : ''}}" data-tab="job_post" catchtap="switchTab">兼职</view>
+      <view class="tab {{tab === 'board_follow' ? 'active' : ''}}" data-tab="board_follow" catchtap="switchTab">版块</view>
+    </view>
+  </scroll-view>
+
   <view class="list" wx:if="{{items.length > 0}}">
-    <view class="item" wx:for="{{items}}" wx:key="id" data-id="{{item.targetId}}" data-type="{{item.targetType}}" bindtap="goTarget">
-      <view class="item-main">
-        <text class="type-tag">{{typeLabel(item.targetType)}}</text>
-        <text class="item-id">id: {{item.targetId}}</text>
-        <text class="item-time">{{fmt.dateTime(item.createdAt)}}</text>
+    <view class="card" wx:for="{{items}}" wx:key="id" data-id="{{item.targetId}}" data-type="{{item.targetType}}" data-route="{{item.targetRoute}}" bindtap="goTarget">
+      <view class="card-head">
+        <text class="type-tag">{{item.typeLabel}}</text>
+        <view class="card-author">
+          <image wx:if="{{item.authorAvatarUrl}}" class="author-avatar" src="{{item.authorAvatarUrl}}" mode="aspectFill" />
+          <text class="author-name">{{item.authorName}}</text>
+        </view>
+        <text class="card-time">{{item.timeText}}</text>
       </view>
-      <view class="item-actions">
-        <button size="mini" type="warn" data-id="{{item.id}}" catchtap="onUnfavorite">取消收藏</button>
+      <view class="card-body">
+        <view class="card-main">
+          <text class="card-title">{{item.title}}</text>
+          <text wx:if="{{item.summary}}" class="card-summary">{{item.summary}}</text>
+        </view>
+        <image wx:if="{{item.coverUrl}}" class="card-cover" src="{{item.coverUrl}}" mode="aspectFill" lazy-load />
+      </view>
+      <view class="card-foot">
+        <text class="unfav-btn" data-id="{{item.id}}" catchtap="onUnfavorite">取消收藏</text>
       </view>
     </view>
   </view>
 
   <view class="empty" wx:elif="{{!loading}}">
     <view class="empty-emoji">⭐</view>
-    <view class="empty-text">暂无收藏</view>
+    <view class="empty-text">{{emptyText}}</view>
   </view>
+  <view class="loading" wx:if="{{loading}}">加载中...</view>
 </view>
 
 <!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->

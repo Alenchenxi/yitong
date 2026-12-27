@@ -190,9 +190,14 @@ describe('P24-03 秋波暗号', () => {
       fromCode: '2024-ZXL-XJJ',
       matched: false,
     });
-    expect(notification.create).toHaveBeenCalledWith(
+    const notifyPayload = notification.create.mock.calls[0]?.[0];
+    expect(notifyPayload).toEqual(
       expect.objectContaining({ type: 'qiubo_received', actorAnonymous: true, actorNickname: '我' }),
     );
+    // P31 隐私：content 用 fromCode 暗号文案，不出现真实昵称/匿名昵称
+    expect(notifyPayload.content).toContain('2024-ZXL-XJJ');
+    expect(notifyPayload.content).not.toContain('真实我');
+    expect(notifyPayload.content).not.toContain('「我」');
 
     const wallet = attachWallet(prisma, 20);
     prisma.qiuBoMessage.count.mockResolvedValue(1);

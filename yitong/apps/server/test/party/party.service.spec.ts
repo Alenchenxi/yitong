@@ -734,7 +734,7 @@ describe('PartyService (P10)', () => {
       userId: null,
       nickname: null,
       avatarUrl: null,
-      avatarText: '朵',
+      avatarText: '聚',
       card: null,
     });
     expect(detail.flags.canJoin).toBe(true);

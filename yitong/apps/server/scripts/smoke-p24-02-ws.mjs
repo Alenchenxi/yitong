@@ -177,10 +177,11 @@ check('p23-01 静态 smoke 既有断言文案未被破坏', smokeP23.includes("a
 
 console.log('== 4. 前端：im.ts 白名单与既有行为 ==');
 check(
-  'im.ts 新增 onRealtimePush / RealtimePushPayload',
+  'im.ts 新增 onRealtimePush / RealtimePushPayload（P31 补 errand_order 帧）',
   imTs.includes('export function onRealtimePush') &&
     imTs.includes('export interface RealtimePushPayload') &&
-    /export type RealtimePushType =\s*\| 'new_post'[\s\S]*?\| 'activity_notify';/.test(imTs),
+    /export type RealtimePushType =\s*\| 'new_post'[\s\S]*?\| 'activity_notify'[\s\S]*?\| 'errand_order';/.test(imTs) &&
+    /case 'errand_order':\s*handleRealtimePush\(m\);/.test(imTs),
 );
 check(
   'im.ts 白名单含新帧：new_post/new_trade/comment/like/reward/party/party_chat/notify/activity_notify',

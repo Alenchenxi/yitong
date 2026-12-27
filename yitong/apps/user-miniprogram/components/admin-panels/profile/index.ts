@@ -20,6 +20,7 @@ Component({
 
   data: {
     nickname: '',
+    avatarChar: '管',
     // 身份徽章：与用户端「我的」页同一 profileRoleText 口径（ADMIN 角色显具体管理员类型名）
     roleText: '管理员',
     // role switching
@@ -35,8 +36,10 @@ Component({
       const app = getApp<AppInstance>();
       if (!app.requireAuth()) return;
       const u = app.globalData.user;
+      const nickname = u ? u.nickname || '' : '';
       this.setData({
-        nickname: u ? u.nickname : '',
+        nickname,
+        avatarChar: nickname ? nickname.slice(0, 1) : '管',
         currentRole: app.globalData.currentRole,
         roleText: profileRoleText(u?.roles ?? [], u?.adminTypeName),
         myRoles: u?.roles ?? [],

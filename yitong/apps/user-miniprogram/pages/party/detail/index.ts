@@ -106,7 +106,7 @@ function errCodeOf(e: unknown): number {
 
 function avatarTextOf(name: string | null | undefined): string {
   const t = (name ?? '').trim();
-  return t ? t.slice(0, 1) : '朵';
+  return t ? t.slice(0, 1) : '聚';
 }
 
 function genderSymbolOf(gender: string | null | undefined): string {
@@ -157,7 +157,7 @@ Page({
     commentsLoading: false,
     tab: 'public' as 'public' | 'private',
     stateText: '',
-    hostAvatarText: '朵',
+    hostAvatarText: '聚',
     hostGenderSymbol: '',
     joinGuideText: '',
     exitGuideText: '',

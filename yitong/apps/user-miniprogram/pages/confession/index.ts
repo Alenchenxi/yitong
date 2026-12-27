@@ -141,7 +141,8 @@ Page({
   },
 
   goSearch() {
-    wx.navigateTo({ url: '/pages/confession-search/index' });
+    // P31 搜索收口：统一进入内容搜索页（旧 confession-search 路由保留但不再从入口进入）
+    wx.navigateTo({ url: '/pages/content-search/index' });
   },
 
   goCreate() {

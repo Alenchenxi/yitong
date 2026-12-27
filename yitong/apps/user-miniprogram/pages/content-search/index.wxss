@@ -441,6 +441,7 @@
 .society-meta { margin-top: 8rpx; font-size: 21rpx; color: var(--yt-text-sub); }
 
 .empty { text-align: center; color: var(--yt-text-sub); padding: 40rpx 0; font-size: 24rpx; }
+.pending-action { display: inline-block; margin-top: 20rpx; padding: 12rpx 32rpx; border-radius: 40rpx; background: var(--yt-primary-light); color: var(--yt-primary-dark); font-size: 26rpx; }
 .loading { text-align: center; color: var(--yt-text-sub); padding: 24rpx 0; font-size: 24rpx; }
 .list-end { text-align: center; color: var(--yt-text-sub); padding: 16rpx 0 24rpx; font-size: 22rpx; }
 

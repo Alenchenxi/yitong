@@ -1,10 +1,9 @@
-// P1-08 + P1-11 我的表白墙：6 tab（我的发布/我的点赞/我的收藏/我的评论/我的草稿/我的私密）
+// P1-08 + P1-11 我的表白墙：6 tab（我的发布/闲置/点赞/收藏/评论/私密）；P31 移除服务端草稿 tab（P24-01 已下线）
 import type { AppInstance } from '../../app';
 import {
   listMyPosts,
   listMyLikedPosts,
   listMyCommentedPosts,
-  listMyDrafts,
   listMyPrivate,
   deletePost,
   updatePostTradeStatus,
@@ -18,7 +17,7 @@ import {
 } from '../../utils/anonymous-content';
 import { bindThemePage, themePageInitData } from '../../stores/theme';
 
-type Tab = 'posts' | 'trade' | 'liked' | 'favorites' | 'commented' | 'drafts' | 'private';
+type Tab = 'posts' | 'trade' | 'liked' | 'favorites' | 'commented' | 'private';
 
 // P22 W2 闲置交易：列表项预计算展示字段（WXML 零方法调用）
 type PostView = PostVo & {
@@ -129,14 +128,11 @@ Page({
       } else if (tab === 'commented') {
         const r = await listMyCommentedPosts(1, this.data.pageSize);
         list = r.list; total = r.total;
-      } else if (tab === 'drafts') {
-        const r = await listMyDrafts(1, this.data.pageSize);
-        list = r.list; total = r.total;
       } else if (tab === 'private') {
         const r = await listMyPrivate(1, this.data.pageSize);
         list = r.list; total = r.total;
       } else {
-        // favorites：返回的是 FavoriteItem[]，需拼装成 PostVo 形式（仅展示 id+收藏时间）
+        // P31 收藏：使用后端真实卡片数据（标题/作者/首图/收藏时间），不再拼装占位内容
         const favorites = await listAllFavorites('post');
         const visibleFavorites = this.data.anonymousContentEnabled
           ? favorites
@@ -148,10 +144,10 @@ Page({
             id: fav.targetId,
             circleId: '',
             authorId: '',
-            authorNickname: '—',
-            authorAvatarUrl: null,
-            content: `(收藏于 ${formatTime(fav.createdAt)})`,
-            images: [],
+            authorNickname: fav.authorName,
+            authorAvatarUrl: fav.authorAvatarUrl,
+            content: fav.title,
+            images: fav.coverUrl ? [fav.coverUrl] : [],
             tags: [],
             isAnonymous: fav.targetAnonymous,
             videoUrl: null,
@@ -166,12 +162,12 @@ Page({
             boosted: false,
             boostUntil: null,
             publishAt: null,
-            allowComment: true, // P3 收藏占位卡无评论入口
+            allowComment: true,
             createdAt: fav.createdAt,
             editedAt: null,
             platformPublished: false,
-            boardId: null, // P0-30 收藏占位卡无版块
-            boardName: null,
+            boardId: null,
+            boardName: fav.summary || null,
             peizhenInfo: null,
             tradeStatus: null,
             isTrade: false,
@@ -219,9 +215,6 @@ Page({
         list = r.list; total = r.total;
       } else if (tab === 'commented') {
         const r = await listMyCommentedPosts(nextPage, this.data.pageSize);
-        list = r.list; total = r.total;
-      } else if (tab === 'drafts') {
-        const r = await listMyDrafts(nextPage, this.data.pageSize);
         list = r.list; total = r.total;
       } else if (tab === 'private') {
         const r = await listMyPrivate(nextPage, this.data.pageSize);

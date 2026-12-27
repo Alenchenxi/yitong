@@ -144,7 +144,7 @@ function formatDateTimeText(date: Date): string {
 
 function avatarTextOf(nickname: string | null | undefined): string {
   const trimmed = (nickname ?? '').trim();
-  return trimmed ? trimmed.slice(0, 1) : '朵';
+  return trimmed ? trimmed.slice(0, 1) : '聚';
 }
 
 function genderSymbol(gender: string | null | undefined): string {
@@ -1529,7 +1529,7 @@ export class PartyService {
           userId: visible ? m.userId : null,
           nickname: visible ? m.user.nickname : null,
           avatarUrl: visible ? m.user.avatarUrl : null,
-          avatarText: visible ? avatarTextOf(m.user.nickname) : '朵',
+          avatarText: visible ? avatarTextOf(m.user.nickname) : '聚',
           card: visible ? this.toProfileCard(m.user) : null,
         });
       } else {

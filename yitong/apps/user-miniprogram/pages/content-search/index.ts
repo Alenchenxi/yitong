@@ -105,7 +105,7 @@ const TYPE_LIST: TypeConfig[] = [
     postFilter: 'trade',
     filterGroups: [SORT_GROUP(SORT_OPTIONS), RANGE_GROUP],
   },
-  { key: 'party', label: '攒局', kind: 'pending', pendingHint: '攒局功能即将上线，暂不支持搜索', filterGroups: [] },
+  { key: 'party', label: '攒局', kind: 'pending', pendingHint: '攒局搜索请前往攒局页进行', filterGroups: [] },
   {
     key: 'media',
     label: '媒体',
@@ -355,6 +355,11 @@ Page({
   // P23-01 话题广场入口（校园话题 / 活动专题聚合页）
   goTopics() {
     wx.navigateTo({ url: '/pages/hot/topics/index' });
+  },
+
+  // P31 攒局类型引导：跳转攒局页搜索（content-search 不提供攒局搜索）
+  goPartySearch() {
+    wx.navigateTo({ url: '/pages/party/search/index' });
   },
 
   async loadHot() {

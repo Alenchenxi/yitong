@@ -20,7 +20,8 @@ export class FavoriteController {
     const uid = (req as AuthenticatedRequest).user!.uid;
     const page = parsePositiveInt(req.query.page as string | undefined, 1, 1, 10_000);
     const pageSize = parsePositiveInt(req.query.pageSize as string | undefined, 20, 1, 50);
-    return ok(await this.favorite.list(uid, { targetType: q.targetType, page, pageSize }));
+    const keyword = typeof q.keyword === 'string' ? q.keyword.trim() : undefined;
+    return ok(await this.favorite.list(uid, { targetType: q.targetType, keyword, page, pageSize }));
   }
 
   @Get('check')

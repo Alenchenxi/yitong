@@ -157,7 +157,7 @@ check('发帖页子版块 chips + 切换', createTs.includes('onTapSubBoard') &&
 check('版块必选负向文案（请选择版块 / 请选择子版块）', createTs.includes("'请选择版块'") && createTs.includes("'请选择子版块'"));
 check('编辑模式不读版块记忆：保持未选并进页 toast「请选择版块」', createTs.includes('const memory = isEdit ? null :') && /if \(isEdit && !nextBoardId\)[\s\S]*?'请选择版块'/.test(createTs));
 check('提交按钮版块未选时禁用', createWxml.includes('!selectedCircleId || !selectedBoardId'));
-check('热搜词条：拉取 /search/hot + 渲染 + 点击进搜索', createTs.includes('hotKeywords()') && createWxml.includes('hot-keyword-box') && createTs.includes('/pages/confession-search/index?keyword='));
+check('热搜词条：拉取 /search/hot + 渲染 + 点击进搜索（P31 收口 content-search）', createTs.includes('hotKeywords()') && createWxml.includes('hot-keyword-box') && createTs.includes('/pages/content-search/index?keyword='));
 check('搜索页支持 ?keyword= 预填并自动搜索', searchTs.includes('options?.keyword') && searchTs.includes('this.data.q && !this.data.hasSearched'));
 check('投票：可多选开关 + type 载荷', createTs.includes('onVoteMultipleChange') && createWxml.includes('onVoteMultipleChange') && createTs.includes('type: this.data.voteMultiple ? 2 : 1'));
 check('投票：选项图选择/删除/预览 + 上传（optionImages）', ['chooseVoteOptionImage', 'removeVoteOptionImage', 'previewVoteOptionImage'].every((f) => createTs.includes(f)) && createTs.includes('optionImages') && createWxml.includes('chooseVoteOptionImage'));

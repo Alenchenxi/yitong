@@ -4,7 +4,7 @@
       class="search-input"
       value="{{keyword}}"
       confirm-type="search"
-      placeholder="输入入学年、首字母等关键词，如 2024-ZS"
+      placeholder="请输入完整暗号：入学年-首字母-性别"
       placeholder-class="search-ph"
       bindinput="onKeywordInput"
       bindconfirm="doSearch"
@@ -45,12 +45,12 @@
     <view class="empty" wx:elif="{{searched}}">
       <view class="empty-emoji">🔍</view>
       <view class="empty-title">没有找到相关暗号</view>
-      <view class="empty-tip">试试输入入学年份或姓名首字母</view>
+      <view class="empty-tip">请输入完整暗号：入学年-首字母-性别（如 2024-ZSX-XJJ）</view>
     </view>
     <view class="empty" wx:else>
       <view class="empty-emoji">💘</view>
       <view class="empty-title">搜索秋波暗号</view>
-      <view class="empty-tip">输入暗号即可查看它收获了多少次秋波</view>
+      <view class="empty-tip">请输入完整暗号：入学年-首字母-性别（如 2024-ZSX-XJJ），即可查看它收获了多少次秋波</view>
     </view>
   </scroll-view>
 

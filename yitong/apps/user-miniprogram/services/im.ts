@@ -81,7 +81,7 @@ export function onSubscriptionWord(cb: (p: SubscriptionWordPayload) => void) {
   };
 }
 
-// P24-02 实时推送帧（新帖/新闲置/评论/点赞/赞赏/攒局/攒局私聊/通用通知/活动通知）
+// P24-02 实时推送帧（新帖/新闲置/评论/点赞/赞赏/攒局/攒局私聊/通用通知/活动通知；P31 补跑腿订单）
 // 后端帧只带展示与跳转定位字段，不含真实 uid；匿名来源 actorAvatarUrl 恒为空
 export type RealtimePushType =
   | 'new_post'
@@ -92,7 +92,8 @@ export type RealtimePushType =
   | 'party'
   | 'party_chat'
   | 'notify'
-  | 'activity_notify';
+  | 'activity_notify'
+  | 'errand_order';
 
 export interface RealtimePushPayload {
   type: RealtimePushType;
@@ -114,6 +115,11 @@ export interface RealtimePushPayload {
   actorAvatarUrl: string;
   thumbUrl: string;
   senderAnonymous: boolean;
+  // P31 跑腿订单专用帧字段（errand.service.pushOrder）
+  orderId: string;
+  orderNo: string;
+  state: string;
+  stateText: string;
   ts: number;
 }
 
@@ -254,6 +260,7 @@ function handleMessage(m: WsMessage) {
     case 'party_chat':
     case 'notify':
     case 'activity_notify':
+    case 'errand_order':
       handleRealtimePush(m);
       break;
     case 'joined':
@@ -276,7 +283,7 @@ function handleRealtimePush(m: WsMessage) {
   const payload: RealtimePushPayload = {
     type,
     notificationId: str(m.notificationId) || str(m.id),
-    title: str(m.title) || str(m.activityTitle),
+    title: str(m.title) || str(m.activityTitle) || str(m.stateText),
     content: str(m.content),
     targetType: str(m.targetType),
     targetId: str(m.targetId),
@@ -293,6 +300,10 @@ function handleRealtimePush(m: WsMessage) {
     actorAvatarUrl: str(m.actorAvatarUrl),
     thumbUrl: str(m.thumbUrl),
     senderAnonymous: m.senderAnonymous === true,
+    orderId: str(m.orderId) || str(m.targetId),
+    orderNo: str(m.orderNo),
+    state: str(m.state),
+    stateText: str(m.stateText),
     ts: typeof m.ts === 'number' ? m.ts : Date.now(),
   };
   onRealtimePushCb?.(payload);

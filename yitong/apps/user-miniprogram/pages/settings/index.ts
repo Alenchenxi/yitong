@@ -49,6 +49,11 @@ Page({
     wx.navigateTo({ url: '/pages/account-security/index' });
   },
 
+  // P31 学生证件认证通用入口（除瓶子首页外的设置入口）
+  goCredential() {
+    wx.navigateTo({ url: '/pages/settings/credential/index' });
+  },
+
   // P12 个人设置（usersetting：头像/昵称/学校/手机/数字 ID/资料卡/展示开关）
   goPersonalSettings() {
     wx.navigateTo({ url: '/pages/settings/account/index' });

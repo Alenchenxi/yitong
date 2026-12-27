@@ -533,9 +533,13 @@ Component({
     // shell 注入 params（带 _ts nonce 保证同值重触发）；可接 sub 预选子 tab
     onParams(params: Record<string, unknown>) {
       const sub = params.sub as ReviewSub | undefined;
-      if (sub && SUBS.includes(sub)) {
-        this.setData({ sub, ...this.closedContentDetailPatch(), reportDetail: null });
+      if (!sub || !SUBS.includes(sub)) return;
+      // P31：认证审核仅平台管理员可用，非平台忽略预选 sub
+      if (sub === 'credentials') {
+        const access = getApp<AppInstance>().globalData.adminAccess;
+        if (!access || !access.isPlatform) return;
       }
+      this.setData({ sub, ...this.closedContentDetailPatch(), reportDetail: null });
     },
 
     // 等价原 onShow：requireAuth + 加载当前 sub-tab
@@ -549,6 +553,8 @@ Component({
       const allowedSubs = SUBS.filter((sub) => {
         if (sub === 'merchant') return can('merchant.review');
         if (sub === 'reports') return can('report.manage');
+        // P31：认证审核子 tab 仅平台管理员可见（非平台不显示且不请求）
+        if (sub === 'credentials') return access.isPlatform === true;
         return can('content.moderate');
       });
       const sub = allowedSubs.includes(this.data.sub) ? this.data.sub : allowedSubs[0];
@@ -637,7 +643,9 @@ Component({
 
     switchSub(e: WechatMiniprogram.TouchEvent) {
       const s = e.currentTarget.dataset.sub as ReviewSub;
-      if (SUBS.includes(s)) {
+      const allowed = this.data.allowedSubs as ReviewSub[];
+      if (SUBS.includes(s) && allowed.includes(s)) {
+        if (s === 'credentials' && !this.data.isPlatformAdmin) return;
         this.setData({ sub: s, ...this.closedContentDetailPatch() });
         void this.load();
       }
@@ -669,7 +677,8 @@ Component({
         } else if (sub === 'media') {
           await this.loadMediaChecks(false, requestVersion);
         } else if (sub === 'credentials') {
-          await this.loadCredentials(false, requestVersion);
+          // P31：仅平台管理员可请求证件认证队列
+          if (this.data.isPlatformAdmin) await this.loadCredentials(false, requestVersion);
         }
       } catch {
         /* toast */

@@ -92,7 +92,17 @@ function assert(cond, msg) {
   console.log('\n[3] my favorites /favorites?targetType=post');
   const favs = await call('GET', `/favorites?targetType=post&page=1&pageSize=20`, A.accessToken);
   assert(favs.body.code === 0, 'listFavorites code=0');
-  assert(favs.body.data.list.some((f) => f.targetId === p2.body.data.id), 'A 收藏的 p2 出现在 favorites');
+  const favCard = favs.body.data.list.find((f) => f.targetId === p2.body.data.id);
+  assert(!!favCard, 'A 收藏的 p2 出现在 favorites');
+  // P31 真实收藏卡片：标题/摘要/首图/作者/跳转路由（非 id 占位）
+  assert(typeof favCard.title === 'string' && favCard.title.length > 0, '收藏卡片含真实标题/内容摘要');
+  assert(typeof favCard.authorName === 'string' && favCard.authorName.length > 0, '收藏卡片含作者昵称');
+  assert(favCard.targetRoute === `/pages/post-detail/index?id=${p2.body.data.id}`, '收藏卡片含跳转路由');
+  assert('coverUrl' in favCard && 'summary' in favCard, '收藏卡片含首图/摘要字段');
+  const favFiltered = await call('GET', `/favorites?targetType=post&keyword=${encodeURIComponent('我的发布2')}&page=1&pageSize=20`, A.accessToken);
+  assert(favFiltered.body.code === 0 && favFiltered.body.data.list.some((f) => f.targetId === p2.body.data.id), '收藏列表支持 keyword 筛选');
+  const favMiss = await call('GET', `/favorites?targetType=post&keyword=__no_such_keyword__&page=1&pageSize=20`, A.accessToken);
+  assert(favMiss.body.code === 0 && favMiss.body.data.total === 0 && favMiss.body.data.list.length === 0, '收藏 keyword 无命中返回空');
 
   // 4) 我评论过的帖子（B 评论 p1 → B 的列表里有 p1；A 自己没评论任何帖 → 列表为空）
   console.log('\n[4] my commented /posts/mine/commented');

@@ -177,7 +177,7 @@
     </view>
     <view class="like-wall-divider" wx:if="{{post.likeCount > 0}}">
       <view class="divider-line"></view>
-      <text class="like-wall-count">等 {{post.likeCountText}} 位朵友为你点赞</text>
+      <text class="like-wall-count">等 {{post.likeCountText}} 位同学为你点赞</text>
       <view class="divider-line"></view>
     </view>
     <view class="like-wall-expand" wx:if="{{post.recentLikers.length > 7}}" catchtap="toggleLikeWall">

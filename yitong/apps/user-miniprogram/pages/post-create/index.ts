@@ -603,7 +603,8 @@ Page({
   onClickHotKeyword(e: WechatMiniprogram.TouchEvent) {
     const kw = e.currentTarget.dataset.keyword as string;
     if (!kw) return;
-    wx.navigateTo({ url: `/pages/confession-search/index?keyword=${encodeURIComponent(kw)}` });
+    // P31 搜索收口：热词点击统一进内容搜索页并预填关键词
+    wx.navigateTo({ url: `/pages/content-search/index?keyword=${encodeURIComponent(kw)}` });
   },
 
   // ===== P0-30/P3 版块/话题选择（DuoRelease：版块/子版块必选；选择页 pages/post-create/select-topic） =====

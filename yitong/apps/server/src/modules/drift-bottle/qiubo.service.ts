@@ -289,9 +289,11 @@ export class QiuboService {
         userId: targetCode.userId,
         type: NotificationType.QIU_BO_RECEIVED,
         title: '秋波暗号 · 收到一条秋波',
+        // P31 隐私：正文仅展示对方暗号，不出现任何昵称（真实/匿名）；
+        // actorNickname 取匿名身份昵称快照（AnonymousProfile.nickname），绝非 User.nickname
         content: matched
-          ? `「${me.nickname}」的秋波暗号 ${fromCode} 与你互送了秋波，匹配成功，快去看看吧`
-          : `「${me.nickname}」用秋波暗号 ${fromCode} 给你发来一条秋波，快去看看吧`,
+          ? `你与秋波暗号 ${fromCode} 互送了秋波，匹配成功，快去看看吧`
+          : `有同学用秋波暗号 ${fromCode} 给你发来一条秋波，快去看看吧`,
         targetType: 'qiubo',
         targetId: message.id,
         actorNickname: me.nickname,

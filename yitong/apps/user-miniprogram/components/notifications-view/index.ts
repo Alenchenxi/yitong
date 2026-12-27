@@ -668,6 +668,18 @@ Component({
         // P25-W2 秋波暗号收到通知：进入「收到的秋波」列表
         if (!this.data.anonymousContentEnabled) return;
         wx.navigateTo({ url: '/pages/bottle/qiubo/received/index' });
+      } else if (targetType === 'errand_order' || targetType === 'errand') {
+        // P31 跑腿订单通知（errand.service targetType=errand_order；媒体审核 targetType=errand）→ 订单详情
+        wx.navigateTo({ url: `/pages/errand/detail/index?id=${encodeURIComponent(targetId)}` });
+      } else if (targetType === 'member_vip' || targetType === 'member') {
+        // P31 会员购买/到期/自动续费通知 → 会员中心
+        wx.navigateTo({ url: '/pages/settings/member/index' });
+      } else if (targetType === 'profile') {
+        // P31 个人资料图片审核通知 → 账号安全/资料页
+        wx.navigateTo({ url: '/pages/account-security/index' });
+      } else if (targetType === 'chat') {
+        // P31 聊天消息审核撤回通知 → 私信会话列表
+        wx.navigateTo({ url: '/pages/treehole/chat-index/index' });
       }
     },
 

@@ -63,7 +63,7 @@ export const LIGHT_ROOT_BG = '#F6F7FB';
 export const DARK_ROOT_BG = '#10101C';
 
 export const THEME_COLORS: ThemeColorOption[] = [
-  { name: '朵朵粉', color: '#EC7A77', classPrefix: 'pink', darkColor: '#5E3130' },
+  { name: '樱花粉', color: '#EC7A77', classPrefix: 'pink', darkColor: '#5E3130' },
   { name: '呆呆蓝', color: '#5D81D0', classPrefix: 'blue', darkColor: '#253453' },
   { name: '果粒橙', color: '#F3764C', classPrefix: 'orange', darkColor: '#612F1E' },
   { name: '左牵黄', color: '#F9C801', classPrefix: 'yellow', darkColor: '#5E4421' },

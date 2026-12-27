@@ -78,9 +78,9 @@ export interface SearchResultVo {
   localFallback?: boolean;
 }
 
-// 待上线类型提示文案（用户侧搜索空态展示）
+// 待上线/独立入口类型提示文案（用户侧搜索空态展示）
 const PENDING_HINTS: Partial<Record<SearchResultType, string>> = {
-  party: '攒局功能即将上线，暂不支持搜索',
+  party: '攒局搜索请前往攒局页进行',
   file: '暂不支持文件搜索',
   ymt: '暂不支持羊毛团搜索',
 };

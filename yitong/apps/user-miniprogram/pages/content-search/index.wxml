@@ -76,8 +76,11 @@
   <block wx:elif="{{hasSearched}}">
     <!-- P21-04 本校内容不足回退提示 -->
     <view wx:if="{{localFallback}}" class="local-fallback-tip">本校内容不足，以下展示全网</view>
-    <!-- 待上线类型提示 -->
-    <view class="empty" wx:if="{{resultKind === 'pending'}}">{{pendingHint}}</view>
+    <!-- 待上线/独立入口类型提示 -->
+    <view class="empty" wx:if="{{resultKind === 'pending'}}">
+      <view>{{pendingHint}}</view>
+      <view wx:if="{{type === 'party'}}" class="pending-action" catchtap="goPartySearch">前往攒局搜索 ›</view>
+    </view>
 
     <!-- 帖子类结果（帖子/闲置/媒体） -->
     <block wx:elif="{{resultKind === 'post'}}">

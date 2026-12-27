@@ -83,7 +83,7 @@ Page({
     if (this.data.searching) return;
     const keyword = this.data.keyword.trim();
     if (!keyword) {
-      wx.showToast({ title: '请输入暗号关键词', icon: 'none' });
+      wx.showToast({ title: '请输入完整暗号：入学年-首字母-性别', icon: 'none' });
       return;
     }
     this.setData({ searching: true });

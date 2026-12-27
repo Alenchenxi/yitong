@@ -64,7 +64,7 @@
       </view>
       <view class="row" wx:else>
         <text class="label">企业类型</text>
-        <input class="input" value="{{companyType}}" data-field="companyType" bindinput="onInput" placeholder="如：培训机构（可选）" />
+        <input class="input" value="{{companyType}}" data-field="companyType" bindinput="onInput" placeholder="如：企业 / 校园服务 / 教育科技（可选）" />
       </view>
       <view class="row" wx:if="{{!editing}}">
         <text class="label">企业规模</text><text class="value">{{merchant.companySize || '未填写'}}</text>
@@ -78,7 +78,7 @@
       </view>
       <view class="row" wx:else>
         <text class="label">所属行业</text>
-        <input class="input" value="{{industry}}" data-field="industry" bindinput="onInput" placeholder="如：教育培训（可选）" />
+        <input class="input" value="{{industry}}" data-field="industry" bindinput="onInput" placeholder="如：校园服务 / 文化传媒 / 零售（可选）" />
       </view>
       <button class="save-btn" wx:if="{{editing}}" bindtap="save" disabled="{{saving}}">{{saving ? '保存中…' : '保存'}}</button>
     </view>

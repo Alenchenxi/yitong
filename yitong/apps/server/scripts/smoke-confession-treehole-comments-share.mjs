@@ -287,6 +287,12 @@ async function cleanup(prisma) {
     const favItem = favList.body.data.list.find((item) => item.targetId === postId);
     assert(!!favItem, '收藏列表包含该树洞帖');
     assertEq(favItem?.targetAnonymous, true, '收藏列表 targetAnonymous=true（匿名帖标记）');
+    // P31 真实收藏卡片：树洞卡片只回匿名昵称，不含真实 uid/anonId 与真实头像
+    assert(typeof favItem.title === 'string' && favItem.title.includes('ctcs 树洞帖'), '收藏卡片含树洞内容摘要');
+    assert(typeof favItem.authorName === 'string' && favItem.authorName.length > 0, '收藏卡片含匿名昵称');
+    assertEq(favItem.authorAvatarUrl, null, '匿名帖收藏卡片头像恒空');
+    assertEq(favItem.targetRoute, `/pages/treehole/detail/index?id=${postId}`, '收藏卡片含树洞跳转路由');
+    assert(!('anonId' in favItem) && !('uid' in favItem), '收藏卡片不泄露匿名身份映射/真实 uid');
     // 树洞红线：Favorite 仅存 userId -> anonPostId，匿名帖表不含真实 uid
     const favCheck1 = await call('GET', `/favorites/check?targetType=anon_post&targetId=${postId}`, A.accessToken);
     assertEq(favCheck1.body.data.favorited, true, '收藏 check 命中');
