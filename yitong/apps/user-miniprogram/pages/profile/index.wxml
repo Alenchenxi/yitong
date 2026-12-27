@@ -1,97 +1,126 @@
 <view class="page-theme-root page-shell theme-{{theme}} theme-color-{{themeColorName}}">
-<tab-page-header title="我的" />
-
 <view class="page">
   <scroll-view class="page-body" scroll-y show-scrollbar="{{false}}">
-    <view class="page-inner">
-  <!-- 身份卡 -->
-  <view class="profile-card">
-    <image wx:if="{{user && user.avatarUrl}}" class="avatar" src="{{user.avatarUrl}}" mode="aspectFill"></image>
-    <view wx:else class="avatar avatar-ph">{{avatarChar}}</view>
-    <view class="info">
-      <view class="nickname">{{user ? user.nickname : '未登录'}}</view>
-      <view class="role-badge yt-tag-accent">{{roleText}}</view>
-      <!-- P0-26 介绍行：无介绍时占位「填写介绍」 -->
-      <view class="intro-line">{{user && user.introduction ? user.introduction : '填写介绍'}}</view>
-    </view>
-    <view class="edit-entry" bindtap="goEditProfile">编辑资料</view>
-  </view>
-
-  <!-- P1 我的人品入口（显示当前人品余额） -->
-  <view class="points-entry yt-card" bindtap="goPoints">
-    <view class="points-entry-left">
-      <view class="points-entry-icon">校园豆</view>
-      <view class="points-entry-info">
-        <view class="points-entry-title">我的校园豆</view>
-        <view class="points-entry-sub">签到、做任务攒校园豆，可用于赞赏与攒局</view>
+    <!-- 顶部主题色头图（对齐逆向 usercenter：导航+头像昵称+学号胶囊+统计五列） -->
+    <view class="mine-hero" style="padding-top: {{navTop}}px;">
+      <view class="mine-nav" style="height: {{navHeight}}px;">
+        <text class="mine-nav-title">我的</text>
+      </view>
+      <view class="mine-user">
+        <image wx:if="{{user && user.avatarUrl}}" class="avatar" src="{{user.avatarUrl}}" mode="aspectFill"></image>
+        <view wx:else class="avatar avatar-ph">{{avatarChar}}</view>
+        <view class="mine-user-main">
+          <view class="mine-user-name-row">
+            <text class="nickname">{{user ? user.nickname : '未登录'}}</text>
+            <text class="role-badge">{{roleText}}</text>
+          </view>
+          <view class="mine-school">{{user && user.school ? user.school : '温州大学校园墙'}}</view>
+          <!-- P0-26 介绍行：无介绍时占位「填写介绍」 -->
+          <view class="intro-line">{{user && user.introduction ? user.introduction : '填写介绍'}}</view>
+        </view>
+        <view class="edit-entry" bindtap="goEditProfile">编辑资料</view>
+      </view>
+      <view class="mine-stats">
+        <view class="mine-stat" bindtap="goPoints">
+          <text class="mine-stat-num">{{pointsBalanceText}}</text>
+          <text class="mine-stat-label">校园豆</text>
+        </view>
+        <view class="mine-stat" bindtap="goMyPosts">
+          <text class="mine-stat-num">{{statPostText}}</text>
+          <text class="mine-stat-label">帖子</text>
+        </view>
+        <view class="mine-stat" bindtap="goFollowing">
+          <text class="mine-stat-num">{{statFollowingText}}</text>
+          <text class="mine-stat-label">关注</text>
+        </view>
+        <view class="mine-stat" bindtap="goFollowers">
+          <text class="mine-stat-num">{{statFollowerText}}</text>
+          <text class="mine-stat-label">粉丝</text>
+        </view>
+        <view class="mine-stat" bindtap="goFavorites">
+          <text class="mine-stat-num">{{statFavoriteText}}</text>
+          <text class="mine-stat-label">收藏</text>
+        </view>
       </view>
     </view>
-    <view class="points-entry-right">
-      <text class="points-entry-balance">{{pointsBalanceText}}</text>
-      <text class="points-entry-arrow">›</text>
-    </view>
-  </view>
 
-  <!-- 切换角色（P2-72 实时权限渲染：ADMIN 未拥有不渲染，MERCHANT 未入驻显示「去入驻」引导） -->
-  <view class="section yt-card">
-    <view class="section-title">切换角色</view>
-    <view class="role-grid">
-      <view
-        wx:for="{{roleOptions}}"
-        wx:key="key"
-        class="role-cell {{currentRole === item.key ? 'role-current' : ''}} {{switchingRole === item.key ? 'role-switching' : ''}}"
-        data-role="{{item.key}}"
-        bindtap="switchToRole"
-      >
-        <image class="role-emoji role-emoji-img" src="{{item.icon}}" mode="aspectFit" />
-        <text class="role-label">{{item.label}}</text>
-        <text class="role-desc">{{item.desc}}</text>
-        <text class="role-tag" wx:if="{{currentRole === item.key}}">当前</text>
-        <text class="role-tag" wx:elif="{{item.guide}}">去入驻</text>
+    <view class="mine-body">
+      <!-- 双功能卡（对齐逆向 usercenter card-container；按产品口径不做商城/抽奖，改为校园豆/会员） -->
+      <view class="mine-cards">
+        <view class="mine-card" bindtap="goPoints">
+          <view class="mine-card-text">
+            <view class="mine-card-main">我的校园豆</view>
+            <view class="mine-card-tip">签到做任务攒校园豆</view>
+          </view>
+          <image class="mine-card-icon" src="/assets/icons/ui-coin.png" mode="aspectFit" />
+        </view>
+        <view class="mine-card-divider"></view>
+        <view class="mine-card" bindtap="goMember">
+          <view class="mine-card-text">
+            <view class="mine-card-main">会员中心</view>
+            <view class="mine-card-tip">解锁会员专属权益</view>
+          </view>
+          <image class="mine-card-icon" src="/assets/icons/ui-crown.png" mode="aspectFit" />
+        </view>
       </view>
-    </view>
-  </view>
 
-  <!-- 我的内容 -->
-  <view class="section yt-card">
-    <view class="section-title">我的内容</view>
-    <view class="menu-item" bindtap="goMyPosts"><text>我的表白墙</text><text class="arrow">›</text></view>
-    <view wx:if="{{anonymousContentEnabled}}" class="menu-item" bindtap="goMyTreehole"><text>我的秘密校园</text><text class="arrow">›</text></view>
-    <view wx:if="{{jobModuleEnabled}}" class="menu-item" bindtap="goMyJobs"><text>我的兼职</text><text class="arrow">›</text></view>
-    <view class="menu-item" bindtap="goErrand"><text>校园跑腿</text><text class="arrow">›</text></view>
-    <view wx:if="{{anonymousContentEnabled}}" class="menu-item" bindtap="goBottle"><text>校园漂流瓶</text><text class="arrow">›</text></view>
-    <view wx:if="{{anonymousContentEnabled}}" class="menu-item" bindtap="goQiubo"><text>秋波暗号</text><text class="arrow">›</text></view>
-    <view wx:if="{{anonymousContentEnabled}}" class="menu-item" bindtap="goBottleAccount"><text>校园豆账户</text><text class="arrow">›</text></view>
-    <view class="menu-item" bindtap="goMyActivities"><text>我的活动</text><text class="arrow">›</text></view>
-    <view class="menu-item" bindtap="goSociety"><text>社团</text><text class="arrow">›</text></view>
-    <view class="menu-item" bindtap="goFavorites"><text>我的收藏</text><text class="arrow">›</text></view>
-    <view class="menu-item" bindtap="goFollowing"><text>我的关注</text><text class="arrow">›</text></view>
-    <view class="menu-item" bindtap="goFollowers"><text>我的粉丝</text><text class="arrow">›</text></view>
-  </view>
+      <!-- 切换角色（P2-72 实时权限渲染：ADMIN 未拥有不渲染，MERCHANT 未入驻显示「去入驻」引导） -->
+      <view class="section mine-menu-card role-section">
+        <view class="section-title">切换角色</view>
+        <view class="role-grid">
+          <view
+            wx:for="{{roleOptions}}"
+            wx:key="key"
+            class="role-cell {{currentRole === item.key ? 'role-current' : ''}} {{switchingRole === item.key ? 'role-switching' : ''}}"
+            data-role="{{item.key}}"
+            bindtap="switchToRole"
+          >
+            <image class="role-emoji role-emoji-img" src="{{item.icon}}" mode="aspectFit" />
+            <text class="role-label">{{item.label}}</text>
+            <text class="role-desc">{{item.desc}}</text>
+            <text class="role-tag" wx:if="{{currentRole === item.key}}">当前</text>
+            <text class="role-tag" wx:elif="{{item.guide}}">去入驻</text>
+          </view>
+        </view>
+      </view>
 
-  <!-- 账号 -->
-  <view class="section yt-card">
-    <view class="section-title">账号</view>
-    <view class="menu-item" bindtap="goMember"><text>会员中心</text><text class="arrow">›</text></view>
-    <view class="menu-item" bindtap="goMyHomepage"><text>我的主页</text><text class="arrow">›</text></view>
-    <view class="menu-item" bindtap="goPersonalSettings"><text>个人设置</text><text class="arrow">›</text></view>
-    <view class="menu-item" bindtap="goNotifications"><text>消息中心</text><text wx:if="{{unreadCount > 0}}" class="badge">{{unreadCount}}</text><text class="arrow">›</text></view>
-    <view class="menu-item" bindtap="goReferral"><text>邀请好友</text><text class="arrow">›</text></view>
-    <view wx:if="{{jobModuleEnabled}}" class="menu-item" bindtap="goResume"><text>我的简历</text><text class="arrow">›</text></view>
-    <view class="menu-item" bindtap="goAccountSecurity"><text>账号与安全</text><text class="arrow">›</text></view>
-    <view class="menu-item" wx:if="{{currentRole === 'ADMIN'}}" bindtap="goAdmin"><text>管理后台</text><text class="arrow">›</text></view>
-  </view>
+      <!-- 我的内容 -->
+      <view class="section mine-menu-card">
+        <view class="menu-item" bindtap="goMyPosts"><image class="menu-icon" src="/assets/icons/ui-heart.png" mode="aspectFit" /><text class="menu-label">我的表白墙</text><text class="arrow">›</text></view>
+        <view wx:if="{{anonymousContentEnabled}}" class="menu-item" bindtap="goMyTreehole"><image class="menu-icon" src="/assets/icons/ui-moon.png" mode="aspectFit" /><text class="menu-label">我的秘密校园</text><text class="arrow">›</text></view>
+        <view wx:if="{{jobModuleEnabled}}" class="menu-item" bindtap="goMyJobs"><image class="menu-icon" src="/assets/icons/ui-briefcase.png" mode="aspectFit" /><text class="menu-label">我的兼职</text><text class="arrow">›</text></view>
+        <view class="menu-item" bindtap="goErrand"><image class="menu-icon" src="/assets/icons/ui-errand.png" mode="aspectFit" /><text class="menu-label">校园跑腿</text><text class="arrow">›</text></view>
+        <view wx:if="{{anonymousContentEnabled}}" class="menu-item" bindtap="goBottle"><image class="menu-icon" src="/assets/icons/ui-bottle.png" mode="aspectFit" /><text class="menu-label">校园漂流瓶</text><text class="arrow">›</text></view>
+        <view wx:if="{{anonymousContentEnabled}}" class="menu-item" bindtap="goQiubo"><image class="menu-icon" src="/assets/icons/ui-mail.png" mode="aspectFit" /><text class="menu-label">秋波暗号</text><text class="arrow">›</text></view>
+        <view wx:if="{{anonymousContentEnabled}}" class="menu-item" bindtap="goBottleAccount"><image class="menu-icon" src="/assets/icons/ui-coin.png" mode="aspectFit" /><text class="menu-label">校园豆账户</text><text class="arrow">›</text></view>
+        <view class="menu-item" bindtap="goMyActivities"><image class="menu-icon" src="/assets/icons/ui-clipboard.png" mode="aspectFit" /><text class="menu-label">我的活动</text><text class="arrow">›</text></view>
+        <view class="menu-item" bindtap="goSociety"><image class="menu-icon" src="/assets/icons/ui-users.png" mode="aspectFit" /><text class="menu-label">社团</text><text class="arrow">›</text></view>
+        <view class="menu-item" bindtap="goFavorites"><image class="menu-icon" src="/assets/icons/ui-star.png" mode="aspectFit" /><text class="menu-label">我的收藏</text><text class="arrow">›</text></view>
+        <view class="menu-item" bindtap="goFollowing"><image class="menu-icon" src="/assets/icons/ui-user.png" mode="aspectFit" /><text class="menu-label">我的关注</text><text class="arrow">›</text></view>
+        <view class="menu-item" bindtap="goFollowers"><image class="menu-icon" src="/assets/icons/ui-users.png" mode="aspectFit" /><text class="menu-label">我的粉丝</text><text class="arrow">›</text></view>
+      </view>
 
-  <!-- 关于 -->
-  <view class="section yt-card">
-    <view class="section-title">关于</view>
-    <view class="menu-item" bindtap="goFeedback"><text>意见反馈</text><text class="arrow">›</text></view>
-    <view class="menu-item" bindtap="goHelp"><text>帮助中心</text><text class="arrow">›</text></view>
-    <view class="menu-item" bindtap="goSettings"><text>设置</text><text class="arrow">›</text></view>
-    <view class="menu-item" bindtap="openPrivacyGuide"><text>用户隐私保护指引</text><text class="arrow">›</text></view>
-  </view>
+      <!-- 账号 -->
+      <view class="section mine-menu-card">
+        <view class="menu-item" bindtap="goMember"><image class="menu-icon" src="/assets/icons/ui-crown.png" mode="aspectFit" /><text class="menu-label">会员中心</text><text class="arrow">›</text></view>
+        <view class="menu-item" bindtap="goMyHomepage"><image class="menu-icon" src="/assets/icons/ui-id.png" mode="aspectFit" /><text class="menu-label">我的主页</text><text class="arrow">›</text></view>
+        <view class="menu-item" bindtap="goPersonalSettings"><image class="menu-icon" src="/assets/icons/ui-settings.png" mode="aspectFit" /><text class="menu-label">个人设置</text><text class="arrow">›</text></view>
+        <view class="menu-item" bindtap="goNotifications"><image class="menu-icon" src="/assets/icons/ui-inbox.png" mode="aspectFit" /><text class="menu-label">消息中心</text><text wx:if="{{unreadCount > 0}}" class="badge">{{unreadCount}}</text><text class="arrow">›</text></view>
+        <view class="menu-item" bindtap="goReferral"><image class="menu-icon" src="/assets/icons/ui-gift.png" mode="aspectFit" /><text class="menu-label">邀请好友</text><text class="arrow">›</text></view>
+        <view wx:if="{{jobModuleEnabled}}" class="menu-item" bindtap="goResume"><image class="menu-icon" src="/assets/icons/ui-clipboard.png" mode="aspectFit" /><text class="menu-label">我的简历</text><text class="arrow">›</text></view>
+        <view class="menu-item" bindtap="goAccountSecurity"><image class="menu-icon" src="/assets/icons/ui-lock.png" mode="aspectFit" /><text class="menu-label">账号与安全</text><text class="arrow">›</text></view>
+        <view class="menu-item" wx:if="{{currentRole === 'ADMIN'}}" bindtap="goAdmin"><image class="menu-icon" src="/assets/icons/ui-shield.png" mode="aspectFit" /><text class="menu-label">管理后台</text><text class="arrow">›</text></view>
+      </view>
 
-  <button class="logout-btn" bindtap="logout">退出登录</button>
+      <!-- 关于 -->
+      <view class="section mine-menu-card">
+        <view class="menu-item" bindtap="goFeedback"><image class="menu-icon" src="/assets/icons/ui-edit.png" mode="aspectFit" /><text class="menu-label">意见反馈</text><text class="arrow">›</text></view>
+        <view class="menu-item" bindtap="goHelp"><image class="menu-icon" src="/assets/icons/ui-bulb.png" mode="aspectFit" /><text class="menu-label">帮助中心</text><text class="arrow">›</text></view>
+        <view class="menu-item" bindtap="goSettings"><image class="menu-icon" src="/assets/icons/ui-settings.png" mode="aspectFit" /><text class="menu-label">设置</text><text class="arrow">›</text></view>
+        <view class="menu-item" bindtap="openPrivacyGuide"><image class="menu-icon" src="/assets/icons/ui-shield.png" mode="aspectFit" /><text class="menu-label">用户隐私保护指引</text><text class="arrow">›</text></view>
+      </view>
+
+      <button class="logout-btn" bindtap="logout">退出登录</button>
     </view>
   </scroll-view>
 </view>

@@ -13,6 +13,9 @@ import {
 } from '../../utils/job-module';
 import { bindThemePage, themePageInitData } from '../../stores/theme';
 import { getPointsSummary } from '../../services/points';
+import { getNavigationLayout } from '../../utils/navigation';
+import { getUserProfile } from '../../services/follow';
+import { listFavorites } from '../../services/favorite';
 
 // P2-72 切换角色入口格子：实时权限渲染（与管理端 profile panel 同口径）
 // guide=true 为「去入驻」引导态（未入驻商家，点击进商家端由 shell 探测跳入驻页）
@@ -71,7 +74,8 @@ async function countVisibleUnreadNotifications(anonymousContentEnabled: boolean)
 Page({
   data: {
     ...themePageInitData(),
-    user: null as { nickname: string; avatarUrl: string | null; introduction?: string | null; roles: string[] } | null,
+    ...getNavigationLayout(),
+    user: null as { nickname: string; avatarUrl: string | null; introduction?: string | null; roles: string[]; school?: string | null } | null,
     avatarChar: '?',
     currentRole: '',
     roleText: '',
@@ -82,6 +86,10 @@ Page({
     anonymousContentEnabled: false,
     jobModuleEnabled: false,
     pointsBalanceText: '--',
+    statPostText: '0',
+    statFollowingText: '0',
+    statFollowerText: '0',
+    statFavoriteText: '0',
   },
 
   themeUnsubscribe: null as (() => void) | null,
@@ -152,6 +160,21 @@ Page({
         this.setData({ pointsBalanceText: String(summary.balance) });
       })
       .catch(() => undefined);
+    // 顶部统计五列：帖子/关注/粉丝/收藏（静默失败保持 0）
+    const uid = u?.id;
+    if (uid) {
+      Promise.all([
+        getUserProfile(uid, 1, 1).catch(() => null),
+        listFavorites(undefined, 1, 1).catch(() => null),
+      ]).then(([profile, fav]) => {
+        this.setData({
+          statPostText: String(profile?.postCount ?? 0),
+          statFollowingText: String(profile?.followingCount ?? 0),
+          statFollowerText: String(profile?.followerCount ?? 0),
+          statFavoriteText: String(fav?.total ?? 0),
+        });
+      });
+    }
   },
 
   // P2-72 刷新角色后同步徽章与切换格子（refreshRoles 已把最新 adminTypeName 写回 globalData.user）
