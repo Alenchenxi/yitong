@@ -26,7 +26,9 @@ import { ConfessionService } from '../confession/confession.service';
 import { PublicationPolicyService } from '../publication/publication-policy.service';
 import type { CreateBoostOrderDto } from './dto/boost.dto';
 import type { CreateRewardOrderDto } from './dto/reward.dto';
+import type { CreateBottleRechargeDto } from './dto/bottle.dto';
 import type { PublishJobDto } from './dto/payment.dto';
+import { creditRechargePackageTx, reverseRechargeTx } from '../drift-bottle/bottle-wallet.util';
 
 // 错误码 5xxxx 支付段（API §3）：50001 订单不存在 / 50002 订单已完成或无效 / 50003 金额不匹配 / 50004 单价未配置 / 50005 退款不可用 / 50006 推广档位不存在或已下架 / 50007 内容不可推广 / 50008 新道具未生效（对用户提示「当前支付人数过多，请稍后重试」）/ 50009 赞赏档位不存在或已下架（P0-32）/ 50010 赞赏不可自助退款（P0-32 返工：产品拍板「赞赏不可退」）/ 50011 人民币赞赏已下线（P7：改用人品赞赏）
 export const REWARD_DISCONTINUED_CODE = 50011;
@@ -685,6 +687,93 @@ export class PaymentService {
     };
   }
 
+  // ===== P24-03 漂流瓶充值（BOTTLE_RECHARGE）：豆 / 飞行卡 / 会员套餐 =====
+  // 虚拟道具直购走 XPAY 虚拟支付（wx.requestVirtualPayment，与内容推广一致）；
+  // 凭证缺失 dev 走 mock 直接履约，prod fail-closed 抛 90003；金额按服务端套餐表，不信前端。
+  async createBottleRechargeOrder(uid: string, dto: CreateBottleRechargeDto) {
+    const pkg = await this.prisma.bottleRechargePackage.findUnique({ where: { code: dto.packageCode } });
+    if (!pkg || !pkg.enabled) {
+      throw new BizException(50014, '充值套餐不存在或已下架', HttpStatus.NOT_FOUND);
+    }
+    const pendingWhere = {
+      scene: PayScene.BOTTLE_RECHARGE,
+      userId: uid,
+      bottlePackageCode: pkg.code,
+      status: PayStatus.PENDING,
+    } as const;
+    let order = await this.prisma.paymentOrder.findFirst({
+      where: pendingWhere,
+      orderBy: { createdAt: 'desc' },
+    });
+    if (!order) {
+      try {
+        order = await this.prisma.paymentOrder.create({
+          data: {
+            scene: PayScene.BOTTLE_RECHARGE,
+            channel: PayChannel.XPAY,
+            userId: uid,
+            bottlePackageCode: pkg.code,
+            amount: pkg.price,
+            status: PayStatus.PENDING,
+          },
+        });
+      } catch (error) {
+        if (!this.isUniqueConstraintError(error)) throw error;
+        order = await this.prisma.paymentOrder.findFirst({
+          where: pendingWhere,
+          orderBy: { createdAt: 'desc' },
+        });
+        if (!order) throw error;
+      }
+    }
+    const base = {
+      orderId: order.id,
+      amount: order.amount.toString(),
+      packageCode: pkg.code,
+      packageName: pkg.name,
+    };
+    // dev mock：直接完成（是否 mock 只看虚拟支付凭证）
+    if (!this.wxXPay.isReady()) {
+      if (process.env.NODE_ENV === 'production') {
+        throw new BizException(90003, '微信虚拟支付凭证未配置，无法发起支付', HttpStatus.SERVICE_UNAVAILABLE);
+      }
+      this.logger.warn('dev mode: mock pay & bottle recharge');
+      await this.fulfillOrder(order.id);
+      const refreshed = await this.prisma.paymentOrder.findUnique({ where: { id: order.id } });
+      return {
+        ...base,
+        status: refreshed?.status ?? PayStatus.PAID,
+        virtualPayParams: null,
+        mock: true,
+      };
+    }
+    // 真实虚拟支付（道具直购）：openid + sessionKey 必须有效
+    const user = await this.prisma.user.findUnique({
+      where: { id: uid },
+      select: { openid: true, sessionKey: true },
+    });
+    if (!user?.openid) {
+      throw new BizException(90003, '用户 openid 缺失，无法发起微信支付', HttpStatus.SERVICE_UNAVAILABLE);
+    }
+    if (!user.sessionKey) {
+      throw new BizException(90003, '微信登录态已过期，请退出小程序重新进入后再支付', HttpStatus.SERVICE_UNAVAILABLE);
+    }
+    const amountInFen = Math.round(Number(order.amount.toString()) * 100);
+    const productId = pkg.xpayProductId?.trim() || `bottle_${pkg.code.toLowerCase()}`;
+    const virtualPayParams = this.wxXPay.buildGoodsPayParams({
+      outTradeNo: order.id,
+      goodsPriceFen: amountInFen,
+      productId,
+      sessionKey: user.sessionKey,
+    });
+    return {
+      ...base,
+      status: PayStatus.PENDING,
+      virtualPayParams,
+      mock: false,
+    };
+  }
+
   // ===== 帖子赞赏（POST_REWARD，P0-32；P7 起人民币赞赏下线，仅保留历史数据与后台档位接口）=====
 
   // P7：人民币赞赏下线，拒绝所有新单（50011）；历史 PostReward / PaymentOrder 保留不删。
@@ -964,6 +1053,43 @@ export class PaymentService {
             this.logger.warn(`notify errand paid failed: ${e instanceof Error ? e.message : String(e)}`),
           );
       }
+      return;
+    }
+
+    // P24-03 漂流瓶充值：事务内置 PAID + 钱包入账（豆/临时豆/飞行卡/会员天数）；幂等由订单状态声明式领取 + 充值流水幂等键双保险
+    if (order.scene === PayScene.BOTTLE_RECHARGE) {
+      const userId = order.userId;
+      const packageCode = order.bottlePackageCode;
+      if (!userId || !packageCode) {
+        throw new BizException(50014, '充值订单信息不完整', HttpStatus.NOT_FOUND);
+      }
+      const fulfilled = await this.prisma.$transaction(async (tx) => {
+        const claimed = await tx.paymentOrder.updateMany({
+          where: { id: orderId, status: PayStatus.PENDING },
+          data: {
+            status: PayStatus.PAID,
+            paidAt: new Date(),
+            wxTransactionId: wxTransactionId ?? order.wxTransactionId,
+            fulfillmentApplied: true,
+          },
+        });
+        if (claimed.count !== 1) return false;
+        await creditRechargePackageTx(tx, { orderId, userId, packageCode });
+        return true;
+      });
+      if (!fulfilled) return;
+      void this.notification
+        .create({
+          userId,
+          type: NotificationType.PAYMENT_PAID,
+          title: '漂流瓶 · 充值成功',
+          content: '你购买的校园豆/道具已到账，可在漂流瓶钱包查看',
+          targetType: 'bottle_wallet',
+          targetId: orderId,
+        })
+        .catch((e: unknown) =>
+          this.logger.warn(`notify bottle recharge failed: ${e instanceof Error ? e.message : String(e)}`),
+        );
       return;
     }
 
@@ -1513,6 +1639,10 @@ export class PaymentService {
     if (order.scene === PayScene.ERRAND) {
       throw new BizException(50012, '跑腿订单请在订单内取消，由系统自动退款', HttpStatus.CONFLICT);
     }
+    // P24-03 漂流瓶虚拟充值道具到账后不支持用户自助退款（平台侧履约失败自动退款仍走 applyRefundSideEffects 回滚）
+    if (order.scene === PayScene.BOTTLE_RECHARGE) {
+      throw new BizException(50013, '虚拟充值道具到账后不支持自助退款', HttpStatus.CONFLICT);
+    }
     // 免支付订单（平台管理员发岗）微信侧无真实支付单，退款会失败，直接拦截
     if (order.waived) {
       throw new BizException(50005, '免支付订单无需退款', HttpStatus.CONFLICT);
@@ -1779,6 +1909,7 @@ export class PaymentService {
       order.scene === PayScene.POST_BOOST
       || order.scene === PayScene.ANON_POST_BOOST
       || order.scene === PayScene.POST_REWARD
+      || order.scene === PayScene.BOTTLE_RECHARGE
     ) {
       if (!order.userId) throw new BizException(90003, '订单缺少用户信息，无法操作微信虚拟支付');
       const user = await this.prisma.user.findUnique({
@@ -1972,6 +2103,16 @@ export class PaymentService {
   private async applyRefundSideEffects(order: PaymentOrder, tx: Prisma.TransactionClient): Promise<void> {
     // P22-04 跑腿：订单状态（已取消/下架）由 errand 模块在发起退款前完成流转，支付侧无需额外回滚
     if (order.scene === PayScene.ERRAND) return;
+    if (order.scene === PayScene.BOTTLE_RECHARGE) {
+      if (order.userId) {
+        await reverseRechargeTx(tx, {
+          orderId: order.id,
+          userId: order.userId,
+          packageCode: order.bottlePackageCode,
+        });
+      }
+      return;
+    }
     if (order.scene === PayScene.JOB_PUBLISH) {
       await tx.jobPost.updateMany({
         where: { id: order.jobPostId!, status: JobPostStatus.PUBLISHED },
@@ -2076,6 +2217,7 @@ export class PaymentService {
       postId: order.postId,
       anonPostId: order.anonPostId,
       boostPlanId: order.boostPlanId,
+      bottlePackageCode: order.bottlePackageCode,
       amount: order.amount.toString(),
       status: order.status,
       paidAt: order.paidAt?.toISOString() ?? null,

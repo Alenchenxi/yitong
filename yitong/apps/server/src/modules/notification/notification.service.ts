@@ -106,6 +106,10 @@ export const NotificationType = {
   BOTTLE_RECEIVED: 'bottle_received',
   BOTTLE_MESSAGE: 'bottle_message',
   BOTTLE_MATCH: 'bottle_match',
+  // P24-03 漂流瓶完整版：掉马解冻请求/同意（匿名来源）、秋波暗号收到
+  BOTTLE_UNLOCK_REQUEST: 'bottle_unlock_request',
+  BOTTLE_UNLOCK_APPROVED: 'bottle_unlock_approved',
+  QIU_BO_RECEIVED: 'qiubo_received',
 } as const;
 
 // ===== P24-02 实时推送帧契约 =====
@@ -562,6 +566,9 @@ export class NotificationService {
       'bottle_received', // P23-04 漂流瓶被收下
       'bottle_message', // P23-04 新瓶聊消息
       'bottle_match', // P23-04 匹配池被选择
+      'bottle_unlock_request', // P24-03 掉马解冻请求
+      'bottle_unlock_approved', // P24-03 掉马解冻同意
+      'qiubo_received', // P24-03 收到秋波暗号
     ],
     // order 类：E4 支付成功通知 + P22-04 跑腿订单状态通知
     order: [

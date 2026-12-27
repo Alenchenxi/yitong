@@ -5,6 +5,7 @@ import { Public } from '../auth/public.decorator';
 import type { AuthenticatedRequest } from '../auth/types';
 import { PaymentService } from './payment.service';
 import { CreateBoostOrderDto } from './dto/boost.dto';
+import { CreateBottleRechargeDto } from './dto/bottle.dto';
 import { PublishJobDto, RefundPaymentDto } from './dto/payment.dto';
 
 // V3 微信回调应答：SUCCESS 必须 2xx（200/204），FAIL 返 5xx 让微信重试
@@ -35,6 +36,13 @@ export class PaymentController {
   async postBoost(@Body() dto: CreateBoostOrderDto, @Req() req: Request) {
     const uid = (req as AuthenticatedRequest).user!.uid;
     return ok(await this.payment.createBoostOrder(uid, dto));
+  }
+
+  // P24-03 漂流瓶充值下单（豆/飞行卡/会员套餐，XPAY 虚拟支付；金额服务端算）
+  @Post('bottle-recharge')
+  async bottleRecharge(@Body() dto: CreateBottleRechargeDto, @Req() req: Request) {
+    const uid = (req as AuthenticatedRequest).user!.uid;
+    return ok(await this.payment.createBottleRechargeOrder(uid, dto));
   }
 
   // 微信支付回调（V3 JSON 加密报文，免鉴权）：验签 + 解密 -> 置 PAID

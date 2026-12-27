@@ -747,6 +747,44 @@ export class ChatService {
     };
   }
 
+  // P24-03 掉马/解冻元数据接入：仅当双方会话解锁记录为 APPROVED 且未过期时，返回对端真实资料卡
+  // （仅双方可按各自 anonId 视角查询；不返回真实 uid/openid，避免绕过匿名红线）。
+  async getUnlockedPeerRealProfile(
+    viewerAnonId: string,
+    peerAnonId: string,
+  ): Promise<{
+    nickname: string;
+    avatarUrl: string | null;
+    gender: string | null;
+    school: string | null;
+    mbti: string | null;
+    signature: string | null;
+  } | null> {
+    if (!viewerAnonId || !peerAnonId || viewerAnonId === peerAnonId) return null;
+    const pairKey = [viewerAnonId, peerAnonId].sort().join(':');
+    const lock = await this.prisma.bottleChatUnlock.findUnique({ where: { pairKey } });
+    if (!lock || lock.status !== 'APPROVED') return null;
+    if (lock.expireAt && lock.expireAt.getTime() <= Date.now()) return null;
+    const profile = await this.prisma.anonymousProfile.findUnique({
+      where: { anonId: peerAnonId },
+      select: { userId: true },
+    });
+    if (!profile) return null;
+    const user = await this.prisma.user.findUnique({
+      where: { id: profile.userId },
+      select: { nickname: true, avatarUrl: true, gender: true, school: true, mbti: true, signature: true },
+    });
+    if (!user) return null;
+    return {
+      nickname: user.nickname,
+      avatarUrl: user.avatarUrl ?? null,
+      gender: user.gender ?? null,
+      school: user.school ?? null,
+      mbti: user.mbti ?? null,
+      signature: user.signature ?? null,
+    };
+  }
+
   private async canSendDirectMessage(from: string, to: string): Promise<boolean> {
     const fromAnon = this.isAnonIdentifier(from);
     const toAnon = this.isAnonIdentifier(to);

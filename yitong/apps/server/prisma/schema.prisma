@@ -83,6 +83,9 @@ model User {
   hostedParties               Party[]                  @relation("PartyHost")
   partyMembers                PartyMember[]
   partyComments               PartyComment[]
+  bottleWallet                BottleWallet?
+  bottleWalletLogs            BottleWalletLog[]
+  qiuboCode                   QiuBoCode?
 
   @@index([activeCommunityId])
   @@map("users")
@@ -1329,6 +1332,8 @@ model PaymentOrder {
   boostPlanId        String?      @map("boost_plan_id")
   // P22-04 跑腿场景：关联 ErrandOrder（发单即付款 / 取消退款 / 结算托管）
   errandOrderId      String?      @map("errand_order_id")
+  // P24-03 漂流瓶充值场景：BottleRechargePackage.code 快照（豆/飞行卡/会员套餐）
+  bottlePackageCode  String?      @map("bottle_package_code")
   amount             Decimal      @db.Decimal(10, 2)
   wxPrepayId         String?      @map("wx_prepay_id")
   status             PayStatus    @default(PENDING)
@@ -1365,6 +1370,7 @@ enum PayScene {
   ANON_POST_BOOST
   POST_REWARD
   ERRAND
+  BOTTLE_RECHARGE
 }
 
 // 支付通道：V3 = wx.requestPayment（实物/服务费）；XPAY = wx.requestVirtualPayment（虚拟支付道具直购）
@@ -2378,4 +2384,207 @@ model MediaCheckTask {
   @@index([bizType, bizId])
   @@index([status, expireAt])
   @@map("media_check_tasks")
+}
+
+// ===== P24-03 漂流瓶完整版：钱包 / 充值包 / 匹配记录 / 秋波暗号 / 掉马解冻 =====
+// 匿名红线：瓶/匹配池/匹配记录/掉马解锁/秋波消息表只落 anonId，0 真实 uid；
+// 钱包 / 充值流水 / 秋波码归属表可落真实 uid（仅服务端关联），接口响应绝不返回 userId/openid。
+
+// 校园豆钱包（beanPerm 永久豆 / beanTemp 临时豆 4:00 过期 / flyCard 飞行卡）
+model BottleWallet {
+  id           String    @id @default(cuid())
+  userId       String    @unique @map("user_id")
+  beanPerm     Int       @default(0) @map("bean_perm")
+  beanTemp     Int       @default(0) @map("bean_temp")
+  tempExpireAt DateTime? @map("temp_expire_at")
+  flyCard      Int       @default(0) @map("fly_card")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("bottle_wallets")
+}
+
+enum BottleWalletAsset {
+  BEAN
+  FLY_CARD
+}
+
+enum BottleWalletSource {
+  RECHARGE
+  TASK_REWARD
+  MATCH_COST
+  MATCH_EXPAND
+  FLY_EXCHANGE
+  QIU_BO_SEND
+  QIU_BO_GUESS
+  PERPETUATE_UNLOCK
+  TEMP_EXPIRE
+  REFUND
+  ADMIN_ADJUST
+}
+
+model BottleWalletLog {
+  id             String              @id @default(cuid())
+  userId         String              @map("user_id")
+  asset          BottleWalletAsset   @default(BEAN)
+  delta          Int
+  balanceAfter   Int                 @map("balance_after")
+  source         BottleWalletSource
+  idempotencyKey String              @unique @map("idempotency_key")
+  refType        String?             @map("ref_type")
+  refId          String?             @map("ref_id")
+  remark         String?
+  createdAt      DateTime            @default(now()) @map("created_at")
+  user           User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([userId, source])
+  @@map("bottle_wallet_logs")
+}
+
+enum BottlePackageKind {
+  BEAN
+  FLY_CARD
+  VIP
+}
+
+// 充值套餐（豆 / 临时豆 / 飞行卡 / 会员天数；金额以服务端套餐表为准，不信前端）
+model BottleRechargePackage {
+  id            String            @id @default(cuid())
+  code          String            @unique
+  name          String
+  kind          BottlePackageKind @default(BEAN)
+  price         Decimal           @db.Decimal(10, 2)
+  beans         Int               @default(0)
+  tempBeans     Int               @default(0) @map("temp_beans")
+  flyCards      Int               @default(0) @map("fly_cards")
+  vipDays       Int               @default(0) @map("vip_days")
+  bonusBeans    Int               @default(0) @map("bonus_beans")
+  xpayProductId String?           @map("xpay_product_id")
+  sortOrder     Int               @default(0) @map("sort_order")
+  enabled       Boolean           @default(true)
+  createdAt     DateTime          @default(now()) @map("created_at")
+  updatedAt     DateTime          @updatedAt @map("updated_at")
+
+  @@map("bottle_recharge_packages")
+}
+
+// 匹配状态机记录（匿名红线：仅 anonId / peerAnonId，无真实 uid）
+enum BottleMatchState {
+  INIT
+  SEARCHING
+  MATCHED
+  FAILED
+  ABORTED
+  EXPIRED
+}
+
+model DriftBottleMatchRecord {
+  id            String           @id @default(cuid())
+  anonId        String           @map("anon_id")
+  gender        String?
+  targetGroupId String?          @map("target_group_id")
+  answers       Json             @default("{}")
+  state         BottleMatchState @default(INIT)
+  peerAnonId    String?          @map("peer_anon_id")
+  expanded      Boolean          @default(false)
+  usedFree      Boolean          @default(false) @map("used_free")
+  costBeans     Int              @default(0) @map("cost_beans")
+  requestId     String?          @map("request_id")
+  expiresAt     DateTime?        @map("expires_at")
+  createdAt     DateTime         @default(now()) @map("created_at")
+  updatedAt     DateTime         @updatedAt @map("updated_at")
+
+  @@unique([anonId, requestId])
+  @@index([anonId, createdAt])
+  @@index([state, expiresAt])
+  @@map("drift_bottle_match_records")
+}
+
+// 秋波暗号归属（真实 uid 仅服务端关联；接口只返回暗号 + 匿名卡）
+model QiuBoCode {
+  id           String   @id @default(cuid())
+  userId       String   @unique @map("user_id")
+  code         String   @unique
+  enrollYear   Int      @map("enroll_year")
+  initials     String
+  genderTag    String   @map("gender_tag")
+  guessCount   Int      @default(0) @map("guess_count")
+  applaudCount Int      @default(0) @map("applaud_count")
+  sendCount    Int      @default(0) @map("send_count")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([code])
+  @@map("qiubo_codes")
+}
+
+enum QiuBoMessageStatus {
+  ACTIVE
+  READ
+  WITHDRAWN
+}
+
+// 秋波消息（收/发双方均只落 anonId，无真实 uid）
+model QiuBoMessage {
+  id         String             @id @default(cuid())
+  toAnonId   String             @map("to_anon_id")
+  fromAnonId String             @map("from_anon_id")
+  content    String
+  status     QiuBoMessageStatus @default(ACTIVE)
+  requestId  String?            @map("request_id")
+  createdAt  DateTime           @default(now()) @map("created_at")
+  updatedAt  DateTime           @updatedAt @map("updated_at")
+
+  @@unique([fromAnonId, requestId])
+  @@index([toAnonId, status, createdAt])
+  @@index([fromAnonId, createdAt])
+  @@map("qiubo_messages")
+}
+
+// 鼓掌流水（防刷：from+to 唯一）
+model QiuBoApplaud {
+  id         String   @id @default(cuid())
+  fromUserId String   @map("from_user_id")
+  toUserId   String   @map("to_user_id")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@unique([fromUserId, toUserId])
+  @@index([toUserId])
+  @@map("qiubo_applauds")
+}
+
+model QiuBoGuessLog {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  code      String
+  matched   Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([userId, createdAt])
+  @@map("qiubo_guess_logs")
+}
+
+// 掉马 / 解冻元数据（匿名红线：仅 anonId 对键 + 请求方 anonId，无真实 uid）
+enum BottleChatUnlockStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model BottleChatUnlock {
+  id              String                  @id @default(cuid())
+  pairKey         String                  @unique @map("pair_key")
+  requesterAnonId String                  @map("requester_anon_id")
+  status          BottleChatUnlockStatus  @default(PENDING)
+  lastRequestAt   DateTime?               @map("last_request_at")
+  unlockedAt      DateTime?               @map("unlocked_at")
+  expireAt        DateTime?               @map("expire_at")
+  createdAt       DateTime                @default(now()) @map("created_at")
+  updatedAt       DateTime                @updatedAt @map("updated_at")
+
+  @@index([status, expireAt])
+  @@map("bottle_chat_unlocks")
 }
