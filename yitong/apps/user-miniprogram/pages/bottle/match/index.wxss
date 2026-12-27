@@ -493,4 +493,28 @@
 
 .matched-flow {
   border: 2rpx solid var(--yt-primary);
+
+/* P24-06 会员匹配折扣提示 / 续费入口 */
+.vip-match-tip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  margin-top: 18rpx;
+  padding: 18rpx 22rpx;
+  border-radius: 18rpx;
+  background: var(--yt-card);
+  border: 1rpx solid var(--yt-border);
+}
+.vip-match-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 24rpx;
+  line-height: 34rpx;
+  color: var(--yt-text-body);
+}
+.vip-match-link {
+  flex-shrink: 0;
+  font-size: 24rpx;
+  color: var(--yt-text-link);
 }

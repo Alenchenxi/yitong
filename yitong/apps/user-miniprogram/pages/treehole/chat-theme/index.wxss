@@ -174,3 +174,104 @@
   opacity: 0;
   pointer-events: none;
 }
+
+/* P24-06 VIP 皮肤门槛 + 装饰挂件 */
+.vip-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  margin: 20rpx 30rpx 0;
+  padding: 18rpx 22rpx;
+  border-radius: 18rpx;
+  background: var(--yt-primary-light, #fff6cc);
+  border: 1rpx solid var(--yt-border, var(--color-border));
+}
+.vip-banner-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 24rpx;
+  line-height: 34rpx;
+  color: var(--color-text-base);
+}
+.vip-banner-link {
+  flex-shrink: 0;
+  font-size: 24rpx;
+  color: var(--color-text-link);
+}
+.preview-box.locked { opacity: 0.75; }
+.vip-ribbon {
+  position: absolute;
+  top: 10rpx;
+  right: 10rpx;
+  padding: 2rpx 12rpx;
+  border-radius: 16rpx;
+  background: var(--yt-primary, #f9c801);
+  color: var(--yt-text-main, #1d2129);
+  font-size: 18rpx;
+  font-weight: 700;
+  line-height: 28rpx;
+}
+.lock-mask {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.3);
+}
+.lock-tag {
+  padding: 8rpx 14rpx;
+  border-radius: 24rpx;
+  background: rgba(0, 0, 0, 0.6);
+  color: #ffffff;
+  font-size: 22rpx;
+  line-height: 28rpx;
+}
+.deco-section {
+  padding: 28rpx 30rpx 0;
+}
+.deco-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--color-text-base);
+  margin-bottom: 16rpx;
+}
+.deco-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+}
+.deco-chip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  padding: 14rpx 22rpx;
+  border-radius: 32rpx;
+  border: 2rpx solid var(--color-border);
+  background: var(--color-bg-1);
+  color: var(--color-text-base);
+  font-size: 25rpx;
+}
+.deco-chip.selected {
+  border-color: var(--yt-primary, #f9c801);
+  background: var(--yt-primary-light, #fff6cc);
+  font-weight: 600;
+}
+.deco-chip.locked {
+  opacity: 0.62;
+}
+.deco-symbol { font-size: 26rpx; }
+.deco-vip {
+  padding: 0 8rpx;
+  border-radius: 12rpx;
+  background: var(--yt-primary, #f9c801);
+  color: var(--yt-text-main, #1d2129);
+  font-size: 18rpx;
+  line-height: 26rpx;
+  font-weight: 700;
+}

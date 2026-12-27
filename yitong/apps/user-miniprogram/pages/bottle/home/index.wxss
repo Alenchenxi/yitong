@@ -556,3 +556,40 @@
 .footer-space {
   height: 60rpx;
 }
+
+/* P24-06 会员续费入口 */
+.vip-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  margin: 20rpx 32rpx 0;
+  padding: 22rpx 24rpx;
+  border-radius: 20rpx;
+  background: var(--yt-card);
+  border: 1rpx solid var(--yt-border);
+}
+.vip-entry-left {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  flex: 1;
+  min-width: 0;
+}
+.vip-entry-icon { font-size: 40rpx; }
+.vip-entry-info { flex: 1; min-width: 0; }
+.vip-entry-title {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: var(--yt-text-main);
+}
+.vip-entry-sub {
+  margin-top: 4rpx;
+  font-size: 22rpx;
+  color: var(--yt-text-desc);
+}
+.vip-entry-arrow {
+  font-size: 24rpx;
+  color: var(--yt-text-link);
+  flex-shrink: 0;
+}

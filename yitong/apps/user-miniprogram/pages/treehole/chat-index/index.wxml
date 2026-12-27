@@ -7,23 +7,26 @@
   </view>
 
   <view class="list" wx:if="{{list.length > 0}}">
-    <view
-      class="chat-row"
-      wx:for="{{list}}"
-      wx:key="peerId"
-      data-peer-id="{{item.peerId}}"
-      bindtap="openSession"
-      hover-class="chat-row-hover"
-    >
-      <view class="avatar">{{item.avatarText}}</view>
-      <view class="info">
-        <view class="row-head">
-          <text class="nick">{{item.peerNickname || item.shortPeerId}}</text>
-          <text class="time">{{item.timeText}}</text>
-        </view>
-        <view class="row-body">
-          <text class="last-msg">{{item.lastMessage}}</text>
-          <view class="unread-dot" wx:if="{{item.unreadCount > 0}}">{{item.unreadCount > 99 ? '99+' : item.unreadCount}}</view>
+    <view class="row-wrap" wx:for="{{list}}" wx:key="peerId">
+      <view class="delete-btn" data-peer-id="{{item.peerId}}" catchtap="onDeleteSession">删除</view>
+      <view
+        class="chat-row {{swipePeerId === item.peerId ? 'swiped' : ''}}"
+        data-peer-id="{{item.peerId}}"
+        bindtap="openSession"
+        bindtouchstart="onTouchStart"
+        bindtouchend="onTouchEnd"
+        hover-class="chat-row-hover"
+      >
+        <view class="avatar">{{item.avatarText}}</view>
+        <view class="info">
+          <view class="row-head">
+            <text class="nick">{{item.peerNickname || item.shortPeerId}}</text>
+            <text class="time">{{item.timeText}}</text>
+          </view>
+          <view class="row-body">
+            <text class="last-msg">{{item.lastMessage}}</text>
+            <view class="unread-dot" wx:if="{{item.unreadCount > 0}}">{{item.unreadCount > 99 ? '99+' : item.unreadCount}}</view>
+          </view>
         </view>
       </view>
     </view>

@@ -1181,6 +1181,11 @@ export class TreeholeService {
     return this.chat.clearAnonSessions(anonId);
   }
 
+  // P24-06 私聊列表左滑删除单个会话（仅删自己的会话行，不删消息/对端）
+  async deleteAnonChatSession(anonId: string, peerAnonId: string) {
+    return this.chat.deleteAnonSession(anonId, peerAnonId);
+  }
+
   async getChatAcceptMode(anonId: string) {
     return this.chat.getAcceptMode(anonId);
   }

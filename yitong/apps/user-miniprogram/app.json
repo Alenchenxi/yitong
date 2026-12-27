@@ -112,7 +112,8 @@
         "account/nickname/index",
         "account/school/index",
         "account/phone/index",
-        "theme/index"
+        "theme/index",
+        "member/index"
       ]
     },
     {

@@ -488,3 +488,67 @@
 
 /* 暗色下 primary-dark 文字改浅色，保证可读 */
 .page.theme-dark { --yt-primary-dark: var(--yt-text-main); }
+
+/* ===== P24-06 会员聊天装饰挂件（纯 CSS/字符，无新增图片） ===== */
+.nav-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+}
+.vip-title-badge {
+  padding: 0 10rpx;
+  border-radius: 14rpx;
+  background: var(--yt-primary, #f9c801);
+  color: var(--yt-text-main, #1d2129);
+  font-size: 18rpx;
+  line-height: 28rpx;
+  font-weight: 700;
+}
+/* 头像框：自己消息头像 + 匹配卡自己头像 */
+.frame-frame-gold .message-row.mine .msg-avatar-wrap::after,
+.frame-frame-gold .mc-avatar-wrap.mine::after {
+  content: '👑';
+  position: absolute;
+  top: -12rpx;
+  right: -10rpx;
+  font-size: 24rpx;
+  line-height: 1;
+  z-index: 2;
+}
+.frame-frame-spark .message-row.mine .msg-avatar-wrap::after,
+.frame-frame-spark .mc-avatar-wrap.mine::after {
+  content: '✨';
+  position: absolute;
+  top: -12rpx;
+  right: -10rpx;
+  font-size: 22rpx;
+  line-height: 1;
+  z-index: 2;
+}
+.msg-avatar-wrap { position: relative; }
+/* 气泡装饰：自己气泡右上角挂件 */
+.deco-deco-star .message-row.mine .message-bubble::after {
+  content: '✨';
+  position: absolute;
+  top: -16rpx;
+  right: -8rpx;
+  font-size: 22rpx;
+  line-height: 1;
+  pointer-events: none;
+}
+.deco-deco-crown .message-row.mine .message-bubble::after {
+  content: '👑';
+  position: absolute;
+  top: -18rpx;
+  right: -8rpx;
+  font-size: 24rpx;
+  line-height: 1;
+  pointer-events: none;
+}
+.mc-avatar-wrap, .msg-avatar-wrap { position: relative; overflow: visible; }
+.mc-avatar, .mc-avatar-ph, .msg-avatar, .msg-avatar-ph { border-radius: 50%; }
+.frame-frame-gold .message-row.mine .msg-avatar-wrap,
+.frame-frame-gold .mc-avatar-wrap.mine { box-shadow: 0 0 0 4rpx #f9c801; }
+.frame-frame-spark .message-row.mine .msg-avatar-wrap,
+.frame-frame-spark .mc-avatar-wrap.mine { box-shadow: 0 0 0 4rpx #8b7bff; }

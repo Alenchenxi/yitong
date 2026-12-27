@@ -114,6 +114,12 @@
       </view>
     </view>
 
+    <!-- P24-06 会员权益提示 / 续费入口（VIP 匹配消耗校园豆 5 折） -->
+    <view class="vip-match-tip" bindtap="goVip">
+      <text class="vip-match-text">👑 会员匹配消耗校园豆 5 折（25 豆/次），续费享专属聊天气泡皮肤与挂件</text>
+      <text class="vip-match-link">开通/续费 ›</text>
+    </view>
+
     <!-- 我的匿名片卡 -->
     <view class="my-card" wx:if="{{myCard}}">
       <view class="card-avatar">{{myCard.avatarText}}</view>

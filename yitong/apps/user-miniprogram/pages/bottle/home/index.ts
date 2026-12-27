@@ -309,4 +309,8 @@ Page({
   goCard() {
     wx.navigateTo({ url: '/pages/bottle/card/index' });
   },
+
+  goVip() {
+    wx.navigateTo({ url: '/pages/settings/member/index' });
+  },
 });

@@ -1,46 +1,160 @@
-// P8 聊天气泡皮肤（duoduo packagesChat/chatTheme）：本地存储，无 schema 变更。
-// 皮肤 id 在聊天页根节点挂 skin-{{chatSkin}}，wxss 内定义气泡/背景色变量。
-// 项目暂无会员体系：全部皮肤一视同仁，不设等级标识/解锁门槛。
+// P8/P24-06 聊天气泡皮肤 + VIP 装饰挂件（duoduo packagesChat/chatTheme）：
+// 本地存储兜底 + 会员体系门槛（与后端 member.constants.ts 目录同 id）。
+// 皮肤 id 在聊天页根节点挂 skin-{{chatSkin}}；装饰挂件挂 frame-{{avatarFrame}} / deco-{{bubbleDeco}}。
 
 export interface ChatSkin {
   id: string;
   name: string;
   preview: string; // 预览卡片渐变背景
+  vipOnly: boolean;
+}
+
+export interface ChatDecoOption {
+  id: string;
+  name: string;
+  symbol: string;
+  vipOnly: boolean;
 }
 
 export const CHAT_SKINS: ChatSkin[] = [
-  { id: 'default', name: '简约白', preview: 'linear-gradient(135deg, #ffffff 0%, #f2f3f5 100%)' },
-  { id: 'sakura', name: '樱花粉', preview: 'linear-gradient(135deg, #ffe3ef 0%, #ffc2d8 100%)' },
-  { id: 'ocean', name: '晴空蓝', preview: 'linear-gradient(135deg, #e0f0ff 0%, #a8d4ff 100%)' },
-  { id: 'matcha', name: '抹茶绿', preview: 'linear-gradient(135deg, #e6f5e3 0%, #b7e0ae 100%)' },
-  { id: 'sunset', name: '落日橘', preview: 'linear-gradient(135deg, #fff0e0 0%, #ffc48a 100%)' },
-  { id: 'night', name: '星夜黑', preview: 'linear-gradient(135deg, #2b2b3d 0%, #10101c 100%)' },
-  { id: 'royal', name: '鎏金', preview: 'linear-gradient(135deg, #fff4c2 0%, #f9c801 100%)' },
+  { id: 'default', name: '简约白', preview: 'linear-gradient(135deg, #ffffff 0%, #f2f3f5 100%)', vipOnly: false },
+  { id: 'sakura', name: '樱花粉', preview: 'linear-gradient(135deg, #ffe3ef 0%, #ffc2d8 100%)', vipOnly: false },
+  { id: 'ocean', name: '晴空蓝', preview: 'linear-gradient(135deg, #e0f0ff 0%, #a8d4ff 100%)', vipOnly: true },
+  { id: 'matcha', name: '抹茶绿', preview: 'linear-gradient(135deg, #e6f5e3 0%, #b7e0ae 100%)', vipOnly: true },
+  { id: 'sunset', name: '落日橘', preview: 'linear-gradient(135deg, #fff0e0 0%, #ffc48a 100%)', vipOnly: true },
+  { id: 'night', name: '星夜黑', preview: 'linear-gradient(135deg, #2b2b3d 0%, #10101c 100%)', vipOnly: true },
+  { id: 'royal', name: '鎏金', preview: 'linear-gradient(135deg, #fff4c2 0%, #f9c801 100%)', vipOnly: true },
 ];
 
-const CHAT_THEME_STORAGE_KEY = 'yt_chat_theme';
+// 纯 CSS/字符挂件，不新增图片
+export const AVATAR_FRAMES: ChatDecoOption[] = [
+  { id: 'frame-none', name: '无头像框', symbol: '', vipOnly: false },
+  { id: 'frame-gold', name: '鎏金头像框', symbol: '👑', vipOnly: true },
+  { id: 'frame-spark', name: '星耀头像框', symbol: '✨', vipOnly: true },
+];
 
+export const BUBBLE_DECOS: ChatDecoOption[] = [
+  { id: 'deco-none', name: '无气泡装饰', symbol: '', vipOnly: false },
+  { id: 'deco-star', name: '星光气泡', symbol: '✨', vipOnly: true },
+  { id: 'deco-crown', name: '皇冠气泡', symbol: '👑', vipOnly: true },
+];
+
+export const VIP_TITLES: ChatDecoOption[] = [
+  { id: 'title-none', name: '无称号', symbol: '', vipOnly: false },
+  { id: 'title-vip', name: '会员', symbol: 'VIP', vipOnly: true },
+  { id: 'title-star', name: '星耀会员', symbol: '★VIP', vipOnly: true },
+];
+
+export interface ChatCosmeticsSelection {
+  skinId: string;
+  avatarFrame: string;
+  bubbleDeco: string;
+  title: string;
+}
+
+export const DEFAULT_COSMETICS: ChatCosmeticsSelection = {
+  skinId: 'default',
+  avatarFrame: 'frame-none',
+  bubbleDeco: 'deco-none',
+  title: 'title-none',
+};
+
+const CHAT_THEME_STORAGE_KEY = 'yt_chat_theme';
+const CHAT_COSMETICS_STORAGE_KEY = 'yt_chat_cosmetics';
+
+export function findChatSkin(id: string | null | undefined): ChatSkin | undefined {
+  if (!id) return undefined;
+  return CHAT_SKINS.find((s) => s.id === id);
+}
+export function findAvatarFrame(id: string | null | undefined): ChatDecoOption | undefined {
+  if (!id) return undefined;
+  return AVATAR_FRAMES.find((s) => s.id === id);
+}
+export function findBubbleDeco(id: string | null | undefined): ChatDecoOption | undefined {
+  if (!id) return undefined;
+  return BUBBLE_DECOS.find((s) => s.id === id);
+}
+export function findVipTitle(id: string | null | undefined): ChatDecoOption | undefined {
+  if (!id) return undefined;
+  return VIP_TITLES.find((s) => s.id === id);
+}
+
+// 历史单个皮肤 ↔ 选择对象兼容
 export function getChatSkinId(): string {
-  try {
-    const id = wx.getStorageSync(CHAT_THEME_STORAGE_KEY);
-    if (typeof id === 'string' && CHAT_SKINS.some((s) => s.id === id)) return id;
-  } catch {
-    /* storage 异常回退默认皮肤 */
-  }
-  return 'default';
+  return normalizeSelection(getLocalCosmetics()).skinId;
 }
 
 export function setChatSkinId(id: string): boolean {
-  if (!CHAT_SKINS.some((s) => s.id === id)) return false;
+  if (!findChatSkin(id)) return false;
+  const next = { ...getLocalCosmetics(), skinId: id };
+  setLocalCosmetics(next);
+  return true;
+}
+
+export function getLocalCosmetics(): ChatCosmeticsSelection {
+  let raw: Partial<ChatCosmeticsSelection> | null = null;
   try {
-    wx.setStorageSync(CHAT_THEME_STORAGE_KEY, id);
+    const stored = wx.getStorageSync(CHAT_COSMETICS_STORAGE_KEY);
+    if (stored && typeof stored === 'object') raw = stored as Partial<ChatCosmeticsSelection>;
+    else {
+      const legacy = wx.getStorageSync(CHAT_THEME_STORAGE_KEY);
+      if (typeof legacy === 'string') raw = { skinId: legacy };
+    }
+  } catch {
+    /* storage 异常回落默认 */
+  }
+  return normalizeSelection(raw);
+}
+
+export function setLocalCosmetics(selection: Partial<ChatCosmeticsSelection>): ChatCosmeticsSelection {
+  const next = normalizeSelection({ ...getLocalCosmetics(), ...selection });
+  try {
+    wx.setStorageSync(CHAT_COSMETICS_STORAGE_KEY, next);
+    wx.setStorageSync(CHAT_THEME_STORAGE_KEY, next.skinId);
   } catch {
     /* ignore */
   }
-  return true;
+  return next;
+}
+
+export function normalizeSelection(raw: Partial<ChatCosmeticsSelection> | null | undefined): ChatCosmeticsSelection {
+  if (!raw) return { ...DEFAULT_COSMETICS };
+  return {
+    skinId: findChatSkin(raw.skinId)?.id ?? DEFAULT_COSMETICS.skinId,
+    avatarFrame: findAvatarFrame(raw.avatarFrame)?.id ?? DEFAULT_COSMETICS.avatarFrame,
+    bubbleDeco: findBubbleDeco(raw.bubbleDeco)?.id ?? DEFAULT_COSMETICS.bubbleDeco,
+    title: findVipTitle(raw.title)?.id ?? DEFAULT_COSMETICS.title,
+  };
+}
+
+// 按会员状态解析实际生效装扮：非会员回落免费默认项（raw 保留用户选择，续费后自动恢复）
+export function resolveEffectiveCosmetics(
+  raw: Partial<ChatCosmeticsSelection> | null | undefined,
+  isVip: boolean,
+): ChatCosmeticsSelection {
+  const sel = normalizeSelection(raw);
+  const skin = findChatSkin(sel.skinId);
+  const frame = findAvatarFrame(sel.avatarFrame);
+  const deco = findBubbleDeco(sel.bubbleDeco);
+  const title = findVipTitle(sel.title);
+  return {
+    skinId: skin && (isVip || !skin.vipOnly) ? skin.id : DEFAULT_COSMETICS.skinId,
+    avatarFrame: frame && (isVip || !frame.vipOnly) ? frame.id : DEFAULT_COSMETICS.avatarFrame,
+    bubbleDeco: deco && (isVip || !deco.vipOnly) ? deco.id : DEFAULT_COSMETICS.bubbleDeco,
+    title: title && (isVip || !title.vipOnly) ? title.id : DEFAULT_COSMETICS.title,
+  };
 }
 
 export function getChatSkin(id?: string): ChatSkin {
   const target = id ?? getChatSkinId();
-  return CHAT_SKINS.find((s) => s.id === target) ?? CHAT_SKINS[0]!;
+  return findChatSkin(target) ?? CHAT_SKINS[0]!;
+}
+
+export function decoSymbol(id: string): string {
+  return (
+    findAvatarFrame(id)?.symbol ||
+    findBubbleDeco(id)?.symbol ||
+    findVipTitle(id)?.symbol ||
+    ''
+  );
 }

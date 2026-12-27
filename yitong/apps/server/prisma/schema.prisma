@@ -86,6 +86,7 @@ model User {
   bottleWallet                BottleWallet?
   bottleWalletLogs            BottleWalletLog[]
   qiuboCode                   QiuBoCode?
+  vipCosmetic                 UserVipCosmetic?
 
   @@index([activeCommunityId])
   @@map("users")
@@ -1334,6 +1335,8 @@ model PaymentOrder {
   errandOrderId      String?      @map("errand_order_id")
   // P24-03 漂流瓶充值场景：BottleRechargePackage.code 快照（豆/飞行卡/会员套餐）
   bottlePackageCode  String?      @map("bottle_package_code")
+  // P24-06 会员体系：VipPlan.code 快照
+  vipPlanCode        String?      @map("vip_plan_code")
   amount             Decimal      @db.Decimal(10, 2)
   wxPrepayId         String?      @map("wx_prepay_id")
   status             PayStatus    @default(PENDING)
@@ -1371,6 +1374,7 @@ enum PayScene {
   POST_REWARD
   ERRAND
   BOTTLE_RECHARGE
+  MEMBER_VIP
 }
 
 // 支付通道：V3 = wx.requestPayment（实物/服务费）；XPAY = wx.requestVirtualPayment（虚拟支付道具直购）
@@ -2587,4 +2591,40 @@ model BottleChatUnlock {
 
   @@index([status, expireAt])
   @@map("bottle_chat_unlocks")
+}
+
+// ===== P24-06 会员体系（VipPlan 档位 + 用户聊天装扮选择）=====
+// 会员状态复用 User.vipLevel / User.vipExpireAt，判定统一走 isVipActive。
+model VipPlan {
+  id            String   @id @default(cuid())
+  code          String   @unique
+  name          String
+  days          Int
+  price         Decimal  @db.Decimal(10, 2)
+  bonusBeans    Int      @default(0) @map("bonus_beans")
+  tag           String?
+  description   String?
+  xpayProductId String?  @map("xpay_product_id")
+  autoRenew     Boolean  @default(false) @map("auto_renew")
+  sortOrder     Int      @default(0) @map("sort_order")
+  enabled       Boolean  @default(true)
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@map("vip_plans")
+}
+
+// 用户聊天皮肤/装饰选择（跨设备同步；空值回落默认）
+model UserVipCosmetic {
+  id          String   @id @default(cuid())
+  userId      String   @unique @map("user_id")
+  skinId      String   @default("default") @map("skin_id")
+  avatarFrame String?  @map("avatar_frame")
+  bubbleDeco  String?  @map("bubble_deco")
+  title       String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_vip_cosmetics")
 }

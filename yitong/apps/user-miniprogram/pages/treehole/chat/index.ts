@@ -20,7 +20,9 @@ import {
 } from '../../../services/treehole';
 import { connectIm, onMessage, type WsMessage } from '../../../services/im';
 import { uploadImage, uploadVoice } from '../../../services/upload';
-import { getChatSkinId } from '../../../utils/chat-theme';
+import { getChatSkinId, getLocalCosmetics, resolveEffectiveCosmetics, findVipTitle } from '../../../utils/chat-theme';
+import { getMemberCosmetics } from '../../../services/member';
+import { isVipUser } from '../../../stores/theme';
 import type { ReportSheetInstance, ReportSubmitDetail } from '../../../services/report';
 import {
   bindAnonymousContentPageGuard,
@@ -192,7 +194,10 @@ Page({
     prologueLoading: false, // 开场白加载/换一批中
     peerNickname: '', // DIRECT 会话对方昵称（导航标题）
     peerReadAtMs: 0, // 对端读到自己的时间（ms；0=未读）
-    chatSkin: getChatSkinId(), // P8 聊天气泡皮肤（duoduo chatTheme，本地存储）
+    chatSkin: getChatSkinId(), // P8/P24-06 聊天气泡皮肤（本地存储/后端同步，非会员会员皮肤回落默认）
+    avatarFrame: 'frame-none', // P24-06 VIP 头像框
+    bubbleDeco: 'deco-none', // P24-06 VIP 气泡装饰
+    vipTitleText: '', // P24-06 VIP 聊天称号
     scrollAnchor: '', // 几何隔离骨架：scroll-view 滚动锚点（新消息落底）
     reportSheetVisible: false, // P13 返工：举报弹层打开时隐藏底部原生输入栏
   },
@@ -249,13 +254,41 @@ Page({
     }
   },
 
-  // DIRECT 直聊导航标题显示对方昵称（onLoad / onShow 都兜底刷新）+ P8 皮肤同步
+  // DIRECT 直聊导航标题显示对方昵称（onLoad / onShow 都兜底刷新）+ P8/P24-06 皮肤与装饰同步
   onShow() {
     if (this.data.matched && this.data.matchKind === 'DIRECT') {
       this.applyDirectNavTitle();
     }
-    const chatSkin = getChatSkinId();
-    if (chatSkin !== this.data.chatSkin) this.setData({ chatSkin });
+    void this.refreshCosmetics();
+  },
+
+  // P24-06 会员聊天装扮：登录态拉后端（按会员状态回落），未登录/失败用本地缓存
+  async refreshCosmetics() {
+    const app = getApp<AppInstance>();
+    if (app.globalData.token) {
+      try {
+        const resp = await getMemberCosmetics();
+        this.applyCosmetics(resp.isVip, resp.effective);
+        return;
+      } catch {
+        /* 回落本地缓存 */
+      }
+    }
+    const isVip = isVipUser(app.globalData.user);
+    this.applyCosmetics(isVip, resolveEffectiveCosmetics(getLocalCosmetics(), isVip));
+  },
+
+  applyCosmetics(
+    _isVip: boolean,
+    effective: { skinId: string; avatarFrame: string; bubbleDeco: string; title: string },
+  ) {
+    const titleText = findVipTitle(effective.title)?.symbol || '';
+    this.setData({
+      chatSkin: effective.skinId,
+      avatarFrame: effective.avatarFrame || 'frame-none',
+      bubbleDeco: effective.bubbleDeco || 'deco-none',
+      vipTitleText: titleText,
+    });
   },
 
   applyDirectNavTitle() {

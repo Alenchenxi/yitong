@@ -41,6 +41,7 @@ import { SocietyModule } from './modules/society/society.module';
 import { PartyModule } from './modules/party/party.module';
 import { ErrandModule } from './modules/errand/errand.module';
 import { DriftBottleModule } from './modules/drift-bottle/drift-bottle.module';
+import { MemberModule } from './modules/member/member.module';
 
 @Module({
   imports: [
@@ -82,6 +83,7 @@ import { DriftBottleModule } from './modules/drift-bottle/drift-bottle.module';
     PartyModule, // P10 攒局全套
     ErrandModule, // P22-04 跑腿悬赏
     DriftBottleModule, // P23-04 校园漂流瓶 + 匹配池
+    MemberModule, // P24-06 会员体系 + 聊天 VIP 皮肤/装饰
     LicenseModule,
   ],
   providers: [

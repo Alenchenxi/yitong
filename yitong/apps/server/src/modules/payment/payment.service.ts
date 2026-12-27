@@ -29,6 +29,9 @@ import type { CreateRewardOrderDto } from './dto/reward.dto';
 import type { CreateBottleRechargeDto } from './dto/bottle.dto';
 import type { PublishJobDto } from './dto/payment.dto';
 import { creditRechargePackageTx, reverseRechargeTx } from '../drift-bottle/bottle-wallet.util';
+import { MEMBER_ERROR_CODES } from '../member/member.constants';
+import type { CreateMemberVipOrderDto } from '../member/member.dto';
+import { applyMemberVipTx, reverseMemberVipTx } from '../member/member.util';
 
 // 错误码 5xxxx 支付段（API §3）：50001 订单不存在 / 50002 订单已完成或无效 / 50003 金额不匹配 / 50004 单价未配置 / 50005 退款不可用 / 50006 推广档位不存在或已下架 / 50007 内容不可推广 / 50008 新道具未生效（对用户提示「当前支付人数过多，请稍后重试」）/ 50009 赞赏档位不存在或已下架（P0-32）/ 50010 赞赏不可自助退款（P0-32 返工：产品拍板「赞赏不可退」）/ 50011 人民币赞赏已下线（P7：改用人品赞赏）
 export const REWARD_DISCONTINUED_CODE = 50011;
@@ -774,6 +777,86 @@ export class PaymentService {
     };
   }
 
+  // ===== P24-06 会员开通/续费（MEMBER_VIP）：VipPlan 档位 =====
+  // 虚拟服务走 XPAY 虚拟支付（与漂流瓶充值同构）；凭证缺失 dev mock 直接履约，prod fail-closed 抛 90003；
+  // 金额/天数/赠豆全部按服务端 VipPlan 表，不信前端。
+  async createMemberVipOrder(uid: string, dto: CreateMemberVipOrderDto) {
+    const plan = await this.prisma.vipPlan.findUnique({ where: { code: dto.planCode } });
+    if (!plan || !plan.enabled) {
+      throw new BizException(MEMBER_ERROR_CODES.PLAN_NOT_FOUND, '会员档位不存在或已下架', HttpStatus.NOT_FOUND);
+    }
+    const pendingWhere = {
+      scene: PayScene.MEMBER_VIP,
+      userId: uid,
+      vipPlanCode: plan.code,
+      status: PayStatus.PENDING,
+    } as const;
+    let order = await this.prisma.paymentOrder.findFirst({
+      where: pendingWhere,
+      orderBy: { createdAt: 'desc' },
+    });
+    if (!order) {
+      order = await this.prisma.paymentOrder.create({
+        data: {
+          scene: PayScene.MEMBER_VIP,
+          channel: PayChannel.XPAY,
+          userId: uid,
+          vipPlanCode: plan.code,
+          amount: plan.price,
+          status: PayStatus.PENDING,
+        },
+      });
+    }
+    const base = {
+      orderId: order.id,
+      amount: order.amount.toString(),
+      planCode: plan.code,
+      planName: plan.name,
+      days: plan.days,
+      bonusBeans: plan.bonusBeans,
+    };
+    // dev mock：直接完成（是否 mock 只看虚拟支付凭证）
+    if (!this.wxXPay.isReady()) {
+      if (process.env.NODE_ENV === 'production') {
+        throw new BizException(90003, '微信虚拟支付凭证未配置，无法发起支付', HttpStatus.SERVICE_UNAVAILABLE);
+      }
+      this.logger.warn('dev mode: mock pay & member vip');
+      await this.fulfillOrder(order.id);
+      const refreshed = await this.prisma.paymentOrder.findUnique({ where: { id: order.id } });
+      return {
+        ...base,
+        status: refreshed?.status ?? PayStatus.PAID,
+        virtualPayParams: null,
+        mock: true,
+      };
+    }
+    // 真实虚拟支付（道具直购）：openid + sessionKey 必须有效
+    const user = await this.prisma.user.findUnique({
+      where: { id: uid },
+      select: { openid: true, sessionKey: true },
+    });
+    if (!user?.openid) {
+      throw new BizException(90003, '用户 openid 缺失，无法发起微信支付', HttpStatus.SERVICE_UNAVAILABLE);
+    }
+    if (!user.sessionKey) {
+      throw new BizException(90003, '微信登录态已过期，请退出小程序重新进入后再支付', HttpStatus.SERVICE_UNAVAILABLE);
+    }
+    const amountInFen = Math.round(Number(order.amount.toString()) * 100);
+    const productId = plan.xpayProductId?.trim() || `member_${plan.code.toLowerCase()}`;
+    const virtualPayParams = this.wxXPay.buildGoodsPayParams({
+      outTradeNo: order.id,
+      goodsPriceFen: amountInFen,
+      productId,
+      sessionKey: user.sessionKey,
+    });
+    return {
+      ...base,
+      status: PayStatus.PENDING,
+      virtualPayParams,
+      mock: false,
+    };
+  }
+
   // ===== 帖子赞赏（POST_REWARD，P0-32；P7 起人民币赞赏下线，仅保留历史数据与后台档位接口）=====
 
   // P7：人民币赞赏下线，拒绝所有新单（50011）；历史 PostReward / PaymentOrder 保留不删。
@@ -1053,6 +1136,43 @@ export class PaymentService {
             this.logger.warn(`notify errand paid failed: ${e instanceof Error ? e.message : String(e)}`),
           );
       }
+      return;
+    }
+
+    // P24-06 会员开通/续费：事务内置 PAID + 延长会员有效期 + 赠豆；幂等由订单状态声明式领取 + 赠豆流水幂等键双保险
+    if (order.scene === PayScene.MEMBER_VIP) {
+      const userId = order.userId;
+      const planCode = order.vipPlanCode;
+      if (!userId || !planCode) {
+        throw new BizException(MEMBER_ERROR_CODES.PLAN_NOT_FOUND, '会员订单信息不完整', HttpStatus.NOT_FOUND);
+      }
+      const applied = await this.prisma.$transaction(async (tx) => {
+        const claimed = await tx.paymentOrder.updateMany({
+          where: { id: orderId, status: PayStatus.PENDING },
+          data: {
+            status: PayStatus.PAID,
+            paidAt: new Date(),
+            wxTransactionId: wxTransactionId ?? order.wxTransactionId,
+            fulfillmentApplied: true,
+          },
+        });
+        if (claimed.count !== 1) return null;
+        return applyMemberVipTx(tx, { orderId, userId, planCode });
+      });
+      if (!applied || applied.idempotent) return;
+      const expireDate = new Date(applied.expiresAt.getTime() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+      void this.notification
+        .create({
+          userId,
+          type: NotificationType.MEMBER_PURCHASED,
+          title: '会员 · 开通成功',
+          content: `已开通${applied.planName}，有效期至 ${expireDate}${applied.bonusBeans > 0 ? `，赠送 ${applied.bonusBeans} 校园豆` : ''}`,
+          targetType: 'member_vip',
+          targetId: orderId,
+        })
+        .catch((e: unknown) =>
+          this.logger.warn(`notify member vip paid failed: ${e instanceof Error ? e.message : String(e)}`),
+        );
       return;
     }
 
@@ -1643,6 +1763,10 @@ export class PaymentService {
     if (order.scene === PayScene.BOTTLE_RECHARGE) {
       throw new BizException(50013, '虚拟充值道具到账后不支持自助退款', HttpStatus.CONFLICT);
     }
+    // P24-06 会员为虚拟服务，开通后不支持用户自助退款（平台侧履约失败自动退款仍走 applyRefundSideEffects 回滚）
+    if (order.scene === PayScene.MEMBER_VIP) {
+      throw new BizException(50013, '会员为虚拟服务，开通后不支持自助退款', HttpStatus.CONFLICT);
+    }
     // 免支付订单（平台管理员发岗）微信侧无真实支付单，退款会失败，直接拦截
     if (order.waived) {
       throw new BizException(50005, '免支付订单无需退款', HttpStatus.CONFLICT);
@@ -1910,6 +2034,7 @@ export class PaymentService {
       || order.scene === PayScene.ANON_POST_BOOST
       || order.scene === PayScene.POST_REWARD
       || order.scene === PayScene.BOTTLE_RECHARGE
+      || order.scene === PayScene.MEMBER_VIP
     ) {
       if (!order.userId) throw new BizException(90003, '订单缺少用户信息，无法操作微信虚拟支付');
       const user = await this.prisma.user.findUnique({
@@ -2113,6 +2238,16 @@ export class PaymentService {
       }
       return;
     }
+    if (order.scene === PayScene.MEMBER_VIP) {
+      if (order.userId) {
+        await reverseMemberVipTx(tx, {
+          orderId: order.id,
+          userId: order.userId,
+          planCode: order.vipPlanCode,
+        });
+      }
+      return;
+    }
     if (order.scene === PayScene.JOB_PUBLISH) {
       await tx.jobPost.updateMany({
         where: { id: order.jobPostId!, status: JobPostStatus.PUBLISHED },
@@ -2218,6 +2353,7 @@ export class PaymentService {
       anonPostId: order.anonPostId,
       boostPlanId: order.boostPlanId,
       bottlePackageCode: order.bottlePackageCode,
+      vipPlanCode: order.vipPlanCode,
       amount: order.amount.toString(),
       status: order.status,
       paidAt: order.paidAt?.toISOString() ?? null,

@@ -83,6 +83,18 @@
       </view>
     </view>
 
+    <!-- P24-06 会员续费入口（匹配池 5 折 / 聊天气泡皮肤与挂件） -->
+    <view class="vip-entry" bindtap="goVip">
+      <view class="vip-entry-left">
+        <text class="vip-entry-icon">👑</text>
+        <view class="vip-entry-info">
+          <view class="vip-entry-title">会员中心</view>
+          <view class="vip-entry-sub">匹配池 5 折 · 专属聊天气泡与装饰挂件</view>
+        </view>
+      </view>
+      <text class="vip-entry-arrow">开通/续费 ›</text>
+    </view>
+
     <!-- 扔瓶子表单（普通文档流，避开原生输入层级问题） -->
     <view class="paper-card throw-card" wx:if="{{showThrowForm}}">
       <view class="paper-title">写一张瓶纸</view>

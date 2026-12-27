@@ -397,6 +397,16 @@ export class ChatService {
     return { deletedSessions: sessions.count };
   }
 
+  // P24-06 私聊列表左滑删除单个会话：只删 ownerId=anonId + peerId 的一行，不删消息、不删对端会话
+  async deleteAnonSession(anonId: string, peerId: string): Promise<{ deleted: boolean }> {
+    const peer = peerId?.trim();
+    if (!peer) throw new BizException(30004, '会话对象无效', HttpStatus.BAD_REQUEST);
+    const res = await this.prisma.chatSession.deleteMany({
+      where: { ownerId: anonId, peerId: peer },
+    });
+    return { deleted: res.count > 0 };
+  }
+
   // 开场白（duoduo getChatPrologue 语义）：对端匿名画像兜底文案 + 预设通用开场白池。
   // 保持匿名画像兜底，不改读 User.introduction（避免把实名公开资料带进匿名会话，去匿名化风险）。
   // 入参收紧（复用 validateHandshakePeer，非匿名标识 30004 拒绝）。

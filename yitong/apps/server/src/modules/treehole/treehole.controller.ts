@@ -485,6 +485,15 @@ export class TreeholeController {
     return ok(await this.treehole.clearAnonChatSessions(anonId));
   }
 
+  // P24-06 左滑删除单个私聊会话（仅删自己的会话行，不删消息/对端；对端再发消息会重建）
+  @Public()
+  @UseGuards(AnonGuard)
+  @Delete('chats/:peerAnonId')
+  async deleteAnonChatSession(@Param('peerAnonId') peerAnonId: string, @Req() req: Request) {
+    const anonId = (req as AuthenticatedRequest).user!.uid;
+    return ok(await this.treehole.deleteAnonChatSession(anonId, peerAnonId));
+  }
+
   // 聊天设置：接受私聊方式（0=需要通过申请，-1=拒绝所有申请）
   @Public()
   @UseGuards(AnonGuard)

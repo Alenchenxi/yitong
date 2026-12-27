@@ -634,4 +634,9 @@ Page({
   goAccount() {
     wx.navigateTo({ url: '/pages/bottle/account/index' });
   },
+
+  // P24-06 会员续费入口（匹配池 VIP 折扣由后端 isVipActive 判定）
+  goVip() {
+    wx.navigateTo({ url: '/pages/settings/member/index' });
+  },
 });

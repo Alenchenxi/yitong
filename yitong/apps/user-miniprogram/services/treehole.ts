@@ -582,6 +582,11 @@ export function clearAnonChatSessions(): Promise<{ deletedSessions: number }> {
   return anonRequest({ url: '/treehole/chats/clear', method: 'POST' });
 }
 
+// P24-06 左滑删除单个私聊会话（仅删自己的会话行，不删消息、不删对端会话；对端再发消息会重建）
+export function deleteAnonChatSession(peerAnonId: string): Promise<{ deleted: boolean }> {
+  return anonRequest({ url: `/treehole/chats/${encodeURIComponent(peerAnonId)}`, method: 'DELETE' });
+}
+
 // 接受私聊方式：0=需要通过申请，-1=拒绝所有申请
 export type ChatAcceptMode = 0 | -1;
 export function getAnonChatSetting(): Promise<{ mode: ChatAcceptMode }> {

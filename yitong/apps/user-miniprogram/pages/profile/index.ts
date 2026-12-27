@@ -211,6 +211,11 @@ Page({
     wx.navigateTo({ url: '/pages/profile/edit/index' });
   },
 
+  // P24-06 会员中心（会员状态/续费/权益/购买记录）
+  goMember() {
+    wx.navigateTo({ url: '/pages/settings/member/index' });
+  },
+
   // P12 我的主页（homepage：人气/徽章/VIP/访客/资料卡）
   goMyHomepage() {
     const id = getApp<AppInstance>().globalData.user?.id;

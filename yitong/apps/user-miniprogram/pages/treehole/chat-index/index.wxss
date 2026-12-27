@@ -139,3 +139,31 @@
   font-size: 24rpx;
   padding: 24rpx 0;
 }
+
+/* P24-06 私聊列表左滑删除 */
+.row-wrap {
+  position: relative;
+  overflow: hidden;
+}
+.delete-btn {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 160rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--yt-danger);
+  color: #ffffff;
+  font-size: 28rpx;
+  font-weight: 600;
+}
+.chat-row {
+  position: relative;
+  z-index: 1;
+  transition: transform 0.2s ease;
+}
+.chat-row.swiped {
+  transform: translateX(-160rpx);
+}

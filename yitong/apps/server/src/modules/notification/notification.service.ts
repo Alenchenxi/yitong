@@ -110,6 +110,10 @@ export const NotificationType = {
   BOTTLE_UNLOCK_REQUEST: 'bottle_unlock_request',
   BOTTLE_UNLOCK_APPROVED: 'bottle_unlock_approved',
   QIU_BO_RECEIVED: 'qiubo_received',
+  // P24-06 会员体系：购买成功 / 即将到期 / 已到期
+  MEMBER_PURCHASED: 'member_purchased',
+  MEMBER_EXPIRING: 'member_expiring',
+  MEMBER_EXPIRED: 'member_expired',
 } as const;
 
 // ===== P24-02 实时推送帧契约 =====
@@ -143,6 +147,9 @@ export const REALTIME_PUSH_TYPE_MAP: Readonly<Record<string, RealtimePushType>> 
   ticket_reply: 'notify',
   community_approved: 'notify',
   community_rejected: 'notify',
+  member_purchased: 'notify',
+  member_expiring: 'notify',
+  member_expired: 'notify',
 };
 
 export interface RealtimePushFrame {
@@ -581,6 +588,10 @@ export class NotificationService {
       'errand_cancelled',
       'errand_close',
       'errand_runner_review',
+      // P24-06 会员购买/到期提醒（订单分类）
+      'member_purchased',
+      'member_expiring',
+      'member_expired',
     ],
     interact: [
       ...NotificationService.INTERACT_GROUP_TYPES.comment,

@@ -70,6 +70,7 @@
   <!-- 账号 -->
   <view class="section yt-card">
     <view class="section-title">账号</view>
+    <view class="menu-item" bindtap="goMember"><text>会员中心</text><text class="arrow">›</text></view>
     <view class="menu-item" bindtap="goMyHomepage"><text>我的主页</text><text class="arrow">›</text></view>
     <view class="menu-item" bindtap="goPersonalSettings"><text>个人设置</text><text class="arrow">›</text></view>
     <view class="menu-item" bindtap="goNotifications"><text>消息中心</text><text wx:if="{{unreadCount > 0}}" class="badge">{{unreadCount}}</text><text class="arrow">›</text></view>

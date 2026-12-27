@@ -1,0 +1,93 @@
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <view class="member-content">
+    <!-- 会员身份卡 -->
+    <view class="user-card">
+      <image wx:if="{{avatarUrl}}" class="user-avatar" src="{{avatarUrl}}" mode="aspectFill" />
+      <view wx:else class="user-avatar user-avatar-ph">{{avatarChar}}</view>
+      <view class="user-info">
+        <view class="user-name">{{nickname}}</view>
+        <view class="vip-row">
+          <view class="vip-badge {{isVip ? 'vip-on' : ''}}">
+            <text>{{isVip ? '会员' : '非会员'}}</text>
+          </view>
+          <text class="vip-expire" wx:if="{{isVip && vipExpireDate}}">{{vipExpireDate}} 到期</text>
+          <text class="vip-expire" wx:elif="{{expired && vipExpireDate}}">已于 {{vipExpireDate}} 过期</text>
+        </view>
+        <view class="vip-tip">{{renewTip}}</view>
+      </view>
+    </view>
+
+    <!-- 档位选择 -->
+    <view class="section-title">选择套餐</view>
+    <view class="plan-list">
+      <view
+        wx:for="{{plans}}"
+        wx:key="code"
+        class="plan-box {{item.selected ? 'plan-active' : ''}}"
+        data-code="{{item.code}}"
+        bindtap="onSelectPlan"
+      >
+        <view class="plan-tag" wx:if="{{item.tag}}">{{item.tag}}</view>
+        <view class="plan-name">{{item.name}}</view>
+        <view class="plan-price">{{item.priceText}}</view>
+        <view class="plan-days">{{item.days}} 天</view>
+        <view class="plan-bonus" wx:if="{{item.bonusText}}">{{item.bonusText}}</view>
+        <view class="plan-check" wx:if="{{item.selected}}">✓</view>
+      </view>
+    </view>
+
+    <!-- 会员权益 -->
+    <view class="benefit-card">
+      <view class="benefit-title">会员权益</view>
+      <view class="benefit-item" wx:for="{{benefits}}" wx:key="key">
+        <text class="benefit-dot">✓</text>
+        <view class="benefit-body">
+          <view class="benefit-name">{{item.title}}</view>
+          <view class="benefit-desc">{{item.desc}}</view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 快捷入口 -->
+    <view class="link-card">
+      <view class="link-row" bindtap="goChatTheme">
+        <text class="link-text">会员聊天气泡皮肤 / 装饰挂件</text>
+        <text class="link-arrow">›</text>
+      </view>
+      <view class="link-row" bindtap="goBottle">
+        <text class="link-text">漂流瓶匹配池（会员 5 折）</text>
+        <text class="link-arrow">›</text>
+      </view>
+    </view>
+
+    <!-- 购买记录 -->
+    <view class="order-card" wx:if="{{orders.length > 0}}">
+      <view class="benefit-title">购买记录</view>
+      <view class="order-row" wx:for="{{orders}}" wx:key="orderId">
+        <view class="order-left">
+          <view class="order-name">{{item.planName}}</view>
+          <view class="order-time">{{item.timeText}}</view>
+        </view>
+        <view class="order-right">
+          <view class="order-amount">{{item.amountText}}</view>
+          <view class="order-status {{item.statusClass}}">{{item.statusText}}</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="footer-tip">虚拟服务开通后不支持自助退款；会员价格与权益以页面展示为准</view>
+  </view>
+
+  <!-- 底部操作栏：几何隔离骨架（普通布局，不用 fixed） -->
+  <view class="pay-bar">
+    <view class="pay-info">
+      <view class="pay-plan">{{selectedPlanName}}</view>
+      <view class="pay-price">{{selectedPriceText}}</view>
+    </view>
+    <view class="pay-btn {{paying ? 'pay-disabled' : ''}}" bindtap="onPay">
+      {{paying ? '处理中…' : (isVip ? '立即续费' : '立即开通')}}
+    </view>
+  </view>
+
+  <update-modal />
+</view>
