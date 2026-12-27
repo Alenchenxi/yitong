@@ -917,6 +917,28 @@ export class AdminService {
         const p = await this.prisma.anonymousPost.findUnique({ where: { id: targetId }, select: { content: true } });
         return p ? { summary: `秘密校园帖「${p.content.slice(0, 20)}」`, content: p.content } : { summary: '', content: '' };
       }
+      // P24-10 秘密校园评论举报详情（匿名红线：仅展示内容与匿名作者标识/昵称，不返回真实 uid）
+      case 'anon-comment': {
+        const c = await this.prisma.anonComment.findUnique({
+          where: { id: targetId },
+          select: {
+            content: true,
+            anonId: true,
+            deletedAt: true,
+            post: { select: { content: true } },
+          },
+        });
+        if (!c) return { summary: '', content: '' };
+        const profile = await this.prisma.anonymousProfile.findUnique({
+          where: { anonId: c.anonId },
+          select: { nickname: true },
+        });
+        const author = profile ? `匿名·${profile.nickname}（${c.anonId}）` : c.anonId;
+        return {
+          summary: `秘密校园评论「${c.content.slice(0, 20)}」`,
+          content: `评论内容：${c.content} · 匿名作者：${author} · 所属帖子：${c.post.content.slice(0, 60)}${c.deletedAt ? ' · 已删除' : ''}`,
+        };
+      }
       case 'anon-group': {
         const g = await this.prisma.anonGroup.findUnique({ where: { id: targetId }, select: { name: true, description: true } });
         return g ? { summary: `群聊「${g.name}」`, content: g.description || g.name } : { summary: '', content: '' };
@@ -1001,6 +1023,11 @@ export class AdminService {
       const posts = await this.prisma.anonymousPost.findMany({ where: { id: { in: anonPostIds } }, select: { id: true, content: true } });
       for (const p of posts) map.set(`anon-post:${p.id}`, `秘密校园帖「${p.content.slice(0, 20)}」`);
     }
+    const anonCommentIds = byType('anon-comment');
+    if (anonCommentIds.length) {
+      const comments = await this.prisma.anonComment.findMany({ where: { id: { in: anonCommentIds } }, select: { id: true, content: true } });
+      for (const c of comments) map.set(`anon-comment:${c.id}`, `秘密校园评论「${c.content.slice(0, 20)}」`);
+    }
     const anonGroupIds = byType('anon-group');
     if (anonGroupIds.length) {
       const groups = await this.prisma.anonGroup.findMany({ where: { id: { in: anonGroupIds } }, select: { id: true, name: true } });
@@ -1059,6 +1086,7 @@ export class AdminService {
     let commentAuthorUserId: string | null = null;
     let commentPostId: string | null = null;
     let bottleAuthorAnonId: string | null = null;
+    let anonCommentAuthor: { anonId: string; postId: string } | null = null;
 
     if (approved && record.targetType === 'job_post' && dto.takedown === true) {
       let authority: ModerationAuthority | undefined;
@@ -1189,6 +1217,54 @@ export class AdminService {
         }
       });
       didTakedown = true;
+    } else if (approved && record.targetType === 'anon-comment' && dto.takedown === true) {
+      // P24-10 秘密校园评论举报成立下架：软删占位（不物理删，保留楼层）；匿名红线：仅 anonId，不落真实 uid
+      const target = await this.prisma.anonComment.findUnique({
+        where: { id: record.targetId },
+        select: {
+          id: true,
+          anonId: true,
+          postId: true,
+          deletedAt: true,
+          post: { select: { publisherScope: true, communityId: true } },
+        },
+      });
+      if (!target) throw new BizException(40001, '评论不存在', HttpStatus.NOT_FOUND);
+      if (access) {
+        await this.accessService.assertModerationTarget(
+          access,
+          target.post.publisherScope,
+          target.post.communityId,
+        );
+      }
+      if (target.deletedAt) throw new BizException(40004, '评论已删除，请刷新后重试', HttpStatus.CONFLICT);
+      await this.prisma.$transaction(async (tx) => {
+        const changed = await tx.anonComment.updateMany({
+          where: { id: target.id, deletedAt: null },
+          data: { deletedAt: new Date() },
+        });
+        if (changed.count !== 1) {
+          throw new BizException(40004, '评论已变更，请刷新后重试', HttpStatus.CONFLICT);
+        }
+        await tx.moderationRecord.create({
+          data: {
+            targetType: 'anon-comment',
+            targetId: target.id,
+            reason: dto.result ?? '管理员下架',
+            status: ModerationStatus.REJECTED,
+            reviewerId,
+          },
+        });
+        const resolution = await tx.moderationRecord.updateMany({
+          where: { id, status: ModerationStatus.PENDING },
+          data: resolutionData,
+        });
+        if (resolution.count !== 1) {
+          throw new BizException(40004, '举报已被其他管理员处理', HttpStatus.CONFLICT);
+        }
+      });
+      didTakedown = true;
+      anonCommentAuthor = { anonId: target.anonId, postId: target.postId };
     } else if (approved && record.targetType === 'comment' && dto.takedown === true) {
       // P6 返工：评论举报成立下架 -> 软删占位 + 取消置顶（事务内幂等；并发已处理/已删抛 40004）
       const target = await this.prisma.comment.findUnique({
@@ -1365,6 +1441,32 @@ export class AdminService {
         }
       })();
     }
+    // P24-10 秘密校园评论下架通知作者（anonId → AnonymousProfile.userId 仅服务端解析，匿名红线不落库）
+    if (anonCommentAuthor) {
+      const authorAnonId = anonCommentAuthor.anonId;
+      const postId = anonCommentAuthor.postId;
+      void (async () => {
+        try {
+          const profile = await this.prisma.anonymousProfile.findUnique({
+            where: { anonId: authorAnonId },
+            select: { userId: true },
+          });
+          if (profile && profile.userId !== reviewerId) {
+            await this.notification.create({
+              userId: profile.userId,
+              type: NotificationType.POST_TAKEDOWN,
+              title: '秘密校园 · 评论下架',
+              content: dto.result ? `你的评论已被管理员删除：${dto.result}` : '你的评论已被管理员删除',
+              targetType: 'anon-post',
+              targetId: postId,
+              extraId: record.targetId,
+            });
+          }
+        } catch (e) {
+          this.logger.warn(`notify anon comment takedown failed: ${e instanceof Error ? e.message : String(e)}`);
+        }
+      })();
+    }
     // 通知举报人处理结果
     if (record.reporterId) {
       if (record.reporterId.startsWith('anon_')) {
@@ -1451,6 +1553,15 @@ export class AdminService {
       const target = await this.prisma.anonymousPost.findUnique({ where: { id: targetId }, select: { publisherScope: true, communityId: true } });
       if (!target) throw new BizException(40001, '帖子不存在', HttpStatus.NOT_FOUND);
       await this.accessService.assertModerationTarget(access, target.publisherScope, target.communityId);
+      return;
+    }
+    if (targetType === 'anon-comment') {
+      const target = await this.prisma.anonComment.findUnique({
+        where: { id: targetId },
+        select: { post: { select: { publisherScope: true, communityId: true } } },
+      });
+      if (!target) throw new BizException(40001, '评论不存在', HttpStatus.NOT_FOUND);
+      await this.accessService.assertModerationTarget(access, target.post.publisherScope, target.post.communityId);
       return;
     }
     if (targetType === 'job_post') {

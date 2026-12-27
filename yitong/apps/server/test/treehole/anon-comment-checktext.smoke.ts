@@ -56,6 +56,7 @@ function makeModeration(hit: boolean): ModerationService {
 
 interface FakePrisma {
   anonymousProfile: { findUnique: () => Promise<{ userId: string }> };
+  user: { findUnique: () => Promise<{ openid: string }> };
   anonymousPost: { findFirst: () => Promise<{ id: string; anonId: string } | null> };
   anonBlock: { findFirst: () => Promise<{ id: string } | null> };
   anonComment: { create: () => Promise<{ id: string; postId: string; anonId: string; content: string; likeCount: number; createdAt: Date }> };
@@ -66,6 +67,9 @@ function makePrisma(opts: { post: boolean; blocked: boolean }): { fake: FakePris
   const fake: FakePrisma = {
     anonymousProfile: {
       findUnique: async () => ({ userId: 'user_1' }),
+    },
+    user: {
+      findUnique: async () => ({ openid: 'openid_1' }),
     },
     anonymousPost: {
       findFirst: async () => (opts.post ? { id: 'post_1', anonId: 'anon_author' } : null),
@@ -98,6 +102,7 @@ function newService(fake: FakePrisma, moderation: ModerationService): TreeholeSe
       assertAnonCommunityInteractionAllowed: async () => undefined,
     } as unknown as PublicationPolicyService,
     new LocationService(),
+    {} as never,
   );
 }
 

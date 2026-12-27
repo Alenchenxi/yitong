@@ -29,17 +29,26 @@ export interface AnonPostVo {
   platformPublished: boolean;
 }
 
-// 树洞评论 VO（匿名，区分楼主；0 真实 uid）
+// 树洞评论 VO（匿名，区分楼主；0 真实 uid / P24-10 二级回复 + 图片 + 软删占位）
 export interface AnonCommentVo {
   id: string;
   postId: string;
   authorAnonId: string; // 评论者匿名 id（0 真实 uid）
   content: string;
+  images: string[]; // P24-10 评论图片（软删后为空数组）
   likeCount: number;
   liked: boolean;
   isLZ: boolean; // 楼主标记：authorAnonId === post.anonId
+  parentId: string | null; // P24-10 所属顶层评论 id；null=顶层
+  replyToAnonId: string | null; // P24-10 被回复匿名对象 anonId（0 真实 uid）
+  replyToNickname: string | null; // P24-10 被回复匿名昵称
+  deleted: boolean; // P24-10 软删占位
+  replies: AnonCommentVo[]; // P24-10 顶层评论预览回复（最多 3 条，时间正序）
+  replyCount: number; // P24-10 顶层评论回复总数
   createdAt: string;
 }
+
+export type AnonCommentSort = 'hot' | 'latest';
 
 // 本地分页结果（与后端 PageResult<T> 对齐）
 export interface PageResult<T> {
@@ -361,16 +370,59 @@ export function listAnonComments(
   postId: string,
   page = 1,
   pageSize = 20,
+  sort: AnonCommentSort = 'latest',
 ): Promise<PageResult<AnonCommentVo>> {
-  return anonRequest({ url: `/treehole/posts/${postId}/comments?page=${page}&pageSize=${pageSize}`, method: 'GET' });
+  return anonRequest({
+    url: `/treehole/posts/${postId}/comments?page=${page}&pageSize=${pageSize}&sort=${sort}`,
+    method: 'GET',
+  });
 }
 
-export function createAnonComment(postId: string, content: string): Promise<AnonCommentVo> {
-  return anonRequest({ url: `/treehole/posts/${postId}/comments`, method: 'POST', data: { content } });
+// P24-10 顶层评论的回复分页
+export function listAnonCommentReplies(
+  postId: string,
+  commentId: string,
+  page = 1,
+  pageSize = 10,
+): Promise<PageResult<AnonCommentVo>> {
+  return anonRequest({
+    url: `/treehole/posts/${postId}/comments/${commentId}/replies?page=${page}&pageSize=${pageSize}`,
+    method: 'GET',
+  });
+}
+
+// P24-10 发布评论/回复（opts.images ≤9；opts.parentId 回复顶层；opts.replyToId 回复楼中楼）
+export function createAnonComment(
+  postId: string,
+  content: string,
+  opts?: { images?: string[]; parentId?: string; replyToId?: string },
+): Promise<AnonCommentVo> {
+  const data: { content: string; images?: string[]; parentId?: string; replyToId?: string } = { content };
+  if (opts?.images && opts.images.length > 0) data.images = opts.images;
+  if (opts?.parentId) data.parentId = opts.parentId;
+  if (opts?.replyToId) data.replyToId = opts.replyToId;
+  return anonRequest({ url: `/treehole/posts/${postId}/comments`, method: 'POST', data });
 }
 
 export function toggleAnonCommentLike(commentId: string): Promise<{ liked: boolean; likeCount: number }> {
   return anonRequest({ url: `/treehole/comments/${commentId}/like`, method: 'POST' });
+}
+
+// P24-10 删除本人评论（软删占位；anonToken 鉴权，服务端按 anonId 校验）
+export function deleteAnonComment(commentId: string): Promise<{ deleted: boolean }> {
+  return anonRequest({ url: `/treehole/comments/${commentId}`, method: 'DELETE' });
+}
+
+// P24-10 举报评论（进入管理端举报队列 targetType=anon-comment；匿名红线仅 anonId）
+export function reportAnonComment(
+  commentId: string,
+  payload?: ReportReasonPayload,
+): Promise<{ reported: boolean }> {
+  return anonRequest({
+    url: `/treehole/comments/${commentId}/report`,
+    method: 'POST',
+    data: toReportPayload(payload),
+  });
 }
 
 export function joinParty(): Promise<PartyResp> {

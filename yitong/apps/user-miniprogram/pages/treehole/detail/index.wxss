@@ -71,31 +71,87 @@
 .share-btn { font-size: 24rpx; color: var(--yt-text-sub) !important; background: transparent !important; line-height: normal; padding: 0; margin: 0; }
 .share-btn::after { border: none; }
 
-/* 评论区（平铺，最新优先） */
+/* 评论区（P24-10：顶层聚合 + 二级回复 + 图片 + 排序） */
 .comments { background: var(--color-bg-1); border-radius: 16rpx; padding: 28rpx; margin-top: 24rpx; }
-.comments-title { font-size: 28rpx; font-weight: 600; color: var(--color-text-base); margin-bottom: 20rpx; }
+.comments-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20rpx; }
+.comments-title { font-size: 28rpx; font-weight: 600; color: var(--color-text-base); }
+.sort-tabs { display: flex; align-items: center; gap: 12rpx; }
+.sort-tab {
+  font-size: 24rpx;
+  color: var(--yt-text-sub);
+  padding: 6rpx 20rpx;
+  border-radius: 999rpx;
+  background: var(--color-bg-2);
+}
+.sort-tab.active { color: var(--yt-text-main); background: var(--yt-primary); font-weight: 600; }
 .comment { padding: 20rpx 0; border-bottom: 1rpx solid var(--yt-border); }
 .comment:last-child { border-bottom: none; }
-.c-head { display: flex; align-items: center; gap: 12rpx; }
+.comment.deleted { opacity: 0.75; }
+.c-head { display: flex; align-items: center; gap: 12rpx; flex-wrap: wrap; }
 .c-lz { font-size: 20rpx; font-weight: 600; color: var(--yt-text-main); background: var(--yt-primary); border-radius: 999rpx; padding: 2rpx 14rpx; }
 .c-anon { font-size: 26rpx; font-weight: 600; color: var(--yt-primary-dark); }
 .c-time { font-size: 22rpx; color: var(--yt-text-sub); }
 .c-content { margin-top: 10rpx; font-size: 28rpx; line-height: 1.6; color: var(--color-text-base); white-space: pre-wrap; word-break: break-word; }
-.c-actions { display: flex; justify-content: flex-end; margin-top: 10rpx; }
+.c-content.c-deleted { color: var(--yt-text-sub); font-style: italic; }
+.c-images { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10rpx; margin-top: 12rpx; }
+.c-image { width: 100%; height: 180rpx; border-radius: 10rpx; background: var(--color-bg-2); }
+.c-actions { display: flex; justify-content: flex-end; align-items: center; gap: 24rpx; margin-top: 10rpx; }
 .c-like { font-size: 24rpx; color: var(--yt-text-sub); }
 .c-like.liked { color: var(--yt-primary-dark); }
+.c-reply { font-size: 24rpx; color: var(--yt-text-sub); }
+.c-report { font-size: 24rpx; color: var(--yt-text-sub); }
+.c-delete { font-size: 24rpx; color: var(--yt-danger); }
+/* 二级回复块 */
+.replies { margin-top: 14rpx; padding: 12rpx 18rpx; background: var(--color-bg-2); border-radius: 12rpx; }
+.reply { padding: 12rpx 0; border-bottom: 1rpx solid var(--yt-border); }
+.reply:last-child { border-bottom: none; }
+.reply.deleted { opacity: 0.75; }
+.r-head { display: flex; align-items: center; gap: 10rpx; flex-wrap: wrap; }
+.r-anon { font-size: 24rpx; font-weight: 600; color: var(--yt-primary-dark); }
+.r-reply-to { font-size: 22rpx; color: var(--yt-text-sub); }
+.reply-more { margin-top: 10rpx; font-size: 24rpx; color: var(--yt-primary-dark); padding: 8rpx 0; }
 .tip { text-align: center; font-size: 24rpx; color: var(--yt-text-sub); padding: 24rpx 0 8rpx; }
 
 /* 底部评论输入条（普通布局常驻底部，安全区留白） */
 .bar {
   flex-shrink: 0;
   display: flex;
-  align-items: center;
-  gap: 16rpx;
+  flex-direction: column;
+  gap: 12rpx;
   padding: 16rpx 24rpx calc(16rpx + env(safe-area-inset-bottom));
   background: var(--color-bg-1);
   border-top: 1rpx solid var(--yt-border);
   box-shadow: 0 -4rpx 16rpx rgba(0, 0, 0, 0.04);
+}
+.bar-reply { display: flex; align-items: center; justify-content: space-between; font-size: 24rpx; color: var(--yt-text-sub); }
+.bar-reply-cancel { font-size: 32rpx; padding: 0 8rpx; color: var(--yt-text-sub); }
+.bar-images { display: flex; align-items: center; gap: 12rpx; flex-wrap: wrap; }
+.bar-image-item { position: relative; width: 96rpx; height: 96rpx; }
+.bar-image-thumb { width: 96rpx; height: 96rpx; border-radius: 10rpx; background: var(--color-bg-2); }
+.bar-image-remove {
+  position: absolute;
+  top: -10rpx;
+  right: -10rpx;
+  width: 32rpx;
+  height: 32rpx;
+  line-height: 28rpx;
+  text-align: center;
+  font-size: 24rpx;
+  color: var(--yt-text-main);
+  background: rgba(0, 0, 0, 0.55);
+  border-radius: 999rpx;
+}
+.bar-row { display: flex; align-items: center; gap: 16rpx; }
+.bar-img-btn {
+  flex-shrink: 0;
+  width: 68rpx;
+  height: 68rpx;
+  line-height: 68rpx;
+  text-align: center;
+  font-size: 26rpx;
+  color: var(--yt-text-body);
+  background: var(--color-bg-2);
+  border-radius: 16rpx;
 }
 .bar-input {
   flex: 1;
@@ -114,7 +170,9 @@
 .anon-guide-title { margin-top: 24rpx; font-size: 32rpx; font-weight: 600; color: var(--color-text-base); }
 .anon-guide-desc { margin-top: 12rpx; font-size: 26rpx; color: var(--yt-text-sub); }
 .anon-guide-btn { margin-top: 48rpx; background: var(--yt-primary); color: var(--yt-text-main); font-size: 30rpx; font-weight: 600; border-radius: 999rpx; width: 400rpx; }
-.theme-dark .anon, .theme-dark .boost, .theme-dark .like.liked, .theme-dark .favorite.favorited, .theme-dark .c-anon, .theme-dark .c-like.liked { color: var(--yt-text-main); }
+.theme-dark .anon, .theme-dark .boost, .theme-dark .like.liked, .theme-dark .favorite.favorited, .theme-dark .c-anon, .theme-dark .c-like.liked, .theme-dark .r-anon, .theme-dark .reply-more { color: var(--yt-text-main); }
+.theme-dark .sort-tab.active { color: var(--yt-text-main); }
+.theme-dark .replies { background: rgba(255, 255, 255, 0.06); }
 
 /* 暗色下 primary-dark 文字改浅色，保证可读 */
 .page.theme-dark { --yt-primary-dark: var(--yt-text-main); }

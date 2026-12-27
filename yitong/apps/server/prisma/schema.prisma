@@ -545,16 +545,21 @@ model AnonPostLike {
 
 // 树洞匿名评论：anonId 标识评论者，0 真实 uid（守匿名红线）。平铺无回复 thread，最新优先。
 model AnonComment {
-  id        String            @id @default(cuid())
-  postId    String            @map("post_id")
-  anonId    String            @map("anon_id") // 评论者匿名 id（不含真实 uid）
-  content   String
-  likeCount Int               @default(0) @map("like_count")
-  createdAt DateTime          @default(now()) @map("created_at")
-  post      AnonymousPost     @relation(fields: [postId], references: [id])
-  likes     AnonCommentLike[]
+  id             String            @id @default(cuid())
+  postId         String            @map("post_id")
+  anonId         String            @map("anon_id") // 评论者匿名 id（不含真实 uid）
+  content        String
+  images         String[]          @default([]) // P24-10 评论图片（≤9，已上传 URL）
+  parentId       String?           @map("parent_id") // P24-10 所属顶层评论 id；null=顶层（存量平铺数据兼容）
+  replyToAnonId  String?           @map("reply_to_anon_id") // P24-10 被回复匿名对象（仅 anonId，不落真实 uid）
+  likeCount      Int               @default(0) @map("like_count")
+  deletedAt      DateTime?         @map("deleted_at") // P24-10 软删占位（不物理删，保留楼层）
+  createdAt      DateTime          @default(now()) @map("created_at")
+  post           AnonymousPost     @relation(fields: [postId], references: [id])
+  likes          AnonCommentLike[]
 
   @@index([postId, createdAt])
+  @@index([postId, parentId, createdAt])
   @@map("anon_comments")
 }
 

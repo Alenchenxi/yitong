@@ -48,20 +48,60 @@
       <view class="empty-title">帖子不存在或已下架</view>
     </view>
 
-    <!-- 评论区（平铺无回复，最新优先） -->
+    <!-- 评论区（P24-10：顶层聚合 + 二级回复 + 图片 + 排序 + 软删占位） -->
     <view class="comments" wx:if="{{post}}">
-      <view class="comments-title">评论 ({{post.commentCount}})</view>
-      <view class="comment" wx:for="{{comments}}" wx:key="id">
+      <view class="comments-head">
+        <view class="comments-title">评论 ({{post.commentCount}})</view>
+        <view class="sort-tabs">
+          <text class="sort-tab {{commentSort === 'hot' ? 'active' : ''}}" data-sort="hot" catchtap="onSwitchSort">热门</text>
+          <text class="sort-tab {{commentSort === 'latest' ? 'active' : ''}}" data-sort="latest" catchtap="onSwitchSort">最新</text>
+        </view>
+      </view>
+      <view class="comment {{item.deleted ? 'deleted' : ''}}" wx:for="{{comments}}" wx:key="id">
         <view class="c-head">
-          <text class="c-lz" wx:if="{{item.isLZ}}">楼主</text>
+          <text class="c-lz" wx:if="{{item.isLZ && !item.deleted}}">楼主</text>
           <text class="c-anon">{{item.anonShort}}</text>
           <text class="c-time">{{item.timeText}}</text>
         </view>
-        <view class="c-content">{{item.content}}</view>
-        <view class="c-actions">
+        <view class="c-content" wx:if="{{!item.deleted}}">{{item.content}}</view>
+        <view class="c-content c-deleted" wx:else>该评论已删除</view>
+        <view class="c-images" wx:if="{{!item.deleted && item.images.length > 0}}">
+          <image wx:for="{{item.images}}" wx:for-item="img" wx:key="*this" class="c-image" src="{{img}}" mode="aspectFill" data-src="{{img}}" data-comment-id="{{item.id}}" catchtap="previewCommentImage" />
+        </view>
+        <view class="c-actions" wx:if="{{!item.deleted}}">
           <text class="c-like {{item.liked ? 'liked' : ''}}" data-id="{{item.id}}" catchtap="onCommentLike">
             {{item.liked ? '♥' : '♡'}} {{item.likeCount || ''}}
           </text>
+          <text class="c-reply" data-parent-id="{{item.id}}" data-nickname="{{item.anonShort}}" catchtap="startReply">回复</text>
+          <text class="c-report" wx:if="{{!item.isMine}}" data-id="{{item.id}}" catchtap="onReportComment">举报</text>
+          <text class="c-delete" wx:if="{{item.isMine}}" data-id="{{item.id}}" catchtap="onDeleteComment">删除</text>
+        </view>
+        <!-- 二级回复（预览最多 3 条；展开后分页加载） -->
+        <view class="replies" wx:if="{{item.replies.length > 0}}">
+          <view class="reply {{r.deleted ? 'deleted' : ''}}" wx:for="{{item.replies}}" wx:for-item="r" wx:key="id">
+            <view class="r-head">
+              <text class="c-lz" wx:if="{{r.isLZ && !r.deleted}}">楼主</text>
+              <text class="r-anon">{{r.anonShort}}</text>
+              <text class="r-reply-to" wx:if="{{r.replyToName && !r.deleted}}">回复 @{{r.replyToName}}</text>
+              <text class="c-time">{{r.timeText}}</text>
+            </view>
+            <view class="c-content" wx:if="{{!r.deleted}}">{{r.content}}</view>
+            <view class="c-content c-deleted" wx:else>该评论已删除</view>
+            <view class="c-images" wx:if="{{!r.deleted && r.images.length > 0}}">
+              <image wx:for="{{r.images}}" wx:for-item="img" wx:key="*this" class="c-image" src="{{img}}" mode="aspectFill" data-src="{{img}}" data-comment-id="{{r.id}}" catchtap="previewCommentImage" />
+            </view>
+            <view class="c-actions" wx:if="{{!r.deleted}}">
+              <text class="c-like {{r.liked ? 'liked' : ''}}" data-id="{{r.id}}" catchtap="onCommentLike">
+                {{r.liked ? '♥' : '♡'}} {{r.likeCount || ''}}
+              </text>
+              <text class="c-reply" data-parent-id="{{item.id}}" data-reply-to-id="{{r.id}}" data-nickname="{{r.anonShort}}" catchtap="startReply">回复</text>
+              <text class="c-report" wx:if="{{!r.isMine}}" data-id="{{r.id}}" catchtap="onReportComment">举报</text>
+              <text class="c-delete" wx:if="{{r.isMine}}" data-id="{{r.id}}" catchtap="onDeleteComment">删除</text>
+            </view>
+          </view>
+        </view>
+        <view class="reply-more" wx:if="{{item.replies.length < item.replyCount}}" data-id="{{item.id}}" catchtap="onLoadReplies">
+          {{item.replyLoading ? '加载中…' : (item.replyPage === 1 ? '查看全部 ' + item.replyCount + ' 条回复' : '展开更多回复（剩余 ' + (item.replyCount - item.replies.length) + ' 条）')}}
         </view>
       </view>
       <view class="tip" wx:if="{{comments.length === 0 && !loadingComments}}">还没有评论，来说点什么吧</view>
@@ -72,17 +112,31 @@
 
     <!-- 底部评论输入条（普通布局常驻底部，不再 fixed） -->
     <view class="bar" wx:if="{{post && !reportSheetVisible}}">
-      <input
-        class="bar-input"
-        placeholder="写下你的评论…"
-        value="{{commentText}}"
-        bindinput="onCommentInput"
-        focus="{{commentFocus}}"
-        confirm-type="send"
-        bindconfirm="sendComment"
-        adjust-position
-      />
-      <button class="bar-send" size="mini" bindtap="sendComment" disabled="{{!commentText || sendingComment}}">发送</button>
+      <view class="bar-reply" wx:if="{{reply}}">
+        <text class="bar-reply-text">回复 @{{reply.nickname}}</text>
+        <text class="bar-reply-cancel" catchtap="cancelReply">×</text>
+      </view>
+      <view class="bar-images" wx:if="{{commentImages.length > 0}}">
+        <view class="bar-image-item" wx:for="{{commentImages}}" wx:key="*this">
+          <image class="bar-image-thumb" src="{{item}}" mode="aspectFill" data-src="{{item}}" catchtap="previewCommentLocal" />
+          <text class="bar-image-remove" data-index="{{index}}" catchtap="removeCommentImage">×</text>
+        </view>
+      </view>
+      <view class="bar-row">
+        <view class="bar-img-btn" catchtap="chooseCommentImages">图</view>
+        <input
+          class="bar-input"
+          placeholder="{{reply ? '回复 @' + reply.nickname + '…' : '写下你的评论…'}}"
+          value="{{commentText}}"
+          bindinput="onCommentInput"
+          focus="{{commentFocus}}"
+          confirm-type="send"
+          bindconfirm="sendComment"
+          adjust-position
+        />
+        <button class="bar-send" size="mini" wx:if="{{commentImages.length === 0}}" bindtap="sendComment" disabled="{{!commentText || sendingComment}}">发送</button>
+        <button class="bar-send" size="mini" wx:else bindtap="sendComment" disabled="{{sendingComment}}">发送</button>
+      </view>
     </view>
   </block>
 </view>

@@ -13,6 +13,7 @@ import { CreateAnonPostDto } from './dto/create-anon-post.dto';
 import { UpdateAnonProfileDto } from './dto/update-anon-profile.dto';
 import { CreateAnonCommentDto } from './dto/create-anon-comment.dto';
 import { AnonCommentsQueryDto } from './dto/anon-comments-query.dto';
+import { AnonCommentRepliesQueryDto } from './dto/anon-comment-replies-query.dto';
 import { DirectChatDto } from './dto/direct-chat.dto';
 import { SetChatSettingDto } from './dto/set-chat-setting.dto';
 
@@ -221,7 +222,7 @@ export class TreeholeController {
   @Post('posts/:id/comments')
   async createComment(@Param('id') id: string, @Body() dto: CreateAnonCommentDto, @Req() req: Request) {
     const anonId = (req as AuthenticatedRequest).user!.uid;
-    return ok(await this.treehole.createComment(anonId, id, dto.content));
+    return ok(await this.treehole.createComment(anonId, id, dto));
   }
 
   @Public()
@@ -233,7 +234,25 @@ export class TreeholeController {
     @Req() req: Request,
   ) {
     const anonId = (req as AuthenticatedRequest).user!.uid;
-    return ok(await this.treehole.listComments(anonId, id, q.page ?? 1, q.pageSize ?? 20));
+    return ok(
+      await this.treehole.listComments(anonId, id, q.page ?? 1, q.pageSize ?? 20, q.sort ?? 'latest'),
+    );
+  }
+
+  // P24-10 顶层评论的回复分页列表
+  @Public()
+  @UseGuards(AnonGuard)
+  @Get('posts/:id/comments/:commentId/replies')
+  async listCommentReplies(
+    @Param('id') id: string,
+    @Param('commentId') commentId: string,
+    @Query() q: AnonCommentRepliesQueryDto,
+    @Req() req: Request,
+  ) {
+    const anonId = (req as AuthenticatedRequest).user!.uid;
+    return ok(
+      await this.treehole.listCommentReplies(anonId, id, commentId, q.page ?? 1, q.pageSize ?? 10),
+    );
   }
 
   @Public()
@@ -243,6 +262,30 @@ export class TreeholeController {
   async toggleCommentLike(@Param('id') id: string, @Req() req: Request) {
     const anonId = (req as AuthenticatedRequest).user!.uid;
     return ok(await this.treehole.toggleCommentLike(anonId, id));
+  }
+
+  // P24-10 删除评论（本人按 anonId；软删占位）
+  @Public()
+  @UseGuards(AnonGuard)
+  @Delete('comments/:id')
+  async deleteComment(@Param('id') id: string, @Req() req: Request) {
+    const anonId = (req as AuthenticatedRequest).user!.uid;
+    return ok(await this.treehole.deleteComment(anonId, id));
+  }
+
+  // P24-10 举报评论（admin 举报队列 targetType=anon-comment；匿名红线：仅 anonId）
+  @Public()
+  @UseGuards(AnonGuard)
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
+  @Post('comments/:id/report')
+  async reportComment(
+    @Param('id') id: string,
+    @Body() dto: ReportDto,
+    @Req() req: Request,
+  ) {
+    const anonId = (req as AuthenticatedRequest).user!.uid;
+    const reason = await this.appConfig.resolveReportReason(dto);
+    return ok(await this.treehole.reportComment(anonId, id, reason));
   }
 
   @Public()

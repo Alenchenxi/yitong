@@ -21,6 +21,7 @@ import { LocationService } from '../job/location.service';
 import { SubscriptionNotifyService } from '../search/subscription-notify.service';
 import { NotificationService, NotificationType } from '../notification/notification.service';
 import type { CreateAnonPostDto } from './dto/create-anon-post.dto';
+import type { CreateAnonCommentDto } from './dto/create-anon-comment.dto';
 import type { UpdateAnonProfileDto } from './dto/update-anon-profile.dto';
 import type { AnonCommentVo } from './types';
 import {
@@ -1527,10 +1528,21 @@ export class TreeholeService {
     return { liked: !!liked, likeCount: after?.likeCount ?? post.likeCount + 1 };
   }
 
-  // ===== 树洞匿名评论（平铺无回复，最新优先）=====
+  // ===== 树洞匿名评论（P24-10：二级回复 / 图片 / 排序 / 软删 / 举报）=====
 
   // 创建评论：验帖 + 屏蔽 + 内容安全（命中抛 90002），写 anonId（0 真实 uid）
-  async createComment(anonId: string, postId: string, content: string): Promise<AnonCommentVo> {
+  // 兼容旧签名 content:string；新签名 dto 支持 content/images/parentId/replyToId
+  async createComment(
+    anonId: string,
+    postId: string,
+    input: CreateAnonCommentDto | string,
+  ): Promise<AnonCommentVo> {
+    const dto: CreateAnonCommentDto = typeof input === 'string' ? { content: input } : input ?? {};
+    const content = (dto.content ?? '').trim();
+    const images = (dto.images ?? []).map((url) => url.trim()).filter((url) => !!url);
+    if (!content && images.length === 0) {
+      throw new BizException(30004, '评论内容不能为空', HttpStatus.BAD_REQUEST);
+    }
     const communityId = await this.resolveInteractionCommunity(anonId);
     const post = await this.prisma.anonymousPost.findFirst({
       where: {
@@ -1553,15 +1565,136 @@ export class TreeholeService {
     if (await this.isBlockedEither(anonId, post.anonId)) {
       throw new BizException(30005, '内容不可见', HttpStatus.FORBIDDEN);
     }
-    await this.moderation.checkText(content, await this.resolveAnonOpenid(anonId));
+    // P24-10 回复校验：parentId 指向同帖未删顶层评论；replyToId 指向同楼未删评论/回复
+    let parentId: string | null = null;
+    let replyToAnonId: string | null = null;
+    if (dto.replyToId && !dto.parentId) {
+      throw new BizException(30004, '回复缺少所属评论', HttpStatus.BAD_REQUEST);
+    }
+    if (dto.parentId) {
+      const parent = await this.prisma.anonComment.findFirst({
+        where: { id: dto.parentId, postId, parentId: null, deletedAt: null },
+        select: { id: true, anonId: true },
+      });
+      if (!parent) throw new BizException(30010, '评论不存在', HttpStatus.NOT_FOUND);
+      parentId = parent.id;
+      if (dto.replyToId && dto.replyToId !== parent.id) {
+        const target = await this.prisma.anonComment.findFirst({
+          where: {
+            id: dto.replyToId,
+            postId,
+            deletedAt: null,
+            OR: [{ id: parent.id }, { parentId: parent.id }],
+          },
+          select: { anonId: true },
+        });
+        if (!target) throw new BizException(30010, '被回复的评论不存在', HttpStatus.NOT_FOUND);
+        replyToAnonId = target.anonId;
+      } else {
+        replyToAnonId = parent.anonId;
+      }
+    }
+    const ownerOpenid = await this.resolveAnonOpenid(anonId);
+    if (content) {
+      await this.moderation.checkText(content, ownerOpenid);
+    }
+    for (const url of images) {
+      await this.moderation.checkImage(url);
+    }
     const comment = await this.prisma.anonComment.create({
-      data: { postId, anonId, content },
+      data: { postId, anonId, content, images, parentId, replyToAnonId },
     });
-    return this.toCommentVo(comment, post.anonId);
+    const nicknameMap = replyToAnonId
+      ? await this.resolveAnonNicknames([replyToAnonId])
+      : new Map<string, string>();
+    return this.toCommentVo(comment, post.anonId, [], 0, nicknameMap);
   }
 
-  // 评论列表：page 分页，最新优先；每条带当前匿名态是否已赞 + 楼主标记
-  async listComments(anonId: string, postId: string, page: number, pageSize: number) {
+  // 评论列表：按顶层评论聚合（回复预览最多 3 条 + replyCount）；page 分页；sort hot/latest
+  async listComments(
+    anonId: string,
+    postId: string,
+    page: number,
+    pageSize: number,
+    sort: 'hot' | 'latest' = 'latest',
+  ) {
+    const post = await this.loadCommentablePost(anonId, postId);
+    const orderBy: Prisma.AnonCommentOrderByWithRelationInput[] =
+      sort === 'hot'
+        ? [{ likeCount: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }]
+        : [{ createdAt: 'desc' }, { id: 'desc' }];
+    const [parents, total] = await Promise.all([
+      this.prisma.anonComment.findMany({
+        where: { postId, parentId: null },
+        orderBy,
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        include: { likes: { where: { anonId }, select: { id: true }, take: 1 } },
+      }),
+      this.prisma.anonComment.count({ where: { postId, parentId: null } }),
+    ]);
+    const parentIds = parents.map((p) => p.id);
+    const replies = parentIds.length
+      ? await this.prisma.anonComment.findMany({
+          where: { postId, parentId: { in: parentIds } },
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          include: { likes: { where: { anonId }, select: { id: true }, take: 1 } },
+        })
+      : [];
+    const repliesByParent = new Map<string, typeof replies>();
+    for (const r of replies) {
+      if (!r.parentId) continue;
+      const bucket = repliesByParent.get(r.parentId) ?? [];
+      bucket.push(r);
+      repliesByParent.set(r.parentId, bucket);
+    }
+    const nicknameMap = await this.resolveAnonNicknames([
+      ...parents.map((p) => p.replyToAnonId),
+      ...replies.map((r) => r.replyToAnonId),
+    ]);
+    const list = parents.map((p) => {
+      const all = repliesByParent.get(p.id) ?? [];
+      const preview = all.slice(0, 3).map((r) => this.toCommentVo(r, post.anonId, [], 0, nicknameMap));
+      return this.toCommentVo(p, post.anonId, preview, all.length, nicknameMap);
+    });
+    return { list, total, page, pageSize };
+  }
+
+  // P24-10 顶层评论的完整回复列表（时间正序，page/pageSize）
+  async listCommentReplies(
+    anonId: string,
+    postId: string,
+    commentId: string,
+    page: number,
+    pageSize: number,
+  ) {
+    const post = await this.loadCommentablePost(anonId, postId);
+    const parent = await this.prisma.anonComment.findFirst({
+      where: { id: commentId, postId, parentId: null },
+      select: { id: true },
+    });
+    if (!parent) throw new BizException(30010, '评论不存在', HttpStatus.NOT_FOUND);
+    const [replies, total] = await Promise.all([
+      this.prisma.anonComment.findMany({
+        where: { postId, parentId: commentId },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        include: { likes: { where: { anonId }, select: { id: true }, take: 1 } },
+      }),
+      this.prisma.anonComment.count({ where: { postId, parentId: commentId } }),
+    ]);
+    const nicknameMap = await this.resolveAnonNicknames(replies.map((r) => r.replyToAnonId));
+    return {
+      list: replies.map((r) => this.toCommentVo(r, post.anonId, [], 0, nicknameMap)),
+      total,
+      page,
+      pageSize,
+    };
+  }
+
+  // 评论所属帖可见性 + 屏蔽校验（列表/回复共用）
+  private async loadCommentablePost(anonId: string, postId: string): Promise<{ id: string; anonId: string }> {
     const communityId = await this.resolveListCommunity(anonId);
     const post = await this.prisma.anonymousPost.findFirst({
       where: {
@@ -1579,30 +1712,16 @@ export class TreeholeService {
     if (await this.isBlockedEither(anonId, post.anonId)) {
       throw new BizException(30005, '内容不可见', HttpStatus.FORBIDDEN);
     }
-    const [comments, total] = await Promise.all([
-      this.prisma.anonComment.findMany({
-        where: { postId },
-        orderBy: { createdAt: 'desc' },
-        skip: (page - 1) * pageSize,
-        take: pageSize,
-        include: { likes: { where: { anonId }, select: { id: true }, take: 1 } },
-      }),
-      this.prisma.anonComment.count({ where: { postId } }),
-    ]);
-    return {
-      list: comments.map((c) => this.toCommentVo(c, post.anonId)),
-      total,
-      page,
-      pageSize,
-    };
+    return post;
   }
 
-  // 评论点赞 toggle（去重/取消，镜像 confession toggleCommentLike）
+  // 评论点赞 toggle（去重/取消，镜像 confession toggleCommentLike；软删评论不可点赞）
   async toggleCommentLike(anonId: string, commentId: string) {
     const communityId = await this.resolveInteractionCommunity(anonId);
     const comment = await this.prisma.anonComment.findFirst({
       where: {
         id: commentId,
+        deletedAt: null,
         post: {
           status: PostStatus.APPROVED,
           deletedAt: null,
@@ -1653,6 +1772,71 @@ export class TreeholeService {
     return { liked: !!liked, likeCount: after?.likeCount ?? comment.likeCount + 1 };
   }
 
+  // P24-10 评论删除（本人按 anonId；软删占位，不物理删；有回复的顶层仍保留占位）
+  async deleteComment(anonId: string, commentId: string): Promise<{ deleted: boolean }> {
+    const comment = await this.prisma.anonComment.findUnique({
+      where: { id: commentId },
+      select: { id: true, anonId: true, deletedAt: true },
+    });
+    if (!comment) throw new BizException(30010, '评论不存在', HttpStatus.NOT_FOUND);
+    if (comment.anonId !== anonId) {
+      throw new BizException(10003, '只有评论作者可删除', HttpStatus.FORBIDDEN);
+    }
+    if (comment.deletedAt) return { deleted: true };
+    await this.prisma.anonComment.update({
+      where: { id: commentId },
+      data: { deletedAt: new Date() },
+    });
+    return { deleted: true };
+  }
+
+  // P24-10 举报评论（targetType=anon-comment；重复举报拒绝；匿名红线：仅 anonId）
+  async reportComment(anonId: string, commentId: string, reason?: string): Promise<{ reported: boolean }> {
+    const comment = await this.prisma.anonComment.findFirst({
+      where: {
+        id: commentId,
+        deletedAt: null,
+        post: { status: PostStatus.APPROVED, deletedAt: null },
+      },
+      select: {
+        id: true,
+        anonId: true,
+        post: { select: { publisherScope: true, communityId: true } },
+      },
+    });
+    if (!comment) throw new BizException(30010, '评论不存在', HttpStatus.NOT_FOUND);
+    if (comment.anonId === anonId) {
+      throw new BizException(30004, '不能举报自己的评论', HttpStatus.BAD_REQUEST);
+    }
+    const existing = await this.prisma.moderationRecord.findFirst({
+      where: {
+        targetType: 'anon-comment',
+        targetId: commentId,
+        reporterId: anonId,
+        status: 'PENDING',
+      },
+      select: { id: true },
+    });
+    if (existing) {
+      throw new BizException(30004, '已举报该评论，请等待处理', HttpStatus.CONFLICT);
+    }
+    const finalReason = reason?.trim();
+    if (finalReason) {
+      await this.moderation.checkText(finalReason, await this.resolveAnonOpenid(anonId));
+    }
+    await this.prisma.moderationRecord.create({
+      data: {
+        targetType: 'anon-comment',
+        targetId: comment.id,
+        reason: finalReason || '用户举报秘密校园评论',
+        reporterId: anonId,
+        targetPublisherScope: comment.post.publisherScope,
+        targetCommunityId: comment.post.communityId,
+      },
+    });
+    return { reported: true };
+  }
+
   // 累计浏览数自增（fire-and-forget；updateMany 避免并发删帖 P2025）
   async incrementViewCount(postId: string): Promise<void> {
     await this.prisma.anonymousPost.updateMany({
@@ -1661,26 +1845,52 @@ export class TreeholeService {
     });
   }
 
+  private async resolveAnonNicknames(anonIds: Array<string | null | undefined>): Promise<Map<string, string>> {
+    const ids = [...new Set(anonIds.filter((id): id is string => !!id))];
+    if (ids.length === 0) return new Map();
+    const profiles = await this.prisma.anonymousProfile.findMany({
+      where: { anonId: { in: ids } },
+      select: { anonId: true, nickname: true },
+    });
+    return new Map(profiles.map((p) => [p.anonId, p.nickname]));
+  }
+
   private toCommentVo(
     c: {
       id: string;
       postId: string;
       anonId: string;
       content: string;
+      images?: string[];
+      parentId?: string | null;
+      replyToAnonId?: string | null;
+      deletedAt?: Date | null;
       likeCount: number;
       createdAt: Date;
       likes?: { id: string }[];
     },
     postAnonId: string,
+    replies: AnonCommentVo[] = [],
+    replyCount = 0,
+    nicknameMap?: Map<string, string>,
   ): AnonCommentVo {
+    const deleted = !!c.deletedAt;
+    const replyToAnonId = deleted ? null : (c.replyToAnonId ?? null);
     return {
       id: c.id,
       postId: c.postId,
       authorAnonId: c.anonId,
-      content: c.content,
+      content: deleted ? '该评论已删除' : c.content,
+      images: deleted ? [] : (c.images ?? []),
       likeCount: c.likeCount,
-      liked: (c.likes?.length ?? 0) > 0,
-      isLZ: c.anonId === postAnonId,
+      liked: !deleted && (c.likes?.length ?? 0) > 0,
+      isLZ: !deleted && c.anonId === postAnonId,
+      parentId: c.parentId ?? null,
+      replyToAnonId,
+      replyToNickname: replyToAnonId ? (nicknameMap?.get(replyToAnonId) ?? null) : null,
+      deleted,
+      replies,
+      replyCount,
       createdAt: c.createdAt.toISOString(),
     };
   }

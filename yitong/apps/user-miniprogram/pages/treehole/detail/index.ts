@@ -9,11 +9,16 @@ import {
   blockAnon,
   deleteAnonPost,
   listAnonComments,
+  listAnonCommentReplies,
   createAnonComment,
   toggleAnonCommentLike,
+  deleteAnonComment,
+  reportAnonComment,
   type AnonPostVo,
   type AnonCommentVo,
+  type AnonCommentSort,
 } from '../../../services/treehole';
+import { uploadImages } from '../../../services/upload';
 import { formatTime } from '../../../utils/auth';
 import { bindThemePage, themePageInitData } from '../../../stores/theme';
 import {
@@ -26,7 +31,46 @@ import { reportShareTask } from '../../../services/points';
 import { checkFavorite, toggleFavorite } from '../../../services/favorite';
 import type { ReportSheetInstance, ReportSubmitDetail } from '../../../services/report';
 
-type AnonCommentView = AnonCommentVo & { timeText: string; anonShort: string };
+// P24-10 评论视图：顶层评论带 replies 预览/回复分页态；回复为二级项
+type AnonCommentView = Omit<AnonCommentVo, 'replies'> & {
+  replies: AnonCommentView[];
+  timeText: string;
+  anonShort: string;
+  isMine: boolean;
+  replyToName: string; // 回复对象展示名（匿名昵称，兜底 anonId 前 8 位）
+  replyPage: number; // 下一次展开回复要拉的页码（1=尚未展开完整回复）
+  replyLoading: boolean;
+};
+
+interface ReplyTarget {
+  parentId: string;
+  replyToId?: string;
+  nickname: string;
+}
+
+const MAX_COMMENT_IMAGES = 9;
+const MAX_COMMENT_IMAGE_SIZE = 5 * 1024 * 1024;
+
+function toCommentView(c: AnonCommentVo): AnonCommentView {
+  const myAnonId = getAnonId() ?? '';
+  return {
+    ...c,
+    content: c.content ?? '',
+    images: c.images ?? [],
+    parentId: c.parentId ?? null,
+    replyToAnonId: c.replyToAnonId ?? null,
+    replyToNickname: c.replyToNickname ?? null,
+    deleted: c.deleted === true,
+    replyCount: c.replyCount ?? 0,
+    replies: (c.replies ?? []).map(toCommentView),
+    timeText: formatTime(c.createdAt),
+    anonShort: c.authorAnonId.slice(0, 8),
+    isMine: !!myAnonId && c.authorAnonId === myAnonId,
+    replyToName: c.replyToNickname ?? (c.replyToAnonId ? c.replyToAnonId.slice(0, 8) : ''),
+    replyPage: 1,
+    replyLoading: false,
+  };
+}
 
 Page({
   data: {
@@ -35,15 +79,18 @@ Page({
     post: null as (AnonPostVo & { timeText: string; updatedText: string; anonShort: string }) | null,
     isAuthor: false, // 当前匿名态是否为帖子作者
     loading: false,
-    // 评论
+    // 评论（P24-10：顶层聚合 + 二级回复 + 图片 + 排序 + 软删占位）
     comments: [] as AnonCommentView[],
     commentPage: 1,
     commentTotal: 0,
     hasMoreComments: true,
     loadingComments: false,
+    commentSort: 'latest' as AnonCommentSort,
     commentText: '',
+    commentImages: [] as string[], // 待上传本地图片（≤9）
     sendingComment: false,
     commentFocus: false, // focus=1 落地时聚焦评论区输入条
+    reply: null as ReplyTarget | null,
     needAnon: false, // 无 anonToken 时显示匿名引导（不再静默签发）
     singlePage: false, // 朋友圈单页模式（scene 1154）：展示兜底引导
     favorited: false, // P24-10 收藏（复用 Favorite targetType=anon_post，库内仅存 userId→anonPostId）
@@ -51,6 +98,8 @@ Page({
   },
 
   themeUnsubscribe: null as (() => void) | null,
+  commentSeq: 0, // 排序切换请求序号，防旧请求回写
+  pendingReport: null as { type: 'post' } | { type: 'comment'; commentId: string } | null,
 
   async onLoad(query: Record<string, string | undefined>) {
     this.themeUnsubscribe = bindThemePage(this);
@@ -131,24 +180,23 @@ Page({
     if (this.data.loadingComments) return;
     if (!this.data.id) return;
     if (page > 1 && !this.data.hasMoreComments) return;
+    const seq = this.commentSeq;
     this.setData({ loadingComments: true });
     try {
-      const resp = await listAnonComments(this.data.id, page, 20);
-      const views = resp.list.map((c) => ({
-        ...c,
-        timeText: formatTime(c.createdAt),
-        anonShort: c.authorAnonId.slice(0, 8),
-      }));
+      const resp = await listAnonComments(this.data.id, page, 20, this.data.commentSort);
+      if (seq !== this.commentSeq) return;
+      const views = (resp.list ?? []).map(toCommentView);
+      const merged = page === 1 ? views : [...this.data.comments, ...views];
       this.setData({
-        comments: page === 1 ? views : [...this.data.comments, ...views],
+        comments: merged,
         commentPage: page,
         commentTotal: resp.total,
-        hasMoreComments: this.data.comments.length + views.length < resp.total,
+        hasMoreComments: merged.length < resp.total,
       });
     } catch {
       /* toast */
     } finally {
-      this.setData({ loadingComments: false });
+      if (seq === this.commentSeq) this.setData({ loadingComments: false });
     }
   },
 
@@ -156,62 +204,257 @@ Page({
     if (this.data.hasMoreComments) this.loadComments(this.data.commentPage + 1);
   },
 
+  // P24-10 排序切换：热门（点赞倒序）/ 最新（时间倒序）
+  onSwitchSort(e: WechatMiniprogram.TouchEvent) {
+    const sort = e.currentTarget.dataset.sort as AnonCommentSort;
+    if (sort !== 'hot' && sort !== 'latest') return;
+    if (sort === this.data.commentSort) return;
+    this.commentSeq += 1;
+    this.setData({
+      commentSort: sort,
+      comments: [],
+      commentPage: 1,
+      commentTotal: 0,
+      hasMoreComments: true,
+      loadingComments: false,
+    });
+    void this.loadComments(1);
+  },
+
+  // 在顶层评论 / 回复中按 id 查找视图与 setData 路径
+  findComment(commentId: string): { view: AnonCommentView; path: string } | null {
+    const list = this.data.comments;
+    for (let i = 0; i < list.length; i += 1) {
+      const top = list[i];
+      if (!top) continue;
+      if (top.id === commentId) return { view: top, path: `comments[${i}]` };
+      for (let j = 0; j < top.replies.length; j += 1) {
+        const r = top.replies[j];
+        if (r && r.id === commentId) return { view: r, path: `comments[${i}].replies[${j}]` };
+      }
+    }
+    return null;
+  },
+
   onCommentInput(e: WechatMiniprogram.Input) {
     this.setData({ commentText: e.detail.value });
   },
 
-  // 树洞评论平铺无回复：创建成功 prepend + 帖子评论数 +1
+  // P24-10 选择评论图片（≤9，单张 ≤5MB，复用 anon 上传命名空间）
+  chooseCommentImages() {
+    const remaining = MAX_COMMENT_IMAGES - this.data.commentImages.length;
+    if (remaining <= 0) {
+      wx.showToast({ title: `最多 ${MAX_COMMENT_IMAGES} 张图片`, icon: 'none' });
+      return;
+    }
+    wx.chooseMedia({
+      count: remaining,
+      mediaType: ['image'],
+      sourceType: ['album', 'camera'],
+      sizeType: ['compressed'],
+      success: (res) => {
+        const files = res.tempFiles ?? [];
+        if (files.length === 0) return;
+        const valid = files.filter((f) => f.size <= MAX_COMMENT_IMAGE_SIZE);
+        if (valid.length < files.length) {
+          wx.showToast({ title: '单张图片不能超过 5MB', icon: 'none' });
+        }
+        const paths = [...this.data.commentImages, ...valid.map((f) => f.tempFilePath)].slice(
+          0,
+          MAX_COMMENT_IMAGES,
+        );
+        this.setData({ commentImages: paths });
+      },
+    });
+  },
+
+  removeCommentImage(e: WechatMiniprogram.TouchEvent) {
+    const { index } = e.currentTarget.dataset as { index: number };
+    this.setData({
+      commentImages: this.data.commentImages.filter((_, itemIndex) => itemIndex !== index),
+    });
+  },
+
+  previewCommentLocal(e: WechatMiniprogram.TouchEvent) {
+    const src = e.currentTarget.dataset.src as string;
+    if (src) wx.previewImage({ current: src, urls: this.data.commentImages });
+  },
+
+  // P24-10 评论图片预览（顶层/回复共用）
+  previewCommentImage(e: WechatMiniprogram.TouchEvent) {
+    const { src, commentId } = e.currentTarget.dataset as { src?: string; commentId?: string };
+    if (!src || !commentId) return;
+    const found = this.findComment(commentId);
+    if (found && found.view.images.length > 0) {
+      wx.previewImage({ current: src, urls: found.view.images });
+    }
+  },
+
+  // 点击回复：目标为顶层评论或楼中楼（parentId 恒为顶层评论 id）
+  startReply(e: WechatMiniprogram.TouchEvent) {
+    const { parentId, replyToId, nickname } = e.currentTarget.dataset as {
+      parentId?: string;
+      replyToId?: string;
+      nickname?: string;
+    };
+    if (!parentId) return;
+    this.setData({
+      reply: { parentId, replyToId: replyToId || undefined, nickname: nickname || '匿名同学' },
+      commentFocus: false,
+    });
+    setTimeout(() => this.setData({ commentFocus: true }), 50);
+  },
+
+  cancelReply() {
+    this.setData({ reply: null });
+  },
+
+  // P24-10 发布评论/回复：图片先上传（anon），成功写库后按顶层/回复就地更新
   async sendComment() {
     const text = this.data.commentText.trim();
-    if (!text || this.data.sendingComment) return;
+    const images = this.data.commentImages;
+    if ((!text && images.length === 0) || this.data.sendingComment) return;
+    const reply = this.data.reply;
     this.setData({ sendingComment: true });
     try {
-      const c = await createAnonComment(this.data.id, text);
-      const view: AnonCommentView = {
-        ...c,
-        timeText: formatTime(c.createdAt),
-        anonShort: c.authorAnonId.slice(0, 8),
-      };
-      const post = this.data.post;
-      this.setData({
-        comments: [view, ...this.data.comments],
-        commentTotal: this.data.commentTotal + 1,
-        hasMoreComments: true,
-        commentText: '',
-        post: post ? { ...post, commentCount: post.commentCount + 1 } : post,
+      let urls: string[] = [];
+      if (images.length > 0) {
+        wx.showLoading({ title: '上传图片...' });
+        urls = await uploadImages(images, 'anon');
+        wx.hideLoading();
+      }
+      const c = await createAnonComment(this.data.id, text, {
+        images: urls,
+        parentId: reply?.parentId,
+        replyToId: reply?.replyToId,
       });
-      wx.showToast({ title: '评论成功', icon: 'success' });
+      const view = toCommentView(c);
+      const post = this.data.post;
+      const nextPost = post ? { ...post, commentCount: post.commentCount + 1 } : post;
+      if (reply) {
+        const idx = this.data.comments.findIndex((item) => item.id === reply.parentId);
+        if (idx >= 0) {
+          const thread = this.data.comments[idx];
+          const replies = thread ? [...thread.replies, view] : [view];
+          this.setData({
+            [`comments[${idx}].replies`]: replies,
+            [`comments[${idx}].replyCount`]: (thread?.replyCount ?? 0) + 1,
+            commentText: '',
+            commentImages: [],
+            reply: null,
+            post: nextPost,
+          });
+        } else {
+          this.setData({ commentText: '', commentImages: [], reply: null, post: nextPost });
+          await this.loadComments(1);
+        }
+      } else {
+        this.setData({
+          comments: [view, ...this.data.comments],
+          commentTotal: this.data.commentTotal + 1,
+          hasMoreComments: true,
+          commentText: '',
+          commentImages: [],
+          post: nextPost,
+        });
+      }
+      wx.showToast({ title: reply ? '回复成功' : '评论成功', icon: 'success' });
     } catch {
-      /* toast */
+      /* toast 已内置（上传/内容安全） */
     } finally {
+      if (images.length > 0) wx.hideLoading();
       this.setData({ sendingComment: false });
     }
   },
 
-  // 评论点赞：乐观更新 + 失败回滚（平铺列表，无回复层级）
+  // P24-10 展开/加载更多回复（page1 替换预览，之后追加）
+  async onLoadReplies(e: WechatMiniprogram.TouchEvent) {
+    const { id } = e.currentTarget.dataset as { id: string };
+    const idx = this.data.comments.findIndex((item) => item.id === id);
+    if (idx < 0) return;
+    const thread = this.data.comments[idx];
+    if (!thread || thread.replyLoading) return;
+    const page = thread.replyPage;
+    this.setData({ [`comments[${idx}].replyLoading`]: true });
+    try {
+      const resp = await listAnonCommentReplies(this.data.id, id, page, 10);
+      const fetched = (resp.list ?? []).map(toCommentView);
+      const current = this.data.comments[idx];
+      if (!current) return;
+      const base = page === 1 ? fetched : [...current.replies, ...fetched];
+      const seen = new Set<string>();
+      const deduped = base.filter((r) => {
+        if (seen.has(r.id)) return false;
+        seen.add(r.id);
+        return true;
+      });
+      this.setData({
+        [`comments[${idx}].replies`]: deduped,
+        [`comments[${idx}].replyPage`]: page + 1,
+        [`comments[${idx}].replyLoading`]: false,
+      });
+    } catch {
+      this.setData({ [`comments[${idx}].replyLoading`]: false });
+    }
+  },
+
+  // 评论点赞：乐观更新 + 失败回滚（支持顶层与回复）
   async onCommentLike(e: WechatMiniprogram.TouchEvent) {
     const { id } = e.currentTarget.dataset as { id: string };
-    const idx = this.data.comments.findIndex((c) => c.id === id);
-    if (idx < 0) return;
-    const comment = this.data.comments[idx];
-    const nextLiked = !comment.liked;
-    const nextCount = Math.max(0, comment.likeCount + (nextLiked ? 1 : -1));
+    const found = this.findComment(id);
+    if (!found) return;
+    const { view, path } = found;
+    if (view.deleted) return;
+    const nextLiked = !view.liked;
+    const nextCount = Math.max(0, view.likeCount + (nextLiked ? 1 : -1));
     this.setData({
-      [`comments[${idx}].liked`]: nextLiked,
-      [`comments[${idx}].likeCount`]: nextCount,
+      [`${path}.liked`]: nextLiked,
+      [`${path}.likeCount`]: nextCount,
     });
     try {
       const r = await toggleAnonCommentLike(id);
       this.setData({
-        [`comments[${idx}].liked`]: r.liked,
-        [`comments[${idx}].likeCount`]: r.likeCount,
+        [`${path}.liked`]: r.liked,
+        [`${path}.likeCount`]: r.likeCount,
       });
     } catch {
       this.setData({
-        [`comments[${idx}].liked`]: comment.liked,
-        [`comments[${idx}].likeCount`]: comment.likeCount,
+        [`${path}.liked`]: view.liked,
+        [`${path}.likeCount`]: view.likeCount,
       });
     }
+  },
+
+  // P24-10 删除本人评论（软删占位：内容替换为「该评论已删除」，回复楼层保留）
+  onDeleteComment(e: WechatMiniprogram.TouchEvent) {
+    const { id } = e.currentTarget.dataset as { id: string };
+    const found = this.findComment(id);
+    if (!found || !found.view.isMine || found.view.deleted) return;
+    wx.showModal({
+      title: '删除评论',
+      content: '删除后不可恢复，确定删除吗？',
+      confirmText: '删除',
+      confirmColor: '#E63946',
+      success: async (res) => {
+        if (!res.confirm) return;
+        try {
+          await deleteAnonComment(id);
+          const current = this.findComment(id);
+          if (current) {
+            this.setData({
+              [`${current.path}.deleted`]: true,
+              [`${current.path}.content`]: '该评论已删除',
+              [`${current.path}.images`]: [],
+              [`${current.path}.liked`]: false,
+              [`${current.path}.isLZ`]: false,
+            });
+          }
+          wx.showToast({ title: '已删除', icon: 'success' });
+        } catch {
+          /* toast */
+        }
+      },
+    });
   },
 
   async onLike() {
@@ -326,12 +569,26 @@ Page({
     });
   },
 
+  openReportSheet(title: string) {
+    const sheet = this.selectComponent('#reportSheet') as unknown as ReportSheetInstance | null;
+    if (sheet) void sheet.open({ title });
+  },
+
   // P2-94 举报树洞帖（作者本人不显示入口；P13 统一举报原因弹层，经内容安全审核）
   onReport() {
     const post = this.data.post;
     if (!post) return;
-    const sheet = this.selectComponent('#reportSheet') as unknown as ReportSheetInstance | null;
-    if (sheet) void sheet.open({ title: '举报' });
+    this.pendingReport = { type: 'post' };
+    this.openReportSheet('举报');
+  },
+
+  // P24-10 举报评论（进入管理端举报队列 targetType=anon-comment）
+  onReportComment(e: WechatMiniprogram.TouchEvent) {
+    const { id } = e.currentTarget.dataset as { id: string };
+    const found = this.findComment(id);
+    if (!found || found.view.isMine || found.view.deleted) return;
+    this.pendingReport = { type: 'comment', commentId: id };
+    this.openReportSheet('举报评论');
   },
 
   onReportSheetVisibility(e: WechatMiniprogram.CustomEvent<{ visible: boolean }>) {
@@ -339,6 +596,18 @@ Page({
   },
 
   async onReportSheetSubmit(e: WechatMiniprogram.CustomEvent<ReportSubmitDetail>) {
+    const pending = this.pendingReport;
+    this.pendingReport = null;
+    if (!pending) return;
+    if (pending.type === 'comment') {
+      try {
+        await reportAnonComment(pending.commentId, e.detail);
+        wx.showToast({ title: '举报成功', icon: 'none' });
+      } catch {
+        /* toast */
+      }
+      return;
+    }
     const post = this.data.post;
     if (!post) return;
     try {
