@@ -253,6 +253,13 @@ export class JobListQueryDto {
   @Max(1)
   urgent?: number;
 
+  /** P27 按商家查询在招岗位（公开在招口径：PUBLISHED + 未软删 + 未过期 + 可见圈子；返回 total 计数） */
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(64)
+  merchantId?: string;
+
   /** P0-18 关键词（匹配 title / description，不区分大小写） */
   @IsOptional()
   @IsString()
@@ -393,6 +400,11 @@ export class ApplyDto {
   @IsArray()
   @IsString({ each: true })
   answers?: string[];
+
+  // P27 报名页「授权查看手机号」勾选确认（兼容旧客户端：缺省 false）
+  @IsOptional()
+  @IsBoolean()
+  phoneAuth?: boolean;
 }
 
 // P0-21 简历 upsert（一人一份）

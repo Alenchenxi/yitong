@@ -6,6 +6,8 @@ import { AdminAccessService } from '../admin/admin-access.service';
 import { AdminGuard } from './admin.guard';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { CredentialController } from './credential.controller';
+import { CredentialService } from './credential.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
 
 @Global()
@@ -26,8 +28,8 @@ import { JwtAuthGuard } from './jwt-auth.guard';
     }),
     ReferralModule,
   ],
-  controllers: [AuthController],
-  providers: [AuthService, JwtAuthGuard, AdminAccessService, AdminGuard],
+  controllers: [AuthController, CredentialController],
+  providers: [AuthService, CredentialService, JwtAuthGuard, AdminAccessService, AdminGuard],
   exports: [JwtModule, AuthService, AdminAccessService, AdminGuard],
 })
 export class AuthModule {}

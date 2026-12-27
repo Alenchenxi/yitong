@@ -1,5 +1,5 @@
 import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
-import { BannerStatus, BannerTargetType, CommunityStatus, DriftBottleStatus, JobPostStatus, MediaCheckStatus, MerchantStatus, ModerationAuthority, ModerationStatus, PartyState, PayScene, PayStatus, PostStatus, Prisma, PublicationScope, Role } from '@prisma/client';
+import { BannerStatus, BannerTargetType, CommunityStatus, CredentialStatus, DriftBottleStatus, JobPostStatus, MediaCheckStatus, MerchantStatus, ModerationAuthority, ModerationStatus, PartyState, PayScene, PayStatus, PostStatus, Prisma, PublicationScope, Role } from '@prisma/client';
 import { BizException } from '../../common/exceptions/biz.exception';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ConfessionService } from '../confession/confession.service';
@@ -1008,6 +1008,18 @@ export class AdminService {
         const p = await this.prisma.party.findUnique({ where: { id: targetId }, select: { content: true } });
         return p ? { summary: `攒局「${p.content.slice(0, 20)}」`, content: p.content } : { summary: '', content: '' };
       }
+      // P27 通知举报：仅展示通知标题/类型/目标定位，不返回发送者真实身份等敏感字段
+      case 'notification': {
+        const n = await this.prisma.notification.findUnique({
+          where: { id: targetId },
+          select: { title: true, type: true, targetType: true, targetId: true, createdAt: true },
+        });
+        if (!n) return { summary: '', content: '' };
+        return {
+          summary: `通知「${n.title.slice(0, 20)}」`,
+          content: `通知标题：${n.title} · 类型：${n.type} · 目标：${n.targetType ?? '无'}/${n.targetId ?? '无'} · 时间：${n.createdAt.toISOString()}`,
+        };
+      }
       default:
         return { summary: '', content: '' };
     }
@@ -1081,6 +1093,16 @@ export class AdminService {
     if (bottleIds.length) {
       const bottles = await this.prisma.driftBottle.findMany({ where: { id: { in: bottleIds } }, select: { id: true, content: true } });
       for (const b of bottles) map.set(`drift-bottle:${b.id}`, `漂流瓶「${b.content.slice(0, 20)}」`);
+    }
+    const notificationIds = byType('notification');
+    if (notificationIds.length) {
+      const notifications = await this.prisma.notification.findMany({
+        where: { id: { in: notificationIds } },
+        select: { id: true, title: true, type: true },
+      });
+      for (const n of notifications) {
+        map.set(`notification:${n.id}`, `通知「${n.title.slice(0, 20)}」(${n.type})`);
+      }
     }
     return map;
   }
@@ -1389,6 +1411,31 @@ export class AdminService {
       });
       didTakedown = true;
       bottleAuthorAnonId = target.anonId;
+    } else if (approved && record.targetType === 'notification' && dto.takedown === true) {
+      // P27 通知举报成立下架：软删通知（deletedAt），不再出现在列表/未读计数
+      const target = await this.prisma.notification.findUnique({
+        where: { id: record.targetId },
+        select: { id: true, deletedAt: true },
+      });
+      if (!target) throw new BizException(40001, '通知不存在', HttpStatus.NOT_FOUND);
+      if (target.deletedAt) throw new BizException(40004, '通知已删除，请刷新后重试', HttpStatus.CONFLICT);
+      await this.prisma.$transaction(async (tx) => {
+        const changed = await tx.notification.updateMany({
+          where: { id: target.id, deletedAt: null },
+          data: { deletedAt: new Date() },
+        });
+        if (changed.count !== 1) {
+          throw new BizException(40004, '通知已变更，请刷新后重试', HttpStatus.CONFLICT);
+        }
+        const resolution = await tx.moderationRecord.updateMany({
+          where: { id, status: ModerationStatus.PENDING },
+          data: resolutionData,
+        });
+        if (resolution.count !== 1) {
+          throw new BizException(40004, '举报已被其他管理员处理', HttpStatus.CONFLICT);
+        }
+      });
+      didTakedown = true;
     } else {
       const resolution = await this.prisma.moderationRecord.updateMany({
         where: { id, status: ModerationStatus.PENDING },
@@ -1619,9 +1666,170 @@ export class AdminService {
       );
       return;
     }
+    if (targetType === 'notification') {
+      // 通知举报为平台级（无圈子归属），仅平台管理员可处理
+      this.accessService.assertPlatform(access);
+      return;
+    }
     throw new BizException(10003, '该举报仅平台管理员可处理', HttpStatus.FORBIDDEN);
   }
 
+
+  // ===== P27 学生证件认证审核 =====
+
+  private toCredentialVo(row: {
+    id: string;
+    userId: string;
+    realName: string;
+    studentNo: string;
+    school: string | null;
+    imageUrl: string;
+    status: CredentialStatus;
+    reason: string | null;
+    reviewedBy: string | null;
+    reviewedAt: Date | null;
+    createdAt: Date;
+    user?: { nickname?: string | null; avatarUrl?: string | null; studentVerified?: boolean } | null;
+  }) {
+    return {
+      id: row.id,
+      userId: row.userId,
+      userNickname: row.user?.nickname ?? '',
+      userAvatarUrl: row.user?.avatarUrl ?? null,
+      studentVerified: row.user?.studentVerified ?? false,
+      realName: row.realName,
+      studentNo: row.studentNo,
+      school: row.school,
+      imageUrl: row.imageUrl,
+      status: row.status,
+      reason: row.reason,
+      reviewedBy: row.reviewedBy,
+      reviewedAt: row.reviewedAt ? row.reviewedAt.toISOString() : null,
+      createdAt: row.createdAt.toISOString(),
+    };
+  }
+
+  async listCredentials(status?: string, page = 1, pageSize = 20) {
+    const where: Prisma.StudentCredentialWhereInput = {};
+    if (status === 'PENDING' || status === 'APPROVED' || status === 'REJECTED') {
+      where.status = status as CredentialStatus;
+    }
+    const [rows, total] = await Promise.all([
+      this.prisma.studentCredential.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        include: {
+          user: { select: { nickname: true, avatarUrl: true, studentVerified: true } },
+        },
+      }),
+      this.prisma.studentCredential.count({ where }),
+    ]);
+    return {
+      list: rows.map((row) => this.toCredentialVo(row)),
+      total,
+      page,
+      pageSize,
+    };
+  }
+
+  async approveCredential(id: string, reviewerId: string, access?: AdminAccessContext) {
+    const row = await this.prisma.studentCredential.findUnique({ where: { id } });
+    if (!row) throw new BizException(40001, '认证申请不存在', HttpStatus.NOT_FOUND);
+    if (row.status !== CredentialStatus.PENDING) {
+      throw new BizException(40004, '该认证申请已处理，请刷新后重试', HttpStatus.CONFLICT);
+    }
+    await this.prisma.$transaction(async (tx) => {
+      const changed = await tx.studentCredential.updateMany({
+        where: { id, status: CredentialStatus.PENDING },
+        data: {
+          status: CredentialStatus.APPROVED,
+          reason: null,
+          reviewedBy: reviewerId,
+          reviewedAt: new Date(),
+        },
+      });
+      if (changed.count !== 1) {
+        throw new BizException(40004, '该认证申请已被其他管理员处理', HttpStatus.CONFLICT);
+      }
+      await tx.user.update({
+        where: { id: row.userId },
+        data: { studentVerified: true },
+      });
+    });
+    await this.auditIfAccess(access, 'credential.approve', 'student_credential', id, {
+      userId: row.userId,
+    });
+    void this.notification
+      .create({
+        userId: row.userId,
+        type: NotificationType.CREDENTIAL_APPROVED,
+        title: '证件认证 · 已通过',
+        content: '你的学生证件认证已通过',
+        targetType: 'credential',
+        targetId: id,
+      })
+      .catch((e: unknown) =>
+        this.logger.warn(`notify credential approved failed: ${e instanceof Error ? e.message : String(e)}`),
+      );
+    return {
+      id,
+      userId: row.userId,
+      status: CredentialStatus.APPROVED,
+      studentVerified: true,
+    };
+  }
+
+  async rejectCredential(
+    id: string,
+    reviewerId: string,
+    reason?: string,
+    access?: AdminAccessContext,
+  ) {
+    const row = await this.prisma.studentCredential.findUnique({ where: { id } });
+    if (!row) throw new BizException(40001, '认证申请不存在', HttpStatus.NOT_FOUND);
+    if (row.status !== CredentialStatus.PENDING) {
+      throw new BizException(40004, '该认证申请已处理，请刷新后重试', HttpStatus.CONFLICT);
+    }
+    const finalReason = reason?.trim() || '证件信息未通过审核';
+    await this.prisma.$transaction(async (tx) => {
+      const changed = await tx.studentCredential.updateMany({
+        where: { id, status: CredentialStatus.PENDING },
+        data: {
+          status: CredentialStatus.REJECTED,
+          reason: finalReason,
+          reviewedBy: reviewerId,
+          reviewedAt: new Date(),
+        },
+      });
+      if (changed.count !== 1) {
+        throw new BizException(40004, '该认证申请已被其他管理员处理', HttpStatus.CONFLICT);
+      }
+    });
+    await this.auditIfAccess(access, 'credential.reject', 'student_credential', id, {
+      userId: row.userId,
+      reason: finalReason,
+    });
+    void this.notification
+      .create({
+        userId: row.userId,
+        type: NotificationType.CREDENTIAL_REJECTED,
+        title: '证件认证 · 未通过',
+        content: `你的学生证件认证未通过：${finalReason}`,
+        targetType: 'credential',
+        targetId: id,
+      })
+      .catch((e: unknown) =>
+        this.logger.warn(`notify credential rejected failed: ${e instanceof Error ? e.message : String(e)}`),
+      );
+    return {
+      id,
+      userId: row.userId,
+      status: CredentialStatus.REJECTED,
+      reason: finalReason,
+    };
+  }
 
   // 商家审核通过：置 APPROVED + 加 MERCHANT 角色 + 留痕 ModerationRecord
   async approveMerchant(id: string, reviewerId: string, reason?: string, access?: AdminAccessContext) {

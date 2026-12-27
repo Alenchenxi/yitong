@@ -378,6 +378,31 @@ describe('P24-03 秋波暗号', () => {
     });
     expect(JSON.stringify(records)).not.toContain('u2');
   });
+
+  it('P27 撤回的秋波不计入当月免费次数（计数查询排除 WITHDRAWN，仍保留记录）', async () => {
+    const { service, prisma } = createQiuboMocks();
+    prisma.qiuBoCode.findUnique.mockImplementation(async ({ where }: any) => {
+      if (where.code) return codeRow();
+      if (where.userId === 'u1') return codeRow({ id: 'c0', userId: 'u1', code: '2024-ZXL-XJJ', genderTag: 'XJJ' });
+      return null;
+    });
+    prisma.qiuBoMessage.findUnique.mockResolvedValue(null);
+    prisma.qiuBoMessage.create.mockResolvedValue({
+      id: 'm_withdraw_free', content: '', status: 'ACTIVE', createdAt: new Date('2026-12-27T06:00:00.000Z'),
+    });
+    prisma.qiuBoCode.update.mockResolvedValue({});
+    prisma.qiuBoMessage.count.mockResolvedValue(0);
+
+    const res = await service.sendQiuBo('u1', { toCode: '2024-ZXL-XGG', fromCode: '2024-ZXL-XJJ' });
+
+    expect(res).toMatchObject({ usedFree: true, costBeans: 0 });
+    const countArg = prisma.qiuBoMessage.count.mock.calls[0][0];
+    expect(countArg.where).toMatchObject({
+      fromAnonId: 'anon_1',
+      status: { not: 'WITHDRAWN' },
+      createdAt: { gte: expect.any(Date) },
+    });
+  });
 });
 
 describe('P24-03 掉马 / 解冻', () => {

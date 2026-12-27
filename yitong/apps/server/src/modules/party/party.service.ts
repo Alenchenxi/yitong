@@ -32,7 +32,9 @@ import {
   PARTY_DEFAULT_MALE,
   PARTY_ERR,
   PARTY_MAX_REFRESH_TIMES,
+  PARTY_MAX_SUPPLEMENTS,
   PARTY_MAX_TOTAL,
+  PARTY_SUPPLEMENT_RATE_LIMIT,
   PARTY_MIN_TOTAL,
   PARTY_TAGS,
   findPartyTag,
@@ -43,11 +45,13 @@ import {
 import type {
   CreatePartyCommentDto,
   CreatePartyDto,
+  CreatePartySupplementDto,
   JoinPartyDto,
   ListJoinedPartiesDto,
   ListPartiesDto,
   SendPartyChatDto,
   UpdatePartyDto,
+  UpdatePartySupplementDto,
 } from './dto';
 import type {
   PartyBannerVo,
@@ -60,6 +64,7 @@ import type {
   PartyMessagesResult,
   PartyProfileCardVo,
   PartySeatVo,
+  PartySupplementVo,
   PartyTagVo,
 } from './types';
 
@@ -73,6 +78,7 @@ export const PARTY_NOTIFY = {
   CHAT: 'party_chat',
   START: 'party_start',
   DISBAND: 'party_disband',
+  SUPPLEMENT: 'party_supplement',
 } as const;
 
 const HOST_SELECT = {
@@ -108,6 +114,10 @@ const PARTY_INCLUDE = {
   members: {
     include: { user: { select: MEMBER_USER_SELECT } },
     orderBy: { seatNo: 'asc' },
+  },
+  supplements: {
+    include: { author: { select: { id: true, nickname: true, avatarUrl: true } } },
+    orderBy: { createdAt: 'asc' },
   },
 } satisfies Prisma.PartyInclude;
 
@@ -1118,6 +1128,161 @@ export class PartyService {
     return { deleted: true };
   }
 
+  // ===== P27 多条「补充」内容 =====
+
+  private async isPlatformAdminUser(uid: string): Promise<boolean> {
+    if (!this.publication?.isPlatformUser) return false;
+    try {
+      return await this.publication.isPlatformUser(uid);
+    } catch {
+      return false;
+    }
+  }
+
+  private toSupplementVo(row: {
+    id: string;
+    partyId: string;
+    authorId: string;
+    content: string;
+    createdAt: Date;
+    author: { id: string; nickname: string; avatarUrl: string | null };
+  }): PartySupplementVo {
+    return {
+      id: row.id,
+      partyId: row.partyId,
+      authorId: row.authorId,
+      authorNickname: row.author.nickname,
+      authorAvatarUrl: row.author.avatarUrl,
+      content: row.content,
+      createdAt: row.createdAt.toISOString(),
+      timeText: formatTimeText(row.createdAt),
+    };
+  }
+
+  private async assertSupplementPermission(
+    uid: string,
+    party: { hostId: string },
+    authorId?: string,
+    allowAuthor = false,
+  ): Promise<void> {
+    if (party.hostId === uid) return;
+    if (allowAuthor && authorId === uid) return;
+    if (await this.isPlatformAdminUser(uid)) return;
+    throw new BizException(...PARTY_ERR.NO_PERMISSION);
+  }
+
+  async listSupplements(uid: string, id: string): Promise<PartySupplementVo[]> {
+    const party = await this.prisma.party.findUnique({ where: { id }, select: { id: true } });
+    if (!party) throw new BizException(...PARTY_ERR.NOT_FOUND, HttpStatus.NOT_FOUND);
+    const rows = await this.prisma.partySupplement.findMany({
+      where: { partyId: id },
+      include: { author: { select: { id: true, nickname: true, avatarUrl: true } } },
+      orderBy: { createdAt: 'asc' },
+    });
+    return rows.map((row) => this.toSupplementVo(row));
+  }
+
+  async createSupplement(uid: string, id: string, dto: CreatePartySupplementDto): Promise<PartySupplementVo> {
+    const party = await this.prisma.party.findUnique({
+      where: { id },
+      select: { id: true, hostId: true, state: true, images: true },
+    });
+    if (!party) throw new BizException(...PARTY_ERR.NOT_FOUND, HttpStatus.NOT_FOUND);
+    if (party.state === PartyState.DISBANDED) throw new BizException(...PARTY_ERR.STATE_INVALID);
+    await this.assertSupplementPermission(uid, party);
+    const user = await this.prisma.user.findUnique({
+      where: { id: uid },
+      select: { id: true, openid: true, nickname: true, avatarUrl: true },
+    });
+    if (!user) throw new BizException(10001, '用户不存在', HttpStatus.UNAUTHORIZED);
+    const content = dto.content.trim();
+    if (!content) throw new BizException(...PARTY_ERR.CONTENT_EMPTY);
+    // 频率/总量限制（Throttle 之外服务端再兜底）
+    const since = new Date(Date.now() - 60_000);
+    const [recentCount, totalCount] = await Promise.all([
+      this.prisma.partySupplement.count({
+        where: { authorId: uid, createdAt: { gte: since } },
+      }),
+      this.prisma.partySupplement.count({ where: { partyId: id } }),
+    ]);
+    if (recentCount >= PARTY_SUPPLEMENT_RATE_LIMIT) {
+      throw new BizException(...PARTY_ERR.SUPPLEMENT_TOO_FREQUENT);
+    }
+    if (totalCount >= PARTY_MAX_SUPPLEMENTS) {
+      throw new BizException(...PARTY_ERR.SUPPLEMENT_LIMIT);
+    }
+    // 内容安全红线：先取 openid 再 checkText
+    await this.moderation.checkText(content, user.openid);
+    const created = await this.prisma.partySupplement.create({
+      data: { partyId: id, authorId: uid, content },
+      include: { author: { select: { id: true, nickname: true, avatarUrl: true } } },
+    });
+    try {
+      const full = await this.prisma.party.findUnique({ where: { id }, include: PARTY_INCLUDE });
+      if (full) {
+        await this.notifyMembers(full, uid, {
+          type: PARTY_NOTIFY.SUPPLEMENT,
+          title: '攒局有新补充',
+          content: `${user.nickname}：${content.slice(0, 50)}`,
+          partyId: id,
+          extraId: created.id,
+          actorNickname: user.nickname,
+          actorAvatarUrl: user.avatarUrl ?? null,
+          thumbUrl: party.images?.[0] ?? null,
+        });
+      }
+    } catch (e) {
+      this.logger.warn(`party supplement notify failed: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    return this.toSupplementVo(created);
+  }
+
+  async updateSupplement(
+    uid: string,
+    id: string,
+    supplementId: string,
+    dto: UpdatePartySupplementDto,
+  ): Promise<PartySupplementVo> {
+    const row = await this.prisma.partySupplement.findFirst({
+      where: { id: supplementId, partyId: id },
+      include: { author: { select: { id: true, nickname: true, avatarUrl: true } } },
+    });
+    if (!row) throw new BizException(...PARTY_ERR.SUPPLEMENT_NOT_FOUND, HttpStatus.NOT_FOUND);
+    const party = await this.prisma.party.findUnique({
+      where: { id },
+      select: { id: true, hostId: true, state: true },
+    });
+    if (!party) throw new BizException(...PARTY_ERR.NOT_FOUND, HttpStatus.NOT_FOUND);
+    if (party.state === PartyState.DISBANDED) throw new BizException(...PARTY_ERR.STATE_INVALID);
+    await this.assertSupplementPermission(uid, party, row.authorId, true);
+    const content = dto.content.trim();
+    if (!content) throw new BizException(...PARTY_ERR.CONTENT_EMPTY);
+    const user = await this.prisma.user.findUnique({ where: { id: uid }, select: { openid: true } });
+    await this.moderation.checkText(content, user?.openid);
+    const updated = await this.prisma.partySupplement.update({
+      where: { id: supplementId },
+      data: { content },
+      include: { author: { select: { id: true, nickname: true, avatarUrl: true } } },
+    });
+    return this.toSupplementVo(updated);
+  }
+
+  async deleteSupplement(uid: string, id: string, supplementId: string): Promise<{ deleted: boolean }> {
+    const row = await this.prisma.partySupplement.findFirst({
+      where: { id: supplementId, partyId: id },
+      select: { id: true, authorId: true },
+    });
+    if (!row) throw new BizException(...PARTY_ERR.SUPPLEMENT_NOT_FOUND, HttpStatus.NOT_FOUND);
+    const party = await this.prisma.party.findUnique({
+      where: { id },
+      select: { id: true, hostId: true },
+    });
+    if (!party) throw new BizException(...PARTY_ERR.NOT_FOUND, HttpStatus.NOT_FOUND);
+    await this.assertSupplementPermission(uid, party, row.authorId, true);
+    await this.prisma.partySupplement.delete({ where: { id: supplementId } });
+    return { deleted: true };
+  }
+
   // ===== 局内私聊（复用 ChatMessage groupId = party-<id> + ChatGateway group 房间） =====
 
   async listChat(
@@ -1397,6 +1562,7 @@ export class PartyService {
       badge: tag?.badge ?? party.tagName.slice(0, 1),
       content: party.content,
       images: party.images,
+      supplements: (party.supplements ?? []).map((row) => this.toSupplementVo(row)),
       locationName: party.locationName,
       addressDetail: party.addressDetail,
       latitude: party.latitude,
@@ -1594,6 +1760,7 @@ export class PartyService {
       title: string;
       content: string;
       partyId: string;
+      extraId?: string;
       actorNickname?: string | null;
       actorAvatarUrl?: string | null;
       thumbUrl?: string | null;

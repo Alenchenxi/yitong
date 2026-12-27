@@ -45,6 +45,7 @@ const ACCOUNT_SELECT = {
   numberIdDisplay: true,
   vipLevel: true,
   vipExpireAt: true,
+  studentVerified: true,
   activeCommunity: { select: { name: true } },
 } as const;
 
@@ -392,6 +393,7 @@ export class AuthService {
       numberIdDisplay: user.numberIdDisplay,
       vipLevel: user.vipLevel,
       isVip: isVipActive(user),
+      studentVerified: user.studentVerified,
       sincerity: computeSincerity({
         birthday: user.birthday,
         hometown: user.hometown,
@@ -508,6 +510,7 @@ export class AuthService {
       signature: user.signature,
       vipLevel: user.vipLevel,
       isVip: isVipActive(user),
+      studentVerified: user.studentVerified,
     };
   }
 

@@ -19,6 +19,7 @@ import {
   PARTY_MAX_COMMENT_LEN,
   PARTY_MAX_CONTENT_LEN,
   PARTY_MAX_IMAGES,
+  PARTY_MAX_SUPPLEMENT_LEN,
   PARTY_MAX_TOTAL,
   PARTY_MIN_TOTAL,
   type PartyChatModeValue,
@@ -307,4 +308,19 @@ export class SendPartyChatDto {
   @IsOptional()
   @IsIn(['text', 'image'])
   type?: 'text' | 'image';
+}
+
+// P27 攒局补充内容（发布/编辑共用；长度上限 500，频率由 service + Throttle 双控）
+export class CreatePartySupplementDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(PARTY_MAX_SUPPLEMENT_LEN)
+  content!: string;
+}
+
+export class UpdatePartySupplementDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(PARTY_MAX_SUPPLEMENT_LEN)
+  content!: string;
 }

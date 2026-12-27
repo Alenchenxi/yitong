@@ -47,6 +47,11 @@ const MERCHANT_CONTACT_SELECT = {
   shopName: true,
   contactPhone: true,
   contactWechat: true,
+  logo: true,
+  companyType: true,
+  companySize: true,
+  industry: true,
+  user: { select: { avatarUrl: true, nickname: true, tags: true } },
 } as const;
 type CommunityOwnerContact = {
   phone: string | null;
@@ -956,6 +961,8 @@ export class JobService {
       if (q.status) where.status = q.status as JobPostStatus;
     } else {
       where.status = JobPostStatus.PUBLISHED;
+      // P27 按商家查询在招岗位（公开口径，受可见性/有效期过滤；返回 total）
+      if (q.merchantId) where.merchantId = q.merchantId;
     }
     // P0-17 急招过滤（急招 tab）
     if (q.urgent === 1) where.urgent = true;
@@ -1000,6 +1007,19 @@ export class JobService {
     }
     if (andFilters.length > 0) where.AND = andFilters;
 
+    // P27 按商家查询：返回该商家在招岗位总数（与当前筛选/分页无关，受圈子可见性约束）
+    let merchantTotal: number | undefined;
+    if (q.merchantId && q.mine !== 1) {
+      merchantTotal = await this.prisma.jobPost.count({
+        where: {
+          merchantId: q.merchantId,
+          deletedAt: null,
+          status: JobPostStatus.PUBLISHED,
+          AND: this.jobVisibility.buildFilters(visibleCommunityId ?? '', discoveryNow),
+        },
+      });
+    }
+
     // "最近"tab：Haversine 距离排序（仅公开列表，非 mine 模式）
     if (
       q.sort === 'nearest' &&
@@ -1010,7 +1030,7 @@ export class JobService {
       if (!visibleCommunityId) {
         throw new BizException(40003, '最近岗位仅支持公开列表', HttpStatus.BAD_REQUEST);
       }
-      return this.listPostsNearest(q, where, limit, visibleCommunityId, discoveryNow);
+      return this.listPostsNearest(q, where, limit, visibleCommunityId, discoveryNow, merchantTotal);
     }
 
     const posts = await this.prisma.jobPost.findMany({
@@ -1044,6 +1064,7 @@ export class JobService {
       })),
       nextCursor,
       hasMore,
+      ...(merchantTotal !== undefined ? { total: merchantTotal } : {}),
     };
   }
 
@@ -1054,6 +1075,7 @@ export class JobService {
     limit: number,
     communityId: string,
     now: Date,
+    merchantTotal?: number,
   ) {
     const cursor = q.cursor ? decodeNearestJobListCursor(q.cursor) : null;
     if (q.cursor && !cursor) throwJobListCursorExpired();
@@ -1127,6 +1149,9 @@ export class JobService {
     }
     if (q.online === 1) {
       baseConditions.push(Prisma.sql`"jp"."online" = TRUE`);
+    }
+    if (q.merchantId) {
+      baseConditions.push(Prisma.sql`"jp"."merchant_id" = ${q.merchantId}`);
     }
 
     const distance = Prisma.sql`
@@ -1219,6 +1244,7 @@ export class JobService {
       list,
       nextCursor,
       hasMore,
+      ...(merchantTotal !== undefined ? { total: merchantTotal } : {}),
     };
   }
 
@@ -1559,6 +1585,7 @@ export class JobService {
           resumeId,
           resumeSnapshot,
           answers: answersJson ?? undefined,
+          phoneAuth: dto.phoneAuth === true,
         },
         include: { jobPost: { select: { title: true } } },
       });
@@ -2023,6 +2050,11 @@ export class JobService {
         shopName: string;
         contactPhone?: string;
         contactWechat?: string | null;
+        logo?: string | null;
+        companyType?: string | null;
+        companySize?: string | null;
+        industry?: string | null;
+        user?: { avatarUrl: string | null; nickname: string; tags?: string[] } | null;
       };
     },
     exposeContact = false,
@@ -2057,7 +2089,13 @@ export class JobService {
       id: p.id,
       merchantId: p.merchantId,
       merchantShopName: p.publisherName ?? p.merchant?.shopName ?? '',
+      merchantLogoUrl: p.merchant?.logo ?? null,
+      companyType: p.merchant?.companyType ?? null,
+      companySize: p.merchant?.companySize ?? null,
+      industry: p.merchant?.industry ?? null,
       publisherName: p.publisherName ?? null,
+      publisherAvatarUrl: p.merchant?.user?.avatarUrl ?? null,
+      publisherTags: p.merchant?.user?.tags ?? [],
       title: p.title,
       description: p.description,
       requirements: p.requirements,
@@ -2124,6 +2162,7 @@ export class JobService {
       resumeId: string | null;
       resumeSnapshot?: unknown;
       answers: unknown;
+      phoneAuth?: boolean;
       status: AppStatus;
       createdAt: Date;
       user?: { nickname: string };
@@ -2156,6 +2195,7 @@ export class JobService {
             }
           : null),
       status: a.status,
+      phoneAuth: a.phoneAuth === true,
       createdAt: a.createdAt.toISOString(),
     };
   }

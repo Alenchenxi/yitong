@@ -33,6 +33,7 @@ import type {
   ActivityTopicVo,
   CommentVo,
   FeedResult,
+  HateResult,
   LikeResult,
   LocateResult,
   PageResult,
@@ -53,6 +54,7 @@ function postInclude(uid: string) {
     author: { select: { id: true, nickname: true, avatarUrl: true } },
     _count: { select: { comments: true } },
     postLikes: { where: { userId: uid }, select: { id: true }, take: 1 },
+    postHates: { where: { userId: uid }, select: { id: true }, take: 1 },
     board: { select: { id: true, name: true, groupId: true } }, // P22 W2 加 groupId 判闲置交易分区
     vote: { select: { id: true } }, // P0-31 仅取存在性（hasVote）；完整投票数据详情接口另查
   } as const;
@@ -1201,6 +1203,73 @@ export class ConfessionService {
     return { liked: !!liked, likeCount: after?.likeCount ?? 0 };
   }
 
+  // P27 帖子踩/反对 toggle：与点赞同口径（需登录由路由守卫保证、可见性/软删/审核校验、幂等取消、计数）
+  async toggleHate(uid: string, postId: string): Promise<HateResult> {
+    const communityId = await this.community.getActiveCommunityId(uid);
+    const post = await this.prisma.post.findFirst({
+      where: {
+        id: postId,
+        status: PostStatus.APPROVED,
+        deletedAt: null,
+        visibility: 'PUBLIC',
+        AND: [this.publicationPolicy.postVisibilityFilter(communityId)],
+      },
+      select: { id: true },
+    });
+    if (!post) throw new BizException(20003, '帖子不存在');
+    await this.publicationPolicy.assertCommunityInteractionAllowed(uid, communityId);
+
+    const existing = await this.prisma.postHate.findUnique({
+      where: { postId_userId: { postId, userId: uid } },
+      select: { id: true },
+    });
+    if (existing) {
+      try {
+        await this.prisma.$transaction([
+          this.prisma.postHate.delete({ where: { id: existing.id } }),
+          this.prisma.post.update({
+            where: { id: postId },
+            data: { hateCount: { decrement: 1 } },
+          }),
+        ]);
+      } catch (e) {
+        if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2025')) throw e;
+      }
+      const after = await this.prisma.post.findUnique({
+        where: { id: postId },
+        select: { hateCount: true },
+      });
+      const hated = await this.prisma.postHate.findUnique({
+        where: { postId_userId: { postId, userId: uid } },
+        select: { id: true },
+      });
+      invalidateFeedCache();
+      return { hated: !!hated, hateCount: Math.max(0, after?.hateCount ?? 0) };
+    }
+
+    try {
+      await this.prisma.$transaction([
+        this.prisma.postHate.create({ data: { postId, userId: uid } }),
+        this.prisma.post.update({
+          where: { id: postId },
+          data: { hateCount: { increment: 1 } },
+        }),
+      ]);
+    } catch (e) {
+      if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002')) throw e;
+    }
+    const after = await this.prisma.post.findUnique({
+      where: { id: postId },
+      select: { hateCount: true },
+    });
+    const hated = await this.prisma.postHate.findUnique({
+      where: { postId_userId: { postId, userId: uid } },
+      select: { id: true },
+    });
+    invalidateFeedCache();
+    return { hated: !!hated, hateCount: Math.max(0, after?.hateCount ?? 0) };
+  }
+
   async createComment(
     uid: string,
     openid: string,
@@ -1834,8 +1903,10 @@ export class ConfessionService {
       videoUrl: post.videoUrl,
       videoCover: post.videoCover,
       likeCount: post.likeCount,
+      hateCount: post.hateCount ?? 0,
       shareCount: post.shareCount, // P14 分享次数
       liked: post.postLikes.length > 0,
+      hated: (post.postHates?.length ?? 0) > 0,
       commentCount: post._count.comments,
       viewCount: post.viewCount,
       visibility: post.visibility,

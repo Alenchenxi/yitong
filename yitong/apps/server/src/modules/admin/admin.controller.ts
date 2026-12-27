@@ -24,6 +24,7 @@ import {
 } from './dto/admin-type.dto';
 import { UpdateCommunityDto } from './dto/update-community.dto';
 import { ListReportsQueryDto } from './dto/list-reports-query.dto';
+import { ListCredentialsQueryDto, RejectCredentialDto } from './dto/credential-review.dto';
 import { UpdateReportReasonsDto } from './dto/update-report-reasons.dto';
 import { ListMediaChecksQueryDto, ResolveMediaCheckDto } from './dto/list-media-checks-query.dto';
 import { UpdateHotSearchBusinessDto } from './dto/update-hot-search.dto';
@@ -98,6 +99,46 @@ export class AdminController {
   async resolveReport(@Param('id') id: string, @Body() dto: ResolveReportDto, @Req() req: Request) {
     const uid = (req as AuthenticatedRequest).user!.uid;
     return ok(await this.admin.resolveReport(id, uid, dto, (req as AuthenticatedRequest).adminAccess!));
+  }
+
+  // P27 学生证件认证：列表 / 审核通过 / 驳回（内容审核权限；平台管理员默认全权限）
+  @Get('credentials')
+  @RequireAdminPermission(ADMIN_PERMISSIONS.CONTENT_MODERATE)
+  async listCredentials(@Query() query: ListCredentialsQueryDto, @Req() req: Request) {
+    return ok(
+      await this.admin.listCredentials(
+        query.status,
+        Math.max(1, Number(query.page) || 1),
+        Math.min(100, Math.max(1, Number(query.pageSize) || 20)),
+      ),
+    );
+  }
+
+  @Post('credentials/:id/approve')
+  @RequireAdminPermission(ADMIN_PERMISSIONS.CONTENT_MODERATE)
+  async approveCredential(@Param('id') id: string, @Req() req: Request) {
+    const uid = (req as AuthenticatedRequest).user!.uid;
+    return ok(
+      await this.admin.approveCredential(id, uid, (req as AuthenticatedRequest).adminAccess!),
+    );
+  }
+
+  @Post('credentials/:id/reject')
+  @RequireAdminPermission(ADMIN_PERMISSIONS.CONTENT_MODERATE)
+  async rejectCredential(
+    @Param('id') id: string,
+    @Body() dto: RejectCredentialDto,
+    @Req() req: Request,
+  ) {
+    const uid = (req as AuthenticatedRequest).user!.uid;
+    return ok(
+      await this.admin.rejectCredential(
+        id,
+        uid,
+        dto.reason,
+        (req as AuthenticatedRequest).adminAccess!,
+      ),
+    );
   }
 
   // P13 举报原因配置（后台可增删；「其他」固定保留用于自定义输入；仅平台管理员 + 审计）

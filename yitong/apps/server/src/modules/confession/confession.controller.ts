@@ -217,6 +217,13 @@ export class ConfessionController {
     return ok(await this.confession.toggleLike(uid, id));
   }
 
+  // P27 帖子踩/反对（toggle；需登录；返回 hated/hateCount）
+  @Post('posts/:id/hate')
+  async hate(@Param('id') id: string, @Req() req: Request) {
+    const uid = (req as AuthenticatedRequest).user!.uid;
+    return ok(await this.confession.toggleHate(uid, id));
+  }
+
   // P0-31 点赞墙：点赞用户列表（游标分页，点赞时间倒序；返回公开资料 + isMe 高亮标识）
   @Get('posts/:id/likers')
   async listLikers(

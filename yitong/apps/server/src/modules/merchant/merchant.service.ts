@@ -98,6 +98,10 @@ export class MerchantService {
         shopName: dto.shopName,
         licenseNo: dto.licenseNo,
         contactPhone: dto.contactPhone,
+        logo: dto.logo?.trim() || null,
+        companyType: dto.companyType?.trim() || null,
+        companySize: dto.companySize?.trim() || null,
+        industry: dto.industry?.trim() || null,
         status: needReview ? MerchantStatus.PENDING : MerchantStatus.APPROVED,
       },
     });
@@ -124,6 +128,10 @@ export class MerchantService {
         shopName: dto.shopName,
         licenseNo: dto.licenseNo,
         contactPhone: dto.contactPhone,
+        logo: dto.logo?.trim() || null,
+        companyType: dto.companyType?.trim() || null,
+        companySize: dto.companySize?.trim() || null,
+        industry: dto.industry?.trim() || null,
         status: needReview ? MerchantStatus.PENDING : MerchantStatus.APPROVED,
       },
     });
@@ -163,6 +171,10 @@ export class MerchantService {
       data: {
         ...(dto.shopName ? { shopName: dto.shopName } : {}),
         ...(dto.contactPhone ? { contactPhone: dto.contactPhone } : {}),
+        ...(dto.logo !== undefined ? { logo: dto.logo.trim() || null } : {}),
+        ...(dto.companyType !== undefined ? { companyType: dto.companyType.trim() || null } : {}),
+        ...(dto.companySize !== undefined ? { companySize: dto.companySize.trim() || null } : {}),
+        ...(dto.industry !== undefined ? { industry: dto.industry.trim() || null } : {}),
       },
     });
     return this.toVo(updated);
@@ -701,6 +713,10 @@ export class MerchantService {
     shopName: string;
     licenseNo: string;
     contactPhone: string;
+    logo?: string | null;
+    companyType?: string | null;
+    companySize?: string | null;
+    industry?: string | null;
     status: MerchantStatus;
     createdAt: Date;
   }) {
@@ -710,6 +726,10 @@ export class MerchantService {
       shopName: m.shopName,
       licenseNo: m.licenseNo,
       contactPhone: m.contactPhone,
+      logo: m.logo ?? null,
+      companyType: m.companyType ?? null,
+      companySize: m.companySize ?? null,
+      industry: m.industry ?? null,
       status: m.status,
       createdAt: m.createdAt.toISOString(),
     };
@@ -723,6 +743,10 @@ export class MerchantService {
       shopName: string;
       licenseNo: string;
       contactPhone: string;
+      logo?: string | null;
+      companyType?: string | null;
+      companySize?: string | null;
+      industry?: string | null;
       status: MerchantStatus;
       createdAt: Date;
     },

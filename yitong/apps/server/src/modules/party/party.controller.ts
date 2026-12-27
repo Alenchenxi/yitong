@@ -18,6 +18,7 @@ import { AppConfigService } from '../app-config/app-config.service';
 import {
   CreatePartyCommentDto,
   CreatePartyDto,
+  CreatePartySupplementDto,
   ExpelMemberDto,
   JoinPartyDto,
   ListJoinedPartiesDto,
@@ -26,6 +27,7 @@ import {
   SendPartyChatDto,
   UpdatePartyChatFormDto,
   UpdatePartyDto,
+  UpdatePartySupplementDto,
 } from './dto';
 import { PartyService } from './party.service';
 
@@ -188,6 +190,42 @@ export class PartyController {
     @Param('commentId') commentId: string,
   ) {
     return ok(await this.party.deleteComment(req.user!.uid, id, commentId));
+  }
+
+  // ===== P27 多条「补充」内容 =====
+
+  @Get(':id/supplements')
+  async listSupplements(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
+    return ok(await this.party.listSupplements(req.user!.uid, id));
+  }
+
+  @Post(':id/supplements')
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
+  async createSupplement(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() dto: CreatePartySupplementDto,
+  ) {
+    return ok(await this.party.createSupplement(req.user!.uid, id, dto));
+  }
+
+  @Put(':id/supplements/:supplementId')
+  async updateSupplement(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Param('supplementId') supplementId: string,
+    @Body() dto: UpdatePartySupplementDto,
+  ) {
+    return ok(await this.party.updateSupplement(req.user!.uid, id, supplementId, dto));
+  }
+
+  @Delete(':id/supplements/:supplementId')
+  async deleteSupplement(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Param('supplementId') supplementId: string,
+  ) {
+    return ok(await this.party.deleteSupplement(req.user!.uid, id, supplementId));
   }
 
   // ===== 局内私聊 =====

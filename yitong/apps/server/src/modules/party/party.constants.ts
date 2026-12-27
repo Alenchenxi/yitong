@@ -30,6 +30,9 @@ export const PARTY_MAX_TOTAL = 12;
 export const PARTY_MAX_IMAGES = 9;
 export const PARTY_MAX_CONTENT_LEN = 999;
 export const PARTY_MAX_COMMENT_LEN = 500;
+export const PARTY_MAX_SUPPLEMENT_LEN = 500;
+export const PARTY_MAX_SUPPLEMENTS = 20;
+export const PARTY_SUPPLEMENT_RATE_LIMIT = 5; // 同一用户 60 秒内最多发布补充条数
 export const PARTY_MAX_REFRESH_TIMES = 3;
 
 // P24-07 群聊形态：DOT 红点提醒 / NUM 数字提醒（默认 NUM 与现有「攒局新增 N 条消息」一致）
@@ -86,6 +89,9 @@ export const PARTY_ERR = {
   EXPEL_INVALID: [72015, '无法踢出该成员'] as const,
   KICKED: [72017, '你已被移出该攒局'] as const,
   CHAT_FORM_INVALID: [72018, '攒局消息提示方式不合法'] as const,
+  SUPPLEMENT_NOT_FOUND: [72019, '补充内容不存在'] as const,
+  SUPPLEMENT_LIMIT: [72020, '补充条数已达上限'] as const,
+  SUPPLEMENT_TOO_FREQUENT: [72021, '补充过于频繁，请稍后再试'] as const,
 } as const;
 
 export function findPartyTag(tagId: number): PartyTagDef | undefined {

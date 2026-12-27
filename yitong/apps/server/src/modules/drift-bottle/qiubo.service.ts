@@ -254,7 +254,8 @@ export class QiuboService {
     }
     const monthStart = startOfShanghaiMonth();
     const sentThisMonth = await this.prisma.qiuBoMessage.count({
-      where: { fromAnonId: me.anonId, createdAt: { gte: monthStart } },
+      // P27 已撤回的秋波不计入当月免费次数（保留记录展示）
+      where: { fromAnonId: me.anonId, status: { not: 'WITHDRAWN' }, createdAt: { gte: monthStart } },
     });
     const usedFree = sentThisMonth < QIU_BO_MONTHLY_FREE_SEND;
     const costBeans = usedFree ? 0 : QIU_BO_EXTRA_SEND_COST_BEANS;

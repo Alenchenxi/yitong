@@ -123,6 +123,9 @@ export const NotificationType = {
   MEMBER_RENEW_FAILED: 'member_renew_failed',
   MEMBER_AUTO_RENEW_ON: 'member_auto_renew_on',
   MEMBER_AUTO_RENEW_OFF: 'member_auto_renew_off',
+  // P27 学生证件认证审核结果
+  CREDENTIAL_APPROVED: 'credential_approved',
+  CREDENTIAL_REJECTED: 'credential_rejected',
 } as const;
 
 // ===== P24-02 实时推送帧契约 =====
@@ -146,6 +149,7 @@ export const REALTIME_PUSH_TYPE_MAP: Readonly<Record<string, RealtimePushType>> 
   party_reply: 'party',
   party_start: 'party',
   party_disband: 'party',
+  party_supplement: 'party',
   party_chat: 'party_chat',
   // 轻量站内通知类（无更细帧语义的账号/内容治理/关注事件）
   post_follow: 'notify',
@@ -168,6 +172,8 @@ export const REALTIME_PUSH_TYPE_MAP: Readonly<Record<string, RealtimePushType>> 
   member_renew_failed: 'notify',
   member_auto_renew_on: 'notify',
   member_auto_renew_off: 'notify',
+  credential_approved: 'notify',
+  credential_rejected: 'notify',
 };
 
 export interface RealtimePushFrame {
@@ -596,6 +602,8 @@ export class NotificationService {
       'bottle_unlock_request', // P24-03 掉马解冻请求
       'bottle_unlock_approved', // P24-03 掉马解冻同意
       'qiubo_received', // P24-03 收到秋波暗号
+      'credential_approved', // P27 学生证件认证通过
+      'credential_rejected', // P27 学生证件认证驳回
     ],
     // order 类：E4 支付成功通知 + P22-04 跑腿订单状态通知
     order: [
@@ -652,7 +660,7 @@ export class NotificationService {
     pageSize: number,
     category?: NotificationCategory,
   ) {
-    const where: Prisma.NotificationWhereInput = { userId };
+    const where: Prisma.NotificationWhereInput = { userId, deletedAt: null };
     if (unreadOnly) where.read = false;
     if (category) {
       Object.assign(where, NotificationService.categoryWhere(category));
@@ -666,7 +674,7 @@ export class NotificationService {
         take: pageSize,
       }),
       this.prisma.notification.count({ where }),
-      this.prisma.notification.count({ where: { userId, read: false } }),
+      this.prisma.notification.count({ where: { userId, read: false, deletedAt: null } }),
     ]);
     const postTargetIds = list
       .filter((notification) => notification.targetType === 'post' && notification.targetId)
@@ -776,6 +784,7 @@ export class NotificationService {
         const where: Prisma.NotificationWhereInput = {
           userId,
           read: false,
+          deletedAt: null,
           ...NotificationService.categoryWhere(cat),
         };
         const count = await this.prisma.notification.count({ where });
@@ -854,7 +863,7 @@ export class NotificationService {
   }
 
   async markRead(id: string, userId: string) {
-    const n = await this.prisma.notification.findFirst({ where: { id, userId } });
+    const n = await this.prisma.notification.findFirst({ where: { id, userId, deletedAt: null } });
     if (!n) return null;
     if (!n.read) {
       await this.prisma.notification.update({ where: { id }, data: { read: true } });
@@ -863,7 +872,7 @@ export class NotificationService {
   }
 
   async markAllRead(userId: string, category?: NotificationCategory) {
-    const where: Prisma.NotificationWhereInput = { userId, read: false };
+    const where: Prisma.NotificationWhereInput = { userId, read: false, deletedAt: null };
     if (category) Object.assign(where, NotificationService.categoryWhere(category));
     const result = await this.prisma.notification.updateMany({
       where,

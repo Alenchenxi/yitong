@@ -29,8 +29,10 @@ export interface PostVo {
   videoUrl: string | null;
   videoCover: string | null;
   likeCount: number;
+  hateCount?: number; // P27 踩/反对计数（confession 读路径恒透出；board/square 列表副本未带时缺省）
   shareCount: number; // P14 分享次数（转发好友/朋友圈计数）
   liked: boolean; // 当前用户是否已赞
+  hated?: boolean; // P27 当前用户是否已踩/反对（confession 读路径恒透出；board/square 列表副本未带时缺省）
   commentCount: number;
   viewCount: number; // 累计浏览数（PV），详情接口 fire-and-forget 自增
   visibility: PostVisibility; // P1-11
@@ -174,6 +176,11 @@ export interface PageResult<T> {
 export interface LikeResult {
   liked: boolean;
   likeCount: number;
+}
+
+export interface HateResult {
+  hated: boolean;
+  hateCount: number;
 }
 
 // P2-03 活动专题

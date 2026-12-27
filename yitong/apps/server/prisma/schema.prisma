@@ -84,6 +84,11 @@ model User {
   hostedParties               Party[]                  @relation("PartyHost")
   partyMembers                PartyMember[]
   partyComments               PartyComment[]
+  partySupplements            PartySupplement[]
+  postHates                   PostHate[]
+  merchant                    Merchant?
+  studentVerified             Boolean                  @default(false) @map("student_verified") // P27 学生证件认证通过标记
+  studentCredentials          StudentCredential[]
   bottleWallet                BottleWallet?
   bottleWalletLogs            BottleWalletLog[]
   qiuboCode                   QiuBoCode?
@@ -93,6 +98,32 @@ model User {
 
   @@index([activeCommunityId])
   @@map("users")
+}
+
+// P27 学生证件认证提交记录（真实用户表，记录 userId；匿名表不关联）
+enum CredentialStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model StudentCredential {
+  id         String           @id @default(cuid())
+  userId     String           @map("user_id")
+  realName   String           @map("real_name")
+  studentNo  String           @map("student_no")
+  school     String?
+  imageUrl   String           @map("image_url")
+  status     CredentialStatus @default(PENDING)
+  reason     String?
+  reviewedBy String?          @map("reviewed_by")
+  reviewedAt DateTime?        @map("reviewed_at")
+  createdAt  DateTime         @default(now()) @map("created_at")
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@map("student_credentials")
 }
 
 enum NearbyChannel {
@@ -334,6 +365,7 @@ model Post {
   videoUrl            String?                @map("video_url")
   videoCover          String?                @map("video_cover")
   likeCount           Int                    @default(0) @map("like_count")
+  hateCount           Int                    @default(0) @map("hate_count") // P27 踩/反对计数（PostHate 行数冗余）
   shareCount          Int                    @default(0) @map("share_count") // P14 分享次数（转发好友/朋友圈 onTimelineShare 计数）
   viewCount           Int                    @default(0) @map("view_count") // 累计浏览数（PV）：详情接口 fire-and-forget 自增；与 circle 计划 ContentView（今日上头去重）并存
   status              PostStatus             @default(PENDING)
@@ -365,6 +397,7 @@ model Post {
   author              User                   @relation(fields: [authorId], references: [id])
   topic               Topic?                 @relation(fields: [topicId], references: [id])
   postLikes           PostLike[]
+  postHates           PostHate[]
   comments            Comment[]
   activityTopics      ActivityTopicPost[]
   vote                PostVote? // P0-31 投票（一帖一投票，投票记录经 vote.records 关联）
@@ -459,6 +492,20 @@ model PostLike {
 
   @@unique([postId, userId])
   @@map("post_likes")
+}
+
+// P27 帖子踩/反对（postId+userId 唯一，支持切换/取消；Post.hateCount 冗余计数）
+model PostHate {
+  id        String   @id @default(cuid())
+  postId    String   @map("post_id")
+  userId    String   @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+  @@index([postId])
+  @@map("post_hates")
 }
 
 // P0-31 帖子投票（仅表白墙实名帖； postId 唯一 = 一帖一投票）
@@ -796,6 +843,7 @@ model Notification {
   actorAnonymous Boolean  @default(false) @map("actor_anonymous")
   thumbUrl       String?  @map("thumb_url")
   read       Boolean  @default(false)
+  deletedAt  DateTime? @map("deleted_at") // P27 通知举报成立后软删（不再出现在列表/计数）
   createdAt  DateTime @default(now()) @map("created_at")
 
   @@index([userId, read, createdAt])
@@ -1006,8 +1054,13 @@ model Merchant {
   licenseNo     String         @map("license_no")
   contactPhone  String         @map("contact_phone")
   contactWechat String?        @map("contact_wechat") // 智能生成流程落地：发岗位时回填用（空=报名者无法联系）
+  logo          String?        // P27 商家 logo 图 URL
+  companyType   String?        @map("company_type") // P27 企业类型（如 民营/国企/个体）
+  companySize   String?        @map("company_size") // P27 企业规模（如 20-99 人）
+  industry      String?        // P27 所属行业
   status        MerchantStatus @default(PENDING)
   createdAt     DateTime       @default(now()) @map("created_at")
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   jobPosts      JobPost[]
 
   @@map("merchants")
@@ -1159,6 +1212,7 @@ model JobApplication {
   resumeId             String?               @map("resume_id") // P0-21 报名所附简历
   resumeSnapshot       Json?                 @map("resume_snapshot") // M2-08 报名时完整简历快照
   answers              Json?                 @map("answers") // P0-21 报名问题回答 [{question, answer}]
+  phoneAuth            Boolean               @default(false) @map("phone_auth") // P27 报名时用户是否授权查看手机号
   status               AppStatus             @default(PENDING)
   // M2-04/05 商家标记：已联系时间（null=未联系）；合适/不合适标记（null=未标记，可修改可清除）
   contactedAt          DateTime?             @map("contacted_at")
@@ -2134,11 +2188,27 @@ model Party {
   host          User        @relation("PartyHost", fields: [hostId], references: [id], onDelete: Cascade)
   members       PartyMember[]
   comments      PartyComment[]
+  supplements   PartySupplement[]
 
   @@index([communityId, state, refreshedAt, createdAt])
   @@index([hostId])
   @@index([tagId, state])
   @@map("parties")
+}
+
+// P27 攒局多条「补充」内容（旧 Party.content 保留为首条主内容，补充按时间正序追加）
+model PartySupplement {
+  id        String   @id @default(cuid())
+  partyId   String   @map("party_id")
+  authorId  String   @map("author_id")
+  content   String
+  createdAt DateTime @default(now()) @map("created_at")
+  party     Party    @relation(fields: [partyId], references: [id], onDelete: Cascade)
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([partyId, createdAt])
+  @@index([authorId])
+  @@map("party_supplements")
 }
 
 model PartyMember {

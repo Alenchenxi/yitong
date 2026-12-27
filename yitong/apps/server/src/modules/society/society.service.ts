@@ -77,6 +77,7 @@ const SOCIETY_POST_INCLUDE = {
       images: true,
       createdAt: true,
       likeCount: true,
+      hateCount: true,
       isAnonymous: true,
       author: { select: { id: true, nickname: true, avatarUrl: true } },
       board: { select: { name: true } },
@@ -649,7 +650,7 @@ export class SocietyService {
     ]);
     const extra = await this.loadPostExtra(uid, rows.map((row) => row.post.id));
     return {
-      list: rows.map((row) => this.mapSocietyPost(row, uid, extra.likedSet, extra.admireMap)),
+      list: rows.map((row) => this.mapSocietyPost(row, uid, extra.likedSet, extra.hatedSet, extra.admireMap)),
       total,
       page,
       pageSize,
@@ -682,37 +683,61 @@ export class SocietyService {
     const extra = await this.loadPostExtra(uid, pageRows.map((row) => row.post.id));
     const hasMore = rows.length > limit;
     return {
-      list: pageRows.map((row) => this.mapSocietyPost(row, uid, extra.likedSet, extra.admireMap)),
+      list: pageRows.map((row) => this.mapSocietyPost(row, uid, extra.likedSet, extra.hatedSet, extra.admireMap)),
       nextCursor: hasMore ? String(offset + limit) : null,
       hasMore,
     };
   }
 
-  // P26-W3：批量加载当前用户点赞态 + 人品赞赏统计（复用帖子点赞 / PointsService，无新表）
+  // P26-W3/P27：批量加载当前用户点赞/踩态 + 人品赞赏统计（复用帖子点赞 / PostHate / PointsService）
   private async loadPostExtra(
     uid: string,
     postIds: string[],
-  ): Promise<{ likedSet: Set<string>; admireMap: Map<string, AdmireStats> }> {
+  ): Promise<{
+    likedSet: Set<string>;
+    hatedSet: Set<string>;
+    admireMap: Map<string, AdmireStats>;
+  }> {
     const ids = [...new Set(postIds.filter((id) => !!id))];
-    if (ids.length === 0 || !uid) {
-      return { likedSet: new Set<string>(), admireMap: new Map<string, AdmireStats>() };
+    if (ids.length === 0) {
+      return {
+        likedSet: new Set<string>(),
+        hatedSet: new Set<string>(),
+        admireMap: new Map<string, AdmireStats>(),
+      };
     }
-    const [likes, admireMap] = await Promise.all([
+    if (!uid) {
+      return {
+        likedSet: new Set<string>(),
+        hatedSet: new Set<string>(),
+        admireMap: new Map<string, AdmireStats>(),
+      };
+    }
+    const [likes, hates, admireMap] = await Promise.all([
       this.prisma.postLike.findMany({
         where: { userId: uid, postId: { in: ids } },
         select: { postId: true },
       }),
+      this.prisma.postHate?.findMany({
+        where: { userId: uid, postId: { in: ids } },
+        select: { postId: true },
+      }) ?? Promise.resolve([] as Array<{ postId: string }>),
       this.points
         ? this.points.getAdmireStatsMap('POST', ids, uid)
         : Promise.resolve(new Map<string, AdmireStats>()),
     ]);
-    return { likedSet: new Set(likes.map((row) => row.postId)), admireMap };
+    return {
+      likedSet: new Set(likes.map((row) => row.postId)),
+      hatedSet: new Set(hates.map((row) => row.postId)),
+      admireMap,
+    };
   }
 
   private mapSocietyPost(
     row: Prisma.SocietyPostGetPayload<{ include: typeof SOCIETY_POST_INCLUDE }>,
     uid: string,
     likedSet: Set<string>,
+    hatedSet: Set<string>,
     admireMap: Map<string, AdmireStats>,
   ): SocietyPostVo {
     // P0 匿名帖去匿名化：匿名帖绝不返回作者 id/昵称/头像（与表白墙/树洞掩码口径一致）
@@ -724,8 +749,10 @@ export class SocietyService {
       images: row.post.images,
       createdAt: row.post.createdAt.toISOString(),
       likeCount: row.post.likeCount,
+      hateCount: row.post.hateCount ?? 0,
       commentCount: row.post._count.comments,
       liked: likedSet.has(row.post.id),
+      hated: hatedSet.has(row.post.id),
       admireCount: admire?.count ?? 0,
       admireTotal: admire?.total ?? 0,
       admired: admire?.admired ?? false,

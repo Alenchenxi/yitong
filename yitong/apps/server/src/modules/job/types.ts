@@ -13,7 +13,14 @@ export interface JobPostVo {
   id: string;
   merchantId: string;
   merchantShopName: string;
+  // P27 商家扩展字段（企业信息卡）
+  merchantLogoUrl: string | null;
+  companyType: string | null;
+  companySize: string | null;
+  industry: string | null;
   publisherName: string | null;
+  publisherAvatarUrl: string | null; // P27 发布者/商家账号头像（能取则取）
+  publisherTags: string[]; // P27 发布者个性标签（能取则取）
   title: string;
   description: string;
   requirements: string | null;

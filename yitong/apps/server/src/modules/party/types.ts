@@ -86,6 +86,18 @@ export interface PartySeatVo {
   card: PartyProfileCardVo | null;
 }
 
+// P27 攒局多条「补充」内容（旧 Party.content 保留为首条主内容；supplements 按时间正序）
+export interface PartySupplementVo {
+  id: string;
+  partyId: string;
+  authorId: string;
+  authorNickname: string;
+  authorAvatarUrl: string | null;
+  content: string;
+  createdAt: string;
+  timeText: string;
+}
+
 export interface PartyDetailVo {
   id: string;
   communityId: string | null;
@@ -96,6 +108,7 @@ export interface PartyDetailVo {
   badge: string;
   content: string;
   images: string[];
+  supplements: PartySupplementVo[];
   locationName: string | null;
   addressDetail: string | null;
   latitude: number | null;
