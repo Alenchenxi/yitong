@@ -225,7 +225,7 @@
       <view class="img-grid">
         <view wx:for="{{privateImages}}" wx:key="*this" class="img-item">
           <image class="img-pic" src="{{item}}" mode="aspectFill" data-url="{{item}}" bindtap="previewPrivateImage" />
-          <view class="img-del" data-index="{{index}}" catchtap="removePrivateImage">✕</view>
+          <view class="img-del" data-index="{{index}}" catchtap="removePrivateImage"><image class="img-del-icon" src="/assets/icons/ui-close-white.png" mode="aspectFit" /></view>
         </view>
         <view wx:if="{{privateImages.length < 6}}" class="img-add" bindtap="choosePrivateImage">
           <text class="img-add-plus">＋</text>

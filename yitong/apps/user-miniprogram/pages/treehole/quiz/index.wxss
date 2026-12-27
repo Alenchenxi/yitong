@@ -68,3 +68,9 @@
 
 /* 暗色下 primary-dark 文字改浅色，保证可读 */
 .page.theme-dark { --yt-primary-dark: var(--yt-text-main); }
+
+/* P32 问卷类型图标 */
+.type-icon-img { width: 64rpx; height: 64rpx; }
+
+/* P32 结果图标 */
+.result-emoji-img { width: 88rpx; height: 88rpx; margin: 0 auto; display: block; }

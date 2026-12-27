@@ -356,3 +356,7 @@
 .more-end {
   color: var(--yt-text-weak);
 }
+
+/* P32 勾选图标 */
+.checkbox { display: flex; align-items: center; justify-content: center; }
+.checkbox-img { width: 22rpx; height: 22rpx; }

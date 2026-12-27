@@ -1,6 +1,8 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
   <scroll-view class="page-body" scroll-y>
     <view class="hero-card">
+      <image class="hero-bg" src="/assets/images/bg-qiubo-share.png" mode="aspectFill" />
+      <image class="hero-art" src="/assets/images/illustration-qiubo.jpg" mode="aspectFit" />
       <view class="hero-title">秋波暗号</view>
       <view class="hero-sub">用专属暗号传递心意，猜猜我是谁</view>
       <view class="hero-tips">
@@ -26,7 +28,7 @@
         <view class="poster-code">{{code}}</view>
       </view>
       <view class="card-view" wx:if="{{card}}">
-        <view class="card-avatar">{{card.avatarText}}</view>
+        <view class="card-avatar"><image wx:if="{{card.avatarUrl}}" class="bottle-avatar-img" src="{{card.avatarUrl}}" mode="aspectFill" /><block wx:else>{{card.avatarText}}</block></view>
         <view class="card-info">
           <view class="card-name">{{card.nickname}} <text wx:if="{{card.genderLabel}}" class="card-gender">{{card.genderLabel}}</text></view>
           <view class="card-meta">{{card.school}} {{card.mbti}}</view>
@@ -65,28 +67,28 @@
 
     <view class="entry-grid">
       <view class="entry-item" bindtap="goSend">
-        <view class="entry-emoji">💌</view>
+        <image class="entry-emoji ui-icon ui-icon-lg" src="/assets/icons/ui-mail.png" mode="aspectFit" />
         <view class="entry-name">发秋波</view>
       </view>
       <view class="entry-item" bindtap="goReceived">
-        <view class="entry-emoji">📥</view>
+        <image class="entry-emoji ui-icon ui-icon-lg" src="/assets/icons/ui-inbox.png" mode="aspectFit" />
         <view class="entry-name">收到的秋波</view>
         <view class="entry-badge" wx:if="{{unreadCount > 0}}">{{unreadCount}}</view>
       </view>
       <view class="entry-item" bindtap="goGuess">
-        <view class="entry-emoji">🔍</view>
+        <image class="entry-emoji ui-icon ui-icon-lg" src="/assets/icons/ui-search.png" mode="aspectFit" />
         <view class="entry-name">猜暗号</view>
       </view>
       <view class="entry-item" bindtap="goSearch">
-        <view class="entry-emoji">🔎</view>
+        <image class="entry-emoji ui-icon ui-icon-lg" src="/assets/icons/ui-search.png" mode="aspectFit" />
         <view class="entry-name">搜索暗号</view>
       </view>
       <view class="entry-item" bindtap="goLeaderboard">
-        <view class="entry-emoji">🏆</view>
+        <image class="entry-emoji ui-icon ui-icon-lg" src="/assets/icons/ui-trophy.png" mode="aspectFit" />
         <view class="entry-name">排行榜</view>
       </view>
       <view class="entry-item" bindtap="goAccount">
-        <view class="entry-emoji">🪙</view>
+        <image class="entry-emoji ui-icon ui-icon-lg" src="/assets/icons/ui-coin.png" mode="aspectFit" />
         <view class="entry-name">我的账户</view>
       </view>
     </view>

@@ -12,7 +12,7 @@
       <view class="stream-card" data-id="{{item.id}}" bindtap="openPost">
         <image wx:if="{{item.hasImages}}" class="card-media" src="{{item.coverImage}}" mode="aspectFill" />
         <view wx:else class="card-media card-media-fallback">
-          <text class="fallback-glyph">🌊</text>
+          <image class="fallback-glyph fallback-glyph-img" src="/assets/icons/ui-bottle.png" mode="aspectFit" />
           <text class="fallback-title">社团动态</text>
           <text class="fallback-tip">点击查看详情</text>
         </view>
@@ -59,23 +59,23 @@
     </view>
     <view class="operate-bar">
       <view class="operate-item" data-id="{{currentItem.id}}" catchtap="openComment">
-        <text class="operate-icon">💬</text>
+        <image class="operate-icon operate-icon-img" src="/assets/icons/ui-comment.png" mode="aspectFit" />
         <text class="operate-text">评论 {{currentItem.commentCount}}</text>
       </view>
       <button class="operate-item share-btn" open-type="share" catchtap="onShareTap">
-        <text class="operate-icon">↗</text>
+        <image class="operate-icon operate-icon-img" src="/assets/icons/ui-share.png" mode="aspectFit" />
         <text class="operate-text">分享</text>
       </button>
       <view class="operate-item {{currentItem.admired ? 'admired' : ''}}" wx:if="{{!currentItem.isAuthor}}" catchtap="openAdmireSheet">
-        <text class="operate-icon">🎁</text>
+        <image class="operate-icon operate-icon-img" src="/assets/icons/ui-gift.png" mode="aspectFit" />
         <text class="operate-text">{{currentItem.admireBarText}}</text>
       </view>
       <view class="operate-item {{currentItem.liked ? 'liked' : ''}}" catchtap="onLikeTap">
-        <text class="operate-icon">{{currentItem.liked ? '♥' : '♡'}}</text>
+        <image class="operate-icon operate-icon-img" src="{{currentItem.liked ? '/assets/icons/ui-heart-filled.png' : '/assets/icons/ui-heart.png'}}" mode="aspectFit" />
         <text class="operate-text">{{currentItem.likeCount > 0 ? currentItem.likeCount : '点赞'}}</text>
       </view>
       <view class="operate-item {{currentItem.hated ? 'hated' : ''}}" catchtap="onHateTap">
-        <text class="operate-icon">{{currentItem.hated ? '💢' : '👎'}}</text>
+        <image class="operate-icon operate-icon-img" src="{{currentItem.hated ? '/assets/icons/ui-error.png' : '/assets/icons/ui-thumb-down.png'}}" mode="aspectFit" />
         <text class="operate-text">{{currentItem.hateCount > 0 ? currentItem.hateCount : '踩'}}</text>
       </view>
     </view>
@@ -116,7 +116,7 @@
 
   <!-- 空态 / 加载态 -->
   <view class="empty-box" wx:if="{{hasLoaded && !loading && list.length === 0}}">
-    <view class="empty-glyph">🌊</view>
+    <image class="empty-glyph empty-img" src="/assets/images/empty-post.jpg" mode="aspectFit" />
     <view class="empty-text">暂无社团流水</view>
     <view class="empty-back" bindtap="onBack">返回社团主页</view>
   </view>

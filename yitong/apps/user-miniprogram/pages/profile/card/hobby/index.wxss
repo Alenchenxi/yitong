@@ -123,3 +123,6 @@
   line-height: 88rpx !important;
 }
 .op-disabled { opacity: 0.6; }
+
+/* P32 删除图标 */
+.tag-del-img { width: 26rpx; height: 26rpx; }

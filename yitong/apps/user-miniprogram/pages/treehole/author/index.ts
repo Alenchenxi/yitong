@@ -66,6 +66,7 @@ Page({
       this.setData({
         author: {
           ...author,
+          avatar: /^(\/assets\/|https?:)/.test(author.avatar || '') ? author.avatar : null,
           displayTags: [...new Set([...author.personalityTags, ...author.interestTags])],
         },
       });

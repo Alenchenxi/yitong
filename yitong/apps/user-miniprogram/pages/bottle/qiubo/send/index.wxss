@@ -223,3 +223,12 @@
 .footer-space {
   height: 60rpx;
 }
+
+/* P32 匹配成功插画 */
+.match-img {
+  width: 260rpx;
+  height: 180rpx;
+  border-radius: 24rpx;
+  margin: 0 auto;
+}
+.match-img { display: block; }

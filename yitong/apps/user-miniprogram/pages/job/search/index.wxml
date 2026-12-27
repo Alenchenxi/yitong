@@ -1,9 +1,9 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
   <view class="search-bar">
     <view class="search-field">
-      <text class="search-icon">🔍</text>
+      <image class="search-icon ui-icon ui-icon-sm" src="/assets/icons/ui-search.png" mode="aspectFit" />
       <input class="kw-input" placeholder="搜索岗位标题/描述" value="{{keyword}}" bindinput="onKeywordInput" confirm-type="search" bindconfirm="search" />
-      <view wx:if="{{keyword}}" class="clear-btn" bindtap="clearKeyword" aria-label="清空关键词">×</view>
+      <view wx:if="{{keyword}}" class="clear-btn" bindtap="clearKeyword" aria-label="清空关键词"><image class="clear-btn-img" src="/assets/icons/ui-close.png" mode="aspectFit" /></view>
     </view>
     <view class="search-btn" bindtap="search">搜索</view>
   </view>
@@ -17,7 +17,7 @@
       </view>
       <view class="filter-head-right">
         <text class="filter-toggle">{{filterExpanded ? '收起' : '展开'}}</text>
-        <text class="filter-arrow {{filterExpanded ? 'up' : ''}}">⌄</text>
+        <image class="filter-arrow filter-arrow-img" src="{{filterExpanded ? '/assets/icons/ui-chevron-up.png' : '/assets/icons/ui-chevron-down.png'}}" mode="aspectFit" />
       </view>
     </view>
 
@@ -56,12 +56,12 @@
   </view>
 
   <view class="yt-empty" wx:elif="{{searched && !loading}}">
-    <view class="yt-empty-emoji">🔍</view>
+    <image class="yt-empty-emoji empty-img" src="/assets/images/empty-search.jpg" mode="aspectFit" />
     <view class="yt-empty-text">没有找到匹配的岗位</view>
     <view class="empty-sub">试试减少筛选条件或更换关键词</view>
   </view>
   <view class="yt-empty" wx:elif="{{!searched && !loading}}">
-    <view class="yt-empty-emoji">🔍</view>
+    <image class="yt-empty-emoji empty-img" src="/assets/images/empty-search.jpg" mode="aspectFit" />
     <view class="yt-empty-text">输入关键词或选择筛选条件搜索</view>
   </view>
   <view class="yt-empty" wx:elif="{{loading}}">

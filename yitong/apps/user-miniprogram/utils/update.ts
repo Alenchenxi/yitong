@@ -76,22 +76,14 @@ function notifyUpdateModal(state: UpdateModalState): void {
   for (const listener of updateModalListeners) listener(state);
 }
 
-// 更新说明行 → emoji 前缀：按关键词映射三大板块，其余用 ✨
-function pickLogIcon(line: string): string {
-  if (line.includes('表白')) return '❤️';
-  if (line.includes('秘密校园') || line.includes('树洞') || line.includes('匿名')) return '💭';
-  if (line.includes('兼职') || line.includes('岗位') || line.includes('招聘')) return '💼';
-  return '✨';
-}
-
 // 管理端更新说明（≤300 字自由文本）→ 弹窗更新项：按换行/分号拆行最多 3 条；空说明回退通用文案
 function buildUpdateLogs(notes: string): string[] {
   const lines = notes
     .split(/\r?\n|[；;]/)
     .map((line) => line.trim())
     .filter((line) => line.length > 0);
-  const logs = (lines.length > 0 ? lines : ['体验优化与问题修复']).slice(0, 3);
-  return logs.map((line) => `${pickLogIcon(line)}  ${line}`);
+  // P32 取消 emoji 前缀，更新日志直接展示纯文本
+  return (lines.length > 0 ? lines : ['体验优化与问题修复']).slice(0, 3);
 }
 
 /**

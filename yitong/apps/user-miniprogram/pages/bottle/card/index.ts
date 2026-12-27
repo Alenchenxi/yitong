@@ -15,6 +15,7 @@ import {
 interface CardView {
   anonId: string;
   nickname: string;
+  avatarUrl: string;
   avatarText: string;
   genderLabel: string;
   school: string;
@@ -30,7 +31,8 @@ function toView(card: BottleCardVo | null): CardView | null {
   return {
     anonId: card.anonId,
     nickname: card.nickname || '匿名同学',
-    avatarText: card.avatar || '🌊',
+    avatarUrl: /^\/assets\//.test(card.avatar || '') ? card.avatar || '' : '',
+    avatarText: (card.nickname || '').slice(0, 1) || '匿',
     genderLabel: genderText(card.gender),
     school: card.school || '',
     mbti: card.mbti || '',

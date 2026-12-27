@@ -310,12 +310,12 @@
     <block wx:else>
       <view class="reply-bar" wx:if="{{reply}}">
         <text class="reply-hint">回复: {{reply.nickname}}</text>
-        <text class="reply-cancel" catchtap="cancelReply">×</text>
+        <image class="reply-cancel reply-cancel-img" catchtap="cancelReply" src="/assets/icons/ui-close.png" mode="aspectFit" />
       </view>
       <!-- P6 评论图片预览 + 移除 -->
       <view class="comment-image-bar" wx:if="{{commentImageUrl}}">
         <image class="comment-image-thumb" src="{{commentImageUrl}}" mode="aspectFill"></image>
-        <text class="comment-image-remove" catchtap="removeCommentImage">移除图片 ×</text>
+        <view class="comment-image-remove" catchtap="removeCommentImage"><text>移除图片</text><image class="comment-image-remove-icon" src="/assets/icons/ui-close.png" mode="aspectFit" /></view>
       </view>
       <view class="bar-row">
         <view class="img-btn" bindtap="chooseCommentImage"><view class="img-btn-icon"></view></view>

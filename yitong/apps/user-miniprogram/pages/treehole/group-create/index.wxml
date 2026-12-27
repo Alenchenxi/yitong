@@ -3,13 +3,13 @@
     <text class="label">群头像</text>
     <view class="avatar-preview" bindtap="pickAvatarImage">
       <image wx:if="{{avatarUrl}}" class="avatar-img" src="{{avatarUrl}}" mode="aspectFill"></image>
-      <text wx:else class="avatar-emoji-text">{{avatarEmoji || '🌙'}}</text>
+      <image wx:else class="avatar-emoji-text avatar-emoji-img" src="{{avatarEmoji || '/assets/images/avatar-default.png'}}" mode="aspectFill" />
     </view>
     <view class="avatar-tip">点击上传/选择</view>
   </view>
   <view class="emoji-row">
     <view class="emoji-opt" wx:for="{{emojis}}" wx:key="*this" data-emoji="{{item}}" bindtap="pickEmoji">
-      <text class="emoji {{!avatarUrl && avatarEmoji === item ? 'on' : ''}}">{{item}}</text>
+      <image class="emoji emoji-img {{!avatarUrl && avatarEmoji === item ? 'on' : ''}}" src="{{item}}" mode="aspectFit" />
     </view>
   </view>
 

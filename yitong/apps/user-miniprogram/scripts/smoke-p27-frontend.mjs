@@ -166,7 +166,9 @@ assert.match(credentialWxml, /bindtap="chooseImage"[\s\S]*?bindtap="previewImage
 assert.match(credentialWxml, /wx:if="\{\{showForm\}\}"[\s\S]*?bindtap="submit"[\s\S]*?wx:if="\{\{hasRecords\}\}"[\s\S]*?wx:for="\{\{records\}\}"/, '证件页提交与记录列表');
 assert.match(credentialWxss, /\.page\s*\{[^}]*display:\s*flex[^}]*height:\s*100vh/s, '证件页几何隔离布局');
 assert.match(credentialWxss, /\.theme-dark\s+\.status-card/, '证件页暗色适配');
-assert.ok(!/\.(png|jpe?g|gif|webp|svg)/i.test(credentialWxml) && !/\.(png|jpe?g|gif|webp|svg)/i.test(credentialWxss), '证件页不新增图片');
+// P32 取消不新增图片约束：删除按钮改用 assets/icons 图标素材
+const credentialWxmlStripped = credentialWxml.replace(/\/assets\/(?:icons|images)\/[\w.-]+\.(?:png|jpe?g|gif|webp|svg)/gi, '');
+assert.ok(!/\.(png|jpe?g|gif|webp|svg)/i.test(credentialWxmlStripped) && !/\.(png|jpe?g|gif|webp|svg)/i.test(credentialWxss), '证件页不得引用 assets 以外的图片');
 assert.match(bottleHomeTs, /import \{ getMyCredential \} from '\.\.\/\.\.\/\.\.\/services\/auth'/, '瓶子首页拉取证状态');
 assert.match(bottleHomeTs, /studentVerified[\s\S]*?credentialTip[\s\S]*?credentialLink/, '瓶子首页展示 studentVerified 状态');
 assert.match(bottleHomeTs, /goCredential\(\)\s*\{[\s\S]*?\/pages\/settings\/credential\/index/, 'goCredential 跳转证件页');

@@ -167,3 +167,7 @@
 .chat-row.swiped {
   transform: translateX(-160rpx);
 }
+
+/* P32 设置图标/头像 */
+.icon-config { vertical-align: middle; }
+.avatar-img { display: block; overflow: hidden; padding: 0; }

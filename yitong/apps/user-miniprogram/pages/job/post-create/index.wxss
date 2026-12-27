@@ -196,3 +196,6 @@
 /* 暗色下 primary-dark 文字改浅色，保证可读 */
 .page.theme-dark { --yt-primary-dark: var(--yt-text-main); }
 .page-theme-root.theme-dark { --yt-primary-dark: var(--yt-text-main); }
+
+/* P32 删除图标 */
+.tag-x { width: 20rpx; height: 20rpx; vertical-align: -2rpx; margin-left: 4rpx; }

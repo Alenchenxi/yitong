@@ -24,7 +24,7 @@
       <block wx:if="{{result.matched}}">
         <view class="result-head">猜中了！暗号 {{result.code}} 属于这位同学</view>
         <view class="result-card-view">
-          <view class="result-avatar">{{result.avatarText}}</view>
+          <view class="result-avatar"><image wx:if="{{result.avatarUrl}}" class="bottle-avatar-img" src="{{result.avatarUrl}}" mode="aspectFill" /><block wx:else>{{result.avatarText}}</block></view>
           <view class="result-info">
             <view class="result-name">{{result.nickname}} <text wx:if="{{result.genderLabel}}" class="result-gender">{{result.genderLabel}}</text></view>
             <view class="result-meta">{{result.school}} {{result.mbti}}</view>

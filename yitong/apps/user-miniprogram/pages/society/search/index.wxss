@@ -62,3 +62,6 @@
 .safe-bottom {
   height: env(safe-area-inset-bottom);
 }
+
+/* P32 清除图标 */
+.clear-icon-img { width: 28rpx; height: 28rpx; }

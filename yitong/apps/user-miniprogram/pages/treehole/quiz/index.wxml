@@ -13,7 +13,7 @@
         data-type="{{item.key}}"
         bindtap="pickType"
       >
-        <view class="type-icon">{{item.icon}}</view>
+        <image class="type-icon type-icon-img" src="{{item.icon}}" mode="aspectFit" />
         <view class="type-info">
           <view class="type-title">{{item.title}}</view>
           <view class="type-desc">{{item.desc}}</view>
@@ -58,7 +58,7 @@
   <!-- 阶段3：结果 -->
   <block wx:elif="{{stage === 'result'}}">
     <view class="result">
-      <view class="result-emoji">✨</view>
+      <image class="result-emoji result-emoji-img" src="/assets/icons/ui-sparkles.png" mode="aspectFit" />
       <view class="result-title">你的画像标签</view>
       <view class="result-tags">
         <text class="result-tag" wx:for="{{resultTags}}" wx:key="*this">{{item}}</text>

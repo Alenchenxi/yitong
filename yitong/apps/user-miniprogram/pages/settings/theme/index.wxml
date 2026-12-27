@@ -48,7 +48,7 @@
             <view class="quarter-square q-tr"></view>
             <view class="quarter-square q-bl"></view>
             <view class="quarter-square q-br"></view>
-            <view wx:if="{{randomThemeFlag}}" class="select-icon">✓</view>
+            <view wx:if="{{randomThemeFlag}}" class="select-icon"><image class="check-img" src="/assets/icons/ui-check-white.png" mode="aspectFit" /></view>
           </view>
           <view class="theme-name color-text-base">每日随机</view>
         </view>
@@ -60,7 +60,7 @@
           data-name="{{item.classPrefix}}"
         >
           <view class="color-square flex-center" style="background-color: {{item.swatchColor}};">
-            <view wx:if="{{item.isSelected}}" class="select-icon">✓</view>
+            <view wx:if="{{item.isSelected}}" class="select-icon"><image class="check-img" src="/assets/icons/ui-check-white.png" mode="aspectFit" /></view>
           </view>
           <view class="theme-name color-text-base">{{item.name}}</view>
         </view>

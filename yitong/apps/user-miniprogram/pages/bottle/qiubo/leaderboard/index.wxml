@@ -23,7 +23,7 @@
       </view>
       <view class="rank-row" wx:for="{{list}}" wx:key="code">
         <view class="rank-num {{item.rankTop ? 'rank-top' : ''}}">{{item.rank}}</view>
-        <view class="rank-avatar">{{item.avatarText}}</view>
+        <view class="rank-avatar"><image wx:if="{{item.avatarUrl}}" class="bottle-avatar-img" src="{{item.avatarUrl}}" mode="aspectFill" /><block wx:else>{{item.avatarText}}</block></view>
         <view class="rank-info">
           <view class="rank-name">{{item.nickname}} <text wx:if="{{item.genderLabel}}" class="rank-gender">{{item.genderLabel}}</text></view>
           <view class="rank-code">{{item.code}} · {{item.school}} {{item.mbti}}</view>

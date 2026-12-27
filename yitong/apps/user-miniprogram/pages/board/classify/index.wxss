@@ -403,3 +403,11 @@
   justify-content: center;
 }
 .release-plus { font-size: 44rpx; font-weight: 300; line-height: 1; color: var(--yt-text-main); }
+
+/* P32 导航图标 */
+.nav-glyph-img { width: 40rpx; height: 40rpx; }
+.nav-search-img { width: 28rpx; height: 28rpx; }
+
+/* P32 关闭图标 */
+.blue-tip-close-img { width: 26rpx; height: 26rpx; }
+.blue-tip-close-img { vertical-align: middle; }

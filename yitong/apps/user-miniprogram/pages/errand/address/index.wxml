@@ -24,7 +24,7 @@
           data-key="addressName"
           bindinput="onInput"
         />
-        <view class="map-btn" bindtap="chooseMap">📍 地图选点</view>
+        <view class="map-btn" bindtap="chooseMap"><image class="map-btn-icon ui-icon ui-icon-sm" src="/assets/icons/ui-location.png" mode="aspectFit" />地图选点</view>
       </view>
     </view>
 
@@ -89,7 +89,7 @@
     </view>
 
     <view class="default-row" bindtap="toggleDefault">
-      <view class="checkbox {{formDefault ? 'checkbox-on' : ''}}">{{formDefault ? '✓' : ''}}</view>
+      <view class="checkbox {{formDefault ? 'checkbox-on' : ''}}"><image wx:if="{{formDefault}}" class="checkbox-img" src="/assets/icons/ui-check-dark.png" mode="aspectFit" /></view>
       <text class="default-text">设为默认地址</text>
     </view>
     <view wx:if="{{editingDefault}}" class="default-tip">默认地址不可取消，如需更换请返回列表将其他地址设为默认</view>
@@ -108,7 +108,7 @@
     <view class="retry-btn" bindtap="load">重新加载</view>
   </view>
   <view wx:elif="{{!list.length && !showForm}}" class="state-box">
-    <view class="state-emoji">📍</view>
+    <image class="state-emoji empty-img" src="/assets/images/empty-post.jpg" mode="aspectFit" />
     <view class="state-text">还没有保存地址，添加一个吧</view>
     <view class="retry-btn" bindtap="openCreate">新增地址</view>
   </view>

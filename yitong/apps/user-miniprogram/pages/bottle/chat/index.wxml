@@ -20,7 +20,7 @@
     <view class="unlock-text unlock-warn" wx:if="{{cooldownText}}">{{cooldownText}}</view>
     <view class="unlock-real" wx:if="{{unlocked && peerRealName}}">
       <image wx:if="{{peerRealAvatar}}" class="unlock-avatar" src="{{peerRealAvatar}}" mode="aspectFill" />
-      <view wx:else class="unlock-avatar-text">👤</view>
+      <image wx:else class="unlock-avatar-text unlock-avatar-img" src="/assets/images/avatar-default.png" mode="aspectFill" />
       <view class="unlock-real-info">
         <view class="unlock-real-name">{{peerRealName}}</view>
         <view class="unlock-real-meta" wx:if="{{peerRealMeta}}">{{peerRealMeta}}</view>

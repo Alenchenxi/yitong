@@ -9,7 +9,7 @@
 
   <block wx:elif="{{author}}">
     <view class="author-head">
-      <view class="author-avatar">{{author.avatar || '🌙'}}</view>
+      <image class="author-avatar author-avatar-img" src="{{author.avatar || '/assets/images/avatar-default.png'}}" mode="aspectFill" />
       <view class="author-main">
         <view class="author-name">{{author.nickname}}</view>
         <view class="author-meta">匿名身份</view>
@@ -50,9 +50,9 @@
         <view class="post-foot">
           <text class="post-time">{{item.timeText}}</text>
           <view class="post-stats">
-            <text>💬 {{item.commentCount}}</text>
-            <text>👁 {{item.viewCount}}</text>
-            <text class="like {{item.liked ? 'liked' : ''}}" data-id="{{item.id}}" catchtap="onLike">{{item.liked ? '♥' : '♡'}} {{item.likeCount}}</text>
+            <view><image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-comment.png" mode="aspectFit" />{{item.commentCount}}</view>
+            <view><image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-eye.png" mode="aspectFit" />{{item.viewCount}}</view>
+            <view class="like {{item.liked ? 'liked' : ''}}" data-id="{{item.id}}" catchtap="onLike"><image class="stat-icon ui-icon ui-icon-sm" src="{{item.liked ? '/assets/icons/ui-heart-filled.png' : '/assets/icons/ui-heart.png'}}" mode="aspectFit" />{{item.likeCount}}</view>
           </view>
         </view>
       </view>

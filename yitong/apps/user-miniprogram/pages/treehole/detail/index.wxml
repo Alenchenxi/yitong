@@ -2,7 +2,7 @@
   <single-page-guide wx:if="{{singlePage}}" />
   <!-- 无 anonToken：显式初始化匿名身份引导（不再静默签发） -->
   <view wx:if="{{needAnon}}" class="anon-guide">
-    <view class="anon-guide-emoji">🌙</view>
+    <image class="anon-guide-emoji anon-guide-img" src="/assets/images/avatar-default.png" mode="aspectFill" />
     <view class="anon-guide-title">需要匿名身份</view>
     <view class="anon-guide-desc">评论、点赞、转发都需要先初始化你的秘密校园匿名身份</view>
     <button class="anon-guide-btn" bindtap="initAnon">初始化匿名身份</button>
@@ -12,7 +12,7 @@
     <!-- 布局根治穿透：内容区收进 scroll-view 内滚，底栏退出 fixed 悬浮——几何上永不重叠 -->
     <scroll-view class="page-body" scroll-y scroll-top="{{bodyScrollTop}}" bindscroll="onBodyScroll" bindscrolltolower="onReachBottom">
     <view wx:if="{{post}}" class="card">
-      <view class="anon" catchtap="goAuthor">秘密校园 {{post.anonShort}}<text wx:if="{{post.visibility === 'PRIVATE'}}" class="private-badge">仅自己可见</text><text wx:if="{{post.platformPublished}}" class="yt-platform-badge">平台发布</text><text wx:if="{{post.locationCity}}" class="loc-badge">📍{{post.locationCity}}{{post.locationDistrict ? ' · ' + post.locationDistrict : ''}}</text><text class="boost-badge" wx:if="{{post.boosted}}">推广</text></view>
+      <view class="anon" catchtap="goAuthor">秘密校园 {{post.anonShort}}<text wx:if="{{post.visibility === 'PRIVATE'}}" class="private-badge">仅自己可见</text><text wx:if="{{post.platformPublished}}" class="yt-platform-badge">平台发布</text><view wx:if="{{post.locationCity}}" class="loc-badge"><image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-location.png" mode="aspectFit" />{{post.locationCity}}{{post.locationDistrict ? ' · ' + post.locationDistrict : ''}}</view><text class="boost-badge" wx:if="{{post.boosted}}">推广</text></view>
       <view class="content">{{post.content}}</view>
       <!-- P2-83 视频帖（与图片互斥） -->
       <video wx:if="{{post.videoUrl}}" class="video" src="{{post.videoUrl}}" poster="{{post.videoCover}}" object-fit="cover" controls></video>
@@ -21,9 +21,9 @@
       </view>
       <!-- 统计：浏览数 / 评论数 / 转发给微信好友 -->
       <view class="stats">
-        <text>👁 {{post.viewCount}}</text>
-        <text>💬 {{post.commentCount}}</text>
-        <button class="share-btn" open-type="share">↗ 转发</button>
+        <view><image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-eye.png" mode="aspectFit" />{{post.viewCount}}</view>
+        <view><image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-comment.png" mode="aspectFit" />{{post.commentCount}}</view>
+        <button class="share-btn" open-type="share"><image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-share.png" mode="aspectFit" />转发</button>
       </view>
       <!-- P24 匿名帖赞赏：名单条（0 人赞赏不展示） -->
       <view class="admire-strip" wx:if="{{admireCount > 0}}" catchtap="openAdmireWall">
@@ -48,7 +48,7 @@
           <view class="report" wx:if="{{!isAuthor}}" catchtap="onReport">举报</view>
           <view class="block" catchtap="blockAuthor">屏蔽</view>
           <view class="favorite {{favorited ? 'favorited' : ''}}" catchtap="onFavorite">
-            {{favorited ? '★ 已收藏' : '☆ 收藏'}}
+            <image class="stat-icon ui-icon ui-icon-sm" src="{{favorited ? '/assets/icons/ui-star-filled.png' : '/assets/icons/ui-star.png'}}" mode="aspectFit" /> {{favorited ? '已收藏' : '收藏'}}
           </view>
           <view class="admire {{admired ? 'active' : ''}}" wx:if="{{!isAuthor}}" catchtap="openAdmireSheet">{{admireActionText}}</view>
           <view class="like {{post.liked ? 'liked' : ''}}" catchtap="onLike">
@@ -86,9 +86,9 @@
         </view>
         <view class="c-actions" wx:if="{{!item.deleted}}">
           <text class="c-admire {{item.admired ? 'active' : ''}}" wx:if="{{!item.isMine}}" data-id="{{item.id}}" catchtap="openCommentAdmire">{{item.admired ? '已赞赏' : '赞赏'}}{{item.admireCount > 0 ? ' ' + item.admireCount : ''}}</text>
-          <text class="c-like {{item.liked ? 'liked' : ''}}" data-id="{{item.id}}" catchtap="onCommentLike">
-            {{item.liked ? '♥' : '♡'}} {{item.likeCount || ''}}
-          </text>
+          <view class="c-like {{item.liked ? 'liked' : ''}}" data-id="{{item.id}}" catchtap="onCommentLike">
+            <image class="stat-icon ui-icon ui-icon-sm" src="{{item.liked ? '/assets/icons/ui-heart-filled.png' : '/assets/icons/ui-heart.png'}}" mode="aspectFit" /> {{item.likeCount || ''}}
+          </view>
           <text class="c-reply" wx:if="{{commentEnabled}}" data-parent-id="{{item.id}}" data-nickname="{{item.anonShort}}" catchtap="startReply">回复</text>
           <text class="c-report" wx:if="{{!item.isMine}}" data-id="{{item.id}}" catchtap="onReportComment">举报</text>
           <text class="c-delete" wx:if="{{item.isMine}}" data-id="{{item.id}}" catchtap="onDeleteComment">删除</text>
@@ -112,9 +112,9 @@
             </view>
             <view class="c-actions" wx:if="{{!r.deleted}}">
               <text class="c-admire {{r.admired ? 'active' : ''}}" wx:if="{{!r.isMine}}" data-id="{{r.id}}" catchtap="openCommentAdmire">{{r.admired ? '已赞赏' : '赞赏'}}{{r.admireCount > 0 ? ' ' + r.admireCount : ''}}</text>
-              <text class="c-like {{r.liked ? 'liked' : ''}}" data-id="{{r.id}}" catchtap="onCommentLike">
-                {{r.liked ? '♥' : '♡'}} {{r.likeCount || ''}}
-              </text>
+              <view class="c-like {{r.liked ? 'liked' : ''}}" data-id="{{r.id}}" catchtap="onCommentLike">
+                <image class="stat-icon ui-icon ui-icon-sm" src="{{r.liked ? '/assets/icons/ui-heart-filled.png' : '/assets/icons/ui-heart.png'}}" mode="aspectFit" /> {{r.likeCount || ''}}
+              </view>
               <text class="c-reply" wx:if="{{commentEnabled}}" data-parent-id="{{item.id}}" data-reply-to-id="{{r.id}}" data-nickname="{{r.anonShort}}" catchtap="startReply">回复</text>
               <text class="c-report" wx:if="{{!r.isMine}}" data-id="{{r.id}}" catchtap="onReportComment">举报</text>
               <text class="c-delete" wx:if="{{r.isMine}}" data-id="{{r.id}}" catchtap="onDeleteComment">删除</text>
@@ -138,7 +138,7 @@
     <view class="admire-panel" wx:if="{{post && admireSheetVisible && !reportSheetVisible}}">
       <view class="admire-panel-head">
         <text class="admire-panel-title">赞赏作者</text>
-        <text class="admire-panel-close" catchtap="closeAdmireSheet">×</text>
+        <image class="admire-panel-close admire-panel-close-img" catchtap="closeAdmireSheet" src="/assets/icons/ui-close.png" mode="aspectFit" />
       </view>
       <view class="admire-presets">
         <view class="admire-preset {{selectedAdmireIndex === index ? 'on' : ''}}" wx:for="{{admirePresets}}" wx:key="*this" data-index="{{index}}" catchtap="selectAdmirePreset">
@@ -168,7 +168,7 @@
     <view class="admire-wall-panel" wx:if="{{post && admireWallVisible && !reportSheetVisible}}">
       <view class="admire-panel-head">
         <text class="admire-panel-title">赞赏名单</text>
-        <text class="admire-panel-close" catchtap="closeAdmireWall">×</text>
+        <image class="admire-panel-close admire-panel-close-img" catchtap="closeAdmireWall" src="/assets/icons/ui-close.png" mode="aspectFit" />
       </view>
       <view class="admire-wall-summary">{{admireSummaryText}}</view>
       <scroll-view class="admire-wall-list" scroll-y>
@@ -194,7 +194,7 @@
     <view class="admire-panel" wx:if="{{post && commentAdmireSheetVisible && !reportSheetVisible}}">
       <view class="admire-panel-head">
         <text class="admire-panel-title">赞赏评论</text>
-        <text class="admire-panel-close" catchtap="closeCommentAdmireSheet">×</text>
+        <image class="admire-panel-close admire-panel-close-img" catchtap="closeCommentAdmireSheet" src="/assets/icons/ui-close.png" mode="aspectFit" />
       </view>
       <view class="admire-presets">
         <view class="admire-preset {{selectedCommentAdmireIndex === index ? 'on' : ''}}" wx:for="{{admirePresets}}" wx:key="*this" data-index="{{index}}" catchtap="selectCommentAdmirePreset">
@@ -224,7 +224,7 @@
     <view class="admire-wall-panel" wx:if="{{post && commentAdmireWallVisible && !reportSheetVisible}}">
       <view class="admire-panel-head">
         <text class="admire-panel-title">赞赏名单</text>
-        <text class="admire-panel-close" catchtap="closeCommentAdmireWall">×</text>
+        <image class="admire-panel-close admire-panel-close-img" catchtap="closeCommentAdmireWall" src="/assets/icons/ui-close.png" mode="aspectFit" />
       </view>
       <view class="admire-wall-summary">{{commentAdmireSummaryText}}</view>
       <scroll-view class="admire-wall-list" scroll-y>
@@ -255,12 +255,12 @@
       <block wx:else>
       <view class="bar-reply" wx:if="{{reply}}">
         <text class="bar-reply-text">回复: {{reply.nickname}}</text>
-        <text class="bar-reply-cancel" catchtap="cancelReply">×</text>
+        <image class="bar-reply-cancel bar-reply-cancel-img" catchtap="cancelReply" src="/assets/icons/ui-close.png" mode="aspectFit" />
       </view>
       <view class="bar-images" wx:if="{{commentImages.length > 0}}">
         <view class="bar-image-item" wx:for="{{commentImages}}" wx:key="*this">
           <image class="bar-image-thumb" src="{{item}}" mode="aspectFill" data-src="{{item}}" catchtap="previewCommentLocal" />
-          <text class="bar-image-remove" data-index="{{index}}" catchtap="removeCommentImage">×</text>
+          <image class="bar-image-remove bar-image-remove-img" data-index="{{index}}" catchtap="removeCommentImage" src="/assets/icons/ui-close-white.png" mode="aspectFit" />
         </view>
       </view>
       <view class="bar-row">

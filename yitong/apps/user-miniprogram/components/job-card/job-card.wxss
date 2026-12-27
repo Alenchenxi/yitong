@@ -213,3 +213,7 @@
   flex-shrink: 0;
   color: var(--yt-text-body);
 }
+
+/* P32 图标素材 */
+.ic { width: 24rpx; height: 24rpx; margin-right: 4rpx; vertical-align: -4rpx; }
+.validity, .meta-location { display: inline-flex; align-items: center; }

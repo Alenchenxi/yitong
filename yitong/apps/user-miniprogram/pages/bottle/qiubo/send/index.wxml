@@ -65,7 +65,7 @@
 
   <view class="match-mask" wx:if="{{matchVisible}}" bindtap="closeMatch">
     <view class="match-card" catchtap="noop">
-      <view class="match-emoji">💘</view>
+      <image class="match-emoji match-img" src="/assets/images/illustration-qiubo.jpg" mode="aspectFit" />
       <view class="match-title">互送了秋波 匹配成功</view>
       <view class="match-codes">
         <view class="match-code-line">

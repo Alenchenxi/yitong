@@ -11,7 +11,7 @@
       </view>
       <view class="chip {{selectedId === item.id ? 'active' : ''}}" wx:for="{{subscriptions}}" wx:key="id" data-id="{{item.id}}" data-keyword="{{item.keyword}}" catchtap="selectKeyword">
         <text class="chip-text">{{item.keyword}}</text>
-        <text class="chip-del" data-id="{{item.id}}" data-keyword="{{item.keyword}}" catchtap="onDeleteTap">×</text>
+        <image class="chip-del chip-del-img" data-id="{{item.id}}" data-keyword="{{item.keyword}}" catchtap="onDeleteTap" src="/assets/icons/ui-close.png" mode="aspectFit" />
       </view>
       <view class="chip chip-add" catchtap="openAdd">＋ 添加关键词</view>
     </view>

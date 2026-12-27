@@ -125,17 +125,17 @@
           </view>
           <view class="post-foot">
             <view class="post-action post-action-like" data-id="{{item.id}}" catchtap="openPost">
-              <text class="post-action-icon">♡</text>
+              <image class="post-action-icon post-action-icon-img" src="/assets/icons/ui-heart.png" mode="aspectFit" />
               <text>赞 {{item.likeCount}}</text>
             </view>
             <view class="post-action" data-id="{{item.id}}" catchtap="openComment">
-              <text class="post-action-icon">💬</text>
+              <image class="post-action-icon post-action-icon-img" src="/assets/icons/ui-comment.png" mode="aspectFit" />
               <text>评论 {{item.commentCount}}</text>
             </view>
           </view>
         </view>
         <view class="empty-box" wx:if="{{!listLoading && posts.length === 0}}">
-          <view class="empty-emoji">🌱</view>
+          <image class="empty-emoji empty-img" src="/assets/images/empty-activity.jpg" mode="aspectFit" />
           <view class="empty-text">{{emptyText}}</view>
         </view>
         <view class="list-tip" wx:if="{{listLoading}}">加载中...</view>
@@ -156,7 +156,7 @@
           />
         </view>
         <view class="empty-box" wx:if="{{!listLoading && photos.length === 0}}">
-          <view class="empty-emoji">🖼️</view>
+          <image class="empty-emoji empty-img" src="/assets/images/empty-post.jpg" mode="aspectFit" />
           <view class="empty-text">{{emptyText}}</view>
         </view>
         <view class="list-tip" wx:if="{{listLoading}}">加载中...</view>

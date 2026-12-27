@@ -1620,3 +1620,9 @@ page {
   font-size: 28rpx;
   color: var(--color-text-disabled, #86909c);
 }
+
+/* P32 图标/头像素材 */
+.comment-avatar-img { display: block; overflow: hidden; }
+.reply-chip-close-img { width: 24rpx; height: 24rpx; vertical-align: middle; }
+.image-btn-icon { width: 36rpx; height: 36rpx; vertical-align: middle; }
+.card-close-icon { width: 28rpx; height: 28rpx; vertical-align: middle; }

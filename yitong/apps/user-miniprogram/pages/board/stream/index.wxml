@@ -11,7 +11,7 @@
     <view class="media-card" wx:for="{{list}}" wx:key="id" data-id="{{item.id}}" bindtap="goDetail">
       <view class="cover-wrap">
         <image wx:if="{{item.hasCover}}" class="cover" src="{{item.cover}}" mode="aspectFill" />
-        <view wx:else class="cover cover-ph"><text class="cover-ph-icon">🖼</text></view>
+        <view wx:else class="cover cover-ph"><image class="cover-ph-icon" src="/assets/icons/ui-image.png" mode="aspectFit" /></view>
         <view wx:if="{{item.badge}}" class="media-badge">{{item.badge}}</view>
       </view>
       <view class="card-body">
@@ -20,7 +20,7 @@
           <image wx:if="{{item.hasAvatar}}" class="avatar" src="{{item.avatarUrl}}" mode="aspectFill" />
           <view wx:else class="avatar avatar-ph">{{item.avatarText}}</view>
           <text class="nickname">{{item.nickname}}</text>
-          <text class="like">♥ {{item.likeCount}}</text>
+          <view class="like"><image class="like-icon-img" src="/assets/icons/ui-heart.png" mode="aspectFit" />{{item.likeCount}}</view>
         </view>
       </view>
     </view>
@@ -29,7 +29,7 @@
   </view>
 
   <view class="empty" wx:elif="{{loaded && !loading}}">
-    <view class="empty-emoji">🖼</view>
+    <image class="empty-emoji empty-img" src="/assets/images/empty-post.jpg" mode="aspectFit" />
     <view class="empty-text">这里还没有图片或视频内容</view>
   </view>
   <view class="tip" wx:if="{{loading && list.length === 0}}">加载中...</view>

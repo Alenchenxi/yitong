@@ -155,7 +155,8 @@ assert.match(streamWxml, /catchtap="openAdmireSheet"/, '流水页补赞赏操作
 assert.match(streamTs, /admirePost\(targetId, amount, requestId\)/, '赞赏复用 /points/admire');
 assert.match(societyService, /liked: boolean;[\s\S]*?admireCount: number;[\s\S]*?admireTotal: number;[\s\S]*?admired: boolean;/, 'SocietyPostVo 下发互动态');
 assert.match(streamTs, /isAuthor: p\.isAuthor === true/, '流水页映射 isAuthor');
-assert.match(streamWxml, /currentItem\.liked \? '♥' : '♡'/, '点赞激活态图标');
+// P32 点赞激活态改为图标素材（原 ♥/♡ 字符）
+assert.match(streamWxml, /currentItem\.liked \? '\/assets\/icons\/ui-heart-filled\.png' : '\/assets\/icons\/ui-heart\.png'/, '点赞激活态图标');
 assert.match(streamWxml, /catchtap="onHateTap"/, 'P27 流水补齐踩入口');
 assert.match(streamTs, /toggleHate\(item\.id\)/, 'P27 流水踩复用 toggleHate');
 
@@ -189,7 +190,9 @@ for (const [name, src] of [
   ['login wxml', loginWxml],
   ['login wxss', loginWxss],
 ]) {
-  assert.doesNotMatch(src, /\.(png|jpe?g|webp|svg)\b/i, `${name} 不得引用新增图片资源`);
+  // P32 取消不新增图片约束：允许引用 assets/icons、assets/images 图标/插画
+  const stripped = src.replace(/\/assets\/(?:icons|images)\/[\w.-]+\.(?:png|jpe?g|svg)/gi, '');
+  assert.doesNotMatch(stripped, /\.(png|jpe?g|webp|svg)\b/i, `${name} 不得引用 assets 以外的图片资源`);
 }
 
 console.log('smoke-p24-05-society（前端）: ALL PASS');

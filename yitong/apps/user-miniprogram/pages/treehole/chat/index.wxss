@@ -489,7 +489,7 @@
 /* 暗色下 primary-dark 文字改浅色，保证可读 */
 .page.theme-dark { --yt-primary-dark: var(--yt-text-main); }
 
-/* ===== P24-06 会员聊天装饰挂件（纯 CSS/字符，无新增图片） ===== */
+/* ===== P24-06 会员聊天装饰挂件（P32 改为图标素材） ===== */
 .nav-title {
   display: flex;
   align-items: center;
@@ -505,45 +505,23 @@
   line-height: 28rpx;
   font-weight: 700;
 }
-/* 头像框：自己消息头像 + 匹配卡自己头像 */
-.frame-frame-gold .message-row.mine .msg-avatar-wrap::after,
-.frame-frame-gold .mc-avatar-wrap.mine::after {
-  content: '👑';
+/* P32 头像框 / 气泡装饰改为图标素材（原 emoji ::after 替换） */
+.avatar-deco-img {
   position: absolute;
   top: -12rpx;
   right: -10rpx;
-  font-size: 24rpx;
-  line-height: 1;
+  width: 30rpx;
+  height: 30rpx;
   z-index: 2;
-}
-.frame-frame-spark .message-row.mine .msg-avatar-wrap::after,
-.frame-frame-spark .mc-avatar-wrap.mine::after {
-  content: '✨';
-  position: absolute;
-  top: -12rpx;
-  right: -10rpx;
-  font-size: 22rpx;
-  line-height: 1;
-  z-index: 2;
-}
-.msg-avatar-wrap { position: relative; }
-/* 气泡装饰：自己气泡右上角挂件 */
-.deco-deco-star .message-row.mine .message-bubble::after {
-  content: '✨';
-  position: absolute;
-  top: -16rpx;
-  right: -8rpx;
-  font-size: 22rpx;
-  line-height: 1;
   pointer-events: none;
 }
-.deco-deco-crown .message-row.mine .message-bubble::after {
-  content: '👑';
+.bubble-deco-img {
   position: absolute;
   top: -18rpx;
   right: -8rpx;
-  font-size: 24rpx;
-  line-height: 1;
+  width: 30rpx;
+  height: 30rpx;
+  z-index: 2;
   pointer-events: none;
 }
 .mc-avatar-wrap, .msg-avatar-wrap { position: relative; overflow: visible; }
@@ -552,3 +530,15 @@
 .frame-frame-gold .mc-avatar-wrap.mine { box-shadow: 0 0 0 4rpx #f9c801; }
 .frame-frame-spark .message-row.mine .msg-avatar-wrap,
 .frame-frame-spark .mc-avatar-wrap.mine { box-shadow: 0 0 0 4rpx #8b7bff; }
+
+/* P32 聊天页图标/插画素材 */
+.emoji-img-lg { display: block; width: 220rpx; height: 165rpx; margin: 0 auto 24rpx; border-radius: 24rpx; }
+.stat-icon { margin-right: 4rpx; vertical-align: -4rpx; }
+.prologue-icon { width: 36rpx; height: 36rpx; }
+.prologue-close-img { width: 30rpx; height: 30rpx; }
+.icon-btn-img { width: 44rpx; height: 44rpx; }
+.plus-glyph-img { width: 40rpx; height: 40rpx; filter: brightness(0); opacity: 0.8; }
+.send-arrow-img { width: 32rpx; height: 32rpx; filter: brightness(0); opacity: 0.82; }
+.more-icon-img { width: 64rpx; height: 64rpx; }
+.mc-avatar-ph-img { width: 100%; height: 100%; display: block; }
+.msg-avatar-ph-img { width: 64rpx; height: 64rpx; border-radius: 50%; display: block; }

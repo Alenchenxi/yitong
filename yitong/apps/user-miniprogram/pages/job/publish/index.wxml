@@ -26,7 +26,7 @@
             bindtap="onPickCategory"
             data-key="{{item.key}}"
           >
-            <view class="grid-check" wx:if="{{item.key === selectedKey}}">✓</view>
+            <view class="grid-check" wx:if="{{item.key === selectedKey}}"><image class="grid-check-img" src="/assets/icons/ui-check-dark.png" mode="aspectFit" /></view>
             <view class="icon">{{item.icon}}</view>
             <view class="label">{{item.label}}</view>
           </view>
@@ -69,7 +69,7 @@
         </view>
 
         <view wx:if="{{location}}" class="chosen-card">
-          <view class="chosen-icon">📍</view>
+          <image class="chosen-icon chosen-icon-img" src="/assets/icons/ui-location.png" mode="aspectFit" />
           <view class="chosen-info">
             <view class="chosen-name">{{location.name}}</view>
             <view class="chosen-address">{{location.address}}</view>

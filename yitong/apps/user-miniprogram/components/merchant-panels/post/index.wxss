@@ -311,3 +311,6 @@
   background: var(--yt-disabled-bg);
   color: var(--yt-text-sub);
 }
+
+/* P32 删除图标 */
+.tag-x { width: 20rpx; height: 20rpx; vertical-align: -2rpx; margin-left: 4rpx; }

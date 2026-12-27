@@ -30,7 +30,7 @@
       <view class="tag-wrap" wx:if="{{currentValues.length > 0}}">
         <view class="tag-chip" wx:for="{{currentValues}}" wx:key="*this">
           <text>{{item}}</text>
-          <text class="tag-del" data-index="{{index}}" catchtap="removeTag">×</text>
+          <image class="tag-del tag-del-img" data-index="{{index}}" catchtap="removeTag" src="/assets/icons/ui-close.png" mode="aspectFit" />
         </view>
       </view>
       <view class="empty-hint" wx:else>还没有添加标签，输入后点「添加」</view>

@@ -109,7 +109,8 @@ const themeWxss = read('pages/settings/theme/index.wxss');
 
 assertBalancedWxml('settings/theme', themeWxml);
 assertWxmlClean('settings/theme', themeWxml);
-assert.ok(!/<image/.test(themeWxml), '主题页不新增图片');
+// P32 取消不新增图片约束：主题选中态改用 assets/icons 勾选图标
+assert.ok(!/<image[^>]*src="(?!\/assets\/icons\/)/.test(themeWxml), '主题页仅使用 assets/icons 图标素材');
 
 // 保留现有 swiper/圆点/提交锁/导航 chrome 契约
 assert.match(themeWxml, /theme-\{\{theme\}\} theme-color-\{\{themeColorName\}\}/, '主题页根类契约保留');

@@ -19,6 +19,7 @@ interface RankView {
   rankTop: boolean;
   code: string;
   nickname: string;
+  avatarUrl: string;
   avatarText: string;
   genderLabel: string;
   school: string;
@@ -40,7 +41,8 @@ function toRankView(item: QiuboLeaderboardItem): RankView {
     rankTop: item.rank <= 3,
     code: item.code,
     nickname: card ? card.nickname || '匿名同学' : '匿名同学',
-    avatarText: card && card.avatar ? card.avatar : '🌊',
+    avatarUrl: card && /^\/assets\//.test(card.avatar || '') ? card.avatar || '' : '',
+    avatarText: card && card.nickname ? card.nickname.slice(0, 1) : '匿',
     genderLabel: card ? genderText(card.gender) : '',
     school: card && card.school ? card.school : '',
     mbti: card && card.mbti ? card.mbti : '',

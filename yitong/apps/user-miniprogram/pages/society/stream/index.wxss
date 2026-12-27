@@ -404,3 +404,7 @@
 .admire-btn-disabled {
   opacity: 0.6;
 }
+
+/* P32 图标素材 */
+.fallback-glyph-img { width: 88rpx; height: 88rpx; }
+.operate-icon-img { width: 32rpx; height: 32rpx; }

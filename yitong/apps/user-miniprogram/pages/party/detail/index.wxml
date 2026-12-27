@@ -129,7 +129,7 @@
         </view>
 
         <view wx:if="{{detail.locationName}}" class="location-row" bindtap="onOpenLocation">
-          <text class="location-icon">📍</text>
+          <image class="location-icon ui-icon ui-icon-sm" src="/assets/icons/ui-location.png" mode="aspectFit" />
           <view class="location-text-wrap">
             <view class="location-name">{{detail.locationName}}</view>
             <view wx:if="{{detail.addressDetail}}" class="location-address">{{detail.addressDetail}}</view>
@@ -173,9 +173,9 @@
                 bindtap="onCommentTap"
               >
                 <block wx:if="{{comment.deleted}}">
-                  <view class="comment-avatar comment-avatar-placeholder">✲</view>
+                  <image class="comment-avatar comment-avatar-placeholder comment-avatar-img" src="/assets/images/avatar-default.png" mode="aspectFill" />
                   <view class="comment-body">
-                    <view class="comment-deleted">✲✲ 该内容已被作者删除 ✲✲</view>
+                    <view class="comment-deleted">该内容已被作者删除</view>
                   </view>
                 </block>
                 <block wx:else>
@@ -209,7 +209,7 @@
                   bindtap="onCommentTap"
                 >
                   <block wx:if="{{reply.deleted}}">
-                    <view class="reply-deleted">✲✲ 该内容已被作者删除 ✲✲</view>
+                    <view class="reply-deleted">该内容已被作者删除</view>
                   </block>
                   <block wx:else>
                     <view class="reply-head">
@@ -321,7 +321,7 @@
 
     <view wx:if="{{replyRootId}}" class="reply-chip">
       <text class="reply-chip-text">回复 @{{replyNickname}}</text>
-      <text class="reply-chip-close" catchtap="clearReply">✕</text>
+      <image class="reply-chip-close reply-chip-close-img" catchtap="clearReply" src="/assets/icons/ui-close.png" mode="aspectFit" />
     </view>
     <view wx:if="{{tab === 'private' && atNickname}}" class="at-hint">将 @{{atNickname}}</view>
 
@@ -345,10 +345,10 @@
         />
         <view wx:if="{{replyImagePath}}" class="input-image-wrap">
           <image class="input-image" src="{{replyImagePath}}" mode="aspectFill" bindtap="onPreviewReplyImage" />
-          <view class="input-image-del" catchtap="onDeleteReplyImage">✕</view>
+          <view class="input-image-del" catchtap="onDeleteReplyImage"><image class="img-del-icon" src="/assets/icons/ui-close-white.png" mode="aspectFit" /></view>
         </view>
       </view>
-      <view class="image-btn" catchtap="onChooseImage">🖼</view>
+      <view class="image-btn" catchtap="onChooseImage"><image class="image-btn-icon ui-icon" src="/assets/icons/ui-image.png" mode="aspectFit" /></view>
       <view class="send-btn send-btn-{{tab}} {{sending ? 'send-btn-disabled' : ''}}" bindtap="onSend">发送</view>
     </view>
   </view>
@@ -371,7 +371,7 @@
             <text class="degree-text">诚意度 {{cardInfo.degree}}%</text>
           </view>
         </view>
-        <view class="card-close" bindtap="closeCard">✕</view>
+        <view class="card-close" bindtap="closeCard"><image class="card-close-icon" src="/assets/icons/ui-close.png" mode="aspectFit" /></view>
       </view>
 
       <view class="card-tags">

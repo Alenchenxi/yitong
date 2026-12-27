@@ -1,5 +1,6 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
   <view class="hero">
+    <image class="hero-art" src="/assets/images/illustration-errand.jpg" mode="aspectFit" />
     <view class="hero-title">校园跑腿代办</view>
     <view class="hero-sub">代取快递外卖 · 代办小事 · 悬赏明码标价</view>
     <view class="hero-actions">
@@ -10,7 +11,7 @@
 
   <view class="runner-banner" bindtap="goRunner">
     <view class="runner-banner-left">
-      <view class="runner-banner-title">🏃 跑者中心</view>
+      <view class="runner-banner-title"><image class="runner-banner-icon ui-icon ui-icon-sm" src="/assets/icons/ui-errand.png" mode="aspectFit" />跑者中心</view>
       <view class="runner-banner-sub">{{runnerBannerText}}</view>
     </view>
     <view class="runner-banner-arrow">›</view>
@@ -59,7 +60,7 @@
     <view class="retry-btn" bindtap="onRetry">重新加载</view>
   </view>
   <view wx:elif="{{loaded && !list.length}}" class="state-box">
-    <view class="state-emoji">📦</view>
+    <image class="state-emoji empty-img" src="/assets/images/empty-post.jpg" mode="aspectFit" />
     <view class="state-text">暂无待接单任务</view>
     <view class="retry-btn" bindtap="goPublish">去发布一单</view>
   </view>

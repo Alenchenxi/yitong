@@ -2,7 +2,7 @@
   <view class="search-head">
     <view class="search-bar-wrap">
       <view class="search-bar">
-        <text class="search-icon">⌕</text>
+        <image class="search-icon ui-icon" src="/assets/icons/ui-search.png" mode="aspectFit" />
         <input
           class="search-input"
           value="{{inputValue}}"
@@ -12,7 +12,7 @@
           bindinput="onInput"
           bindconfirm="onConfirm"
         />
-        <view wx:if="{{inputValue !== ''}}" class="clear-btn" catchtap="onClear">✕</view>
+        <view wx:if="{{inputValue !== ''}}" class="clear-btn" catchtap="onClear"><image class="clear-icon-img" src="/assets/icons/ui-close.png" mode="aspectFit" /></view>
       </view>
     </view>
 

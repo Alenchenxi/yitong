@@ -48,7 +48,7 @@
   <!-- 所在地点（P2-79:微信原生地图选点） -->
   <view class="field">
     <text class="label">所在地点 *</text>
-    <view wx:if="{{location}}" class="locked-location">📍 {{location}}</view>
+    <view wx:if="{{location}}" class="locked-location"><image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-location.png" mode="aspectFit" />{{location}}</view>
     <view class="map-pick-btn" bindtap="onChooseLocation">{{location ? '重新选点' : '地图选点'}}</view>
   </view>
 

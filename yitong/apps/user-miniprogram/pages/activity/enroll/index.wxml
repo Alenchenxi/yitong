@@ -88,7 +88,7 @@
             data-index="{{imgIndex}}"
             bindtap="onPreviewImage"
           >
-            <view class="img-del" data-key="{{field.key}}" data-index="{{imgIndex}}" catchtap="onRemoveImage">✕</view>
+            <view class="img-del" data-key="{{field.key}}" data-index="{{imgIndex}}" catchtap="onRemoveImage"><image class="img-del-icon" src="/assets/icons/ui-close-white.png" mode="aspectFit" /></view>
           </image>
           <view wx:if="{{arr.len(values[field.key]) < 9}}" class="img-add" data-key="{{field.key}}" bindtap="onAddImage">＋</view>
         </view>

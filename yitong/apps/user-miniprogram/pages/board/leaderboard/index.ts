@@ -10,7 +10,7 @@ type LeaderboardItemView = BoardLeaderboardItemVo & {
   avatarText: string;
 };
 
-const MEDALS: Record<number, string> = { 1: '🥇', 2: '🥈', 3: '🥉' };
+const MEDALS: Record<number, string> = { 1: '/assets/icons/ui-medal-1.png', 2: '/assets/icons/ui-medal-2.png', 3: '/assets/icons/ui-medal-3.png' };
 
 function toItemView(item: BoardLeaderboardItemVo): LeaderboardItemView {
   const nickname = item.nickname || (item.anonymous ? '匿名同学' : '校园用户');

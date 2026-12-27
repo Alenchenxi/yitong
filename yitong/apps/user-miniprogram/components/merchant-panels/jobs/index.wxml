@@ -57,7 +57,7 @@
         bindinput="onKeywordInput"
         bindconfirm="onSearch"
       />
-      <view class="search-clear" wx:if="{{keyword}}" catchtap="clearKeyword">✕</view>
+      <view class="search-clear" wx:if="{{keyword}}" catchtap="clearKeyword"><image class="search-clear-img" src="/assets/icons/ui-close.png" mode="aspectFit" /></view>
       <view class="search-btn" catchtap="onSearch">搜索</view>
     </view>
     <scroll-view class="status-scroll" scroll-x enhanced show-scrollbar="{{false}}">
@@ -163,7 +163,7 @@
     </view>
 
     <view class="empty" wx:if="{{!loading && posts.length === 0}}">
-      <view class="empty-glyph">📋</view>
+      <image class="empty-glyph empty-img" src="/assets/images/empty-job.jpg" mode="aspectFit" />
       <view class="empty-title">{{hasActiveFilter ? '没有符合条件的岗位' : '还没有岗位'}}</view>
       <view class="empty-sub">{{hasActiveFilter ? '换个关键词或状态筛选试试' : '点上方按钮发布第一个岗位'}}</view>
       <view class="empty-action" wx:if="{{hasActiveFilter}}" catchtap="clearFilters">清除筛选</view>

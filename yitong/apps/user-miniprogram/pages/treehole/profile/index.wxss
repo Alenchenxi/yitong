@@ -90,3 +90,7 @@
 
 /* 暗色输入文字可读 */
 input, textarea { color: var(--yt-text-main); }
+
+/* P32 匿名头像图标选项 */
+.avatar-opt-img { width: 56rpx; height: 56rpx; }
+.avatar-opt-img { display: block; }

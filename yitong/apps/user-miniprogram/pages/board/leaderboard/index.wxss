@@ -110,3 +110,7 @@
 }
 .my-rank { font-size: 28rpx; font-weight: 600; color: var(--color-text-base); }
 .my-stats { margin-top: 8rpx; font-size: 24rpx; color: var(--color-text-desc); }
+
+/* P32 奖牌图标 */
+.rank-medal { width: 56rpx; height: 56rpx; flex-shrink: 0; }
+.rank-top .rank-medal { width: 60rpx; height: 60rpx; }

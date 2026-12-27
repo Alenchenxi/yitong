@@ -9,7 +9,7 @@
       <view class="big">竞招岗位套餐</view>
       <view class="sub">购买后到期自动续接</view>
     </view>
-    <view class="right-icon">🛡️</view>
+    <image class="right-icon right-icon-img" src="/assets/icons/ui-shield.png" mode="aspectFit" />
   </view>
 
   <view class="refund-row">

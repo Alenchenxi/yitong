@@ -84,7 +84,7 @@
     >
       <view class="card-head">
         <view class="card-head-left">
-          <text wx:if="{{batchMode}}" class="checkbox {{item.selected ? 'checkbox-on' : ''}}">{{item.selected ? '✓' : ''}}</text>
+          <view wx:if="{{batchMode}}" class="checkbox {{item.selected ? 'checkbox-on' : ''}}"><image wx:if="{{item.selected}}" class="checkbox-img" src="/assets/icons/ui-check-dark.png" mode="aspectFit" /></view>
           <text class="card-name">{{item.userNickname || '匿名用户'}}</text>
         </view>
         <text class="tag tag-{{item.status}}">{{item.statusLabel}}</text>

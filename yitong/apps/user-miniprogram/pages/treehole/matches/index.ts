@@ -18,6 +18,15 @@ interface PageData {
   hasMore: boolean;
 }
 
+function mapMatch(x: MatchHistoryItem) {
+  const avatar = x.peerAvatar || '';
+  return {
+    ...x,
+    peerAvatar: /^(\/assets\/|https?:)/.test(avatar) ? avatar : '',
+    timeText: formatTime(x.createdAt),
+  };
+}
+
 Page({
   data: {
     ...themePageInitData(),
@@ -58,7 +67,7 @@ Page({
     try {
       const r = await listAnonMatches(1, this.data.pageSize);
       this.setData({
-        list: r.list.map((x) => ({ ...x, timeText: formatTime(x.createdAt) })),
+        list: r.list.map(mapMatch),
         total: r.total,
         hasMore: r.list.length < r.total,
         loading: false,
@@ -74,7 +83,7 @@ Page({
     try {
       const nextPage = this.data.page + 1;
       const r = await listAnonMatches(nextPage, this.data.pageSize);
-      const fetched = r.list.map((x) => ({ ...x, timeText: formatTime(x.createdAt) }));
+      const fetched = r.list.map(mapMatch);
       const combined = [...this.data.list, ...fetched];
       this.setData({
         list: combined,

@@ -19,7 +19,7 @@
         <view class="merchant">
           <view class="merchant-main">
             <text class="shop">{{post.merchantShopName}}</text>
-            <text wx:if="{{!post.isExternalSource}}" class="verified">✓ 资质已认证</text>
+            <view wx:if="{{!post.isExternalSource}}" class="verified"><image class="verified-icon" src="/assets/icons/ui-success.png" mode="aspectFit" />资质已认证</view>
           </view>
           <text wx:if="{{!isMerchantOwner && !post.isExternalSource}}" class="report-merchant" bindtap="onReportMerchant">举报商家</text>
         </view>
@@ -79,7 +79,7 @@
           enable-zoom="{{false}}"
           bindtap="openLocation"
         ></map>
-        <view class="company-location" wx:if="{{post.location}}">📍 {{post.location}}</view>
+        <view class="company-location" wx:if="{{post.location}}"><image class="meta-icon ui-icon ui-icon-sm" src="/assets/icons/ui-location.png" mode="aspectFit" />{{post.location}}</view>
         <view class="company-other" wx:if="{{otherJobs.length > 0}}">
           <view class="company-other-title">其他在招岗位（{{otherJobsTotal}}）</view>
           <view class="company-job" wx:for="{{otherJobs}}" wx:key="id" data-id="{{item.id}}" catchtap="goOtherJob">
@@ -135,7 +135,7 @@
         <view class="app-item" wx:for="{{apps}}" wx:key="id">
           <view class="app-head">
             <view class="app-head-left">
-              <text wx:if="{{batchMode && item.status === 'PENDING'}}" class="app-check" data-id="{{item.id}}" catchtap="toggleSelect">{{item.selected ? '☑' : '☐'}}</text>
+              <image wx:if="{{batchMode && item.status === 'PENDING'}}" class="app-check app-check-img" data-id="{{item.id}}" catchtap="toggleSelect" src="{{item.selected ? '/assets/icons/ui-checkbox-on.png' : '/assets/icons/ui-checkbox-off.png'}}" mode="aspectFit" />
               <text class="app-nick">{{item.userNickname}}</text>
             </view>
             <text class="app-status">{{item.statusText}}</text>
@@ -194,14 +194,14 @@
 
       <!-- 商家视角保留收藏/分享/举报入口 -->
       <view class="yt-card owner-actions" wx:if="{{isMerchantOwner}}">
-        <view class="owner-act {{post.favorited ? 'on' : ''}}" bindtap="onFavorite">{{post.favorited ? '★ 已收藏' : '☆ 收藏'}}</view>
-        <button class="owner-act share-btn" open-type="share">↗ 分享</button>
+        <view class="owner-act {{post.favorited ? 'on' : ''}}" bindtap="onFavorite"><image class="owner-act-icon" src="{{post.favorited ? '/assets/icons/ui-star-filled.png' : '/assets/icons/ui-star.png'}}" mode="aspectFit" />{{post.favorited ? '已收藏' : '收藏'}}</view>
+        <button class="owner-act share-btn" open-type="share"><image class="owner-act-icon" src="/assets/icons/ui-share.png" mode="aspectFit" />分享</button>
         <view class="owner-act report" bindtap="onReport">举报</view>
       </view>
 
       <!-- P0-19 风险提示（固定区块） -->
       <view class="risk">
-        <view class="risk-title">⚠️ 兼职安全提示</view>
+        <view class="risk-title"><image class="risk-icon" src="/assets/icons/ui-warning.png" mode="aspectFit" />兼职安全提示</view>
         <view class="risk-item">· 不缴纳任何押金、培训费、体检费、服装费</view>
         <view class="risk-item">· 不扣押身份证、学生证等个人证件</view>
         <view class="risk-item">· 警惕高薪诱惑，拒绝刷单、转账、代付类兼职</view>
@@ -214,11 +214,11 @@
   <!-- 求职者底部操作栏（几何隔离：内容在 scroll-view 内滚动，底栏常驻不重叠） -->
   <view class="bottom-bar" wx:if="{{!isMerchantOwner}}">
     <view class="bar-act {{post.favorited ? 'on' : ''}}" bindtap="onFavorite">
-      <text class="bar-glyph">{{post.favorited ? '★' : '☆'}}</text>
+      <image class="bar-glyph bar-glyph-img" src="{{post.favorited ? '/assets/icons/ui-star-filled.png' : '/assets/icons/ui-star.png'}}" mode="aspectFit" />
       <text class="bar-label">{{post.favorited ? '已收藏' : '收藏'}}</text>
     </view>
     <button class="bar-act share-btn" open-type="share">
-      <text class="bar-glyph">↗</text>
+      <image class="bar-glyph bar-glyph-img" src="/assets/icons/ui-share.png" mode="aspectFit" />
       <text class="bar-label">分享</text>
     </button>
     <view class="bar-act" bindtap="onReport">

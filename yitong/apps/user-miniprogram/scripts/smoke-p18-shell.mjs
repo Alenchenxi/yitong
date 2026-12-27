@@ -88,7 +88,8 @@ assert.match(umWxml, /catchtouchmove="noop"/, '保留遮罩滚动穿透拦截');
 assert.match(umWxml, /catchtap="onLater"/, '保留「稍后」按钮');
 assert.match(umWxml, /catchtap="onReload"/, '保留「重新加载」按钮');
 assert.match(umWxml, /wx:for="\{\{updateLogs\}\}"/, '保留更新日志列表');
-assert.ok(!/<image/.test(umWxml), 'update-modal 不新增图片');
+// P32 取消不新增图片约束：弹窗装饰改为 assets/icons 图标素材
+assert.ok(!/<image[^>]*src="(?!\/assets\/icons\/)/.test(umWxml), 'update-modal 仅使用 assets/icons 图标素材');
 assertWxmlClean('components/update-modal/index.wxml', umWxml);
 assertBalancedWxml('components/update-modal/index.wxml', umWxml);
 

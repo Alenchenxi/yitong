@@ -323,3 +323,6 @@
 .bottom-space {
   height: 40rpx;
 }
+
+/* P32 勾选图标对齐 */
+.checkbox { display: flex; align-items: center; justify-content: center; }

@@ -154,3 +154,13 @@
 
 /* 暗色 primary-dark 文字改浅色（根节点或宿主页主题根覆写，覆盖 post-card 等组件继承） */
 .page-theme-root.theme-dark { --yt-primary-dark: var(--yt-text-main); }
+
+/* P32 图标/头像素材 */
+.anon-avatar-img { display: block; overflow: hidden; }
+.anon-mini-icon { width: 28rpx; height: 28rpx; border-radius: 50%; margin-right: 6rpx; vertical-align: -6rpx; }
+.post-loc-icon, .stat-icon { margin-right: 4rpx; vertical-align: -4rpx; }
+.like, .favorite { display: inline-flex; align-items: center; }
+.share-btn { display: inline-flex; align-items: center; justify-content: center; }
+.fab-plus-img { width: 44rpx; height: 44rpx; filter: brightness(0); opacity: 0.82; }
+.post-loc { display: inline-flex; align-items: center; }
+.stat { display: inline-flex; align-items: center; }

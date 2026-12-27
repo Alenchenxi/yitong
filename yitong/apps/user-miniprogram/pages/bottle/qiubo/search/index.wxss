@@ -292,3 +292,9 @@
   font-size: 24rpx;
   color: var(--yt-text-sub);
 }
+
+/* P32 送祝福图标 */
+.applaud-icon {
+  margin-right: 4rpx;
+  vertical-align: -4rpx;
+}

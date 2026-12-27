@@ -145,3 +145,7 @@
 
 /* 暗色输入文字可读 */
 input, textarea { color: var(--yt-text-main); }
+
+/* P32 位置图标 */
+.location-clear-img { width: 26rpx; height: 26rpx; vertical-align: middle; }
+.location-icon { vertical-align: -4rpx; }

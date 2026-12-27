@@ -32,6 +32,7 @@
   border: 1rpx solid var(--color-border);
 }
 .search-icon { font-size: 30rpx; line-height: 1; color: var(--color-text-desc); transform: rotate(-15deg); }
+.search-icon-img { width: 32rpx; height: 32rpx; flex-shrink: 0; }
 .search-hot-swiper { flex: 1; min-width: 0; height: 64rpx; }
 .search-hot-line { display: flex; align-items: center; height: 64rpx; }
 .search-hot-dot { width: 12rpx; height: 12rpx; border-radius: 50%; background: var(--color-theme); margin-right: 8rpx; flex-shrink: 0; }
@@ -167,6 +168,7 @@
 .quick-icon-tutor { background: var(--yt-primary-light); }
 .quick-icon-errand { background: var(--yt-primary-light); }
 .quick-icon-glyph { font-size: 44rpx; color: var(--yt-primary-dark); line-height: 1; }
+.quick-icon-img { width: 48rpx; height: 48rpx; }
 .quick-text { font-size: 24rpx; color: var(--yt-text-main); margin-top: 10rpx; white-space: nowrap; }
 
 /* 当前圈子信息 */
@@ -475,6 +477,7 @@
   justify-content: center;
 }
 .empty-emoji { font-size: 80rpx; }
+.empty-img { width: 320rpx; height: 240rpx; border-radius: 24rpx; }
 .empty-text { margin-top: 16rpx; font-size: 28rpx; color: var(--color-text-disabled); }
 
 /* ===== 角落悬浮：搜索胶囊 + 发帖 FAB ===== */
@@ -504,6 +507,10 @@
   color: var(--yt-text-main);
   font-size: 40rpx;
   flex-shrink: 0;
+}
+.search-capsule-img {
+  width: 42rpx;
+  height: 42rpx;
 }
 .search-capsule-text {
   flex: 1;
@@ -571,6 +578,10 @@
   font-size: 44rpx;
   line-height: 1;
   color: var(--color-text-desc);
+}
+.tag-overlay-close-img {
+  width: 36rpx;
+  height: 36rpx;
 }
 .tag-grid {
   display: flex;
@@ -759,3 +770,4 @@
   font-size: 20rpx;
   color: var(--color-text-desc);
 }
+.fab-plus-img { width: 44rpx; height: 44rpx; filter: brightness(0); opacity: 0.82; }

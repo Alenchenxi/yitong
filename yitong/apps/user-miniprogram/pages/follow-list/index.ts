@@ -67,8 +67,8 @@ function mapAnonItem(item: AnonFollowItem): FollowListItem {
     userId: '',
     anonId: item.anonId,
     nickname: item.nickname,
-    avatarUrl: null,
-    avatarText: item.avatar || '🌙',
+    avatarUrl: /^\/assets\//.test(item.avatar || '') ? item.avatar : null,
+    avatarText: /^\/assets\//.test(item.avatar || '') ? item.nickname[0] || '匿' : item.avatar || item.nickname[0] || '匿',
     followedAt: item.followedAt,
     timeText: formatTime(item.followedAt),
   };

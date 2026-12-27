@@ -257,6 +257,10 @@
   font-weight: 600;
   line-height: 1;
 }
+.tabbar-popup-glyph-img {
+  width: 42rpx;
+  height: 42rpx;
+}
 
 .tabbar-popup-plus {
   position: relative;

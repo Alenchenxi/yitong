@@ -344,3 +344,37 @@ page {
   line-height: 1;
   color: var(--color-text-base, #1d2129);
 }
+
+/* P32 逆向页头背景 + 消息/入口图标 */
+.party-body {
+  position: relative;
+}
+.party-top-bg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 110rpx;
+  opacity: 0.5;
+  pointer-events: none;
+  z-index: 0;
+}
+.home-top,
+.banner-card {
+  position: relative;
+  z-index: 1;
+}
+
+/* P32 攒局插画（无 banner 图时的兜底） */
+.banner-fallback {
+  position: relative;
+  padding-right: 210rpx;
+}
+.banner-fallback-art {
+  position: absolute;
+  right: 12rpx;
+  top: 8rpx;
+  width: 186rpx;
+  height: 104rpx;
+  border-radius: 12rpx;
+}

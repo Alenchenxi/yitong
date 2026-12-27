@@ -160,7 +160,9 @@ assert.match(historyWxml, /fmt\.dateTime\(item\.viewedAt\)/, '浏览历史展示
 assert.match(historyWxml, /list-count/, '浏览历史展示总数');
 for (const ext of ['wxml', 'wxss', 'ts', 'json']) {
   const src = read(`pages/job/history/index.${ext}`);
-  assert.doesNotMatch(src, /\.(png|jpe?g|gif|webp|svg)/i, `pages/job/history/index.${ext} 不得新增图片`);
+  // P32 取消不新增图片约束：允许引用 assets/icons、assets/images 图标/插画
+  const stripped = src.replace(/\/assets\/(?:icons|images)\/[\w.-]+\.(?:png|jpe?g|gif|webp|svg)/gi, '');
+  assert.doesNotMatch(stripped, /\.(png|jpe?g|gif|webp|svg)/i, `pages/job/history/index.${ext} 不得引用 assets 以外的图片`);
 }
 const historyWxss = read('pages/job/history/index.wxss');
 assert.match(historyWxss, /\.page-theme-root\.theme-dark/, '浏览历史暗色 primary-dark 覆写');

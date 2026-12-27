@@ -461,3 +461,7 @@
   border-color: var(--yt-primary);
   font-weight: 600;
 }
+
+/* P32 清除图标 */
+.search-clear-img { width: 28rpx; height: 28rpx; vertical-align: middle; }
+.search-clear { display: flex; align-items: center; justify-content: center; }

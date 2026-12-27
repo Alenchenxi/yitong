@@ -288,3 +288,7 @@
 .page.theme-dark { --yt-primary-dark: var(--yt-text-main); }
 .page-theme-root.theme-dark { --yt-primary-dark: var(--yt-text-main); }
 .theme-dark .auth-check.checked { background: var(--yt-primary-light); border-color: var(--yt-primary-light); }
+
+/* P32 勾选/成功图标对齐 */
+.success-icon { display: block; }
+.auth-check { display: flex; align-items: center; justify-content: center; }

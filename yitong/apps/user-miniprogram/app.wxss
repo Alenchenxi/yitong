@@ -306,6 +306,12 @@ button::after { border: none; }
 .yt-empty-emoji { font-size: 80rpx; margin-bottom: 16rpx; }
 .yt-empty-text { font-size: 28rpx; }
 
+/* P32 图片素材通用类（空态插画 / 默认头像 / 功能图标） */
+.empty-img { display: block; width: 320rpx; height: 240rpx; margin: 0 auto 16rpx; border-radius: 24rpx; }
+.empty-img-sm { width: 240rpx; height: 180rpx; }
+.avatar-default-img { display: block; width: 100%; height: 100%; border-radius: 50%; }
+.ui-icon { display: inline-block; width: 32rpx; height: 32rpx; vertical-align: middle; flex-shrink: 0; }
+
 /* 底部固定按钮区（安全区） */
 .yt-footer-bar {
   position: fixed;
@@ -455,3 +461,29 @@ button::after { border: none; }
   font-weight: 500;
   vertical-align: middle;
 }
+.success-img { display: block; width: 96rpx; height: 96rpx; margin: 0 auto; }
+.emoji-icon-img { display: inline-block; width: 56rpx; height: 56rpx; vertical-align: middle; }
+.like-icon-img { width: 24rpx; height: 24rpx; margin-right: 4rpx; vertical-align: -4rpx; }
+.ui-icon-sm { width: 24rpx; height: 24rpx; }
+.ui-icon-md { width: 28rpx; height: 28rpx; }
+.ui-icon-lg { width: 40rpx; height: 40rpx; }
+.ui-icon-xl { width: 48rpx; height: 48rpx; }
+.ui-icon-inline { margin-right: 6rpx; vertical-align: -4rpx; }
+.meta-icon { margin-right: 4rpx; vertical-align: -4rpx; }
+.announce-icon, .map-btn-icon, .private-lock-icon, .runner-banner-icon { margin-right: 6rpx; vertical-align: -4rpx; }
+.clear-icon-img { width: 28rpx; height: 28rpx; }
+.img-del-icon { width: 22rpx; height: 22rpx; vertical-align: middle; }
+.checkbox-img { width: 24rpx; height: 24rpx; vertical-align: middle; }
+.check-img { width: 22rpx; height: 22rpx; vertical-align: middle; }
+.verified-icon { width: 24rpx; height: 24rpx; margin-right: 4rpx; vertical-align: -4rpx; }
+.owner-act-icon { width: 28rpx; height: 28rpx; margin-right: 4rpx; vertical-align: -4rpx; }
+.app-check-img { width: 36rpx; height: 36rpx; }
+.bar-glyph-img { width: 36rpx; height: 36rpx; }
+.risk-icon { width: 28rpx; height: 28rpx; margin-right: 6rpx; vertical-align: -4rpx; }
+.parsed-check-img { width: 20rpx; height: 20rpx; }
+.grid-check-img { width: 24rpx; height: 24rpx; vertical-align: middle; }
+.chosen-icon-img { width: 36rpx; height: 36rpx; }
+.filter-arrow-img { width: 26rpx; height: 26rpx; }
+.upload-remove-icon { width: 22rpx; height: 22rpx; vertical-align: middle; }
+.stat-icon { margin-right: 4rpx; vertical-align: -4rpx; }
+.bottle-avatar-img { display: block; width: 100%; height: 100%; border-radius: 50%; }

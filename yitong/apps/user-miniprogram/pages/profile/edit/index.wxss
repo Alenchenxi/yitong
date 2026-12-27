@@ -152,3 +152,6 @@
   color: var(--color-text-desc);
   font-size: 52rpx;
 }
+
+/* P32 删除图标 */
+.photo-del-img { display: block; overflow: hidden; }

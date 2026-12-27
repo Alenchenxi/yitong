@@ -26,7 +26,7 @@
         </view>
       </view>
       <view class="empty" wx:elif="{{loaded}}">
-        <view class="empty-emoji">💌</view>
+        <image class="empty-emoji empty-img" src="/assets/images/empty-bottle.jpg" mode="aspectFit" />
         <view class="empty-title">还没有收到秋波</view>
         <view class="empty-tip">分享你的暗号，让同学来给你发秋波吧</view>
         <view class="empty-actions">
@@ -54,7 +54,7 @@
         </view>
       </view>
       <view class="empty" wx:elif="{{loaded}}">
-        <view class="empty-emoji">📤</view>
+        <image class="empty-emoji empty-img" src="/assets/images/empty-bottle.jpg" mode="aspectFit" />
         <view class="empty-title">还没有发出秋波</view>
         <view class="empty-tip">去给心动的人发一条秋波吧</view>
         <view class="empty-actions">

@@ -111,7 +111,8 @@ assert.match(themeTs, /detailSubmitTimer = setTimeout\(/, '提交锁延迟释放
 assert.match(themeTs, /detailDotStyle:\s*`background-color: \$\{option\.color\};`/, '选中圆点颜色取预览主题非暗色变体 color');
 assert.ok(!/detailDotStyle:[\s\S]{0,80}darkColor/.test(themeTs), '选中圆点不得取 darkColor');
 assert.match(themeWxml, /style="\{\{detailCurIndex === index \? detailDotStyle : ''\}\}"/, '选中圆点内联背景色走 TS 预计算');
-assert.ok(!/<image/.test(themeWxml), '主题页不新增图片');
+// P32 取消不新增图片约束：主题选中态改用 assets/icons 勾选图标
+assert.ok(!/<image[^>]*src="(?!\/assets\/icons\/)/.test(themeWxml), '主题页仅使用 assets/icons 图标素材');
 assert.match(themeWxml, /theme-\{\{theme\}\} theme-color-\{\{themeColorName\}\}/, '主题页根类主题契约保留');
 assert.match(themeTs, /themePageInitData\(\)/, '主题页保留 themePageInitData 初始数据');
 assertWxmlClean('pages/settings/theme/index.wxml', themeWxml);

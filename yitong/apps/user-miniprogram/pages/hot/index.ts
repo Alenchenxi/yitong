@@ -231,8 +231,8 @@ Page({
     themeColor: '#F9C801',
     // 顶部吸顶四段锚点（原版 areaList：图标+名称，选中态下划线/加粗；图标用简单字符代替原版网络图）
     areaList: [
-      { id: 'hotTen', icon: '★', name: '校内十大' },
-      { id: 'hotTrend', icon: '↗', name: '话题趋势' },
+      { id: 'hotTen', icon: '/assets/icons/ui-star-filled.png', name: '校内十大' },
+      { id: 'hotTrend', icon: '/assets/icons/ui-share.png', name: '话题趋势' },
       { id: 'hotTopic', icon: '▦', name: '热门版块' },
       { id: 'hotHistory', icon: '◷', name: '历史热帖' },
     ],

@@ -9,7 +9,7 @@
         data-id="{{item.id}}"
         bindtap="onTapAreaItem"
       >
-        <text class="area-icon">{{item.icon}}</text>
+        <image class="area-icon area-icon-img" src="{{item.icon}}" mode="aspectFit" />
         <text class="area-name">{{item.name}}</text>
         <view wx:if="{{activeAreaId === item.id}}" class="area-bottom-line"></view>
       </view>
@@ -17,7 +17,7 @@
     <!-- 首次进入提示条（原版顶部提示条原文语义，可点关闭，storage 只展示一次） -->
     <view wx:if="{{showHotHistoryTip}}" class="hot-history-tip" bindtap="closeHotHistoryTip">
       <text class="hot-history-tip-text">进入过校内十大前三的帖子会进入历史热帖榜单</text>
-      <text class="hot-history-tip-close">×</text>
+      <image class="hot-history-tip-close tip-close-img" src="/assets/icons/ui-close.png" mode="aspectFit" />
     </view>
   </view>
 
@@ -251,7 +251,7 @@
         bindcolumnchange="onTimeMachineColumnChange"
       >
         <view class="time-machine-text">
-          <text class="time-machine-icon">⏳</text>
+          <image class="time-machine-icon ui-icon ui-icon-sm" src="/assets/icons/ui-hourglass.png" mode="aspectFit" />
           <text class="time-machine-label">搭乘时光机，带你回到过去 ></text>
         </view>
       </picker>

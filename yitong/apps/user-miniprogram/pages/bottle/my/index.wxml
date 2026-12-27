@@ -25,7 +25,7 @@
         data-nickname="{{item.peerNickname}}"
         bindtap="openChat"
       >
-        <view class="conv-avatar">{{item.avatarText}}</view>
+        <view class="conv-avatar"><image wx:if="{{item.avatarUrl}}" class="bottle-avatar-img" src="{{item.avatarUrl}}" mode="aspectFill" /><block wx:else>{{item.avatarText}}</block></view>
         <view class="conv-info">
           <view class="conv-head">
             <text class="conv-nick">{{item.peerNickname}}</text>
@@ -40,7 +40,7 @@
       </view>
     </view>
     <view class="empty" wx:elif="{{!loading}}">
-      <view class="empty-emoji">🍾</view>
+      <image class="empty-emoji empty-img" src="/assets/images/empty-bottle.jpg" mode="aspectFit" />
       <view class="empty-title">还未有瓶聊消息</view>
       <view class="empty-tip">捞到喜欢的瓶子并收下，就能开启一场匿名对话</view>
       <view class="empty-btn" bindtap="goHome">去捞一个瓶子</view>
@@ -70,7 +70,7 @@
       </view>
     </view>
     <view class="empty" wx:elif="{{!loading}}">
-      <view class="empty-emoji">📮</view>
+      <image class="empty-emoji empty-img" src="/assets/images/empty-bottle.jpg" mode="aspectFit" />
       <view class="empty-title">还没有扔过瓶子</view>
       <view class="empty-tip">写下心情扔进海里，等待陌生人的回应</view>
       <view class="empty-btn" bindtap="goHome">去扔一个瓶子</view>

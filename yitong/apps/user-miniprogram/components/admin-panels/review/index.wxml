@@ -148,7 +148,7 @@ module.exports = {
       <view class="adm-reason-list">
         <view class="adm-reason-chip" wx:for="{{reportReasons}}" wx:key="*this">
           <text>{{item}}</text>
-          <text wx:if="{{item !== '其他'}}" class="adm-reason-del" data-reason="{{item}}" catchtap="deleteReportReason">✕</text>
+          <image wx:if="{{item !== '其他'}}" class="adm-reason-del adm-reason-del-img" data-reason="{{item}}" catchtap="deleteReportReason" src="/assets/icons/ui-close.png" mode="aspectFit" />
         </view>
       </view>
       <view class="adm-search">

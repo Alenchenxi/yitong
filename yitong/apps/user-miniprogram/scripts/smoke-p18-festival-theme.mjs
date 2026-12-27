@@ -83,7 +83,8 @@ assertBalancedWxml('pages/settings/theme/index.wxml', themeWxml);
 assertWxmlClean('pages/settings/theme/index.wxml', themeWxml);
 assertBalancedWxml('pages/settings/index.wxml', settingsWxml);
 assertWxmlClean('pages/settings/index.wxml', settingsWxml);
-assert.ok(!/<image/.test(themeWxml) && !/<image/.test(settingsWxml), '节日主题不新增图片');
+// P32 取消不新增图片约束：主题页选中态改用 assets/icons 勾选图标
+assert.ok(!/<image[^>]*src="(?!\/assets\/icons\/)/.test(themeWxml) && !/<image/.test(settingsWxml), '主题页仅使用 assets/icons 图标素材，设置页不新增图片');
 
 // 主题页：顶部提示条（限时生效中 + 结束日 + 恢复原主题名）+ 节日限定
 assert.match(themeWxml, /wx:if="\{\{festivalActive\}\}"[\s\S]*?festival-banner/, '主题页顶部提示条受 festivalActive 控制');

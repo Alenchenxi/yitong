@@ -102,3 +102,6 @@
   border-radius: 48rpx;
 }
 .pay-bar-btn.disabled { opacity: 0.6; }
+
+/* P32 安全图标 */
+.package-card .right-icon-img { width: 64rpx; height: 64rpx; }

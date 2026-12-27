@@ -346,3 +346,28 @@
   background: var(--yt-primary);
   color: var(--color-text-base);
 }
+
+/* P32 跑腿插画 */
+.hero {
+  position: relative;
+  overflow: hidden;
+}
+.hero-art {
+  position: absolute;
+  right: 12rpx;
+  top: 14rpx;
+  width: 150rpx;
+  height: 110rpx;
+  border-radius: 18rpx;
+  z-index: 1;
+  pointer-events: none;
+}
+.hero-title,
+.hero-sub,
+.hero-actions {
+  position: relative;
+  z-index: 1;
+}
+.hero-sub {
+  max-width: 66%;
+}

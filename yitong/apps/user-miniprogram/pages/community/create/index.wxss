@@ -130,3 +130,6 @@
 
 /* 暗色输入文字可读 */
 .input, .textarea, .salary-input, .loc-input { color: var(--yt-text-main); }
+
+/* P32 位置图标 */
+.locked-location .stat-icon { margin-right: 4rpx; vertical-align: -4rpx; }

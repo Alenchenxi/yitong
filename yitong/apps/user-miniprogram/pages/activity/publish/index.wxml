@@ -47,7 +47,7 @@
         <input class="field-input" value="{{form.location}}" data-key="location" bindinput="onInput" maxlength="200" />
         <view wx:if="{{!form.location}}" class="input-ph">线下地点</view>
       </view>
-      <button class="loc-btn" bindtap="onChooseLocation">📍 地图选点（支持搜索）</button>
+      <button class="loc-btn" bindtap="onChooseLocation"><image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-location.png" mode="aspectFit" />地图选点（支持搜索）</button>
     </view>
     <view wx:if="{{form.format !== 'OFFLINE'}}" class="field">
       <view class="field-label">参与方式或链接 <text class="req">*</text></view>

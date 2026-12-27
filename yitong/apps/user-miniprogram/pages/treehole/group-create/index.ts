@@ -9,7 +9,17 @@ import {
 } from '../../../utils/anonymous-content';
 
 const PRESET_TAGS = ['情感', '学习', '游戏', '音乐', '电影', '运动', '美食', '秘密校园', '闲聊'];
-const PRESET_EMOJIS = ['🌙', '⭐', '🌸', '🍀', '🌊', '☁️', '🔥', '🎵', '📚', '🎮'];
+// P32 群头像预设改为图标素材（原 emoji 头像替换）
+const PRESET_EMOJIS = [
+  '/assets/icons/ui-avatar-1.png',
+  '/assets/icons/ui-avatar-2.png',
+  '/assets/icons/ui-avatar-3.png',
+  '/assets/icons/ui-avatar-4.png',
+  '/assets/icons/ui-avatar-5.png',
+  '/assets/icons/ui-avatar-6.png',
+  '/assets/icons/ui-avatar-7.png',
+  '/assets/icons/ui-avatar-8.png',
+];
 
 Page({
   data: {
@@ -21,7 +31,7 @@ Page({
     isPrivate: false,
     tags: PRESET_TAGS.map((t) => ({ name: t, selected: false })),
     emojis: PRESET_EMOJIS,
-    avatarEmoji: '🌙',
+    avatarEmoji: '/assets/icons/ui-avatar-1.png',
     avatarUrl: '' as string,
     submitting: false,
   },

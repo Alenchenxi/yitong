@@ -32,7 +32,7 @@
             class="action-btn {{item.applauded ? 'action-done' : ''}}"
             data-code="{{item.code}}"
             bindtap="applaud"
-          >{{item.applauded ? '已送祝福' : '👏 送祝福'}}</view>
+          ><image wx:if="{{!item.applauded}}" class="applaud-icon ui-icon ui-icon-sm" src="/assets/icons/ui-heart.png" mode="aspectFit" />{{item.applauded ? '已送祝福' : '送祝福'}}</view>
           <view class="action-btn" data-code="{{item.code}}" bindtap="goGuess">猜一猜</view>
           <view class="action-btn" data-code="{{item.code}}" bindtap="openPoster">海报分享</view>
         </view>
@@ -43,12 +43,12 @@
     </view>
 
     <view class="empty" wx:elif="{{searched}}">
-      <view class="empty-emoji">🔍</view>
+      <image class="empty-emoji empty-img" src="/assets/images/empty-search.jpg" mode="aspectFit" />
       <view class="empty-title">没有找到相关暗号</view>
       <view class="empty-tip">请输入完整暗号：入学年-首字母-性别（如 2024-ZSX-XJJ）</view>
     </view>
     <view class="empty" wx:else>
-      <view class="empty-emoji">💘</view>
+      <image class="empty-emoji empty-img" src="/assets/images/empty-search.jpg" mode="aspectFit" />
       <view class="empty-title">搜索秋波暗号</view>
       <view class="empty-tip">请输入完整暗号：入学年-首字母-性别（如 2024-ZSX-XJJ），即可查看它收获了多少次秋波</view>
     </view>

@@ -180,6 +180,12 @@
   color: var(--yt-text-sub);
   font-weight: 400;
 }
+.tag-loc-icon {
+  width: 24rpx;
+  height: 24rpx;
+  margin-right: 4rpx;
+  vertical-align: -4rpx;
+}
 
 .video {
   width: 100%;
@@ -230,6 +236,19 @@
   color: var(--yt-primary);
 }
 
+.icon-img {
+  width: 32rpx;
+  height: 32rpx;
+  margin-right: 8rpx;
+  flex-shrink: 0;
+}
+
+.share-icon {
+  width: 32rpx;
+  height: 32rpx;
+  display: block;
+}
+
 .count { min-width: 32rpx; }
 
 /* 转发按钮：重置 button 默认样式，与 .action 对齐 */
@@ -241,6 +260,9 @@
   line-height: inherit;
   font-size: 32rpx;
   color: var(--yt-text-sub);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .share-btn::after { border: none; }
 
@@ -294,6 +316,10 @@
   color: var(--color-text-desc);
 }
 .card-flat .icon { font-size: 30rpx; margin-right: 6rpx; }
+.card-flat .icon-img { width: 30rpx; height: 30rpx; margin-right: 6rpx; }
+.card-flat .share-icon { width: 30rpx; height: 30rpx; }
 .card-flat .share-btn { font-size: 30rpx; line-height: 1; }
+.card-flat .tag-loc-icon { width: 22rpx; height: 22rpx; }
 .card-flat .badges { margin-bottom: 14rpx; }
 
+.tag-loc { display: inline-flex; align-items: center; }

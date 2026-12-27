@@ -18,7 +18,7 @@
     <view class="card">
       <view class="card-title">飞行条件</view>
       <view class="req-row" wx:for="{{requirements}}" wx:key="key">
-        <text class="req-dot {{item.met ? 'req-ok' : 'req-no'}}">{{item.met ? '✓' : '·'}}</text>
+        <view class="req-dot {{item.met ? 'req-ok' : 'req-no'}}"><image wx:if="{{item.met}}" class="req-dot-img" src="/assets/icons/ui-success.png" mode="aspectFit" /><text wx:else>·</text></view>
         <text class="req-label {{item.met ? '' : 'req-label-no'}}">{{item.label}}</text>
       </view>
       <view class="req-tip">我的学校：{{mySchool ? mySchool : '未填写'}} · {{canFly ? '条件已满足，可跨校匹配' : '完善以上条件后可跨校匹配'}}</view>

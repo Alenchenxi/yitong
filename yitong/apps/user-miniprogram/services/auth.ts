@@ -23,14 +23,14 @@ export function roleLabel(r: string): string {
 export interface RoleOption {
   key: string;      // USER | MERCHANT | ADMIN
   label: string;    // 用户端 | 商家端 | 管理端
-  emoji: string;
+  icon: string;
   desc: string;
 }
 
 export const ALL_ROLES: RoleOption[] = [
-  { key: 'USER', label: '用户端', emoji: '👤', desc: '表白墙 · 兼职' },
-  { key: 'MERCHANT', label: '商家端', emoji: '🏪', desc: '入驻 · 发岗 · 报名管理' },
-  { key: 'ADMIN', label: '管理端', emoji: '⚙', desc: '审核 · 运营 · 封禁' },
+  { key: 'USER', label: '用户端', icon: '/assets/icons/ui-user.png', desc: '表白墙 · 兼职' },
+  { key: 'MERCHANT', label: '商家端', icon: '/assets/icons/ui-store.png', desc: '入驻 · 发岗 · 报名管理' },
+  { key: 'ADMIN', label: '管理端', icon: '/assets/icons/ui-settings.png', desc: '审核 · 运营 · 封禁' },
 ];
 
 /**

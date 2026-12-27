@@ -1,9 +1,10 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}} {{detailMode ? 'detail-page' : ''}}">
   <!-- 列表模式：duoduo chatTheme/index（P24-06 皮肤会员门槛 + 挂件装饰） -->
   <block wx:if="{{!detailMode}}">
+    <image class="theme-deco-bg" src="/assets/images/bg-chat-keai.jpg" mode="aspectFill" />
     <view class="tip">选择聊天气泡皮肤与装饰挂件，选择后聊天页立即生效{{isVip ? '' : '（带 VIP 标识的为会员专属）'}}</view>
     <view class="vip-banner" wx:if="{{!isVip}}" bindtap="goMember">
-      <text class="vip-banner-text">👑 开通会员解锁全部皮肤、头像框、气泡装饰与称号</text>
+      <view class="vip-banner-text"><image class="vip-banner-icon ui-icon ui-icon-sm" src="/assets/icons/ui-crown.png" mode="aspectFit" />开通会员解锁全部皮肤、头像框、气泡装饰与称号</view>
       <text class="vip-banner-link">去开通 ›</text>
     </view>
     <view class="wrap">
@@ -15,6 +16,7 @@
         bindtap="onClickItem"
       >
         <view class="preview-box {{item.locked ? 'locked' : ''}}" style="background: {{item.preview}};">
+          <image wx:if="{{item.thumb}}" class="preview-thumb" src="{{item.thumb}}" mode="aspectFill" />
           <view class="mock-other"></view>
           <view class="mock-own"></view>
           <view class="vip-ribbon" wx:if="{{item.vipOnly}}">VIP</view>
@@ -22,7 +24,7 @@
             <view class="active-tag">使用中</view>
           </view>
           <view class="lock-mask" wx:if="{{item.locked}}">
-            <view class="lock-tag">🔒 会员专属</view>
+            <view class="lock-tag"><image class="lock-tag-icon" src="/assets/icons/ui-lock.png" mode="aspectFit" />会员专属</view>
           </view>
         </view>
         <view class="theme-name">{{item.name}}</view>
@@ -41,7 +43,8 @@
           data-id="{{item.id}}"
           bindtap="onSelectDeco"
         >
-          <text class="deco-symbol">{{item.symbol}}</text>
+          <image wx:if="{{item.icon}}" class="deco-symbol deco-symbol-img" src="{{item.icon}}" mode="aspectFit" />
+          <text wx:else class="deco-symbol">{{item.symbol}}</text>
           <text class="deco-name">{{item.name}}</text>
           <text class="deco-vip" wx:if="{{item.vipOnly}}">VIP</text>
         </view>
@@ -58,7 +61,8 @@
           data-id="{{item.id}}"
           bindtap="onSelectDeco"
         >
-          <text class="deco-symbol">{{item.symbol}}</text>
+          <image wx:if="{{item.icon}}" class="deco-symbol deco-symbol-img" src="{{item.icon}}" mode="aspectFit" />
+          <text wx:else class="deco-symbol">{{item.symbol}}</text>
           <text class="deco-name">{{item.name}}</text>
           <text class="deco-vip" wx:if="{{item.vipOnly}}">VIP</text>
         </view>
@@ -75,7 +79,8 @@
           data-id="{{item.id}}"
           bindtap="onSelectDeco"
         >
-          <text class="deco-symbol">{{item.symbol}}</text>
+          <image wx:if="{{item.icon}}" class="deco-symbol deco-symbol-img" src="{{item.icon}}" mode="aspectFit" />
+          <text wx:else class="deco-symbol">{{item.symbol}}</text>
           <text class="deco-name">{{item.name}}</text>
           <text class="deco-vip" wx:if="{{item.vipOnly}}">VIP</text>
         </view>
@@ -98,6 +103,7 @@
             data-id="{{item.id}}"
             catchtap="previewBig"
           >
+            <image wx:if="{{item.thumb}}" class="preview-thumb" src="{{item.thumb}}" mode="aspectFill" />
             <view class="mock-other big"></view>
             <view class="mock-own big"></view>
             <view class="vip-ribbon" wx:if="{{item.vipOnly}}">VIP</view>

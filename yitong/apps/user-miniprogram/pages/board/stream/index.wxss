@@ -41,7 +41,7 @@
 .cover-wrap { position: relative; width: 100%; height: 300rpx; background: var(--color-bg-2); }
 .cover { width: 100%; height: 100%; display: block; }
 .cover-ph { display: flex; align-items: center; justify-content: center; }
-.cover-ph-icon { font-size: 64rpx; opacity: 0.5; }
+.cover-ph-icon { width: 64rpx; height: 64rpx; opacity: 0.5; }
 .media-badge {
   position: absolute;
   right: 12rpx;
@@ -89,3 +89,6 @@
 .empty { padding-top: 220rpx; text-align: center; }
 .empty-emoji { font-size: 88rpx; }
 .empty-text { margin-top: 16rpx; font-size: 28rpx; color: var(--color-text-desc); }
+
+/* P32 点赞图标对齐 */
+.like { display: inline-flex; align-items: center; }

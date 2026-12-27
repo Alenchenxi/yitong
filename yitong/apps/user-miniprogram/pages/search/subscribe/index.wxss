@@ -212,3 +212,6 @@
 
 /* 暗色 primary-dark 文字改浅色（根节点或宿主页主题根覆写，覆盖 post-card 等组件继承） */
 .page-theme-root.theme-dark { --yt-primary-dark: var(--yt-text-main); }
+
+/* P32 删除图标 */
+.chip-del-img { width: 26rpx; height: 26rpx; }

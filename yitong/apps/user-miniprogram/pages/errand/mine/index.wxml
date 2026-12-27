@@ -35,7 +35,7 @@
     <view class="retry-btn" bindtap="onRetry">重新加载</view>
   </view>
   <view wx:elif="{{loaded && !list.length}}" class="state-box">
-    <view class="state-emoji">📋</view>
+    <image class="state-emoji empty-img" src="/assets/images/empty-post.jpg" mode="aspectFit" />
     <view class="state-text">{{identity === 'author' ? '暂无发布的订单' : '暂无接单记录'}}</view>
     <view class="retry-btn" bindtap="goHall">{{identity === 'author' ? '去任务大厅看看' : '去大厅接单'}}</view>
   </view>

@@ -41,7 +41,7 @@
         data-role="{{item.key}}"
         bindtap="switchToRole"
       >
-        <text class="role-emoji">{{item.emoji}}</text>
+        <image class="role-emoji role-emoji-img" src="{{item.icon}}" mode="aspectFit" />
         <text class="role-label">{{item.label}}</text>
         <text class="role-desc">{{item.desc}}</text>
         <text class="role-tag" wx:if="{{currentRole === item.key}}">当前</text>

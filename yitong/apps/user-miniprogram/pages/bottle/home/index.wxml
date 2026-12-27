@@ -10,14 +10,14 @@
         <view class="wave wave-1 {{throwAni ? 'throw-ani' : ''}}"></view>
         <view class="wave wave-2 {{getAni ? 'get-ani' : ''}}"></view>
         <view class="wave wave-3"></view>
-        <view class="bottle-float {{throwAni ? 'throw-ani' : ''}}">🍾</view>
+        <image class="bottle-float bottle-float-img {{throwAni ? 'throw-ani' : ''}}" src="/assets/images/illustration-bottle.jpg" mode="aspectFit" />
       </view>
     </view>
 
     <!-- P27 首页：学生证件认证入口（显示 studentVerified 状态） -->
     <view class="credential-banner {{studentVerified ? 'credential-banner-verified' : ''}}" bindtap="goCredential">
       <view class="credential-left">
-        <text class="credential-icon">🪪</text>
+        <image class="credential-icon ui-icon ui-icon-sm" src="/assets/icons/ui-id.png" mode="aspectFit" />
         <view class="credential-text-wrap">
           <text class="credential-label">学生证件认证{{studentVerified ? ' · 已认证' : ''}}</text>
           <text class="credential-text">{{credentialTip}}</text>
@@ -56,20 +56,20 @@
     <!-- 快捷入口：秋波 / 账户 / 跨校飞行 / 匹配池 -->
     <view class="quick-grid">
       <view class="quick-item" bindtap="goQiubo">
-        <view class="quick-emoji">💌</view>
+        <image class="quick-emoji ui-icon ui-icon-lg" src="/assets/icons/ui-heart-handshake.png" mode="aspectFit" />
         <view class="quick-name">秋波暗号</view>
         <view class="quick-badge" wx:if="{{qiuboUnread > 0}}">{{qiuboUnread}}</view>
       </view>
       <view class="quick-item" bindtap="goAccount">
-        <view class="quick-emoji">🪙</view>
+        <image class="quick-emoji ui-icon ui-icon-lg" src="/assets/icons/ui-coin.png" mode="aspectFit" />
         <view class="quick-name">我的账户</view>
       </view>
       <view class="quick-item" bindtap="goFly">
-        <view class="quick-emoji">✈️</view>
+        <image class="quick-emoji ui-icon ui-icon-lg" src="/assets/icons/ui-plane.png" mode="aspectFit" />
         <view class="quick-name">跨校飞行</view>
       </view>
       <view class="quick-item" bindtap="goMatch">
-        <view class="quick-emoji">🧭</view>
+        <image class="quick-emoji ui-icon ui-icon-lg" src="/assets/icons/ui-compass.png" mode="aspectFit" />
         <view class="quick-name">匹配池</view>
         <view class="quick-badge" wx:if="{{unreadTotal > 0}}">{{unreadTotal}}</view>
       </view>
@@ -92,11 +92,11 @@
     <!-- 主操作 -->
     <view class="action-row">
       <view class="action-btn action-primary" bindtap="toggleThrowForm">
-        <text class="action-emoji">✍️</text>
+        <image class="action-emoji ui-icon ui-icon-lg" src="/assets/icons/ui-edit.png" mode="aspectFit" />
         <text class="action-text">{{showThrowForm ? '收起瓶子' : '扔一个'}}</text>
       </view>
       <view class="action-btn action-primary" bindtap="doPick">
-        <text class="action-emoji">🎣</text>
+        <image class="action-emoji ui-icon ui-icon-lg" src="/assets/icons/ui-fish.png" mode="aspectFit" />
         <text class="action-text">{{picking ? '捞取中…' : '捞一个'}}</text>
       </view>
     </view>
@@ -116,7 +116,7 @@
     <!-- P24-06 会员续费入口（匹配池 5 折 / 聊天气泡皮肤与挂件） -->
     <view class="vip-entry" bindtap="goVip">
       <view class="vip-entry-left">
-        <text class="vip-entry-icon">👑</text>
+        <image class="vip-entry-icon ui-icon ui-icon-lg" src="/assets/icons/ui-crown.png" mode="aspectFit" />
         <view class="vip-entry-info">
           <view class="vip-entry-title">会员中心</view>
           <view class="vip-entry-sub">匹配池 5 折 · 专属聊天气泡与装饰挂件</view>
@@ -188,7 +188,7 @@
         <view class="paper-image-mask">收下瓶子查看图片</view>
       </view>
       <view class="author-card" wx:if="{{picked.authorView}}" bindtap="openAuthorCard">
-        <view class="author-avatar">{{picked.authorView.avatarText}}</view>
+        <view class="author-avatar"><image wx:if="{{picked.authorView.avatarUrl}}" class="bottle-avatar-img" src="{{picked.authorView.avatarUrl}}" mode="aspectFill" /><block wx:else>{{picked.authorView.avatarText}}</block></view>
         <view class="author-info">
           <view class="author-name">
             <text>{{picked.authorView.nickname}}</text>

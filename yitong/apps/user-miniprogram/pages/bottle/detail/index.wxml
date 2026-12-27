@@ -2,7 +2,7 @@
   <view class="loading" wx:if="{{loading}}">加载中…</view>
 
   <view class="empty" wx:elif="{{!detail}}">
-    <view class="empty-emoji">🍾</view>
+    <image class="empty-emoji empty-img" src="/assets/images/empty-bottle.jpg" mode="aspectFit" />
     <view class="empty-title">漂流瓶不见了</view>
     <view class="empty-tip">它可能已被作者删除或被平台下架</view>
   </view>
@@ -27,7 +27,7 @@
     </view>
 
     <view class="author-card" wx:if="{{detail.authorView}}" bindtap="openAuthorCard">
-      <view class="author-avatar">{{detail.authorView.avatarText}}</view>
+      <view class="author-avatar"><image wx:if="{{detail.authorView.avatarUrl}}" class="bottle-avatar-img" src="{{detail.authorView.avatarUrl}}" mode="aspectFill" /><block wx:else>{{detail.authorView.avatarText}}</block></view>
       <view class="author-info">
         <view class="author-name">
           <text>{{detail.authorView.nickname}}</text>

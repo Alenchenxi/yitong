@@ -275,3 +275,45 @@
   line-height: 26rpx;
   font-weight: 700;
 }
+
+/* P32 皮肤缩略图 / 逆向背景 / 挂件图标 */
+.page {
+  position: relative;
+  overflow-x: hidden;
+}
+.theme-deco-bg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 360rpx;
+  opacity: 0.14;
+  pointer-events: none;
+  z-index: 0;
+}
+.tip, .vip-banner, .wrap, .deco-section {
+  position: relative;
+  z-index: 1;
+}
+.preview-thumb {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+}
+.mock-other, .mock-own { z-index: 1; }
+.active-mask, .lock-mask, .vip-ribbon { z-index: 2; }
+.lock-tag {
+  display: inline-flex;
+  align-items: center;
+}
+.lock-tag-icon {
+  width: 20rpx;
+  height: 20rpx;
+  margin-right: 4rpx;
+  filter: brightness(0) invert(1);
+}
+.vip-banner-icon { margin-right: 6rpx; vertical-align: -4rpx; }
+.deco-symbol-img { width: 28rpx; height: 28rpx; }

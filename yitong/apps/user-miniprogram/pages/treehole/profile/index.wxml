@@ -9,7 +9,7 @@
   <view class="card">
     <view class="title">匿名头像</view>
     <view class="avatars">
-      <view class="avatar-opt {{avatar === item ? 'on' : ''}}" wx:for="{{avatars}}" wx:key="*this" data-avatar="{{item}}" bindtap="pickAvatar">{{item}}</view>
+      <view class="avatar-opt {{avatar === item ? 'on' : ''}}" wx:for="{{avatars}}" wx:key="*this" data-avatar="{{item}}" bindtap="pickAvatar"><image class="avatar-opt-img" src="{{item}}" mode="aspectFit" /></view>
     </view>
   </view>
 

@@ -17,6 +17,7 @@ import {
 
 interface ConversationItem extends BottleConversationVo {
   timeText: string;
+  avatarUrl: string;
   avatarText: string;
   previewText: string;
 }
@@ -72,7 +73,8 @@ Page({
         conversations: (conv.list || []).map((item) => ({
           ...item,
           timeText: formatTime(item.lastAt),
-          avatarText: item.peerAvatar || '🌙',
+          avatarUrl: /^\/assets\//.test(item.peerAvatar || '') ? item.peerAvatar || '' : '',
+          avatarText: (item.peerNickname || '').slice(0, 1) || '匿',
           previewText: item.lastMessage || '收下了你的漂流瓶，打个招呼吧',
         })),
         unreadTotal: conv.unreadTotal || 0,

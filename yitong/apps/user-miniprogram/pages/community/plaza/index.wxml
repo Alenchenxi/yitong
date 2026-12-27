@@ -33,7 +33,7 @@
         <view wx:if="{{!item.isMember}}" class="join-btn" data-id="{{item.id}}" data-name="{{item.name}}" catchtap="onJoin">加入</view>
       </view>
       <view class="yt-empty" wx:if="{{!loading && circles.length === 0}}">
-        <view class="yt-empty-emoji">🌐</view>
+        <image class="yt-empty-emoji empty-img" src="/assets/images/empty-activity.jpg" mode="aspectFit" />
         <view class="yt-empty-text">该分类暂无圈子</view>
       </view>
       <view class="loading-tip" wx:if="{{loading}}">加载中...</view>

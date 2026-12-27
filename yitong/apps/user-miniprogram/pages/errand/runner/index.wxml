@@ -77,7 +77,7 @@
           <view class="agreement-version">协议版本：{{agreement.version}}</view>
         </view>
         <view wx:if="{{showForm}}" class="agree-row" bindtap="toggleAgreed">
-          <view class="checkbox {{agreed ? 'checkbox-on' : ''}}">{{agreed ? '✓' : ''}}</view>
+          <view class="checkbox {{agreed ? 'checkbox-on' : ''}}"><image wx:if="{{agreed}}" class="checkbox-img" src="/assets/icons/ui-check-dark.png" mode="aspectFit" /></view>
           <text class="agree-text">我已阅读并同意《{{agreement.title}}》</text>
         </view>
       </view>

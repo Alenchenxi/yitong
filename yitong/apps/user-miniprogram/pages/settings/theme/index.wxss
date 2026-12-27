@@ -649,3 +649,6 @@
   opacity: 0;
   pointer-events: none;
 }
+
+/* P32 勾选图标对齐 */
+.select-icon { display: flex; align-items: center; justify-content: center; }

@@ -520,6 +520,7 @@
 
 .matched-flow {
   border: 2rpx solid var(--yt-primary);
+}
 
 /* P24-06 会员匹配折扣提示 / 续费入口 */
 .vip-match-tip {
@@ -545,3 +546,17 @@
   font-size: 24rpx;
   color: var(--yt-text-link);
 }
+
+/* P32 空态/占位插画 */
+.searching-img,
+.fail-img {
+  width: 240rpx;
+  height: 180rpx;
+  border-radius: 24rpx;
+  margin: 0 auto;
+}
+.vip-match-icon {
+  margin-right: 6rpx;
+  vertical-align: -4rpx;
+}
+.searching-img, .fail-img { display: block; }

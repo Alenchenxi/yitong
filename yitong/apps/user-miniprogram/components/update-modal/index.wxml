@@ -6,20 +6,26 @@
   catchtap="noop"
 >
   <view class="um-modal {{visible ? 'um-modal--on' : ''}} theme-{{theme}} theme-color-{{themeColorName}}" catchtap="noop">
-    <!-- 顶部视觉区：轻量校园元素（❤️表白墙 💭树洞 💼兼职），纯 view/text 组合无图片资源 -->
+    <!-- 顶部视觉区：轻量校园元素（表白墙 / 秘密校园 / 兼职 图标），图标素材见 assets/icons -->
     <view class="um-visual">
       <view class="um-visual-blob"></view>
-      <view class="um-bubble um-bubble--left">❤️</view>
-      <view class="um-bubble um-bubble--mid">💭</view>
-      <view class="um-bubble um-bubble--right">💼</view>
-      <text class="um-spark um-spark--a">✨</text>
-      <text class="um-spark um-spark--b">✨</text>
+      <view class="um-bubble um-bubble--left">
+        <image class="um-bubble-img" src="/assets/icons/ui-heart-filled.png" mode="aspectFit" />
+      </view>
+      <view class="um-bubble um-bubble--mid">
+        <image class="um-bubble-img" src="/assets/icons/ui-comment.png" mode="aspectFit" />
+      </view>
+      <view class="um-bubble um-bubble--right">
+        <image class="um-bubble-img" src="/assets/icons/ui-briefcase.png" mode="aspectFit" />
+      </view>
+      <image class="um-spark um-spark--a" src="/assets/icons/ui-sparkles.png" mode="aspectFit" />
+      <image class="um-spark um-spark--b" src="/assets/icons/ui-sparkles.png" mode="aspectFit" />
       <view class="um-dot um-dot--a"></view>
       <view class="um-dot um-dot--b"></view>
     </view>
 
     <!-- 标题 + 副标题 -->
-    <view class="um-title">校园生活，有了<text class="um-title-accent">新变化</text> ✨</view>
+    <view class="um-title">校园生活，有了<text class="um-title-accent">新变化</text><image class="um-title-spark" src="/assets/icons/ui-sparkles.png" mode="aspectFit" /></view>
     <view class="um-subtitle">新版本已经准备好了，让校园生活更方便一点</view>
 
     <!-- 版本信息卡（内容多时内部滚动） -->
@@ -28,7 +34,7 @@
         <view class="um-card-label">发现新版本</view>
         <view class="um-version-line">
           <text class="um-version-cur">{{currentVersion ? 'v' + currentVersion : '当前版本'}}</text>
-          <text class="um-version-arrow">→</text>
+          <image class="um-version-arrow" src="/assets/icons/ui-arrow-right.png" mode="aspectFit" />
           <text class="um-version-new">{{latestVersion ? 'v' + latestVersion : '新版本'}}</text>
         </view>
         <view class="um-logs-label">本次更新</view>

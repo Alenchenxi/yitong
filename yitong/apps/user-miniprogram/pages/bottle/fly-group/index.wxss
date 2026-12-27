@@ -230,3 +230,14 @@
 .footer-space {
   height: 60rpx;
 }
+
+/* P32 条件勾选图标 */
+.req-dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.req-dot-img {
+  width: 24rpx;
+  height: 24rpx;
+}

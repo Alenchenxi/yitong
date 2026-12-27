@@ -14,10 +14,10 @@ import {
 } from '../../../utils/anonymous-content';
 
 const TYPES: Array<{ key: QuestionnaireType; title: string; desc: string; icon: string }> = [
-  { key: 'personality', title: '性格测试', desc: '测测你的匿名性格画像', icon: '🧠' },
-  { key: 'interest', title: '兴趣测试', desc: '发现你的兴趣标签', icon: '🎯' },
-  { key: 'values', title: '三观问卷', desc: '了解你的价值取向', icon: '⚖️' },
-  { key: 'mood', title: '心情问卷', desc: '记录此刻的心情状态', icon: '🌙' },
+  { key: 'personality', title: '性格测试', desc: '测测你的匿名性格画像', icon: '/assets/icons/ui-brain.png' },
+  { key: 'interest', title: '兴趣测试', desc: '发现你的兴趣标签', icon: '/assets/icons/ui-target.png' },
+  { key: 'values', title: '三观问卷', desc: '了解你的价值取向', icon: '/assets/icons/ui-scale.png' },
+  { key: 'mood', title: '心情问卷', desc: '记录此刻的心情状态', icon: '/assets/icons/ui-moon.png' },
 ];
 
 interface PageData {

@@ -1,7 +1,7 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
   <view class="success-page" wx:if="{{application}}">
     <view class="success-card">
-      <view class="success-icon">✓</view>
+      <image class="success-icon" src="/assets/icons/ui-check-dark.png" mode="aspectFit" />
       <view class="success-title">报名成功</view>
       <view class="success-sub">简历已发送给商家，可现在沟通岗位细节</view>
       <view class="success-job">
@@ -100,7 +100,7 @@
         <!-- P26 授权查看手机号（前端确认，对齐逆向投递确认弹窗） -->
         <view class="yt-card form-card auth-card">
           <view class="auth-row" bindtap="togglePhoneAuthorized">
-            <view class="auth-check {{phoneAuthorized ? 'checked' : ''}}">{{phoneAuthorized ? '✓' : ''}}</view>
+            <view class="auth-check {{phoneAuthorized ? 'checked' : ''}}"><image wx:if="{{phoneAuthorized}}" class="checkbox-img" src="/assets/icons/ui-check-dark.png" mode="aspectFit" /></view>
             <view class="auth-main">
               <view class="auth-title">授权查看手机号</view>
               <view class="auth-desc">提交后商家可查看你简历中填写的手机号</view>

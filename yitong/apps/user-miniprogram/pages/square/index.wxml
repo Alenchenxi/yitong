@@ -3,7 +3,7 @@
   <view class="top-nav" style="padding-top: {{navTop}}px;">
     <view class="top-nav-inner" style="height: {{navHeight}}px; padding-right: {{navRight}}px;">
       <view class="nav-search" bindtap="goSearch">
-        <text class="search-icon">⌕</text>
+        <image class="search-icon-img" src="/assets/icons/ui-search.png" mode="aspectFit" />
         <swiper wx:if="{{topHotWords.length > 0}}" class="search-hot-swiper" vertical autoplay circular interval="{{3000}}">
           <swiper-item wx:for="{{topHotWords}}" wx:key="text">
             <view class="search-hot-line">
@@ -59,7 +59,7 @@
       <!-- 二级快捷入口（duoduo quick-entries 形态）：表白墙/树洞/兼职/活动/跑腿/版块/热榜/家教 -->
       <view class="quick-entries">
         <view class="quick-item" data-path="/pages/errand/home/index" bindtap="goQuickEntry">
-          <view class="quick-icon quick-icon-errand"><text class="quick-icon-glyph">跑</text></view>
+          <view class="quick-icon quick-icon-errand"><image class="quick-icon-img" src="/assets/icons/ui-errand.png" mode="aspectFit" /></view>
           <text class="quick-text">校园跑腿</text>
         </view>
         <view class="quick-item" data-path="/pages/confession/index" bindtap="goQuickEntry">
@@ -79,15 +79,15 @@
           <text class="quick-text">活动</text>
         </view>
         <view class="quick-item" data-path="/pages/board/classify/index" bindtap="goQuickEntry">
-          <view class="quick-icon quick-icon-board"><text class="quick-icon-glyph">▦</text></view>
+          <view class="quick-icon quick-icon-board"><image class="quick-icon-img" src="/assets/icons/ui-board.png" mode="aspectFit" /></view>
           <text class="quick-text">版块</text>
         </view>
         <view class="quick-item" data-path="/pages/hot/index" bindtap="goQuickEntry">
-          <view class="quick-icon quick-icon-hot"><text class="quick-icon-glyph">🔥</text></view>
+          <view class="quick-icon quick-icon-hot"><image class="quick-icon-img" src="/assets/icons/ui-hot.png" mode="aspectFit" /></view>
           <text class="quick-text">热榜</text>
         </view>
         <view class="quick-item" bindtap="goTutorMiniProgram">
-          <view class="quick-icon quick-icon-tutor"><text class="quick-icon-glyph">教</text></view>
+          <view class="quick-icon quick-icon-tutor"><image class="quick-icon-img" src="/assets/icons/ui-tutor.png" mode="aspectFit" /></view>
           <text class="quick-text">家教</text>
         </view>
       </view>
@@ -275,20 +275,20 @@
   <!-- 空态插画 -->
   <view class="list-empty-placeholder" wx:if="{{!loading && items.length === 0}}">
     <view class="empty-illustration">
-      <text class="empty-emoji">📭</text>
+      <image class="empty-img" src="/assets/images/empty-post.jpg" mode="aspectFit" />
     </view>
     <text class="empty-text">暂无帖子</text>
   </view>
 
   <!-- 右下搜索胶囊（duoduo playground search-container） -->
   <view class="search-capsule" bindtap="goSearch">
-    <view class="search-capsule-icon"><text>⌕</text></view>
+    <view class="search-capsule-icon"><image class="search-capsule-img" src="/assets/icons/ui-search.png" mode="aspectFit" /></view>
     <text class="search-capsule-text">搜索与版块</text>
   </view>
 
   <!-- 悬浮发帖 -->
   <view class="fab" bindtap="goCreate">
-    <text class="fab-plus">＋</text>
+    <image class="fab-plus fab-plus-img" src="/assets/icons/ui-plus.png" mode="aspectFit" />
   </view>
   <canvas canvas-id="squareInvitePoster" class="timeline-invite-poster" width="375" height="375"></canvas>
 
@@ -297,7 +297,7 @@
     <view class="tag-panel" catchtap="noop">
       <view class="tag-overlay-head">
         <text class="tag-overlay-title">切换主题</text>
-        <view class="tag-overlay-close" catchtap="closeTags"><text>×</text></view>
+        <view class="tag-overlay-close" catchtap="closeTags"><image class="tag-overlay-close-img" src="/assets/icons/ui-close.png" mode="aspectFit" /></view>
       </view>
       <view class="tag-grid">
         <view wx:for="{{tagClassifyList}}" wx:key="name" class="tag-cell">

@@ -17,8 +17,8 @@
       </view>
       <view class="shop">{{item.merchantShopName}}</view>
       <view class="meta">
-        <text class="meta-item meta-location">📍 {{item.location}}</text>
-        <text class="meta-item">⏱ {{item.validityText}}</text>
+        <view class="meta-item meta-location"><image class="meta-icon ui-icon ui-icon-sm" src="/assets/icons/ui-location.png" mode="aspectFit" />{{item.location}}</view>
+        <view class="meta-item"><image class="meta-icon ui-icon ui-icon-sm" src="/assets/icons/ui-clock.png" mode="aspectFit" />{{item.validityText}}</view>
       </view>
       <view class="viewed-at">浏览于 {{fmt.dateTime(item.viewedAt)}}</view>
     </view>
@@ -27,7 +27,7 @@
   </view>
 
   <view class="empty" wx:elif="{{!loading}}">
-    <view class="empty-emoji">🕘</view>
+    <image class="empty-emoji empty-img" src="/assets/images/empty-job.jpg" mode="aspectFit" />
     <view class="empty-text">还没有浏览过兼职岗位</view>
   </view>
 </view>

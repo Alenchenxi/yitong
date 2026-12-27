@@ -19,6 +19,7 @@ const SYNC_FAILED_TEXT = '同步失败，请稍后重试';
 
 interface SessionItem extends AnonChatSessionVo {
   timeText: string;
+  avatarUrl: string;
   avatarText: string;
   shortPeerId: string;
 }
@@ -80,12 +81,17 @@ Page({
     try {
       const list = await listAnonChatSessions();
       this.setData({
-        list: list.map((s) => ({
-          ...s,
-          timeText: formatTime(s.lastAt),
-          avatarText: s.peerAvatar || '🌙',
-          shortPeerId: s.peerId.slice(0, 10),
-        })),
+        list: list.map((s) => {
+          const avatar = s.peerAvatar || '';
+          const isImg = /^(\/assets\/|https?:\/\/)/.test(avatar);
+          return {
+            ...s,
+            timeText: formatTime(s.lastAt),
+            avatarUrl: isImg ? avatar : '',
+            avatarText: isImg ? '' : avatar || (s.peerNickname || '').slice(0, 1) || '匿',
+            shortPeerId: s.peerId.slice(0, 10),
+          };
+        }),
         loading: false,
       });
       return true;

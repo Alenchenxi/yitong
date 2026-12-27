@@ -38,7 +38,7 @@
   <block wx:elif="{{tab === 'post'}}">
     <view class="post" wx:for="{{postResults}}" wx:key="id" data-id="{{item.id}}" catchtap="openPost">
       <view class="post-content"><text wx:if="{{item.platformPublished}}" class="yt-platform-badge">平台发布</text>{{item.content}}</view>
-      <view class="post-meta">{{item.authorNickname}} · {{item.timeText}} · ♥ {{item.likeCount}} · 💬 {{item.commentCount}}</view>
+      <view class="post-meta">{{item.authorNickname}} · {{item.timeText}} · <image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-heart.png" mode="aspectFit" />{{item.likeCount}} · <image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-comment.png" mode="aspectFit" />{{item.commentCount}}</view>
     </view>
     <view class="empty" wx:if="{{!loading && postResults.length === 0}}">无结果</view>
   </block>

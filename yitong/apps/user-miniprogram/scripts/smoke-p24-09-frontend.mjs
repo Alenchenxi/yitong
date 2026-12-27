@@ -68,8 +68,10 @@ assert.match(
 );
 const errandQuickBlock = quickEntries.match(/<view class="quick-item" data-path="\/pages\/errand\/home\/index"[\s\S]*?<\/text>\s*<\/view>/)?.[0] ?? '';
 assert.ok(errandQuickBlock.length > 0, '无法定位广场跑腿快捷入口块');
-assert.doesNotMatch(errandQuickBlock, /<image\b|\.png|\.jpg|\.jpeg|\.svg|\.webp/i, '广场跑腿入口不得引用新增图片');
-assert.match(errandQuickBlock, /class="quick-icon-glyph"[^>]*>跑<\/text>/, '广场跑腿入口图标使用 CSS/字符，不新增图片');
+// P32 取消不新增图片约束：跑腿入口改用 ui-errand 图标素材
+assert.match(errandQuickBlock, /<image[^>]*class="quick-icon-img"[^>]*src="\/assets\/icons\/ui-errand\.png"/, '广场跑腿入口使用 ui-errand 图标素材');
+assert.doesNotMatch(errandQuickBlock, /\.(?:jpg|jpeg|svg|webp)/i, '广场跑腿入口仅使用 ui-errand.png 图标');
+assert.match(squareWxss, /\.quick-icon-img\s*\{[^}]*width:\s*48rpx/s, '广场快捷入口图标尺寸统一');
 assert.match(squareWxss, /\.quick-icon-errand\s*\{[^}]*var\(--yt-primary-light\)/s, '广场跑腿图标背景必须复用主题 token');
 assert.match(squareWxss, /\.quick-icon-glyph\s*\{[^}]*color:\s*var\(--yt-primary-dark\)/s, '广场跑腿字符图标前景必须复用主题 token');
 assert.match(
@@ -112,7 +114,7 @@ const tabbarTemplateChecks = [
   [/class="tabbar-publish-text">发帖<\//, '中间按钮保留发帖文案'],
   [/hover-class="tabbar-popup-option-hover"[^>]*catchtap="goPublish"[\s\S]*?class="tabbar-popup-title">发帖<\//, '弹层发帖选项'],
   [/hover-class="tabbar-popup-option-hover"[^>]*catchtap="goErrand"[\s\S]*?class="tabbar-popup-title">校园跑腿<\//, '弹层校园跑腿选项'],
-  [/catchtap="goErrand"[\s\S]*?class="tabbar-popup-glyph">跑<\//, '跑腿选项图标使用字符/CSS，不新增图片'],
+  [/catchtap="goErrand"[\s\S]*?class="tabbar-popup-glyph-img"[\s\S]*?src="\/assets\/icons\/ui-errand\.png"/, 'P32 跑腿选项使用 ui-errand 图标素材'],
   [/class="tabbar-popup-cancel"[\s\S]*?>取消<\//, '弹层取消按钮'],
 ];
 for (const [pattern, message] of tabbarTemplateChecks) {
@@ -127,7 +129,9 @@ assert.match(tabbarWxss, /\.tabbar-popup-mask\s*\{[\s\S]*?position:\s*fixed;[\s\
 assert.match(tabbarWxss, /\.tabbar-popup-panel\s*\{[\s\S]*?position:\s*fixed;[\s\S]*?bottom:\s*calc\(var\(--yt-tabbar-height,\s*104rpx\)\s*\+\s*env\(safe-area-inset-bottom\)\s*\+\s*24rpx\);[\s\S]*?z-index:\s*1002;/, '弹层面板必须固定于 tabbar 上方并避让安全区');
 assert.match(tabbarWxss, /\.tabbar-publish\.open \.tabbar-publish-plus\s*\{[\s\S]*?transform:\s*rotate\(45deg\)/, '弹层展开时中间加号需旋转反馈');
 // 无新图片：custom-tab-bar 源码不出现静态图片字面量（图标仍走既有 items 路径）
-assert.doesNotMatch(tabbarWxml, /\.png|\.jpg|\.jpeg|\.svg|\.webp/i, 'custom tabBar 模板不得新增静态图片字面量');
+// P32 取消不新增图片约束：弹层跑腿选项改用 ui-errand 图标（其余仍走既有 items 路径）
+const tabbarWxmlStripped = tabbarWxml.replace(/\/assets\/icons\/ui-errand\.png/g, '');
+assert.doesNotMatch(tabbarWxmlStripped, /\.png|\.jpg|\.jpeg|\.svg|\.webp/i, 'custom tabBar 仅允许 ui-errand 图标素材');
 assert.doesNotMatch(tabbarWxss, /url\(|\.png|\.jpg|\.jpeg|\.svg|\.webp/i, 'custom tabBar 样式不得新增静态图片');
 // 未读角标 / 主题订阅 / 四 tab 骨架不回归
 assert.match(tabbarWxml, /item\.pagePath === '\/pages\/notifications\/index' && unreadBadge/, '消息未读角标不回归');

@@ -107,7 +107,7 @@
         <view class="field-item">
           <view class="label">报名问题（选填）</view>
           <view class="tags" wx:if="{{questions.length > 0}}">
-            <view class="tag" wx:for="{{questions}}" wx:key="*this" data-idx="{{index}}" bindtap="removeQuestion">{{item}} ✕</view>
+            <view class="tag" wx:for="{{questions}}" wx:key="*this" data-idx="{{index}}" bindtap="removeQuestion">{{item}} <image class="tag-x" src="/assets/icons/ui-close.png" mode="aspectFit" /></view>
           </view>
           <view class="add-row">
             <input class="add-input" value="{{questionInput}}" bindinput="onQuestionInput" placeholder="如：何时能到岗 / 有无相关经验" bindconfirm="addQuestion" />

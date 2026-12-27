@@ -32,7 +32,7 @@ const CATEGORY_OPTIONS: Opt[] = [
     label: JOB_CATEGORY_LABELS[value],
     selected: false,
   })),
-  { value: 'CUSTOM', label: '自定义', icon: '💼', selected: false },
+  { value: 'CUSTOM', label: '自定义', selected: false },
 ];
 const SETTLEMENT_OPTIONS: Opt[] = (Object.keys(SETTLEMENT_LABELS) as Settlement[]).map((value) => ({
   value,

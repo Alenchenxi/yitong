@@ -2,19 +2,19 @@
   <view class="loading" wx:if="{{loading}}">加载中…</view>
 
   <view class="empty" wx:elif="{{!card}}">
-    <view class="empty-emoji">🌊</view>
+    <image class="empty-emoji empty-img" src="/assets/images/empty-bottle.jpg" mode="aspectFit" />
     <view class="empty-title">资料卡不可见</view>
     <view class="empty-tip">匿名资料不存在或已被屏蔽</view>
   </view>
 
   <view class="card" wx:else>
     <view class="card-banner">
-      <view class="banner-emoji">🌊</view>
+      <image class="banner-emoji emoji-icon-img" src="/assets/icons/ui-bottle.png" mode="aspectFit" />
       <view class="banner-title">{{isSelf ? '我的匿名片卡' : '匿名片卡'}}</view>
     </view>
     <view class="card-body">
       <view class="avatar-row">
-        <view class="avatar">{{card.avatarText}}</view>
+        <view class="avatar"><image wx:if="{{card.avatarUrl}}" class="bottle-avatar-img" src="{{card.avatarUrl}}" mode="aspectFill" /><block wx:else>{{card.avatarText}}</block></view>
         <view class="name-block">
           <view class="nickname">{{card.nickname}}</view>
           <view class="sub-row">

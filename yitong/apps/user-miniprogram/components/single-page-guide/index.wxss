@@ -17,3 +17,6 @@
   line-height: 1.7;
   color: var(--yt-text-sub, #999);
 }
+
+/* P32 图标素材 */
+.sp-img { display: block; width: 96rpx; height: 96rpx; margin: 0 auto 20rpx; }

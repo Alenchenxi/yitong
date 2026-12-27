@@ -110,8 +110,8 @@ function avatarTextOf(name: string | null | undefined): string {
 }
 
 function genderSymbolOf(gender: string | null | undefined): string {
-  if (gender === 'male') return '♂';
-  if (gender === 'female') return '♀';
+  if (gender === 'male') return '男';
+  if (gender === 'female') return '女';
   return '';
 }
 

@@ -17,7 +17,7 @@ interface PodiumSlot {
   score: number;
 }
 
-const PLACE_MEDALS: Record<number, string> = { 1: '🥇', 2: '🥈', 3: '🥉' };
+const PLACE_MEDALS: Record<number, string> = { 1: '/assets/icons/ui-medal-1.png', 2: '/assets/icons/ui-medal-2.png', 3: '/assets/icons/ui-medal-3.png' };
 
 function buildPodiumSlots(list: SocietyLeaderboardItemVo[]): PodiumSlot[] {
   // 领奖台固定 2-1-3 位置：缺失名次以空槽占位，<3 条时不塌陷

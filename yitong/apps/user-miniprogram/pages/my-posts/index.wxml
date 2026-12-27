@@ -27,7 +27,7 @@
         </view>
         <view class="meta">
           <text>{{item.timeText}}</text>
-          <text class="stats" wx:if="{{item.likeCount !== undefined && activeTab !== 'favorites'}}">♥ {{item.likeCount}} · 💬 {{item.commentCount}}</text>
+          <view class="stats" wx:if="{{item.likeCount !== undefined && activeTab !== 'favorites'}}"><image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-heart.png" mode="aspectFit" />{{item.likeCount}} · <image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-comment.png" mode="aspectFit" />{{item.commentCount}}</view>
         </view>
       </view>
       <!-- P22 W2 我的闲置：标记已售出 / 重新上架 -->
@@ -38,7 +38,7 @@
     </view>
   </view>
   <view class="empty" wx:elif="{{!loading}}">
-    <view class="empty-emoji">📝</view>
+    <image class="empty-emoji empty-img" src="/assets/images/empty-post.jpg" mode="aspectFit" />
     <view class="empty-text">{{activeTab === 'posts' ? '还没发过帖子' : activeTab === 'trade' ? '还没有发过闲置' : activeTab === 'liked' ? '还没有点赞过帖子' : activeTab === 'favorites' ? '还没有收藏帖子' : activeTab === 'commented' ? '还没评论过帖子' : '还没有私密投稿'}}</view>
   </view>
   <view class="loading" wx:if="{{loading}}">加载中...</view>

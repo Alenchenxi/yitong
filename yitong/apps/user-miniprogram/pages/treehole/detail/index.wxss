@@ -301,3 +301,17 @@
 
 /* 暗色输入文字可读 */
 input, textarea { color: var(--yt-text-main); }
+
+/* P32 图标/头像素材 */
+.anon-guide-img { display: block; width: 160rpx; height: 160rpx; border-radius: 50%; margin: 0 auto; }
+.stat-icon { margin-right: 4rpx; vertical-align: -4rpx; }
+.share-btn { display: inline-flex; align-items: center; }
+
+/* P32 关闭图标 */
+.admire-panel-close-img { width: 36rpx; height: 36rpx; }
+.bar-reply-cancel-img { width: 30rpx; height: 30rpx; }
+.bar-image-remove-img { padding: 4rpx; box-sizing: border-box; }
+.loc-badge { display: inline-flex; align-items: center; }
+.admire-panel-close-img { display: inline-flex; align-items: center; }
+.c-like { display: inline-flex; align-items: center; }
+.stats view { display: inline-flex; align-items: center; }

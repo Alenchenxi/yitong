@@ -519,7 +519,7 @@
         </view>
 
         <view wx:if="{{parsed}}" class="parsed-tip">
-          <view class="parsed-check">✓</view>
+          <view class="parsed-check"><image class="parsed-check-img" src="/assets/icons/ui-check-white.png" mode="aspectFit" /></view>
           <text>已识别会议内容，请发送前核对并补全信息</text>
         </view>
 

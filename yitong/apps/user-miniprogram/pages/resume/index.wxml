@@ -21,7 +21,7 @@
   <view class="block">
     <text class="label">技能</text>
     <view class="tags" wx:if="{{skills.length > 0}}">
-      <view class="tag" wx:for="{{skills}}" wx:key="*this" data-s="{{item}}" bindtap="removeSkill">{{item}} ✕</view>
+      <view class="tag" wx:for="{{skills}}" wx:key="*this" data-s="{{item}}" bindtap="removeSkill">{{item}} <image class="tag-x" src="/assets/icons/ui-close.png" mode="aspectFit" /></view>
     </view>
     <view class="add-row">
       <input class="add-input" value="{{skillInput}}" bindinput="onSkillInput" placeholder="添加技能，如：PS / Excel / 摄影" bindconfirm="addSkill" />

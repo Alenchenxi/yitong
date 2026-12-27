@@ -11,7 +11,7 @@
       </view>
     </view>
     <view class="empty" wx:elif="{{loaded}}">
-      <view class="empty-emoji">🧾</view>
+      <image class="empty-emoji empty-img" src="/assets/images/empty-post.jpg" mode="aspectFit" />
       <view class="empty-title">暂无充值记录</view>
       <view class="empty-tip">充值成功后记录会显示在这里</view>
     </view>

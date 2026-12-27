@@ -494,3 +494,6 @@
   color: var(--color-text-link);
   background: var(--color-bg-2);
 }
+
+/* P32 操作图标 */
+.post-action-icon-img { width: 28rpx; height: 28rpx; }

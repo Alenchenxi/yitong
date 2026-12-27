@@ -734,3 +734,7 @@
   font-size: 22rpx;
   color: var(--color-text-desc);
 }
+
+/* P32 图标 */
+.area-icon-img { width: 28rpx; height: 28rpx; }
+.tip-close-img { width: 28rpx; height: 28rpx; }

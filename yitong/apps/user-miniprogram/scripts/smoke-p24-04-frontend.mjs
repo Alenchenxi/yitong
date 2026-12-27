@@ -58,8 +58,11 @@ assert.match(poster, /showShareImageMenu[\s\S]*?previewImage\(\{ current: path, 
 // 不新增静态图片：新代码不引用 assets/ 或位图文件（临时二维码文件名除外）
 const posterSources = [poster, postDetailTs, postDetailWxml, partyDetailTs, partyDetailWxml, referralTs, referralWxml];
 for (const [i, src] of posterSources.entries()) {
-  const stripped = src.replace(/poster-qr-\$\{safeKey\}\.png/g, '');
-  assert.doesNotMatch(stripped, /\/assets\/|\.png['"]|\.jpg['"]|\.jpeg['"]|\.svg['"]/i, `海报相关源码 #${i} 不得新增静态图片引用`);
+  // P32 取消不新增图片约束：允许引用 assets/icons、assets/images 图标/插画；海报 canvas 源码本身仍不引用位图
+  const stripped = src
+    .replace(/poster-qr-\$\{safeKey\}\.png/g, '')
+    .replace(/\/assets\/(?:icons|images)\/[\w.-]+\.(?:png|jpe?g|svg)/gi, '');
+  assert.doesNotMatch(stripped, /\/assets\/|\.png['"]|\.jpg['"]|\.jpeg['"]|\.svg['"]/i, `海报相关源码 #${i} 不得引用 assets 以外的静态图片`);
   assert.doesNotMatch(src, /<image[^>]+poster/, '海报入口不使用新增 image 资源');
 }
 

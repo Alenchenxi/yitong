@@ -42,7 +42,7 @@
     </view>
     <view class="info-expand" wx:if="{{!expanded && (post.description || post.requirements || post.contactPhone || post.contactWechat)}}" bindtap="onToggleExpand">
       <text>展开</text>
-      <text class="arrow">⌄</text>
+      <image class="arrow arrow-img" src="/assets/icons/ui-chevron-down.png" mode="aspectFit" />
     </view>
   </view>
 
@@ -77,7 +77,7 @@
     </view>
     <view class="info-collapse" bindtap="onToggleExpand">
       <text>收起</text>
-      <text class="arrow up">⌃</text>
+      <image class="arrow up arrow-img" src="/assets/icons/ui-chevron-up.png" mode="aspectFit" />
     </view>
   </view>
 

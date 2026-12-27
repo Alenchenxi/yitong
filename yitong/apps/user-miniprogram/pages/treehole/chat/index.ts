@@ -317,7 +317,8 @@ Page({
   async loadMyAvatar() {
     try {
       const profile = await getAnonProfile();
-      if (profile.avatar) this.setData({ myAvatar: profile.avatar });
+      const avatar = profile.avatar || '';
+      if (/^(\/assets\/|https?:)/.test(avatar)) this.setData({ myAvatar: avatar });
     } catch {
       // 拉取失败用占位头像
     }
@@ -328,7 +329,8 @@ Page({
     try {
       const author = await getAnonAuthor(peerAnonId);
       if (this.data.peerAnonId !== peerAnonId) return;
-      this.setData({ peerNickname: author.nickname, peerAvatar: author.avatar || '' });
+      const avatar = author.avatar || '';
+      this.setData({ peerNickname: author.nickname, peerAvatar: /^(\/assets\/|https?:)/.test(avatar) ? avatar : '' });
       this.applyDirectNavTitle();
     } catch {
       if (this.data.peerAnonId === peerAnonId) this.applyDirectNavTitle();

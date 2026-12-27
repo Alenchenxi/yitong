@@ -5,7 +5,7 @@
     <view class="image-grid" wx:if="{{!video && !keptVideoUrl}}">
       <view class="image-item" wx:for="{{imagePaths}}" wx:key="*this" bindlongpress="toggleDelete">
         <image class="selected-image" src="{{item}}" mode="aspectFill" data-src="{{item}}" bindtap="previewImage" />
-        <view class="remove-image" wx:if="{{showDelete}}" data-index="{{index}}" catchtap="removeImage" aria-role="button" aria-label="删除图片">×</view>
+        <image class="remove-image" wx:if="{{showDelete}}" data-index="{{index}}" catchtap="removeImage" aria-role="button" aria-label="删除图片" src="/assets/icons/ui-close-white.png" mode="aspectFit" />
       </view>
       <view
         wx:if="{{imagePaths.length < maxImageCount}}"
@@ -31,20 +31,20 @@
     </view>
     <view class="video-box" wx:if="{{video || keptVideoUrl}}" bindlongpress="toggleDelete">
       <video class="video" src="{{video ? video.localPath : keptVideoUrl}}" poster="{{video ? video.coverLocalPath : keptVideoCover}}" object-fit="cover" controls></video>
-      <view class="remove-image video-del" wx:if="{{showDelete}}" catchtap="removeVideo" aria-role="button" aria-label="删除视频">×</view>
+      <image class="remove-image video-del" wx:if="{{showDelete}}" catchtap="removeVideo" aria-role="button" aria-label="删除视频" src="/assets/icons/ui-close-white.png" mode="aspectFit" />
     </view>
     <view class="composer-count">{{content.length}}/500</view>
   </view>
   <!-- CR-006 发布地：地图选点，可选不强制；选中显示地点名，× 清除 -->
   <view class="location-section">
     <view class="location-entry" bindtap="pickLocation" wx:if="{{!chosenLocation}}" aria-role="button" aria-label="添加所在位置">
-      <text class="location-icon">📍</text>
+      <image class="location-icon ui-icon ui-icon-sm" src="/assets/icons/ui-location.png" mode="aspectFit" />
       <text class="location-text">所在位置</text>
     </view>
     <view class="location-entry chosen" wx:else>
-      <text class="location-icon">📍</text>
+      <image class="location-icon ui-icon ui-icon-sm" src="/assets/icons/ui-location.png" mode="aspectFit" />
       <text class="location-text loc-chosen">{{chosenLocation.name}}</text>
-      <text class="location-clear" catchtap="clearLocation" aria-role="button" aria-label="清除位置">×</text>
+      <image class="location-clear location-clear-img" catchtap="clearLocation" aria-role="button" aria-label="清除位置" src="/assets/icons/ui-close.png" mode="aspectFit" />
     </view>
   </view>
   <view class="mood-section">

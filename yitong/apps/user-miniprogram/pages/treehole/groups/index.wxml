@@ -2,10 +2,10 @@
   <!-- 我的群聊入口 + 创建入口 -->
   <view class="ops">
     <view class="ops-btn" bindtap="goMyGroups">
-      <text class="ops-emoji">💬</text><text>我的群聊 ({{myGroups.length}})</text>
+      <image class="ops-emoji ui-icon ui-icon-sm" src="/assets/icons/ui-comment.png" mode="aspectFit" /><text>我的群聊 ({{myGroups.length}})</text>
     </view>
     <view class="ops-btn ops-create" bindtap="goCreate">
-      <text class="ops-emoji">＋</text><text>创建群聊</text>
+      <image class="ops-emoji ui-icon ui-icon-sm" src="/assets/icons/ui-plus.png" mode="aspectFit" /><text>创建群聊</text>
     </view>
   </view>
 
@@ -23,19 +23,19 @@
       <view class="group-info">
         <view class="group-name">
           <text class="group-name-text">{{item.name}}</text>
-          <text class="group-private" wx:if="{{item.isPrivate}}">🔒</text>
+          <image class="group-private ui-icon ui-icon-sm" wx:if="{{item.isPrivate}}" src="/assets/icons/ui-lock.png" mode="aspectFit" />
           <text class="group-joined" wx:if="{{item.isMember}}">已加入</text>
         </view>
         <view class="group-desc" wx:if="{{item.description}}">{{item.description}}</view>
         <view class="group-meta">
-          <text class="group-count">👥 {{item.memberCount}}/{{item.maxMembers}}</text>
+          <view class="group-count"><image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-users.png" mode="aspectFit" />{{item.memberCount}}/{{item.maxMembers}}</view>
           <text class="group-tag" wx:for="{{item.tags}}" wx:for-item="tag" wx:key="*this">{{tag}}</text>
         </view>
       </view>
     </view>
   </view>
   <view class="yt-empty" wx:elif="{{!loading}}">
-    <view class="yt-empty-emoji">💬</view>
+    <image class="yt-empty-emoji empty-img" src="/assets/images/empty-chat.jpg" mode="aspectFit" />
     <view class="yt-empty-text">暂无群聊</view>
   </view>
 </view>

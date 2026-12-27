@@ -459,3 +459,11 @@
 
 /* 暗色 primary-dark 文字改浅色（根节点或宿主页主题根覆写，覆盖 post-card 等组件继承） */
 .page-theme-root.theme-dark { --yt-primary-dark: var(--yt-text-main); }
+
+/* P32 导航/入口图标 */
+.nav-glyph-img { width: 40rpx; height: 40rpx; }
+.nav-search-img { width: 28rpx; height: 28rpx; }
+
+/* P32 关闭图标 */
+.blue-tip-close-img { width: 26rpx; height: 26rpx; }
+.blue-tip-close-img { vertical-align: middle; }

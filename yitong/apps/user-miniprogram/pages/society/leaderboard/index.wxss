@@ -289,3 +289,7 @@
   font-size: 26rpx;
   color: var(--color-text-desc);
 }
+
+/* P32 奖牌图标 */
+.podium-medal-img { width: 56rpx; height: 56rpx; }
+.podium-medal-img { display: block; margin: 0 auto; }

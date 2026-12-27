@@ -10,8 +10,8 @@
       bindtap="openChat"
     >
       <view class="mc-head">
-        <view wx:if="{{item.peerAvatar}}" class="mc-avatar">{{item.peerAvatar}}</view>
-        <view wx:else class="mc-avatar ph">🌙</view>
+        <image wx:if="{{item.peerAvatar}}" class="mc-avatar mc-avatar-img" src="{{item.peerAvatar}}" mode="aspectFill" />
+        <image wx:else class="mc-avatar ph mc-avatar-img" src="/assets/images/avatar-default.png" mode="aspectFill" />
         <view class="mc-info">
           <view class="mc-nick">{{item.peerNickname}}</view>
           <view class="mc-time">{{item.timeText}}</view>
@@ -31,7 +31,7 @@
     </view>
   </view>
   <view class="empty" wx:elif="{{!loading}}">
-    <view class="empty-emoji">🔮</view>
+    <image class="empty-emoji empty-img" src="/assets/images/empty-activity.jpg" mode="aspectFit" />
     <view class="empty-text">还没有匹配记录</view>
   </view>
   <view class="loading" wx:if="{{loading}}">加载中...</view>

@@ -61,3 +61,7 @@
   height: 88rpx !important;
   line-height: 88rpx !important;
 }
+
+/* P32 角色图标 */
+.profile-menu-label { display: flex; align-items: center; }
+.role-ico { width: 28rpx; height: 28rpx; margin-right: 8rpx; }

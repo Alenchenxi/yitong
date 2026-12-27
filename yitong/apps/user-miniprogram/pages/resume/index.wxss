@@ -55,3 +55,6 @@
 
 /* 暗色输入文字可读 */
 .input, .add-input, .textarea { color: var(--yt-text-main); }
+
+/* P32 删除图标 */
+.tag-x { width: 20rpx; height: 20rpx; vertical-align: -2rpx; margin-left: 4rpx; }

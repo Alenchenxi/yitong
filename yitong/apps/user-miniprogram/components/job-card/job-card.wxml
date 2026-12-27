@@ -27,7 +27,7 @@
         <text class="shop">{{job.merchantShopName}}</text>
         <text class="city" wx:if="{{meta.cityText}}">{{meta.cityText}}</text>
       </view>
-      <text class="validity">⏱ {{job.validityText}}</text>
+      <view class="validity"><image class="ic" src="/assets/icons/ui-clock.png" mode="aspectFit" />{{job.validityText}}</view>
     </view>
     <view class="meta">
       <view class="author">
@@ -37,7 +37,7 @@
         </view>
         <text class="author-name">{{meta.authorName}}</text>
       </view>
-      <text class="meta-item meta-location">📍 {{job.location}}</text>
+      <view class="meta-item meta-location"><image class="ic" src="/assets/icons/ui-location.png" mode="aspectFit" />{{job.location}}</view>
       <text class="meta-item meta-distance" wx:if="{{job.distance != null}}">距你 {{job.distance}} km</text>
     </view>
   </view>

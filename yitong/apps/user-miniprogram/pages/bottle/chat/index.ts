@@ -66,7 +66,7 @@ Page({
     peerAnonId: '',
     bottleId: '',
     peerNickname: '匿名同学',
-    peerAvatar: '🌙',
+    peerAvatar: '',
     messages: [] as MessageItem[],
     inputValue: '',
     sending: false,

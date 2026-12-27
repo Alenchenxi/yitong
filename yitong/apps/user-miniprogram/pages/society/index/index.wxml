@@ -1,7 +1,7 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
   <!-- 顶部搜索入口 -->
   <view class="search-bar" bindtap="goSearch">
-    <text class="search-icon">⌕</text>
+    <image class="search-icon ui-icon" src="/assets/icons/ui-search.png" mode="aspectFit" />
     <text class="search-placeholder">搜索校内社团</text>
   </view>
 
@@ -52,7 +52,7 @@
     <view class="section-head">
       <view class="section-title">推荐社团</view>
       <view class="refresh-link {{randomLoadingAni ? 'is-loading' : ''}}" bindtap="refreshRandom">
-        <text class="refresh-icon">↻</text>
+        <image class="refresh-icon ui-icon ui-icon-md" src="/assets/icons/ui-refresh.png" mode="aspectFit" />
         <text class="refresh-text">换一换</text>
       </view>
     </view>

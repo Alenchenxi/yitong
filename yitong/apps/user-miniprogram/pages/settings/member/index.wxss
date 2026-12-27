@@ -511,3 +511,6 @@
   font-size: 28rpx;
   font-weight: 700;
 }
+
+/* P32 勾选图标对齐 */
+.plan-check, .benefit-dot { display: flex; align-items: center; justify-content: center; }

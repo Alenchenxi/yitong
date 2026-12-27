@@ -21,6 +21,7 @@ import {
 interface AuthorView {
   anonId: string;
   nickname: string;
+  avatarUrl: string;
   avatarText: string;
   genderLabel: string;
   school: string;
@@ -44,7 +45,8 @@ function buildAuthor(author: BottleCardVo | null): AuthorView | null {
   return {
     anonId: author.anonId,
     nickname: author.nickname || '匿名同学',
-    avatarText: author.avatar || '🌊',
+    avatarUrl: /^\/assets\//.test(author.avatar || '') ? author.avatar || '' : '',
+    avatarText: (author.nickname || '').slice(0, 1) || '匿',
     genderLabel: genderText(author.gender),
     school: author.school || '',
     mbti: author.mbti || '',

@@ -94,8 +94,8 @@ export async function listNearbyPeople(
       list: response.list.map((item) => ({
         id: item.anonId,
         nickname: item.nickname,
-        avatarUrl: null,
-        avatarText: item.avatar || '🌙',
+        avatarUrl: /^\/assets\//.test(item.avatar || '') ? item.avatar : null,
+        avatarText: /^\/assets\//.test(item.avatar || '') ? item.nickname.charAt(0) || '匿' : item.avatar || item.nickname.charAt(0) || '匿',
         following: item.following,
         distanceLabel: item.distanceLabel,
       })),

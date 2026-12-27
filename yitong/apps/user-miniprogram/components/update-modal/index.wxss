@@ -137,9 +137,20 @@
   top: 70rpx;
 }
 
+.um-bubble-img {
+  width: 48rpx;
+  height: 48rpx;
+}
+
+.um-bubble--mid .um-bubble-img {
+  width: 54rpx;
+  height: 54rpx;
+}
+
 .um-spark {
   position: absolute;
-  font-size: 24rpx;
+  width: 28rpx;
+  height: 28rpx;
   opacity: 0.9;
 }
 
@@ -151,7 +162,8 @@
 .um-spark--b {
   right: 90rpx;
   top: 40rpx;
-  font-size: 20rpx;
+  width: 22rpx;
+  height: 22rpx;
   opacity: 0.7;
 }
 
@@ -244,9 +256,19 @@
 }
 
 .um-version-arrow {
-  font-size: 28rpx;
-  color: var(--yt-text-weak);
+  width: 28rpx;
+  height: 28rpx;
   margin-right: 16rpx;
+  align-self: center;
+  color: var(--yt-text-weak);
+}
+
+.um-title-spark {
+  display: inline-block;
+  width: 34rpx;
+  height: 34rpx;
+  margin-left: 8rpx;
+  vertical-align: -6rpx;
 }
 
 .um-version-new {

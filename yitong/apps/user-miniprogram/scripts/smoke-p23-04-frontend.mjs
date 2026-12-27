@@ -120,7 +120,8 @@ for (const page of expectedPages) {
   assert.ok(!/position:\s*fixed/.test(wxss), `${base}.wxss 不得使用 position: fixed（几何隔离）`);
   assert.ok(!/color:\s*#[0-9a-fA-F]{3,6}/.test(ts), `${base}.ts 不得硬编码文字色 hex`);
   assert.ok(!/朵朵/.test(wxml) && !/朵朵/.test(ts) && !/朵朵/.test(wxss), `${base} 不得出现「朵朵」品牌`);
-  assert.ok(!/<image[^>]*src="\/?assets\//.test(wxml), `${base} 不引入新增图片资源`);
+  // P32 取消不新增图片约束：空态/图标使用 assets/images、assets/icons 素材
+  assert.ok(!/<image[^>]*src="\/?assets\/(?!icons\/|images\/)/.test(wxml), `${base} 仅引入 assets 下图标/插画素材`);
 }
 
 // 4. 瓶聊几何隔离骨架（底栏含 input，强制 flex + scroll-view + 非 fixed footer）
@@ -144,7 +145,8 @@ for (const page of expectedPages) {
   assert.match(homeWxss, /@keyframes wave-move/, '首页水面必须有 wave 动画');
   assert.match(homeWxss, /@keyframes bottle-sway/, '首页漂流瓶必须有漂浮动画');
   assert.match(read('pages/bottle/home/index.wxml'), /class="wave wave-1/, '首页必须渲染水波动画层');
-  assert.ok(!/<image[^>]*src="\/?assets\//.test(read('pages/bottle/home/index.wxml')), '首页不得引用新增图片');
+  // P32 取消不新增图片约束：首页插画/快捷图标使用 assets 素材
+  assert.ok(!/<image[^>]*src="\/?assets\/(?!icons\/|images\/)/.test(read('pages/bottle/home/index.wxml')), '首页仅引用 assets 下图标/插画素材');
 }
 
 // 6. 分包无新增图片文件

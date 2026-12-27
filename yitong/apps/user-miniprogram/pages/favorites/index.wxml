@@ -1,9 +1,9 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
   <view class="search-bar">
     <view class="search-box">
-      <text class="search-icon">⌕</text>
+      <image class="search-icon ui-icon ui-icon-sm" src="/assets/icons/ui-search.png" mode="aspectFit" />
       <input class="search-input" placeholder="搜索收藏内容/作者" value="{{keyword}}" confirm-type="search" bindinput="onKeywordInput" bindconfirm="onSearchConfirm" />
-      <view wx:if="{{keyword}}" class="search-clear" catchtap="onClearKeyword">✕</view>
+      <view wx:if="{{keyword}}" class="search-clear" catchtap="onClearKeyword"><image class="clear-icon-img" src="/assets/icons/ui-close.png" mode="aspectFit" /></view>
     </view>
   </view>
 
@@ -41,7 +41,7 @@
   </view>
 
   <view class="empty" wx:elif="{{!loading}}">
-    <view class="empty-emoji">⭐</view>
+    <image class="empty-emoji empty-img" src="/assets/images/empty-post.jpg" mode="aspectFit" />
     <view class="empty-text">{{emptyText}}</view>
   </view>
   <view class="loading" wx:if="{{loading}}">加载中...</view>

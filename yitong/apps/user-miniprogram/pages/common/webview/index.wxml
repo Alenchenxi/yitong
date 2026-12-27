@@ -3,7 +3,7 @@
        无 url 时给空态提示（不渲染 web-view，避免 src 空触发报错） -->
   <web-view wx:if="{{url}}" src="{{url}}" />
   <view class="webview-empty" wx:else>
-    <view class="webview-empty-emoji">🔗</view>
+    <image class="webview-empty-emoji empty-img" src="/assets/images/empty-post.jpg" mode="aspectFit" />
     <view class="webview-empty-text">链接缺失，无法打开网页</view>
   </view>
 </view>

@@ -35,7 +35,7 @@
         <view class="image-grid">
           <view wx:for="{{images}}" wx:key="index" class="image-item">
             <image class="image-preview" src="{{item.path}}" mode="aspectFill" data-index="{{index}}" bindtap="onPreviewImage" />
-            <view class="image-delete" data-index="{{index}}" catchtap="onDeleteImage">✕</view>
+            <view class="image-delete" data-index="{{index}}" catchtap="onDeleteImage"><image class="img-del-icon" src="/assets/icons/ui-close-white.png" mode="aspectFit" /></view>
           </view>
           <view wx:if="{{images.length < maxImages}}" class="image-add" bindtap="onChooseImages">
             <text class="image-add-plus">＋</text>
@@ -77,7 +77,7 @@
           <view wx:for="{{genderSlots}}" wx:key="*this" wx:for-index="gIdx" class="number-card">
             <view class="number-head">
               <text class="gender-label">{{gIdx === 0 ? '男' : '女'}}</text>
-              <text class="gender-icon {{gIdx === 0 ? 'gender-male' : 'gender-female'}}">{{gIdx === 0 ? '♂' : '♀'}}</text>
+              <image class="gender-icon gender-icon-img" src="{{gIdx === 0 ? '/assets/icons/ui-male.png' : '/assets/icons/ui-female.png'}}" mode="aspectFit" />
             </view>
             <view class="number-operate">
               <view class="num-btn" data-gender="{{gIdx === 0 ? 1 : 2}}" data-type="minus" catchtap="onOperateNumber">−</view>

@@ -85,7 +85,7 @@
             </block>
             <view wx:else class="private-empty">对方未填写隐私信息</view>
           </block>
-          <view wx:else class="private-lock">🔒 跑腿员接单后可见</view>
+          <view wx:else class="private-lock"><image class="private-lock-icon ui-icon ui-icon-sm" src="/assets/icons/ui-lock.png" mode="aspectFit" />跑腿员接单后可见</view>
         </view>
       </block>
 
@@ -182,7 +182,7 @@
     <view class="panel-img-row">
       <view wx:if="{{closeImage}}" class="img-item">
         <image class="img-pic" src="{{closeImage}}" mode="aspectFill" data-url="{{closeImage}}" bindtap="previewPhoto" />
-        <view class="img-del" bindtap="removeCloseImage">✕</view>
+        <view class="img-del" bindtap="removeCloseImage"><image class="img-del-icon" src="/assets/icons/ui-close-white.png" mode="aspectFit" /></view>
       </view>
       <view wx:else class="img-add" bindtap="chooseCloseImage">{{closeUploading ? '上传中…' : '＋ 添加照片（选填）'}}</view>
     </view>

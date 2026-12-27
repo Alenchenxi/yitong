@@ -1,7 +1,7 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
   <view class="search-bar">
     <input class="search-input" value="{{keyword}}" placeholder="搜索问题" bindinput="onInput" />
-    <text class="clear" wx:if="{{keyword}}" bindtap="clearInput">✕</text>
+    <image class="clear clear-icon-img" wx:if="{{keyword}}" bindtap="clearInput" src="/assets/icons/ui-close.png" mode="aspectFit" />
   </view>
 
   <block wx:if="{{!searching}}">

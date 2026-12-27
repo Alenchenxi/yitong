@@ -2,6 +2,7 @@
   <tab-page-header title="攒局" />
 
   <view class="party-body">
+    <image class="party-top-bg" src="/assets/images/bg-party-top.png" mode="aspectFill" />
     <!-- 页头下方：已攒翻牌 + 消息入口（保留 goMessages / 未读角标） -->
     <view class="home-top">
       <view class="gather-flip" data-count="{{gatheredCount}}" aria-label="已攒 {{gatheredCount}} 人">
@@ -16,7 +17,7 @@
         <text class="gather-label">人</text>
       </view>
       <view class="msg-entry" bindtap="goMessages">
-        <text class="msg-icon">✉</text>
+        <image class="msg-icon ui-icon ui-icon-sm" src="/assets/icons/ui-mail.png" mode="aspectFit" />
         <text class="msg-text">消息</text>
         <text wx:if="{{msgUnread > 0}}" class="msg-badge">{{msgUnreadText}}</text>
         <view wx:elif="{{msgHasDot}}" class="msg-badge-dot"></view>
@@ -32,6 +33,7 @@
         mode="aspectFill"
       />
       <view wx:else class="banner-fallback">
+        <image class="banner-fallback-art" src="/assets/images/illustration-party.jpg" mode="aspectFit" />
         <text class="banner-fallback-title">{{banner.title || '攒局广场'}}</text>
         <text class="banner-fallback-sub">发起或加入校园攒局，认识志同道合的人</text>
       </view>
@@ -40,11 +42,11 @@
     <!-- 双入口：我加入的局 / 发起攒局 -->
     <view class="entry-row">
       <view class="entry-card entry-join" bindtap="goJoinList">
-        <text class="entry-mark">≡</text>
+        <image class="entry-mark ui-icon ui-icon-sm" src="/assets/icons/ui-clipboard.png" mode="aspectFit" />
         <text class="entry-title">我加入的局</text>
       </view>
       <view class="entry-card entry-publish" bindtap="goPublish">
-        <text class="entry-mark">＋</text>
+        <image class="entry-mark ui-icon ui-icon-sm" src="/assets/icons/ui-plus.png" mode="aspectFit" />
         <text class="entry-title">发起攒局</text>
       </view>
     </view>
@@ -96,7 +98,7 @@
 
   <!-- 右下悬浮搜索 -->
   <view class="search-fab" bindtap="goSearch" aria-role="button" aria-label="搜索攒局">
-    <text class="search-fab-icon">⌕</text>
+    <image class="search-fab-icon ui-icon" src="/assets/icons/ui-search.png" mode="aspectFit" />
   </view>
 
   <update-modal />

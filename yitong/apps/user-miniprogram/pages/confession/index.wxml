@@ -2,7 +2,7 @@
 <tab-page-header title="表白墙" back="{{true}}">
   <view slot="actions" class="topbar">
     <view class="search-box" bindtap="goSearch">
-      <text class="search-icon">🔍</text>
+      <image class="search-icon ui-icon ui-icon-sm" src="/assets/icons/ui-search.png" mode="aspectFit" />
       <text class="search-ph">搜索帖子/用户</text>
     </view>
     <view class="publish-btn" bindtap="goCreate">发布</view>
@@ -13,7 +13,7 @@
   <view class="announce-bar" wx:if="{{announcements.length > 0}}">
     <swiper class="announce-swiper" autoplay circular interval="4000" vertical>
       <swiper-item wx:for="{{announcements}}" wx:key="id">
-        <text class="announce-text">📢 {{item.title}}：{{item.content}}</text>
+        <view class="announce-text"><image class="announce-icon ui-icon ui-icon-sm" src="/assets/icons/ui-announce.png" mode="aspectFit" />{{item.title}}：{{item.content}}</view>
       </swiper-item>
     </swiper>
   </view>
@@ -38,13 +38,13 @@
   </view>
 
   <view class="yt-empty" wx:elif="{{activeMainTab !== 'nearby' && !loading && !singlePage}}">
-    <view class="yt-empty-emoji">📭</view>
+    <image class="yt-empty-emoji empty-img" src="/assets/images/illustration-campus.jpg" mode="aspectFit" />
     <view class="yt-empty-text">还没有内容，去发第一条吧</view>
   </view>
 
   <!-- 悬浮发帖 -->
   <view wx:if="{{activeMainTab !== 'nearby' && !singlePage}}" class="fab" bindtap="goCreate">
-    <text class="fab-plus">＋</text>
+    <image class="fab-plus fab-plus-img" src="/assets/icons/ui-plus.png" mode="aspectFit" />
   </view>
 </view>
 

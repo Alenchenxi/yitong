@@ -39,7 +39,7 @@
 
     <!-- 匹配中 -->
     <view class="flow-card searching-card" wx:if="{{flowPhase === 'searching' || flowPhase === 'init'}}">
-      <view class="searching-emoji">📡</view>
+      <image class="searching-emoji searching-img" src="/assets/images/empty-search.jpg" mode="aspectFit" />
       <view class="searching-title">{{flowStateText}}</view>
       <view class="searching-sub">匹配有效期 {{searchTtlSec}} 秒，每秒刷新一次匹配状态</view>
       <view class="flow-note" wx:if="{{flowUsedFree}}">本次使用今日免费匹配次数</view>
@@ -61,7 +61,7 @@
         <text class="matched-title">匹配到同频同学</text>
       </view>
       <view class="matched-body" wx:if="{{flowPeer}}" bindtap="openFlowPeerCard">
-        <view class="card-avatar matched-avatar">{{flowPeer.avatarText}}</view>
+        <view class="card-avatar matched-avatar"><image wx:if="{{flowPeer.avatarUrl}}" class="bottle-avatar-img" src="{{flowPeer.avatarUrl}}" mode="aspectFill" /><block wx:else>{{flowPeer.avatarText}}</block></view>
         <view class="card-info">
           <view class="card-name">
             <text>{{flowPeer.nickname}}</text>
@@ -84,7 +84,7 @@
 
     <!-- 匹配失败 / 已取消 -->
     <view class="flow-card fail-card" wx:if="{{flowPhase === 'failed' || flowPhase === 'aborted'}}">
-      <view class="fail-emoji">🌙</view>
+      <image class="fail-emoji fail-img" src="/assets/images/empty-search.jpg" mode="aspectFit" />
       <view class="fail-title">{{flowFailText}}</view>
       <view class="flow-expand-tip" wx:if="{{flowExpandText}}">{{flowExpandText}}</view>
       <view class="flow-actions" wx:if="{{flowPhase === 'failed'}}">
@@ -116,13 +116,13 @@
 
     <!-- P24-06 会员权益提示 / 续费入口（VIP 匹配消耗校园豆 5 折） -->
     <view class="vip-match-tip" bindtap="goVip">
-      <text class="vip-match-text">👑 会员匹配消耗校园豆 5 折（25 豆/次），续费享专属聊天气泡皮肤与挂件</text>
+      <view class="vip-match-text"><image class="vip-match-icon ui-icon ui-icon-sm" src="/assets/icons/ui-crown.png" mode="aspectFit" />会员匹配消耗校园豆 5 折（25 豆/次），续费享专属聊天气泡皮肤与挂件</view>
       <text class="vip-match-link">开通/续费 ›</text>
     </view>
 
     <!-- 我的匿名片卡 -->
     <view class="my-card" wx:if="{{myCard}}">
-      <view class="card-avatar">{{myCard.avatarText}}</view>
+      <view class="card-avatar"><image wx:if="{{myCard.avatarUrl}}" class="bottle-avatar-img" src="{{myCard.avatarUrl}}" mode="aspectFill" /><block wx:else>{{myCard.avatarText}}</block></view>
       <view class="card-info">
         <view class="card-name">
           <text>{{myCard.nickname}}</text>
@@ -179,7 +179,7 @@
         <text class="matched-score" wx:if="{{matchScore > 0}}">契合度 {{matchScore}}%</text>
       </view>
       <view class="matched-body" bindtap="openCard">
-        <view class="card-avatar matched-avatar">{{matchedCard.avatarText}}</view>
+        <view class="card-avatar matched-avatar"><image wx:if="{{matchedCard.avatarUrl}}" class="bottle-avatar-img" src="{{matchedCard.avatarUrl}}" mode="aspectFill" /><block wx:else>{{matchedCard.avatarText}}</block></view>
         <view class="card-info">
           <view class="card-name">
             <text>{{matchedCard.nickname}}</text>

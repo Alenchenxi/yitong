@@ -2,9 +2,9 @@
   <!-- P18-10 搜索框：圆角 + 清除图标（去文字搜索按钮，保留键盘 confirm 提交） -->
   <view class="search-bar">
     <view class="search-box">
-      <text class="search-icon">⌕</text>
+      <image class="search-icon ui-icon" src="/assets/icons/ui-search.png" mode="aspectFit" />
       <input class="input" placeholder="输入搜索文字" value="{{q}}" bindinput="onInput" bindconfirm="onConfirm" confirm-type="search" focus="{{inputFocus}}" />
-      <view wx:if="{{q}}" class="clear-icon" catchtap="onClearInput">✕</view>
+      <view wx:if="{{q}}" class="clear-icon" catchtap="onClearInput"><image class="clear-icon-img" src="/assets/icons/ui-close.png" mode="aspectFit" /></view>
     </view>
   </view>
 
@@ -66,7 +66,7 @@
       <view class="chips">
         <view class="chip" wx:for="{{history}}" wx:key="*this">
           <text class="chip-text" data-kw="{{item}}" catchtap="tapHistory">{{item}}</text>
-          <text class="chip-del" data-kw="{{item}}" catchtap="deleteHistoryTap">×</text>
+          <image class="chip-del chip-del-img" data-kw="{{item}}" catchtap="deleteHistoryTap" src="/assets/icons/ui-close.png" mode="aspectFit" />
         </view>
       </view>
     </view>
@@ -95,7 +95,7 @@
             </view>
             <view class="media-info">
               <text wx:if="{{item.platformPublished}}" class="yt-platform-badge">平台发布</text>
-              <text class="media-meta">♥ {{item.likeCount}} · 💬 {{item.commentCount}}</text>
+              <view class="media-meta"><image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-heart.png" mode="aspectFit" />{{item.likeCount}} · <image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-comment.png" mode="aspectFit" />{{item.commentCount}}</view>
             </view>
           </view>
         </view>
@@ -121,7 +121,7 @@
                 <text class="trade-nick">{{item.nickname}}</text>
                 <text class="trade-time">{{item.timeText}}</text>
               </view>
-              <view class="trade-meta">♥ {{item.likeCount}} · 💬 {{item.commentCount}}</view>
+              <view class="trade-meta"><image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-heart.png" mode="aspectFit" />{{item.likeCount}} · <image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-comment.png" mode="aspectFit" />{{item.commentCount}}</view>
             </view>
           </view>
         </view>
@@ -151,11 +151,11 @@
           </view>
           <view class="post-actions">
             <view class="post-action {{item.liked ? 'liked' : ''}}" data-id="{{item.id}}" catchtap="tapPostLike">
-              <text>{{item.liked ? '♥' : '♡'}}</text>
+              <image class="action-icon" src="{{item.liked ? '/assets/icons/ui-heart-filled.png' : '/assets/icons/ui-heart.png'}}" mode="aspectFit" />
               <text class="action-count">{{item.likeCount}}</text>
             </view>
             <view class="post-action" data-id="{{item.id}}" data-focus="1" catchtap="openPost">
-              <text>💬</text>
+              <image class="action-icon" src="/assets/icons/ui-comment.png" mode="aspectFit" />
               <text class="action-count">{{item.commentCount}}</text>
             </view>
           </view>
@@ -197,7 +197,7 @@
       <view class="post" wx:for="{{treeholeResults}}" wx:key="id" data-id="{{item.id}}" catchtap="openTreehole">
         <view class="post-badge">匿名<text wx:if="{{item.platformPublished}}" class="yt-platform-badge">平台发布</text></view>
         <view class="post-content"><text wx:for="{{item.contentSegments}}" wx:for-item="seg" wx:key="k" class="{{seg.hit ? 'seg-hit' : ''}}">{{seg.text}}</text></view>
-        <view class="post-meta">{{item.timeText}} · ♥ {{item.likeCount}} · 💬 {{item.commentCount}}</view>
+        <view class="post-meta">{{item.timeText}} · <image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-heart.png" mode="aspectFit" />{{item.likeCount}} · <image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-comment.png" mode="aspectFit" />{{item.commentCount}}</view>
       </view>
       <view class="empty" wx:if="{{!loading && treeholeResults.length === 0}}">{{pendingHint ? pendingHint : '没有找到对应的搜索内容'}}</view>
     </block>

@@ -27,7 +27,7 @@
       >
         <block wx:if="{{item.hasItem}}">
           <view class="podium-body">
-            <view class="podium-medal">{{item.medal}}</view>
+            <image class="podium-medal podium-medal-img" src="{{item.medal}}" mode="aspectFit" />
             <image class="podium-avatar" src="{{item.logo}}" mode="aspectFill" />
             <view class="podium-name">{{item.name}}</view>
             <view class="podium-score">{{item.score}}<text class="podium-unit">{{typeName}}</text></view>
@@ -58,7 +58,7 @@
   </view>
 
   <view class="empty-tip" wx:if="{{!loading && !hasBoard}}">
-    <view class="empty-emoji">🏆</view>
+    <image class="empty-emoji empty-img" src="/assets/images/empty-activity.jpg" mode="aspectFit" />
     <view class="empty-text">暂无榜单数据</view>
   </view>
 

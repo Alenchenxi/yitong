@@ -37,7 +37,17 @@ interface PageData {
   blocks: BlockItem[];
 }
 
-const AVATARS = ['🌙', '🐱', '🦊', '🐧', '🦉', '🐢', '🌻', '🍄'];
+// P32 匿名头像预设改为图标素材（原 emoji 头像替换）
+const AVATARS = [
+  '/assets/icons/ui-avatar-1.png',
+  '/assets/icons/ui-avatar-2.png',
+  '/assets/icons/ui-avatar-3.png',
+  '/assets/icons/ui-avatar-4.png',
+  '/assets/icons/ui-avatar-5.png',
+  '/assets/icons/ui-avatar-6.png',
+  '/assets/icons/ui-avatar-7.png',
+  '/assets/icons/ui-avatar-8.png',
+];
 const MAX_TAGS = 8;
 
 // P1-13：标签从后端标签库加载（admin 可配置）；库为空时回退到内置预设

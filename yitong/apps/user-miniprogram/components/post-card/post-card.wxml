@@ -61,7 +61,7 @@
   </view>
   <!-- CR-006 发布地：市·区（仅匿名/树洞卡展示；存量帖无位置不渲染） -->
   <view class="tags" wx:if="{{post.locationCity}}">
-    <text class="tag tag-loc">📍{{post.locationCity}}{{post.locationDistrict ? ' · ' + post.locationDistrict : ''}}</text>
+    <view class="tag tag-loc"><image class="tag-loc-icon" src="/assets/icons/ui-location.png" mode="aspectFit" />{{post.locationCity}}{{post.locationDistrict ? ' · ' + post.locationDistrict : ''}}</view>
   </view>
   <view class="tags" wx:if="{{!anonymous && post.tags.length}}">
     <text class="tag tag-topic" wx:for="{{post.tags}}" wx:key="*this">#{{item}}</text>
@@ -81,16 +81,16 @@
   </view>
   <view class="actions">
     <view class="action {{disabled ? 'action-disabled' : ''}}" catchtap="onLike">
-      <text class="icon {{post.liked ? 'liked' : ''}}">{{post.liked ? '♥' : '♡'}}</text>
+      <image class="icon icon-img" src="{{post.liked ? '/assets/icons/ui-heart-filled.png' : '/assets/icons/ui-heart.png'}}" mode="aspectFit" />
       <text class="count">{{post.likeCount || 0}}</text>
     </view>
     <view class="action {{disabled ? 'action-disabled' : ''}} {{commentClosed ? 'action-closed' : ''}}" catchtap="onComment">
-      <text class="icon">{{commentClosed ? '🔒' : '💬'}}</text>
+      <image class="icon icon-img" src="{{commentClosed ? '/assets/icons/ui-lock.png' : '/assets/icons/ui-comment.png'}}" mode="aspectFit" />
       <text class="count" wx:if="{{!commentClosed}}">{{post.commentCount || 0}}</text>
       <text class="count" wx:else>评论已关闭</text>
     </view>
     <view class="action">
-      <text class="icon">👁</text>
+      <image class="icon icon-img" src="/assets/icons/ui-eye.png" mode="aspectFit" />
       <text class="count">{{post.viewCount || 0}}</text>
     </view>
     <!-- 转发给微信好友：open-type=share 触发宿主页 onShareAppMessage；catchtap 吞冒泡防跳详情 -->
@@ -100,6 +100,6 @@
       open-type="share"
       data-id="{{post.id}}"
       catchtap="onShareTap"
-    >↗</button>
+    ><image class="share-icon" src="/assets/icons/ui-share.png" mode="aspectFit" /></button>
   </view>
 </view>

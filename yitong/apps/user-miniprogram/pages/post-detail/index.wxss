@@ -1269,3 +1269,8 @@
 
 /* 暗色 primary-dark 文字改浅色（根节点或宿主页主题根覆写，覆盖 post-card 等组件继承） */
 .page-theme-root.theme-dark { --yt-primary-dark: var(--yt-text-main); }
+
+/* P32 关闭/移除图标 */
+.reply-cancel-img { width: 30rpx; height: 30rpx; }
+.comment-image-remove { display: inline-flex; align-items: center; gap: 6rpx; }
+.comment-image-remove-icon { width: 22rpx; height: 22rpx; }

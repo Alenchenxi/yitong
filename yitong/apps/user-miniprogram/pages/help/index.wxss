@@ -35,3 +35,6 @@
 
 /* 暗色输入文字可读 */
 .search-input { color: var(--yt-text-main); }
+
+/* P32 清除图标 */
+.clear-icon-img { vertical-align: middle; }

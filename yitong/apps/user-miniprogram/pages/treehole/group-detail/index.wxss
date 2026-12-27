@@ -70,3 +70,8 @@
 
 /* 暗色输入文字可读 */
 input, textarea { color: var(--yt-text-main); }
+
+/* P32 群聊图标 */
+.stat-icon { margin-right: 4rpx; vertical-align: -4rpx; }
+.group-private, .group-count, .announce-title, .chat-input-muted { display: inline-flex; align-items: center; }
+.img-btn-icon { display: block; }

@@ -821,3 +821,10 @@
   color: var(--yt-text-link);
   flex-shrink: 0;
 }
+
+/* P32 插画素材 */
+.bottle-float-img {
+  width: 170rpx;
+  height: 118rpx;
+  border-radius: 18rpx;
+}

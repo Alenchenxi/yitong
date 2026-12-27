@@ -143,3 +143,7 @@ page {
   font-size: 26rpx;
   color: var(--color-text-desc, #86909c);
 }
+
+/* P32 清除图标 */
+.clear-icon-img { width: 28rpx; height: 28rpx; }
+.clear-btn { display: flex; align-items: center; justify-content: center; }

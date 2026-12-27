@@ -20,7 +20,7 @@
       <text class="head-initiator">{{detail.initiator.nickname}} 发起</text>
       <text class="head-scope">{{detail.scope === 'PLATFORM' ? '全圈可见' : detail.communityName}}</text>
     </view>
-    <view class="head-time">🕐 {{timeText}}</view>
+    <view class="head-time"><image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-clock.png" mode="aspectFit" />{{timeText}}</view>
     <view class="head-counts">
       <view class="count"><text class="count-num">{{detail.approvedCount}}</text><text class="count-label">正式报名</text></view>
       <view wx:if="{{detail.pendingCount}}" class="count"><text class="count-num">{{detail.pendingCount}}</text><text class="count-label">待审核</text></view>

@@ -7,8 +7,8 @@
     </view>
     <view class="group-name">{{group.name}}</view>
     <view class="group-meta">
-      <text class="group-private" wx:if="{{group.isPrivate}}">🔒 私密</text>
-      <text class="group-count">👥 {{group.memberCount}}/{{group.maxMembers}}</text>
+      <view class="group-private" wx:if="{{group.isPrivate}}"><image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-lock.png" mode="aspectFit" />私密</view>
+      <view class="group-count"><image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-users.png" mode="aspectFit" />{{group.memberCount}}/{{group.maxMembers}}</view>
     </view>
     <view class="group-desc" wx:if="{{group.description}}">{{group.description}}</view>
     <view class="group-tags" wx:if="{{group.tags.length > 0}}">
@@ -17,7 +17,7 @@
   </view>
 
   <view class="announce" wx:if="{{group.announcement}}">
-    <view class="announce-title">📢 群公告</view>
+    <view class="announce-title"><image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-announce.png" mode="aspectFit" />群公告</view>
     <view class="announce-body">{{group.announcement}}</view>
   </view>
 
@@ -71,11 +71,11 @@
 
   <!-- 发送输入（仅成员） -->
   <view class="chat-input" wx:if="{{group.isMember && !myMutedText}}">
-    <view class="img-btn" bindtap="sendImage">📷</view>
+    <view class="img-btn" bindtap="sendImage"><image class="img-btn-icon ui-icon ui-icon-md" src="/assets/icons/ui-camera.png" mode="aspectFit" /></view>
     <input class="input" placeholder="发消息…" value="{{draft}}" bindinput="onDraft" confirm-type="send" bindconfirm="send" />
     <button class="send-btn" size="mini" bindtap="send" disabled="{{sending || !canSend}}">发送</button>
   </view>
-  <view class="chat-input-muted" wx:elif="{{group.isMember && myMutedText}}">🔇 {{myMutedText}}</view>
+  <view class="chat-input-muted" wx:elif="{{group.isMember && myMutedText}}"><image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-mute.png" mode="aspectFit" />{{myMutedText}}</view>
   <view class="chat-input-disabled" wx:else>加入群聊后可发送消息</view>
   </block>
 </view>

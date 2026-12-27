@@ -5,7 +5,8 @@
 export interface ChatSkin {
   id: string;
   name: string;
-  preview: string; // 预览卡片渐变背景
+  preview: string; // 预览卡片渐变背景（图片缺失时兜底）
+  thumb: string; // P32 皮肤缩略图（聊天皮肤页展示，空串表示仅用渐变）
   vipOnly: boolean;
 }
 
@@ -13,36 +14,37 @@ export interface ChatDecoOption {
   id: string;
   name: string;
   symbol: string;
+  icon?: string; // P32 挂件图标素材（替代 emoji symbol）
   vipOnly: boolean;
 }
 
 export const CHAT_SKINS: ChatSkin[] = [
-  { id: 'default', name: '简约白', preview: 'linear-gradient(135deg, #ffffff 0%, #f2f3f5 100%)', vipOnly: false },
-  { id: 'sakura', name: '樱花粉', preview: 'linear-gradient(135deg, #ffe3ef 0%, #ffc2d8 100%)', vipOnly: false },
-  { id: 'ocean', name: '晴空蓝', preview: 'linear-gradient(135deg, #e0f0ff 0%, #a8d4ff 100%)', vipOnly: true },
-  { id: 'matcha', name: '抹茶绿', preview: 'linear-gradient(135deg, #e6f5e3 0%, #b7e0ae 100%)', vipOnly: true },
-  { id: 'sunset', name: '落日橘', preview: 'linear-gradient(135deg, #fff0e0 0%, #ffc48a 100%)', vipOnly: true },
-  { id: 'night', name: '星夜黑', preview: 'linear-gradient(135deg, #2b2b3d 0%, #10101c 100%)', vipOnly: true },
-  { id: 'royal', name: '鎏金', preview: 'linear-gradient(135deg, #fff4c2 0%, #f9c801 100%)', vipOnly: true },
+  { id: 'default', name: '简约白', preview: 'linear-gradient(135deg, #ffffff 0%, #f2f3f5 100%)', thumb: '', vipOnly: false },
+  { id: 'sakura', name: '樱花粉', preview: 'linear-gradient(135deg, #ffe3ef 0%, #ffc2d8 100%)', thumb: '/assets/images/chat-theme-sakura.jpg', vipOnly: false },
+  { id: 'ocean', name: '晴空蓝', preview: 'linear-gradient(135deg, #e0f0ff 0%, #a8d4ff 100%)', thumb: '/assets/images/chat-theme-ocean.jpg', vipOnly: true },
+  { id: 'matcha', name: '抹茶绿', preview: 'linear-gradient(135deg, #e6f5e3 0%, #b7e0ae 100%)', thumb: '/assets/images/chat-theme-matcha.jpg', vipOnly: true },
+  { id: 'sunset', name: '落日橘', preview: 'linear-gradient(135deg, #fff0e0 0%, #ffc48a 100%)', thumb: '/assets/images/chat-theme-sunset.jpg', vipOnly: true },
+  { id: 'night', name: '星夜黑', preview: 'linear-gradient(135deg, #2b2b3d 0%, #10101c 100%)', thumb: '/assets/images/chat-theme-night.jpg', vipOnly: true },
+  { id: 'royal', name: '鎏金', preview: 'linear-gradient(135deg, #fff4c2 0%, #f9c801 100%)', thumb: '/assets/images/chat-theme-royal.jpg', vipOnly: true },
 ];
 
-// 纯 CSS/字符挂件，不新增图片
+// P32 挂件改为图标素材
 export const AVATAR_FRAMES: ChatDecoOption[] = [
   { id: 'frame-none', name: '无头像框', symbol: '', vipOnly: false },
-  { id: 'frame-gold', name: '鎏金头像框', symbol: '👑', vipOnly: true },
-  { id: 'frame-spark', name: '星耀头像框', symbol: '✨', vipOnly: true },
+  { id: 'frame-gold', name: '鎏金头像框', symbol: '', icon: '/assets/icons/ui-crown.png', vipOnly: true },
+  { id: 'frame-spark', name: '星耀头像框', symbol: '', icon: '/assets/icons/ui-sparkles.png', vipOnly: true },
 ];
 
 export const BUBBLE_DECOS: ChatDecoOption[] = [
   { id: 'deco-none', name: '无气泡装饰', symbol: '', vipOnly: false },
-  { id: 'deco-star', name: '星光气泡', symbol: '✨', vipOnly: true },
-  { id: 'deco-crown', name: '皇冠气泡', symbol: '👑', vipOnly: true },
+  { id: 'deco-star', name: '星光气泡', symbol: '', icon: '/assets/icons/ui-sparkles.png', vipOnly: true },
+  { id: 'deco-crown', name: '皇冠气泡', symbol: '', icon: '/assets/icons/ui-crown.png', vipOnly: true },
 ];
 
 export const VIP_TITLES: ChatDecoOption[] = [
   { id: 'title-none', name: '无称号', symbol: '', vipOnly: false },
   { id: 'title-vip', name: '会员', symbol: 'VIP', vipOnly: true },
-  { id: 'title-star', name: '星耀会员', symbol: '★VIP', vipOnly: true },
+  { id: 'title-star', name: '星耀会员', symbol: 'SVIP', vipOnly: true },
 ];
 
 export interface ChatCosmeticsSelection {

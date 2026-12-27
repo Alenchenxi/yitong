@@ -514,3 +514,9 @@
   font-size: 36rpx;
   color: var(--color-text-desc);
 }
+
+/* P32 图标 */
+.clear-icon-img { width: 28rpx; height: 28rpx; }
+.action-icon { width: 28rpx; height: 28rpx; }
+.chip-del-img { width: 24rpx; height: 24rpx; vertical-align: middle; }
+.clear-icon { display: flex; align-items: center; justify-content: center; }

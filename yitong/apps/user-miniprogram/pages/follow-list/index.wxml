@@ -6,7 +6,7 @@
   </view>
   <view class="list" wx:if="{{list.length > 0}}">
     <view class="item" wx:for="{{list}}" wx:key="key" data-key="{{item.key}}" bindtap="openProfile">
-      <view wx:if="{{item.anonId}}" class="avatar anon-avatar">{{item.avatarText}}</view>
+      <image wx:if="{{item.anonId && item.avatarUrl}}" class="avatar" src="{{item.avatarUrl}}" mode="aspectFill" /><view wx:elif="{{item.anonId}}" class="avatar anon-avatar">{{item.avatarText}}</view>
       <image wx:elif="{{item.avatarUrl}}" class="avatar" src="{{item.avatarUrl}}" mode="aspectFill"></image>
       <view wx:else class="avatar ph">{{item.avatarText}}</view>
       <view class="meta">
@@ -19,7 +19,7 @@
     </view>
   </view>
   <view class="empty" wx:elif="{{!loading}}">
-    <view class="empty-emoji">🌱</view>
+    <image class="empty-emoji empty-img" src="/assets/images/empty-chat.jpg" mode="aspectFit" />
     <view class="empty-text">{{emptyText}}</view>
   </view>
   <view class="loading" wx:if="{{loading}}">加载中...</view>

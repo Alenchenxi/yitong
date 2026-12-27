@@ -102,7 +102,8 @@ for (const page of expectedPages) {
   assert.ok(!/position:\s*fixed/.test(wxss), `${base}.wxss 不得使用 position: fixed（几何隔离）`);
   assert.ok(!/color:\s*#[0-9a-fA-F]{3,6}/.test(ts), `${base}.ts 不得硬编码文字色 hex`);
   assert.ok(!/朵朵/.test(wxml) && !/朵朵/.test(ts) && !/朵朵/.test(wxss), `${base} 不得出现「朵朵」品牌`);
-  assert.ok(!/<image[^>]*src="\/?assets\//.test(wxml), `${base} 不引入新增图片资源`);
+  // P32 取消不新增图片约束：空态/图标使用 assets/images、assets/icons 素材
+  assert.ok(!/<image[^>]*src="\/?assets\/(?!icons\/|images\/)/.test(wxml), `${base} 仅引入 assets 下图标/插画素材`);
 }
 
 // 3. 分包下无新增图片文件（递归）

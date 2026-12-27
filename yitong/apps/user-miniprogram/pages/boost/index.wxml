@@ -21,7 +21,7 @@
 
   <block wx:elif="{{result.status === 'PAID'}}">
     <view class="success">
-      <view class="success-emoji">✅</view>
+      <image class="success-emoji success-img" src="/assets/icons/ui-success.png" mode="aspectFit" />
       <view class="success-text">推广成功，帖子已在推荐流顶部展示</view>
       <button class="yt-btn-secondary back-btn" bindtap="goBack">返回</button>
     </view>
@@ -29,7 +29,7 @@
 
   <block wx:elif="{{failed}}">
     <view class="success">
-      <view class="success-emoji">⚠️</view>
+      <image class="success-emoji success-img" src="/assets/icons/ui-warning.png" mode="aspectFit" />
       <view class="success-text">{{message || '支付未完成'}}</view>
       <button class="yt-btn-primary pay-btn" bindtap="pay">重新支付</button>
       <button class="yt-btn-secondary back-btn" bindtap="goBack">返回</button>
@@ -38,7 +38,7 @@
 
   <block wx:else>
     <view class="success">
-      <view class="success-emoji">⏳</view>
+      <image class="success-emoji success-img" src="/assets/icons/ui-hourglass.png" mode="aspectFit" />
       <view class="success-text">支付处理中</view>
       <button class="yt-btn-secondary back-btn" bindtap="goBack">返回</button>
     </view>

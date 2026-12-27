@@ -20,6 +20,7 @@ interface ResultView {
   guessCount: number;
   costText: string;
   nickname: string;
+  avatarUrl: string;
   avatarText: string;
   genderLabel: string;
   school: string;
@@ -36,11 +37,12 @@ interface GuessRecordView {
 
 function cardFields(card: BottleCardVo | null | undefined) {
   if (!card) {
-    return { nickname: '匿名同学', avatarText: '🌊', genderLabel: '', school: '', mbti: '', tags: [] as string[] };
+    return { nickname: '匿名同学', avatarUrl: '', avatarText: '匿', genderLabel: '', school: '', mbti: '', tags: [] as string[] };
   }
   return {
     nickname: card.nickname || '匿名同学',
-    avatarText: card.avatar || '🌊',
+    avatarUrl: /^\/assets\//.test(card.avatar || '') ? card.avatar || '' : '',
+    avatarText: (card.nickname || '').slice(0, 1) || '匿',
     genderLabel: genderText(card.gender),
     school: card.school || '',
     mbti: card.mbti || '',

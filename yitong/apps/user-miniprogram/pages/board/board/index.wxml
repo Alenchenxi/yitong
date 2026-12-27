@@ -5,10 +5,10 @@
       <view class="top-back-container">
         <view class="nav-icon-btn" catchtap="onBack"><text class="nav-icon-glyph">‹</text></view>
         <view class="nav-divider"></view>
-        <button class="nav-icon-btn nav-share-btn" open-type="share"><text class="nav-icon-glyph">↗</text></button>
+        <button class="nav-icon-btn nav-share-btn" open-type="share"><image class="nav-icon-glyph nav-glyph-img" src="/assets/icons/ui-share-white.png" mode="aspectFit" /></button>
       </view>
       <view class="nav-search" catchtap="onSearch">
-        <text class="nav-search-icon">⌕</text>
+        <image class="nav-search-icon nav-search-img" src="/assets/icons/ui-search-white.png" mode="aspectFit" />
         <text class="nav-search-text">搜索{{boardName}}</text>
       </view>
     </view>
@@ -51,11 +51,11 @@
   <!-- P24-10 版块运营入口：贡献榜 / 媒体流 -->
   <view class="board-entry-bar bg-1" wx:if="{{boardId}}">
     <view class="board-entry" catchtap="goLeaderboard">
-      <text class="board-entry-icon">🏆</text>
+      <image class="board-entry-icon ui-icon" src="/assets/icons/ui-trophy.png" mode="aspectFit" />
       <text>贡献榜</text>
     </view>
     <view class="board-entry" catchtap="goMediaStream">
-      <text class="board-entry-icon">🖼</text>
+      <image class="board-entry-icon ui-icon" src="/assets/icons/ui-image.png" mode="aspectFit" />
       <text>媒体流</text>
     </view>
   </view>
@@ -83,7 +83,7 @@
         </view>
         <view wx:if="{{showLocalTip}}" catchtap="closeLocalTip" class="blue-tip">
           <text class="blue-tip-text">可以点击切换是否查看全网内容</text>
-          <text class="blue-tip-close">×</text>
+          <image class="blue-tip-close blue-tip-close-img" src="/assets/icons/ui-close.png" mode="aspectFit" />
         </view>
       </view>
     </view>

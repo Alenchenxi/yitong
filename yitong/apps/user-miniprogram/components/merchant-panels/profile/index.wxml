@@ -125,7 +125,7 @@
       data-role="{{item}}"
       catchtap="onSwitchRole"
     >
-      <text>{{item === 'USER' ? '👤 用户端' : item === 'MERCHANT' ? '🏪 商家端' : '⚙ 管理端'}}</text>
+      <view class="role-label"><image wx:if="{{item === 'USER'}}" class="role-ico" src="/assets/icons/ui-user.png" mode="aspectFit" /><image wx:elif="{{item === 'MERCHANT'}}" class="role-ico" src="/assets/icons/ui-store.png" mode="aspectFit" /><image wx:else class="role-ico" src="/assets/icons/ui-settings.png" mode="aspectFit" /><text>{{item === 'USER' ? '用户端' : item === 'MERCHANT' ? '商家端' : '管理端'}}</text></view>
       <text wx:if="{{currentRole === item}}" class="yt-tag yt-tag-accent">当前</text>
       <text wx:elif="{{switchingRole === item}}" style="font-size:24rpx;color:var(--yt-text-sub)">切换中…</text>
       <text wx:else class="arrow">›</text>
