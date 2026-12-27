@@ -69,12 +69,12 @@ assert.match(reviewTs, /this\.data\.loadingMore/);
 assert.match(reviewTs, /requestVersion: 0/);
 assert.equal(
   (reviewTs.match(/if \(!this\.isCurrentRequest\(activeRequestVersion\)\) return;/g) ?? []).length,
-  5,
+  7,
   'each paged review list must reject stale responses',
 );
 assert.equal(
   (reviewTs.match(/if \(this\.isCurrentRequest\(requestVersion\)\) this\.setData\(\{ loadingMore: false \}\);/g) ?? []).length,
-  5,
+  7,
   'stale requests must not release a newer load-more lock',
 );
 assert.equal(
@@ -118,7 +118,11 @@ assert.match(usersWxml, /isPlatformAdmin \|\| item\.banAuthority === 'COMMUNITY'
 assert.match(usersTs, /requestVersion: 0/);
 assert.match(usersTs, /const userQuery = this\.userQuery\(\);/);
 assert.match(usersTs, /listUsers\(userKeyword, userQuery\)/);
-assert.equal((usersTs.match(/if \(this\.data\.requestVersion !== requestVersion\) return;/g) ?? []).length, 4);
+assert.equal(
+  (usersTs.match(/if \(this\.data\.requestVersion !== requestVersion\) return;/g) ?? []).length,
+  6,
+  'users panel paged lists（用户/管理员/举报/封禁/审计/审计加载更多）均拒绝过期响应',
+);
 assert.match(usersTs, /if \(this\.data\.requestVersion === requestVersion\) \{/);
 
 const payment = readServer('src/modules/payment/payment.service.ts');

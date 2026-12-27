@@ -1261,7 +1261,7 @@ Component({
         page,
         pageSize: 20,
       });
-      if (activeRequestVersion !== this.data.requestVersion) return;
+      if (!this.isCurrentRequest(activeRequestVersion)) return;
       const credentials = append ? [...this.data.credentials, ...r.list] : r.list;
       this.setData({
         credentials,
@@ -1274,7 +1274,7 @@ Component({
       const requestVersion = this.beginRequest();
       this.setData({ loadingMore: true });
       void this.loadCredentials(true, requestVersion).finally(() => {
-        if (requestVersion === this.data.requestVersion) this.setData({ loadingMore: false });
+        if (this.isCurrentRequest(requestVersion)) this.setData({ loadingMore: false });
       });
     },
     switchCredentialStatus(e: WechatMiniprogram.TouchEvent) {
