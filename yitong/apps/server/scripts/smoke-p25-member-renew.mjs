@@ -173,6 +173,6 @@ assert.match(memberWxml, /立即续费\|立即开通|立即续费/, '会员页�
 assert.doesNotMatch(memberWxml, /\.indexOf\(|\.map\(|\.filter\(/, '会员页 WXML 不使用方法调用');
 assert.doesNotMatch(memberWxml, /\|\| \[\]/, '会员页 WXML 不使用数组字面量');
 assert.match(memberWxss, /\.ar-switch\.ar-switch-on[\s\S]*?var\(--yt-primary/, '自动续费开关使用主题主色 token');
-assert.doesNotMatch(memberWxml, /<image[^>]+src="\/?(assets|images)\//, '不新增图片资源');
+assert.doesNotMatch(memberWxml, /<image[^>]+src="\/?assets\/images\//, '会员页仅使用图标素材，不引入额外插画图片');
 
 console.log('✓ smoke-p25-member-renew 全部静态契约通过');

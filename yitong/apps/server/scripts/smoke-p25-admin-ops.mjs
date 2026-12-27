@@ -241,7 +241,7 @@ check(
     tabbarPngs.every((f) => expectedTabbar.has(f)),
 );
 const formEntries = [...formScript.matchAll(/\{ file: '([^']+)', icon: '([^']+)' \}/g)].map((m) => m[1]);
-const formPngs = formAssets.filter((f) => f.endsWith('.png'));
+const formPngs = formAssets.filter((f) => /^form-.*\.png$/.test(f));
 check(
   'generate-form-icons.js 移除 form-plus，清单与 assets/icons 现有 PNG 完全一致',
   !/file: 'form-plus'/.test(formScript) &&

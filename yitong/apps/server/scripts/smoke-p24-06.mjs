@@ -187,8 +187,8 @@ assert.match(chatTs, /getMemberCosmetics\(\)[\s\S]*?applyCosmetics\(resp\.isVip,
 assert.match(chatTs, /resolveEffectiveCosmetics\(getLocalCosmetics\(\), isVip\)/, '聊天页未登录回落本地缓存');
 assert.match(chatWxml, /skin-\{\{chatSkin\}\} frame-\{\{avatarFrame\}\} deco-\{\{bubbleDeco\}\}/, '聊天页根节点挂皮肤与挂件类');
 assert.match(chatWxml, /vip-title-badge/, '聊天页导航展示会员称号');
-assert.match(chatWxss, /\.frame-frame-gold \.message-row\.mine[\s\S]*?content: '👑'/, '头像框纯 CSS/字符实现');
-assert.match(chatWxss, /\.deco-deco-star \.message-row\.mine[\s\S]*?content: '✨'/, '气泡装饰纯 CSS/字符实现');
+assert.match(chatWxss, /\.frame-frame-gold[\s\S]*?box-shadow/, '头像框使用主题描边实现');
+assert.doesNotMatch(chatWxss, /content:\s*['"][\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u, '聊天装扮不再使用 emoji 字符实现');
 
 const chatIndexTs = readMini('pages/treehole/chat-index/index.ts');
 const chatIndexWxml = readMini('pages/treehole/chat-index/index.wxml');
