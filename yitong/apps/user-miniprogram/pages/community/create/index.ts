@@ -1,5 +1,5 @@
 import type { AppInstance } from '../../../app';
-import { createCommunity } from '../../../services/community';
+import { createCommunity, requestCommunityAuditSubscribe } from '../../../services/community';
 import { uploadImage } from '../../../services/upload';
 import { chooseLocation } from '../../../utils/choose-location';
 import { bindThemePage, themePageInitData } from '../../../stores/theme';
