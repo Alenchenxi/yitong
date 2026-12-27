@@ -1018,13 +1018,28 @@ describe('PartyService (P10)', () => {
       { targetId: 'p1', read: true, title: 'B', content: 'y', createdAt: t1 },
       { targetId: 'p2', read: false, title: 'C', content: 'z', createdAt: t1 },
     ]);
-    // 用户级 DOT 优先，不再按旧 Party.chatMode 查询/展示
+    // 用户级 DOT 优先，不再按旧 Party.chatMode 查询/展示；仅查询缩略图
     prisma.user.findUnique.mockResolvedValue({ partyChatsForm: 'DOT' });
+    prisma.party.findMany.mockResolvedValue([
+      { id: 'p1', images: ['https://cdn.example.com/p1.jpg'] },
+      { id: 'p2', images: [] },
+    ]);
     const res = await service.listMessages('u1');
-    expect(prisma.party.findMany).not.toHaveBeenCalled();
+    expect(prisma.party.findMany).toHaveBeenCalledWith({
+      where: { id: { in: ['p1', 'p2'] } },
+      select: { id: true, images: true },
+    });
     expect(res.chatForm).toBe('DOT');
     expect(res.list).toHaveLength(2);
-    expect(res.list[0]).toMatchObject({ partyId: 'p1', chatMode: 'DOT', unreadCount: 1, totalCount: 2, lastTitle: 'A' });
+    expect(res.list[0]).toMatchObject({
+      partyId: 'p1',
+      chatMode: 'DOT',
+      unreadCount: 1,
+      totalCount: 2,
+      lastTitle: 'A',
+      thumbUrl: 'https://cdn.example.com/p1.jpg',
+    });
+    expect(res.list[1]).toMatchObject({ partyId: 'p2', thumbUrl: null });
     expect(res.list[1]).toMatchObject({ partyId: 'p2', chatMode: 'DOT', unreadCount: 1, totalCount: 1 });
 
     // 用户级 NONE：列表项同步为 NONE；缺省回落 NUM
