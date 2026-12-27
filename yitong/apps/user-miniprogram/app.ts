@@ -24,7 +24,7 @@ import {
   type FestivalThemeConfig,
 } from './services/app-config';
 import { getAdminAccess, type AdminAccessVo } from './services/admin';
-import { onSubscriptionWord } from './services/im';
+import { onSubscriptionWord, onRealtimePush, type RealtimePushPayload } from './services/im';
 import { refreshUpdateModalLogs, setupUpdateManager } from './utils/update';
 import { isSinglePageMode } from './utils/single-page';
 import {
@@ -104,6 +104,30 @@ const initialThemeState = buildThemeState(
 // 关键词订阅命中弹窗：已读游标 + 已弹 postId 去重（本地 Storage，避免重复弹窗/多订阅词命中同一帖弹多次）
 const SUBSCRIBE_LAST_READ_KEY = 'subscribe_last_read_sns_id';
 const SUBSCRIBE_NOTIFIED_KEY = 'subscribe_notified_post_ids';
+// P24-02 实时推送全局提示去重窗口（同帧短时重复只提示一次，避免多端/重推骚扰）
+const REALTIME_PUSH_DEDUP_WINDOW_MS = 8000;
+const recentRealtimePush = new Map<string, number>();
+
+function currentTopPage(): { route: string; id: string } {
+  try {
+    const pages = getCurrentPages();
+    const page = pages[pages.length - 1] as unknown as
+      | { route?: string; options?: Record<string, string> }
+      | undefined;
+    return { route: page?.route ?? '', id: page?.options?.id ?? '' };
+  } catch {
+    return { route: '', id: '' };
+  }
+}
+
+function realtimePushDedupKey(p: RealtimePushPayload): string {
+  if (p.notificationId) return `${p.type}:${p.notificationId}`;
+  if (p.messageId) return `${p.type}:${p.messageId}`;
+  if (p.postId) return `${p.type}:${p.postId}`;
+  if (p.activityId) return `${p.type}:${p.activityId}:${p.kind}`;
+  if (p.targetId || p.extraId) return `${p.type}:${p.targetId}:${p.extraId}`;
+  return '';
+}
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -194,6 +218,8 @@ App({
         },
       });
     });
+    // P24-02 实时推送（新帖/新闲置/评论/点赞/赞赏/攒局/攒局私聊/通用通知/活动通知）→ 全局提示
+    onRealtimePush((payload) => this.handleRealtimePush(payload));
     // P14 朋友圈单页模式（scene 1154）：未登录只读上下文，跳过自动登录/落地广场（避免单页被路由走或误建登录态）
     if (isSinglePageMode()) {
       this.globalData.loginReady = true;
@@ -228,6 +254,67 @@ App({
     if (this.globalData.currentRole === 'admin' && this.globalData.token) {
       void this.refreshAdminAccess();
     }
+  },
+
+  // P24-02 实时推送全局提示：新帖/新闲置/活动通知弹窗可跳详情；互动/攒局/通用通知轻 toast；
+  // 同帧短时去重、当前已在目标详情页时不重复打扰；不改变任何现有聊天/订阅帧行为。
+  handleRealtimePush(payload: RealtimePushPayload) {
+    if (!payload?.type) return;
+    const now = Date.now();
+    for (const [key, at] of recentRealtimePush) {
+      if (now - at > REALTIME_PUSH_DEDUP_WINDOW_MS) recentRealtimePush.delete(key);
+    }
+    const dedupKey = realtimePushDedupKey(payload);
+    if (dedupKey) {
+      const last = recentRealtimePush.get(dedupKey);
+      if (last !== undefined && now - last < REALTIME_PUSH_DEDUP_WINDOW_MS) return;
+      recentRealtimePush.set(dedupKey, now);
+    }
+    const top = currentTopPage();
+    const title = (payload.title || '').trim();
+    const content = (payload.content || '').trim();
+    if (payload.type === 'new_post' || payload.type === 'new_trade') {
+      if (!payload.postId) return;
+      if (top.route === 'pages/post-detail/index' && top.id === payload.postId) return;
+      wx.showModal({
+        title: title || (payload.type === 'new_trade' ? '闲置上新' : '新帖提醒'),
+        content: content || '你关注的人发布了新内容，点击查看',
+        confirmText: '查看',
+        cancelText: '忽略',
+        success: (res) => {
+          if (res.confirm) {
+            wx.navigateTo({ url: `/pages/post-detail/index?id=${encodeURIComponent(payload.postId)}` });
+          }
+        },
+      });
+      return;
+    }
+    if (payload.type === 'activity_notify') {
+      if (!payload.activityId) return;
+      if (top.route === 'pages/activity/detail/index' && top.id === payload.activityId) return;
+      wx.showModal({
+        title: title || '活动通知',
+        content: content || '你关注的活动有更新',
+        confirmText: '查看',
+        cancelText: '忽略',
+        success: (res) => {
+          if (res.confirm) {
+            wx.navigateTo({ url: `/pages/activity/detail/index?id=${encodeURIComponent(payload.activityId)}` });
+          }
+        },
+      });
+      return;
+    }
+    if (payload.type === 'party_chat') {
+      // 正在该攒局局内聊天页：room-msg 已实时渲染，不再重复提示
+      if (top.route === 'pages/party/detail/index' && top.id === payload.partyId) return;
+    }
+    const toastTitle = title || content || '你有新消息';
+    wx.showToast({
+      title: toastTitle.length > 20 ? `${toastTitle.slice(0, 20)}…` : toastTitle,
+      icon: 'none',
+      duration: 2500,
+    });
   },
 
   // P2-79 拉取版本更新说明并落 storage（utils/update 弹窗读缓存拼接）；

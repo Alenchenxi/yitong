@@ -81,6 +81,51 @@ export function onSubscriptionWord(cb: (p: SubscriptionWordPayload) => void) {
   };
 }
 
+// P24-02 实时推送帧（新帖/新闲置/评论/点赞/赞赏/攒局/攒局私聊/通用通知/活动通知）
+// 后端帧只带展示与跳转定位字段，不含真实 uid；匿名来源 actorAvatarUrl 恒为空
+export type RealtimePushType =
+  | 'new_post'
+  | 'new_trade'
+  | 'comment'
+  | 'like'
+  | 'reward'
+  | 'party'
+  | 'party_chat'
+  | 'notify'
+  | 'activity_notify';
+
+export interface RealtimePushPayload {
+  type: RealtimePushType;
+  notificationId: string;
+  title: string;
+  content: string;
+  targetType: string;
+  targetId: string;
+  extraId: string;
+  postId: string;
+  commentId: string;
+  partyId: string;
+  messageId: string;
+  activityId: string;
+  activityTitle: string;
+  kind: string;
+  interactGroup: string;
+  actorNickname: string;
+  actorAvatarUrl: string;
+  thumbUrl: string;
+  senderAnonymous: boolean;
+  ts: number;
+}
+
+let onRealtimePushCb: ((p: RealtimePushPayload) => void) | null = null;
+
+export function onRealtimePush(cb: (p: RealtimePushPayload) => void) {
+  onRealtimePushCb = cb;
+  return () => {
+    if (onRealtimePushCb === cb) onRealtimePushCb = null;
+  };
+}
+
 export function onMessage(cb: (m: WsMessage) => void) {
   onMessageCb = cb;
   return () => {
@@ -200,6 +245,17 @@ function handleMessage(m: WsMessage) {
     case 'room-revoke':
       onRoomMessageCb?.(m);
       break;
+    case 'new_post':
+    case 'new_trade':
+    case 'comment':
+    case 'like':
+    case 'reward':
+    case 'party':
+    case 'party_chat':
+    case 'notify':
+    case 'activity_notify':
+      handleRealtimePush(m);
+      break;
     case 'joined':
     case 'join_failed':
     case 'left':
@@ -210,6 +266,36 @@ function handleMessage(m: WsMessage) {
       emitEvent(m);
       break;
   }
+}
+
+// P24-02 实时推送帧归一化：容错缺省字段，统一交给 app.ts 全局提示
+function handleRealtimePush(m: WsMessage) {
+  const str = (v: unknown) => (typeof v === 'string' ? v : '');
+  const type = str(m.type) as RealtimePushType;
+  if (!type) return;
+  const payload: RealtimePushPayload = {
+    type,
+    notificationId: str(m.notificationId) || str(m.id),
+    title: str(m.title) || str(m.activityTitle),
+    content: str(m.content),
+    targetType: str(m.targetType),
+    targetId: str(m.targetId),
+    extraId: str(m.extraId),
+    postId: str(m.postId),
+    commentId: str(m.commentId) || str(m.extraId),
+    partyId: str(m.partyId),
+    messageId: str(m.messageId) || str(m.extraId),
+    activityId: str(m.activityId),
+    activityTitle: str(m.activityTitle),
+    kind: str(m.kind),
+    interactGroup: str(m.interactGroup),
+    actorNickname: str(m.actorNickname),
+    actorAvatarUrl: str(m.actorAvatarUrl),
+    thumbUrl: str(m.thumbUrl),
+    senderAnonymous: m.senderAnonymous === true,
+    ts: typeof m.ts === 'number' ? m.ts : Date.now(),
+  };
+  onRealtimePushCb?.(payload);
 }
 
 function emitEvent(m: WsMessage) {

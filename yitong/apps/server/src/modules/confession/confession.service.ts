@@ -414,6 +414,8 @@ export class ConfessionService {
         authorId: uid,
         content: post.content,
       });
+      // P24-02 新帖/新闲置 WS 实时推送（关注者；仅公开非匿名已审核帖，内部兜底）
+      this.notification?.schedulePostPublished?.({ postId: post.id, authorId: uid, communityId });
       if (this.points) {
         await this.points.awardPost(uid, post.id).catch((e) =>
           this.logger.warn(`points awardPost failed: ${e instanceof Error ? e.message : String(e)}`),
@@ -694,6 +696,12 @@ export class ConfessionService {
         authorId: post.authorId,
         content: post.content,
       });
+      // P24-02 异步图片审核通过后补推新帖/新闲置 WS 帧
+      this.notification?.schedulePostPublished?.({
+        postId: post.id,
+        authorId: post.authorId,
+        communityId: post.communityId,
+      });
       if (this.points) {
         await this.points.awardPost(post.authorId, post.id).catch((e) =>
           this.logger.warn(`points awardPost failed: ${e instanceof Error ? e.message : String(e)}`),
@@ -888,6 +896,12 @@ export class ConfessionService {
         communityId: updated.communityId,
         authorId: updated.authorId,
         content: updated.content,
+      });
+      // P24-02 草稿/私密转公开后补推新帖/新闲置 WS 帧
+      this.notification?.schedulePostPublished?.({
+        postId: updated.id,
+        authorId: updated.authorId,
+        communityId: updated.communityId,
       });
       // 人品任务：草稿/私密转公开（审核通过）发帖奖励；失败不阻断编辑
       if (this.points) {

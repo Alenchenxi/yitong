@@ -3,6 +3,8 @@ import { Prisma, PostStatus, PostVisibility } from '@prisma/client';
 import { WxSubscribeMessageService } from '../../common/wx/wx-subscribe-message.service';
 import type { SubscribeNotificationPayload, SubscribeSendOutcome } from '../../common/wx/wx-subscribe-message.service';
 import { PrismaService } from '../../prisma/prisma.service';
+import { ChatGateway } from '../chat/chat.gateway';
+import { TRADE_GROUP_ID } from '../confession/trade';
 import { PublicationPolicyService } from '../publication/publication-policy.service';
 
 export type NotificationCategory = 'apply' | 'system' | 'order' | 'interact';
@@ -106,6 +108,128 @@ export const NotificationType = {
   BOTTLE_MATCH: 'bottle_match',
 } as const;
 
+// ===== P24-02 实时推送帧契约 =====
+// 对外 WS 帧只带展示字段与跳转定位字段；绝不携带 actor uid / openid / 真实作者 id。
+// 匿名来源（actorAnonymous）统一：actorAvatarUrl 恒为 null，actorNickname 仅匿名昵称快照。
+export type RealtimePushType = 'comment' | 'like' | 'reward' | 'party' | 'party_chat' | 'new_post' | 'new_trade' | 'notify';
+
+export const REALTIME_PUSH_TYPE_MAP: Readonly<Record<string, RealtimePushType>> = {
+  [NotificationType.POST_COMMENT]: 'comment',
+  [NotificationType.COMMENT_REPLY]: 'comment',
+  [NotificationType.COMMENT_MENTION]: 'comment',
+  [NotificationType.POST_LIKE]: 'like',
+  [NotificationType.COMMENT_LIKE]: 'like',
+  [NotificationType.POST_REWARD]: 'reward',
+  [NotificationType.COMMENT_REWARD]: 'reward',
+  // 攒局事件（party_chat 单独走定向 party_chat 帧，其余攒局事件聚合为 party 帧）
+  party_join: 'party',
+  party_exit: 'party',
+  party_kick: 'party',
+  party_comment: 'party',
+  party_reply: 'party',
+  party_start: 'party',
+  party_disband: 'party',
+  party_chat: 'party_chat',
+  // 轻量站内通知类（无更细帧语义的账号/内容治理/关注事件）
+  post_follow: 'notify',
+  post_takedown: 'notify',
+  user_banned: 'notify',
+  user_muted: 'notify',
+  report_result: 'notify',
+  ticket_reply: 'notify',
+  community_approved: 'notify',
+  community_rejected: 'notify',
+};
+
+export interface RealtimePushFrame {
+  type: RealtimePushType;
+  notificationId: string;
+  title: string;
+  content: string;
+  targetType: string | null;
+  targetId: string | null;
+  extraId: string | null;
+  interactGroup: InteractGroup | null;
+  senderAnonymous: boolean;
+  actorNickname: string | null;
+  actorAvatarUrl: string | null;
+  thumbUrl: string | null;
+  postId?: string | null;
+  commentId?: string | null;
+  partyId?: string | null;
+  messageId?: string | null;
+  event?: string;
+  ts: number;
+}
+
+export interface RealtimeNotificationSource {
+  id: string;
+  type: string;
+  title: string;
+  content: string;
+  targetType: string | null;
+  targetId: string | null;
+  extraId: string | null;
+  actorNickname: string | null;
+  actorAvatarUrl: string | null;
+  actorAnonymous: boolean;
+  thumbUrl: string | null;
+}
+
+export interface PostPublishedPushFrame {
+  type: 'new_post' | 'new_trade';
+  postId: string;
+  title: string;
+  content: string;
+  authorNickname: string | null;
+  authorAvatarUrl: string | null;
+  thumbUrl: string | null;
+  ts: number;
+}
+
+function interactGroupOfType(type: string): InteractGroup | null {
+  if (type.startsWith('party_')) return 'party';
+  if (['post_comment', 'comment_reply', 'comment_mention'].includes(type)) return 'comment';
+  if (['post_like', 'comment_like', 'post_reward', 'comment_reward'].includes(type)) return 'like';
+  return null;
+}
+
+// 纯映射函数：只取白名单字段构造帧，返回 null 表示该类型不走通用推送
+// （search_subscription / activity_* 已有各自专用 WS 帧，errand_order 由 errand.service 直推，避免重复帧）
+export function buildRealtimePushFrame(n: RealtimeNotificationSource): RealtimePushFrame | null {
+  const frameType = REALTIME_PUSH_TYPE_MAP[n.type];
+  if (!frameType) return null;
+  const senderAnonymous = !!n.actorAnonymous;
+  const postTarget = n.targetType === 'post' ? n.targetId : null;
+  const partyTarget = n.targetType === 'party' ? n.targetId : null;
+  const frame: RealtimePushFrame = {
+    type: frameType,
+    notificationId: n.id,
+    title: n.title,
+    content: n.content,
+    targetType: n.targetType,
+    targetId: n.targetId,
+    extraId: n.extraId,
+    interactGroup: interactGroupOfType(n.type),
+    senderAnonymous,
+    actorNickname: n.actorNickname ?? null,
+    actorAvatarUrl: senderAnonymous ? null : (n.actorAvatarUrl ?? null),
+    thumbUrl: n.thumbUrl ?? null,
+    ts: Date.now(),
+  };
+  if (frameType === 'comment' || frameType === 'like' || frameType === 'reward') {
+    frame.postId = postTarget;
+    frame.commentId = n.extraId ?? null;
+  } else if (frameType === 'party') {
+    frame.partyId = partyTarget;
+    frame.event = n.type;
+  } else if (frameType === 'party_chat') {
+    frame.partyId = partyTarget;
+    frame.messageId = n.extraId ?? null;
+  }
+  return frame;
+}
+
 export interface CreateNotificationParams {
   userId: string;
   type: string;
@@ -133,10 +257,110 @@ export class NotificationService {
     private readonly prisma: PrismaService,
     private readonly wxSubscribe: WxSubscribeMessageService,
     @Optional() private readonly publicationPolicy?: PublicationPolicyService,
+    @Optional() private readonly gateway?: ChatGateway,
   ) {}
 
   private get publication(): PublicationPolicyService {
     return this.publicationPolicy ?? new PublicationPolicyService(this.prisma);
+  }
+
+  // P24-02 通知落库后尽力推送 WS 帧（用户在线时）；任何推送失败只告警，绝不影响站内通知主流程
+  private pushRealtime(notification: RealtimeNotificationSource & { userId: string }): void {
+    if (!this.gateway) return;
+    try {
+      const frame = buildRealtimePushFrame(notification);
+      if (!frame) return;
+      this.gateway.sendToUser(notification.userId, frame);
+    } catch (e) {
+      this.logger.warn(`realtime ws push skipped: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+
+  /**
+   * P24-02 新帖 / 新闲置实时推送（异步，不阻塞发帖主流程）：仅推给作者关注者，且严格限定
+   * 已审核公开、非匿名、未删除的帖子；接收者须与作者同圈、未删号、无拉黑关系；帧内不含作者真实 uid。
+   */
+  schedulePostPublished(params: { postId: string; authorId: string; communityId: string }): void {
+    setImmediate(() => {
+      void this.pushPostPublished(params).catch((e: unknown) => {
+        this.logger.warn(
+          `post publish ws push failed (${params.postId}): ${e instanceof Error ? e.message : String(e)}`,
+        );
+      });
+    });
+  }
+
+  async pushPostPublished(params: { postId: string; authorId: string; communityId: string }): Promise<void> {
+    if (!this.gateway) return;
+    const post = await this.prisma.post.findFirst({
+      where: {
+        id: params.postId,
+        deletedAt: null,
+        status: PostStatus.APPROVED,
+        visibility: PostVisibility.PUBLIC,
+        isAnonymous: false,
+      },
+      select: {
+        id: true,
+        authorId: true,
+        communityId: true,
+        content: true,
+        images: true,
+        videoCover: true,
+        board: { select: { groupId: true } },
+      },
+    });
+    if (!post) return;
+    const followers = await this.prisma.follow.findMany({
+      where: {
+        followeeId: post.authorId,
+        followerId: { not: post.authorId },
+        follower: { deletedAt: null, activeCommunityId: post.communityId },
+      },
+      select: { followerId: true },
+      take: 500,
+    });
+    if (followers.length === 0) return;
+    // 拉黑隔离：任一方拉黑对方时不推送
+    const blocks = await this.prisma.userBlock.findMany({
+      where: {
+        OR: [{ blockerId: post.authorId }, { blockedId: post.authorId }],
+      },
+      select: { blockerId: true, blockedId: true },
+    });
+    const blockedPeers = new Set<string>();
+    for (const b of blocks) {
+      blockedPeers.add(b.blockerId === post.authorId ? b.blockedId : b.blockerId);
+    }
+    const targets = followers
+      .map((f) => f.followerId)
+      .filter((id) => !blockedPeers.has(id));
+    if (targets.length === 0) return;
+    const author = await this.prisma.user.findUnique({
+      where: { id: post.authorId },
+      select: { nickname: true, avatarUrl: true },
+    });
+    const isTrade = post.board?.groupId === TRADE_GROUP_ID;
+    const plain = post.content.replace(/\s+/g, ' ').trim();
+    const snippet = plain.length > 30 ? `${plain.slice(0, 30)}…` : plain;
+    const nickname = author?.nickname ?? '你关注的同学';
+    const frame: PostPublishedPushFrame = {
+      type: isTrade ? 'new_trade' : 'new_post',
+      postId: post.id,
+      title: isTrade ? '闲置上新' : '关注的人发布了新帖',
+      content: `${nickname}：${snippet || '[新帖]'}`,
+      authorNickname: author?.nickname ?? null,
+      authorAvatarUrl: author?.avatarUrl ?? null,
+      thumbUrl: post.images?.[0] ?? post.videoCover ?? null,
+      ts: Date.now(),
+    };
+    for (const target of targets) {
+      try {
+        this.gateway.sendToUser(target, frame);
+      } catch (e) {
+        this.logger.warn(`post publish ws push skipped: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
   }
 
   private buildCreateData(params: {
@@ -175,6 +399,7 @@ export class NotificationService {
     const notification = await this.prisma.notification.create({
       data: this.buildCreateData(params),
     });
+    this.pushRealtime(notification);
     void this.trySendSubscribeMessage(
       notification,
       params.activity,
@@ -222,6 +447,7 @@ export class NotificationService {
     const notification = await this.prisma.notification.create({
       data: this.buildCreateData(params),
     });
+    this.pushRealtime(notification);
     const subscribe = await this.trySendSubscribeMessage(
       notification,
       params.activity,
