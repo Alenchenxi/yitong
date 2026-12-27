@@ -1,44 +1,262 @@
-.apply-page { padding: 24rpx; padding-bottom: 80rpx; }
-.post-card { background: var(--yt-card); border-radius: 16rpx; padding: 24rpx; margin-bottom: 20rpx; }
-.title { font-size: 32rpx; font-weight: 600; color: var(--yt-text-main); }
-.sub { font-size: 26rpx; color: var(--yt-primary-dark); margin-top: 8rpx; }
-.card { background: var(--yt-card); border-radius: 16rpx; padding: 24rpx; margin-bottom: 20rpx; }
-.card-title { font-size: 28rpx; font-weight: 600; color: var(--yt-text-main); margin-bottom: 16rpx; }
-.resume-row { display: flex; font-size: 26rpx; padding: 6rpx 0; }
-.resume-row .k { width: 100rpx; color: var(--yt-text-sub); }
-.resume-row .v { flex: 1; color: var(--yt-text-main); }
-.edit-link { font-size: 26rpx; color: var(--color-text-link); margin-top: 12rpx; }
-.no-resume { font-size: 26rpx; color: var(--yt-text-sub); margin-bottom: 16rpx; }
-.create-btn { background: var(--yt-primary) !important; color: var(--yt-text-main) !important; border-radius: 32rpx !important; font-size: 28rpx !important; }
-.q-item { margin-bottom: 20rpx; }
-.q-label { font-size: 26rpx; color: var(--yt-text-main); margin-bottom: 10rpx; }
-.q-input { background: var(--yt-disabled-bg); border-radius: 12rpx; padding: 16rpx 20rpx; font-size: 28rpx; }
-.submit { width: 100%; background: var(--yt-primary) !important; color: var(--yt-text-main) !important; border-radius: 48rpx !important; font-size: 30rpx !important; font-weight: 600; margin-top: 24rpx; }
-.submit[disabled] { background: var(--yt-primary-light) !important; color: var(--yt-disabled-text) !important; }
+.apply-shell {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--yt-bg);
+}
+.apply-body { flex: 1; min-height: 0; }
+.apply-content { padding: 24rpx 24rpx 32rpx; box-sizing: border-box; }
 
-.success-page { min-height: 100vh; box-sizing: border-box; padding: 72rpx 24rpx; display: flex; align-items: flex-start; justify-content: center; }
-.success-card { width: 100%; background: var(--yt-card); border-radius: 24rpx; padding: 48rpx 32rpx 32rpx; box-sizing: border-box; text-align: center; box-shadow: 0 12rpx 40rpx rgba(29, 33, 41, 0.07); }
-.success-icon { width: 96rpx; height: 96rpx; line-height: 96rpx; margin: 0 auto 24rpx; border-radius: 50%; background: var(--yt-primary); color: var(--yt-text-main); font-size: 48rpx; font-weight: 700; }
+/* 岗位摘要卡 */
+.post-card { margin-bottom: 20rpx; }
+.post-title { font-size: 32rpx; font-weight: 600; color: var(--yt-text-main); line-height: 1.4; }
+.post-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 20rpx;
+  margin-top: 10rpx;
+}
+.post-salary { font-size: 30rpx; font-weight: 700; color: var(--yt-danger); }
+.post-loc {
+  flex: 1;
+  min-width: 0;
+  font-size: 25rpx;
+  color: var(--yt-text-sub);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.post-tags { display: flex; flex-wrap: wrap; gap: 10rpx; margin-top: 14rpx; }
+.post-tag {
+  font-size: 21rpx;
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  background: var(--yt-disabled-bg);
+  color: var(--yt-text-body);
+}
+.post-tag.urgent { background: var(--yt-danger); color: var(--color-bg-1); }
+.post-tag.online { background: var(--yt-primary-light); color: var(--yt-text-main); }
+
+/* 表单卡 */
+.form-card { margin-bottom: 20rpx; padding: 24rpx; }
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16rpx;
+}
+.card-title { font-size: 29rpx; font-weight: 600; color: var(--yt-text-main); }
+.card-action { font-size: 25rpx; color: var(--color-text-link); padding: 4rpx 0 4rpx 16rpx; }
+.card-sub { font-size: 22rpx; color: var(--yt-text-sub); }
+
+/* 简历完整度 */
+.resume-complete {
+  background: var(--color-bg-2);
+  border-radius: 12rpx;
+  padding: 16rpx 18rpx;
+  margin-bottom: 14rpx;
+}
+.resume-complete-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 23rpx;
+  color: var(--yt-text-sub);
+}
+.resume-complete-num { color: var(--yt-text-main); font-weight: 600; }
+.progress-track {
+  height: 10rpx;
+  margin-top: 10rpx;
+  border-radius: 999rpx;
+  background: var(--yt-border);
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  border-radius: 999rpx;
+  background: var(--yt-primary);
+}
+.missing-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10rpx;
+  margin-top: 12rpx;
+}
+.missing-label { font-size: 22rpx; color: var(--yt-text-sub); }
+.missing-item {
+  font-size: 21rpx;
+  color: var(--yt-text-body);
+  background: var(--yt-card);
+  border: 1rpx solid var(--yt-border);
+  border-radius: 999rpx;
+  padding: 2rpx 12rpx;
+}
+
+.resume-row { display: flex; font-size: 26rpx; padding: 8rpx 0; line-height: 1.6; }
+.resume-row .k { width: 100rpx; flex-shrink: 0; color: var(--yt-text-sub); }
+.resume-row .v { flex: 1; min-width: 0; color: var(--yt-text-main); word-break: break-word; }
+.no-resume { font-size: 26rpx; color: var(--yt-text-sub); margin-bottom: 16rpx; line-height: 1.6; }
+.create-btn {
+  background: var(--yt-primary) !important;
+  color: var(--yt-text-main) !important;
+  border-radius: 32rpx !important;
+  font-size: 28rpx !important;
+  font-weight: 600;
+}
+
+/* 报名问题 */
+.q-item { margin-bottom: 22rpx; }
+.q-item:last-child { margin-bottom: 0; }
+.q-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10rpx;
+  font-size: 26rpx;
+  color: var(--yt-text-main);
+  line-height: 1.5;
+  margin-bottom: 10rpx;
+}
+.q-index {
+  flex-shrink: 0;
+  font-size: 22rpx;
+  font-weight: 600;
+  color: var(--yt-primary-dark);
+  background: var(--yt-primary-light);
+  border-radius: 8rpx;
+  padding: 2rpx 10rpx;
+  line-height: 1.6;
+}
+.q-input {
+  width: 100%;
+  min-height: 96rpx;
+  background: var(--yt-disabled-bg);
+  color: var(--yt-text-main);
+  border-radius: 12rpx;
+  padding: 18rpx 20rpx;
+  font-size: 28rpx;
+  line-height: 1.5;
+  box-sizing: border-box;
+}
+.apply-tip {
+  padding: 8rpx 8rpx 0;
+  font-size: 22rpx;
+  color: var(--yt-text-sub);
+  line-height: 1.6;
+}
+
+/* 底部提交栏 */
+.apply-footer {
+  flex-shrink: 0;
+  padding: 16rpx 24rpx calc(16rpx + env(safe-area-inset-bottom));
+  background: var(--yt-card);
+  border-top: 1rpx solid var(--yt-border);
+  box-sizing: border-box;
+}
+.submit {
+  width: 100%;
+  height: 88rpx;
+  line-height: 88rpx;
+  margin: 0;
+  background: var(--yt-primary) !important;
+  color: var(--yt-text-main) !important;
+  border-radius: 44rpx !important;
+  font-size: 30rpx !important;
+  font-weight: 600;
+}
+.submit[disabled] { background: var(--yt-primary-light) !important; color: var(--yt-disabled-text) !important; }
+.state-tip {
+  padding-top: 240rpx;
+  text-align: center;
+  color: var(--yt-text-sub);
+  font-size: 26rpx;
+}
+
+/* 报名成功页 */
+.success-page {
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 72rpx 24rpx;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+}
+.success-card {
+  width: 100%;
+  background: var(--yt-card);
+  border-radius: 24rpx;
+  padding: 48rpx 32rpx 32rpx;
+  box-sizing: border-box;
+  text-align: center;
+  box-shadow: 0 12rpx 40rpx rgba(29, 33, 41, 0.07);
+}
+.success-icon {
+  width: 96rpx;
+  height: 96rpx;
+  line-height: 96rpx;
+  margin: 0 auto 24rpx;
+  border-radius: 50%;
+  background: var(--yt-primary);
+  color: var(--yt-text-main);
+  font-size: 48rpx;
+  font-weight: 700;
+}
 .success-title { font-size: 38rpx; font-weight: 700; color: var(--yt-text-main); }
 .success-sub { margin-top: 12rpx; font-size: 25rpx; color: var(--yt-text-sub); line-height: 1.6; }
-.success-job { margin-top: 36rpx; padding: 22rpx; background: var(--yt-bg); border-radius: 16rpx; display: flex; align-items: center; text-align: left; }
+.success-job {
+  margin-top: 36rpx;
+  padding: 22rpx;
+  background: var(--yt-bg);
+  border-radius: 16rpx;
+  display: flex;
+  align-items: center;
+  text-align: left;
+}
 .success-job-icon { width: 40rpx; height: 40rpx; margin-right: 16rpx; }
 .success-job-main { min-width: 0; flex: 1; }
-.success-job-title { font-size: 28rpx; font-weight: 600; color: var(--yt-text-main); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.success-job-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--yt-text-main);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .success-job-meta { margin-top: 6rpx; font-size: 23rpx; color: var(--yt-text-sub); }
-.success-contact { margin-top: 18rpx; padding: 20rpx 22rpx; border: 1rpx solid var(--yt-border); border-radius: 12rpx; text-align: left; }
+.success-contact {
+  margin-top: 18rpx;
+  padding: 20rpx 22rpx;
+  border: 1rpx solid var(--yt-border);
+  border-radius: 12rpx;
+  text-align: left;
+}
 .success-contact-title { margin-bottom: 12rpx; color: var(--yt-text-main); font-size: 25rpx; font-weight: 600; }
-.success-contact-row { display: flex; justify-content: space-between; gap: 24rpx; padding: 8rpx 0; color: var(--yt-text-body); font-size: 24rpx; }
+.success-contact-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 24rpx;
+  padding: 8rpx 0;
+  color: var(--yt-text-body);
+  font-size: 24rpx;
+}
 .success-contact-row text:first-child { flex-shrink: 0; }
 .success-contact-row text:last-child { flex: 1; min-width: 0; text-align: right; word-break: break-all; }
 .success-actions { display: flex; gap: 16rpx; margin-top: 36rpx; }
-.success-btn { flex: 1; min-height: 84rpx; border-radius: 12rpx; display: flex; align-items: center; justify-content: center; gap: 10rpx; font-size: 27rpx; font-weight: 600; }
+.success-btn {
+  flex: 1;
+  min-height: 84rpx;
+  border-radius: 12rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+  font-size: 27rpx;
+  font-weight: 600;
+}
 .success-btn-secondary { border: 1rpx solid var(--yt-border); color: var(--yt-text-body); background: var(--yt-card); }
 .success-btn-primary { background: var(--yt-primary); color: var(--yt-text-main); }
 .success-btn-icon { width: 32rpx; height: 32rpx; }
 
 /* 暗色下 primary-dark 文字改浅色，保证可读 */
 .page.theme-dark { --yt-primary-dark: var(--yt-text-main); }
-
-/* 暗色输入文字可读 */
-.q-input { color: var(--yt-text-main); }
+.page-theme-root.theme-dark { --yt-primary-dark: var(--yt-text-main); }

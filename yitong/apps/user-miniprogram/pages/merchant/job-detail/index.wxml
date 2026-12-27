@@ -5,8 +5,11 @@
   <!-- Card 1 标题卡：状态徽标 + 权益不足徽标 + 标题 + 薪资 + chip -->
   <view class="yt-card hero">
     <view class="hero-top">
-      <view class="hero-status"><text wx:if="{{post.platformPublished}}" class="yt-platform-badge">平台发布</text>✨ 竞招职位·{{post.status === 'PENDING' ? '待发布' : post.status === 'PUBLISHED' ? '已发布' : post.status === 'TAKEN_DOWN' ? '已下架' : '已过期'}}</view>
-      <view class="hero-badge" wx:if="{{post.status === 'PENDING'}}">权益不足</view>
+      <view class="hero-status">
+        <text wx:if="{{post.platformPublished}}" class="yt-platform-badge">平台发布</text>
+        <text class="status-pill status-{{post.status}}">{{post.status === 'PENDING' ? '待发布' : post.status === 'PUBLISHED' ? '已发布' : post.status === 'TAKEN_DOWN' ? '已下架' : '已过期'}}</text>
+      </view>
+      <view class="hero-badge" wx:if="{{post.status === 'PENDING'}}">{{post.canFreeRepublish ? '可免费重发' : '待付费发布'}}</view>
     </view>
     <view class="hero-time">发布于 {{createdAtText}}</view>
     <view class="hero-title">{{post.title}}</view>
@@ -14,6 +17,8 @@
     <view class="hero-chips">
       <text class="chip primary">{{chips.first}}</text>
       <text class="chip">{{chips.second}}</text>
+      <text class="chip urgent" wx:if="{{post.urgent}}">急招</text>
+      <text class="chip online" wx:if="{{post.online}}">可线上</text>
     </view>
   </view>
 

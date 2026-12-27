@@ -67,20 +67,78 @@
   border-radius: 2rpx;
 }
 
+/* 已应用筛选摘要条 */
+.applied-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-top: 4rpx;
+  padding: 14rpx 20rpx;
+  border-radius: 12rpx;
+  background: var(--yt-primary-lighter);
+  border: 1rpx solid var(--yt-primary-light);
+}
+.applied-summary {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+.applied-label {
+  flex-shrink: 0;
+  font-size: 22rpx;
+  color: var(--yt-text-sub);
+}
+.applied-text {
+  min-width: 0;
+  font-size: 24rpx;
+  color: var(--yt-text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.applied-clear {
+  flex-shrink: 0;
+  padding: 4rpx 16rpx;
+  border-radius: 999rpx;
+  background: var(--yt-card);
+  border: 1rpx solid var(--yt-border);
+  font-size: 22rpx;
+  color: var(--yt-text-body);
+}
+
 .list { margin-top: 8rpx; }
-.card { margin-bottom: 20rpx; }
-.card-head { display: flex; justify-content: space-between; align-items: center; gap: 20rpx; }
-.card-badges { display: flex; gap: 8rpx; margin-top: 8rpx; }
-.bd { font-size: 20rpx; padding: 2rpx 14rpx; border-radius: 999rpx; }
-/* 急招徽标固定深红底白字（4.78:1，与 post-card 加精角标一致，暗色同对比） */
-.bd-urgent { background: #D92B4B; color: #FFFFFF; }
-.bd-online { background: var(--yt-primary-light); color: var(--yt-text-main); }
-.title { min-width: 0; font-size: 30rpx; font-weight: 600; color: var(--yt-text-main); flex: 1; line-height: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.salary { flex: 0 0 auto; max-width: 40%; line-height: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--yt-primary-dark); font-size: 30rpx; font-weight: 700; }
-.shop { font-size: 24rpx; color: var(--yt-text-sub); margin-top: 8rpx; }
-.meta { display: flex; flex-wrap: wrap; gap: 12rpx 24rpx; margin-top: 16rpx; }
-.meta-item { font-size: 24rpx; color: var(--yt-text-body); }
 .tip { text-align: center; color: var(--yt-text-sub); font-size: 24rpx; padding: 24rpx 0; }
+
+/* 首屏骨架 */
+.skeleton-card { margin-bottom: 20rpx; }
+.sk-line {
+  height: 24rpx;
+  border-radius: 12rpx;
+  background: linear-gradient(90deg, var(--yt-disabled-bg) 25%, var(--yt-bg) 37%, var(--yt-disabled-bg) 63%);
+  background-size: 400% 100%;
+  animation: job-sk 1.4s ease infinite;
+}
+.sk-title { width: 60%; height: 30rpx; }
+.sk-mid { width: 42%; margin-top: 18rpx; }
+.sk-short { width: 76%; margin-top: 14rpx; }
+@keyframes job-sk {
+  0% { background-position: 100% 50%; }
+  100% { background-position: 0 50%; }
+}
+
+.empty-action {
+  display: inline-block;
+  margin-top: 24rpx;
+  padding: 12rpx 32rpx;
+  border-radius: 999rpx;
+  background: var(--yt-primary);
+  color: var(--yt-text-main);
+  font-size: 26rpx;
+  font-weight: 600;
+}
 
 .filter-mask {
   position: fixed;

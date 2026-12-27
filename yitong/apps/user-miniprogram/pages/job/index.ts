@@ -44,6 +44,8 @@ Page({
     draftDistrict: '',
     draftSettlement: '' as Settlement | '',
     filterCount: 0,
+    filterSummary: '',
+    skeletonItems: [1, 2, 3],
     facetsLoading: false,
     facetsError: '',
     districtsLoading: false,
@@ -256,12 +258,32 @@ Page({
       Number(Boolean(appliedCity)) +
       Number(Boolean(appliedDistrict)) +
       Number(Boolean(appliedSettlement));
+    const parts: string[] = [];
+    if (appliedCity) parts.push(appliedCity);
+    if (appliedDistrict) parts.push(appliedDistrict);
+    if (appliedSettlement) parts.push(SETTLEMENT_LABELS[appliedSettlement]);
     this.setData({
       appliedCity,
       appliedDistrict,
       appliedSettlement,
       filterCount,
+      filterSummary: parts.join(' · '),
       filterVisible: false,
+    });
+    this.reload();
+  },
+
+  // 已应用筛选一键清除（页面顶部摘要 / 空状态入口）
+  clearAppliedFilter() {
+    this.setData({
+      appliedCity: '',
+      appliedDistrict: '',
+      appliedSettlement: '',
+      draftCity: '',
+      draftDistrict: '',
+      draftSettlement: '',
+      filterCount: 0,
+      filterSummary: '',
     });
     this.reload();
   },

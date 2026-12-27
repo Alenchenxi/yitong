@@ -31,31 +31,33 @@
     <view class="main-tab {{tab === 'nearest' ? 'active' : ''}}" data-tab="nearest" bindtap="switchTab">最近</view>
   </view>
 
-  <view class="list" wx:if="{{posts.length > 0}}">
-    <view class="card yt-card" wx:for="{{posts}}" wx:key="id" data-id="{{item.id}}" bindtap="goDetail">
-      <view class="card-head">
-        <text class="title">{{item.title}}</text>
-        <text class="salary">{{item.salary}}</text>
-      </view>
-      <view class="card-badges" wx:if="{{item.platformPublished || item.urgent || item.online}}">
-        <text class="bd yt-platform-badge" wx:if="{{item.platformPublished}}">平台发布</text>
-        <text class="bd bd-urgent" wx:if="{{item.urgent}}">急招</text>
-        <text class="bd bd-online" wx:if="{{item.online}}">可线上</text>
-      </view>
-      <view class="shop">{{item.merchantShopName}}</view>
-      <view class="meta">
-        <text class="meta-item">📍 {{item.location}}</text>
-        <text class="meta-item" wx:if="{{item.distance != null}}">📏 距你 {{item.distance}} km</text>
-        <text class="meta-item">⏱ {{item.validityText}}</text>
-      </view>
+  <!-- 已应用筛选摘要：一眼看清当前条件，可一键清除 -->
+  <view class="applied-bar" wx:if="{{!isMerchant && filterCount > 0}}">
+    <view class="applied-summary">
+      <text class="applied-label">已筛选</text>
+      <text class="applied-text">{{filterSummary}}</text>
     </view>
+    <view class="applied-clear" bindtap="clearAppliedFilter">清除</view>
+  </view>
+
+  <view class="list" wx:if="{{posts.length > 0}}">
+    <job-card wx:for="{{posts}}" wx:key="id" job="{{item}}"></job-card>
     <view class="tip" wx:if="{{loading}}">加载中...</view>
     <view class="tip" wx:elif="{{!hasMore}}">没有更多了</view>
   </view>
 
-  <view class="yt-empty" wx:elif="{{!loading}}">
+  <block wx:elif="{{loading}}">
+    <view class="skeleton-card yt-card" wx:for="{{skeletonItems}}" wx:key="*this">
+      <view class="sk-line sk-title"></view>
+      <view class="sk-line sk-mid"></view>
+      <view class="sk-line sk-short"></view>
+    </view>
+  </block>
+
+  <view class="yt-empty" wx:else>
     <view class="yt-empty-emoji">💼</view>
     <view class="yt-empty-text">{{filterCount > 0 ? '暂无符合筛选条件的岗位' : (tab === 'recommend' ? '暂无推荐，先去报名几个岗位吧' : '暂无兼职岗位')}}</view>
+    <view class="empty-action" wx:if="{{filterCount > 0}}" bindtap="clearAppliedFilter">清除筛选条件</view>
   </view>
 </view>
 

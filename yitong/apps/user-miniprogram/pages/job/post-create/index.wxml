@@ -1,193 +1,233 @@
 <view class="container page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
-  <!-- 顶部 chip:类别 + 吸引力 -->
+  <!-- 顶部摘要：步骤 + 类别 + 吸引力 -->
   <view class="top-chip">
-    <text class="city">{{categoryLabel}}</text>
-    <text class="attr">{{attractivenessLabel}}</text>
-  </view>
-
-  <!-- 标题 + 「换一个」 -->
-  <view class="field">
-    <view class="label">职位标题</view>
-    <view class="input-row">
-      <input
-        class="input"
-        value="{{form.title}}"
-        bindinput="onFieldInput"
-        data-field="title"
-        placeholder="例:餐厅服务员 包餐+加班费"
-      />
-      <view class="btn-refresh" bindtap="onRefreshTitle">换一个</view>
-    </view>
-  </view>
-
-  <!-- 薪资 -->
-  <view class="field">
-    <view class="label">薪资</view>
-    <input
-      class="input"
-      value="{{form.salary}}"
-      bindinput="onFieldInput"
-      data-field="salary"
-      placeholder="例:150元/小时"
-    />
-  </view>
-
-  <!-- 结算方式 -->
-  <view class="field">
-    <view class="label">结算方式</view>
-    <view class="chip-row">
-      <view
-        wx:for="{{settlements}}"
-        wx:key="value"
-        class="chip {{item.value === form.settlement ? 'active' : ''}}"
-        bindtap="onPickSettlement"
-        data-value="{{item.value}}"
-      >{{item.label}}</view>
-    </view>
-  </view>
-
-  <!-- 描述 + 「换一个/清空」 -->
-  <view class="field">
-    <view class="label">职位描述</view>
-    <textarea
-      class="textarea"
-      value="{{form.description}}"
-      bindinput="onFieldInput"
-      data-field="description"
-      placeholder="工作内容、要求等"
-    />
-    <view class="textarea-actions">
-      <view class="btn-refresh" bindtap="onRefreshDescription">换一个</view>
-      <view class="btn-refresh" bindtap="onClearDescription">清空</view>
-    </view>
-  </view>
-
-  <!-- 归属圈子（职位类别和工作地点之间；新建岗位默认当前圈子，可改）；P2-75 发布后全圈同步 -->
-  <view class="field">
-    <view class="label">发布圈子</view>
-    <view class="circle-hint">岗位发布后全圈可见，所选圈子作为归属（治理与统计）</view>
-    <picker range="{{communityNames}}" value="{{selectedCommunityIndex}}" bindchange="onPickCommunity">
-      <view class="readonly-row" bindtap="onTapCommunityField">
-        <text class="value">{{selectedCommunityName || (communityLoadFailed ? '圈子加载失败，点击重试' : '选择圈子')}}</text>
-        <text class="link">{{communityLoadFailed ? '重试' : '选择'}}</text>
+    <view class="top-main">
+      <view class="step-line">
+        <text class="step-badge">2</text>
+        <text class="step-text">填写职位信息</text>
+        <text class="step-total">2/2</text>
       </view>
-    </picker>
-  </view>
-
-  <!-- 工作地点(只读,锁定) -->
-  <view class="field">
-    <view class="label">工作地点</view>
-    <view class="readonly-row">
-      <text class="value">{{form.location}}</text>
-      <view class="link" bindtap="onChangeLocation">重选</view>
-    </view>
-  </view>
-
-  <!-- 联系人微信号 -->
-  <view class="field">
-    <view class="label">联系人微信号</view>
-    <input
-      class="input"
-      value="{{form.contactWechat}}"
-      bindinput="onFieldInput"
-      data-field="contactWechat"
-      placeholder="报名者联系用"
-    />
-  </view>
-
-  <!-- 招聘人数 -->
-  <view class="field">
-    <view class="label">招聘人数</view>
-    <input
-      class="input"
-      type="number"
-      value="{{form.headcount}}"
-      bindinput="onFieldInput"
-      data-field="headcount"
-      placeholder="1"
-    />
-  </view>
-
-  <!-- 继续完善(折叠) -->
-  <view class="field collapsible" bindtap="onToggleMore">
-    <text>继续完善</text>
-    <text class="arrow">{{showMore ? '▴' : '▾'}}</text>
-  </view>
-  <view wx:if="{{showMore}}" class="more-fields">
-    <view class="field">
-      <view class="label">任职要求(年龄/学历/福利)</view>
-      <textarea
-        class="textarea"
-        value="{{form.requirements}}"
-        bindinput="onFieldInput"
-        data-field="requirements"
-        placeholder="例如:18-25岁,大学生优先,包工作餐"
-      />
-    </view>
-    <view class="field">
-      <view class="label">工作时段</view>
-      <view class="chip-row">
-        <view
-          wx:for="{{workPeriodOptions}}"
-          wx:key="label"
-          class="chip {{item.selected ? 'active' : ''}}"
-          bindtap="onTogglePeriod"
-          data-label="{{item.label}}"
-        >{{item.label}}</view>
-      </view>
-    </view>
-    <!-- P2-76 与编辑表单对齐：工作日期 / 急招 / 可线上 / 报名问题 -->
-    <view class="field">
-      <view class="label">工作日期</view>
-      <view class="chip-row">
-        <view
-          wx:for="{{workDateOptions}}"
-          wx:key="label"
-          class="chip {{item.selected ? 'active' : ''}}"
-          bindtap="onToggleWorkDate"
-          data-label="{{item.label}}"
-        >{{item.label}}</view>
-      </view>
-    </view>
-    <view class="field">
-      <view class="switch-row"><text class="label">急招</text><switch checked="{{urgent}}" bindchange="toggleUrgent" color="{{themeColor}}" /></view>
-      <view class="switch-row"><text class="label">可线上</text><switch checked="{{online}}" bindchange="toggleOnline" color="{{themeColor}}" /></view>
-    </view>
-    <view class="field">
-      <view class="label">报名问题（选填）</view>
-      <view class="q-tags" wx:if="{{questions.length > 0}}">
-        <view class="q-tag" wx:for="{{questions}}" wx:key="*this" data-idx="{{index}}" bindtap="removeQuestion">{{item}} ✕</view>
-      </view>
-      <view class="add-row">
-        <input class="add-input" value="{{questionInput}}" bindinput="onQuestionInput" placeholder="如：何时能到岗 / 有无相关经验" bindconfirm="addQuestion" />
-        <view class="add-btn" bindtap="addQuestion">添加</view>
+      <view class="top-tags">
+        <text class="top-category">{{categoryLabel}}</text>
+        <text class="top-attr">{{attractivenessLabel}}</text>
       </view>
     </view>
   </view>
 
-  <!-- 发布时长 -->
-  <view class="field">
-    <view class="label">发布时长</view>
-    <view class="chip-row">
-      <view
-        class="chip {{form.duration === 'D30' ? 'active' : ''}}"
-        bindtap="onPickDuration"
-        data-d="D30"
-      >30 天发布</view>
-      <view
-        class="chip {{form.duration === 'D90' ? 'active' : ''}}"
-        bindtap="onPickDuration"
-        data-d="D90"
-      >90 天发布</view>
-    </view>
-  </view>
+  <scroll-view class="body-scroll" scroll-y>
+    <view class="content">
+      <!-- 基本信息 -->
+      <view class="field">
+        <view class="field-head">基本信息</view>
 
+        <view class="field-item">
+          <view class="label-row">
+            <text class="label">职位标题</text>
+            <text class="label-required">必填</text>
+          </view>
+          <view class="input-row">
+            <input
+              class="input"
+              value="{{form.title}}"
+              bindinput="onFieldInput"
+              data-field="title"
+              maxlength="40"
+              placeholder="例:餐厅服务员 包餐+加班费"
+            />
+            <view class="btn-refresh" bindtap="onRefreshTitle">换一个</view>
+          </view>
+        </view>
+
+        <view class="field-item">
+          <view class="label-row">
+            <text class="label">薪资</text>
+            <text class="label-required">必填</text>
+          </view>
+          <input
+            class="input"
+            value="{{form.salary}}"
+            bindinput="onFieldInput"
+            data-field="salary"
+            placeholder="例:150元/小时"
+          />
+        </view>
+
+        <view class="field-item">
+          <view class="label">结算方式</view>
+          <view class="chip-row">
+            <view
+              wx:for="{{settlements}}"
+              wx:key="value"
+              class="chip {{item.value === form.settlement ? 'active' : ''}}"
+              bindtap="onPickSettlement"
+              data-value="{{item.value}}"
+            >{{item.label}}</view>
+          </view>
+        </view>
+      </view>
+
+      <!-- 职位描述 -->
+      <view class="field">
+        <view class="field-head">职位描述</view>
+        <view class="field-item">
+          <view class="label-row">
+            <text class="label">工作内容</text>
+            <text class="label-required">必填</text>
+          </view>
+          <textarea
+            class="textarea"
+            value="{{form.description}}"
+            bindinput="onFieldInput"
+            data-field="description"
+            placeholder="工作内容、要求等"
+            maxlength="2000"
+            show-confirm-bar="{{false}}"
+          />
+          <view class="textarea-actions">
+            <view class="btn-refresh" bindtap="onRefreshDescription">换一个</view>
+            <view class="btn-refresh" bindtap="onClearDescription">清空</view>
+          </view>
+        </view>
+      </view>
+
+      <!-- 发布设置 -->
+      <view class="field">
+        <view class="field-head">发布设置</view>
+
+        <!-- 归属圈子（职位类别和工作地点之间；新建岗位默认当前圈子，可改）；P2-75 发布后全圈同步 -->
+        <view class="field-item">
+          <view class="label">发布圈子</view>
+          <view class="circle-hint">岗位发布后全圈可见，所选圈子作为归属（治理与统计）</view>
+          <picker range="{{communityNames}}" value="{{selectedCommunityIndex}}" bindchange="onPickCommunity">
+            <view class="readonly-row" bindtap="onTapCommunityField">
+              <text class="value">{{selectedCommunityName || (communityLoadFailed ? '圈子加载失败，点击重试' : '选择圈子')}}</text>
+              <text class="link">{{communityLoadFailed ? '重试' : '选择'}}</text>
+            </view>
+          </picker>
+        </view>
+
+        <!-- 工作地点(只读,锁定) -->
+        <view class="field-item">
+          <view class="label">工作地点</view>
+          <view class="readonly-row">
+            <text class="value">{{form.location}}</text>
+            <view class="link" bindtap="onChangeLocation">重选</view>
+          </view>
+        </view>
+
+        <view class="field-item">
+          <view class="label">联系人微信号</view>
+          <input
+            class="input"
+            value="{{form.contactWechat}}"
+            bindinput="onFieldInput"
+            data-field="contactWechat"
+            placeholder="报名者联系用"
+          />
+        </view>
+
+        <view class="field-item">
+          <view class="label">招聘人数</view>
+          <input
+            class="input"
+            type="number"
+            value="{{form.headcount}}"
+            bindinput="onFieldInput"
+            data-field="headcount"
+            placeholder="1"
+          />
+        </view>
+
+        <view class="field-item">
+          <view class="label">发布时长</view>
+          <view class="chip-row">
+            <view
+              class="chip {{form.duration === 'D30' ? 'active' : ''}}"
+              bindtap="onPickDuration"
+              data-d="D30"
+            >30 天发布</view>
+            <view
+              class="chip {{form.duration === 'D90' ? 'active' : ''}}"
+              bindtap="onPickDuration"
+              data-d="D90"
+            >90 天发布</view>
+          </view>
+        </view>
+      </view>
+
+      <!-- 继续完善(折叠) -->
+      <view class="field collapsible" bindtap="onToggleMore">
+        <view class="collapsible-main">
+          <text class="collapsible-title">继续完善</text>
+          <text class="collapsible-sub">任职要求 / 工作时段 / 工作日期 / 急招 / 线上 / 报名问题</text>
+        </view>
+        <text class="arrow">{{showMore ? '▴' : '▾'}}</text>
+      </view>
+      <view wx:if="{{showMore}}" class="more-fields">
+        <view class="field">
+          <view class="field-item">
+            <view class="label">任职要求(年龄/学历/福利)</view>
+            <textarea
+              class="textarea"
+              value="{{form.requirements}}"
+              bindinput="onFieldInput"
+              data-field="requirements"
+              placeholder="例如:18-25岁,大学生优先,包工作餐"
+              maxlength="2000"
+              show-confirm-bar="{{false}}"
+            />
+          </view>
+          <view class="field-item">
+            <view class="label">工作时段</view>
+            <view class="chip-row">
+              <view
+                wx:for="{{workPeriodOptions}}"
+                wx:key="label"
+                class="chip {{item.selected ? 'active' : ''}}"
+                bindtap="onTogglePeriod"
+                data-label="{{item.label}}"
+              >{{item.label}}</view>
+            </view>
+          </view>
+          <!-- P2-76 与编辑表单对齐：工作日期 / 急招 / 可线上 / 报名问题 -->
+          <view class="field-item">
+            <view class="label">工作日期</view>
+            <view class="chip-row">
+              <view
+                wx:for="{{workDateOptions}}"
+                wx:key="label"
+                class="chip {{item.selected ? 'active' : ''}}"
+                bindtap="onToggleWorkDate"
+                data-label="{{item.label}}"
+              >{{item.label}}</view>
+            </view>
+          </view>
+          <view class="field-item">
+            <view class="switch-row"><text class="label">急招</text><switch checked="{{urgent}}" bindchange="toggleUrgent" color="{{themeColor}}" /></view>
+            <view class="switch-row"><text class="label">可线上</text><switch checked="{{online}}" bindchange="toggleOnline" color="{{themeColor}}" /></view>
+          </view>
+          <view class="field-item">
+            <view class="label">报名问题（选填）</view>
+            <view class="q-tags" wx:if="{{questions.length > 0}}">
+              <view class="q-tag" wx:for="{{questions}}" wx:key="*this" data-idx="{{index}}" bindtap="removeQuestion">{{item}} ✕</view>
+            </view>
+            <view class="add-row">
+              <input class="add-input" value="{{questionInput}}" bindinput="onQuestionInput" placeholder="如：何时能到岗 / 有无相关经验" bindconfirm="addQuestion" />
+              <view class="add-btn" bindtap="addQuestion">添加</view>
+            </view>
+          </view>
+        </view>
+      </view>
+    </view>
+  </scroll-view>
+
+  <!-- 底部发布栏（普通布局常驻，与 scroll-view 几何隔离） -->
   <view class="action">
     <button
       class="btn-primary {{submitting ? 'disabled' : ''}}"
       bindtap="onSubmit"
       disabled="{{submitting}}"
-    >立即发布</button>
+    >{{submitting ? '提交中…' : '立即发布'}}</button>
   </view>
 </view>
 

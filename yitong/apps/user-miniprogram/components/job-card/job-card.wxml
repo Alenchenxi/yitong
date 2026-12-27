@@ -1,18 +1,29 @@
-<view class="job-card yt-card" bindtap="onTap">
+<view class="job-card yt-card" bindtap="onTap" hover-class="job-card-hover" hover-stay-time="80">
   <view class="head">
-    <text class="title">{{job.title}}</text>
-    <text class="salary">{{job.salary}}</text>
+    <view class="title-wrap">
+      <text class="title">{{job.title}}</text>
+      <view class="badges" wx:if="{{job.platformPublished || job.urgent || job.online || job.categoryLabel || (job.updatedAt && job.updatedAt !== job.createdAt)}}">
+        <text class="bd bd-platform" wx:if="{{job.platformPublished}}">平台发布</text>
+        <text class="bd bd-category" wx:if="{{job.categoryLabel}}">{{job.categoryLabel}}</text>
+        <text class="bd bd-urgent" wx:if="{{job.urgent}}">急招</text>
+        <text class="bd bd-online" wx:if="{{job.online}}">可线上</text>
+        <!-- CR-008 商家编辑过的岗位 -->
+        <text class="bd bd-updated" wx:if="{{job.updatedAt && job.updatedAt !== job.createdAt}}">已更新</text>
+      </view>
+    </view>
+    <view class="salary-wrap">
+      <text class="salary">{{job.salary}}</text>
+      <text class="salary-label">薪资</text>
+    </view>
   </view>
-  <view class="badges" wx:if="{{job.platformPublished || job.urgent || job.online || (job.updatedAt && job.updatedAt !== job.createdAt)}}">
-    <text class="bd bd-platform" wx:if="{{job.platformPublished}}">平台发布</text>
-    <text class="bd bd-urgent" wx:if="{{job.urgent}}">急招</text>
-    <text class="bd bd-online" wx:if="{{job.online}}">可线上</text>
-    <!-- CR-008 商家编辑过的岗位 -->
-    <text class="bd bd-updated" wx:if="{{job.updatedAt && job.updatedAt !== job.createdAt}}">已更新</text>
-  </view>
-  <view class="shop">{{job.merchantShopName}}</view>
-  <view class="meta">
-    <text class="meta-item">📍 {{job.location}}</text>
-    <text class="meta-item">⏱ {{job.validityText}}</text>
+  <view class="footer">
+    <view class="shop-row">
+      <text class="shop">{{job.merchantShopName}}</text>
+      <text class="validity">⏱ {{job.validityText}}</text>
+    </view>
+    <view class="meta">
+      <text class="meta-item meta-location">📍 {{job.location}}</text>
+      <text class="meta-item meta-distance" wx:if="{{job.distance != null}}">距你 {{job.distance}} km</text>
+    </view>
   </view>
 </view>

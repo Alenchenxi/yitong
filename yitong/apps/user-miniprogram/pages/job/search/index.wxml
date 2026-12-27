@@ -1,53 +1,56 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
   <view class="search-bar">
-    <input class="kw-input" placeholder="搜索岗位标题/描述" value="{{keyword}}" bindinput="onKeywordInput" confirm-type="search" bindconfirm="search" />
+    <view class="search-field">
+      <text class="search-icon">🔍</text>
+      <input class="kw-input" placeholder="搜索岗位标题/描述" value="{{keyword}}" bindinput="onKeywordInput" confirm-type="search" bindconfirm="search" />
+      <view wx:if="{{keyword}}" class="clear-btn" bindtap="clearKeyword" aria-label="清空关键词">×</view>
+    </view>
     <view class="search-btn" bindtap="search">搜索</view>
   </view>
 
-  <view class="filter">
-    <view class="filter-label">分类</view>
-    <view class="chips">
-      <view class="chip {{item.selected ? 'active' : ''}}" wx:for="{{categoryOptions}}" wx:key="value" data-value="{{item.value}}" bindtap="pickCategory">{{item.label}}</view>
+  <view class="filter-card yt-card">
+    <view class="filter-head" bindtap="toggleFilter">
+      <view class="filter-head-left">
+        <text class="filter-head-title">筛选条件</text>
+        <text class="filter-head-sub" wx:if="{{searched && posts.length > 0}}">共 {{posts.length}} 个结果</text>
+        <text class="filter-head-sub" wx:else>分类 / 结算 / 薪资 / 地点</text>
+      </view>
+      <view class="filter-head-right">
+        <text class="filter-toggle">{{filterExpanded ? '收起' : '展开'}}</text>
+        <text class="filter-arrow {{filterExpanded ? 'up' : ''}}">⌄</text>
+      </view>
     </view>
 
-    <view class="filter-label">结算方式</view>
-    <view class="chips">
-      <view class="chip {{item.selected ? 'active' : ''}}" wx:for="{{settlementOptions}}" wx:key="value" data-value="{{item.value}}" bindtap="pickSettlement">{{item.label}}</view>
-    </view>
+    <view class="filter-body" wx:if="{{filterExpanded}}">
+      <view class="filter-label">分类</view>
+      <view class="chips">
+        <view class="chip {{item.selected ? 'active' : ''}}" wx:for="{{categoryOptions}}" wx:key="value" data-value="{{item.value}}" bindtap="pickCategory">{{item.label}}</view>
+      </view>
 
-    <view class="filter-label">薪资范围（元）</view>
-    <view class="salary-row">
-      <input class="salary-input" type="number" placeholder="最低" value="{{salaryMin}}" bindinput="onSalaryMinInput" />
-      <text class="dash">-</text>
-      <input class="salary-input" type="number" placeholder="最高" value="{{salaryMax}}" bindinput="onSalaryMaxInput" />
-    </view>
+      <view class="filter-label">结算方式</view>
+      <view class="chips">
+        <view class="chip {{item.selected ? 'active' : ''}}" wx:for="{{settlementOptions}}" wx:key="value" data-value="{{item.value}}" bindtap="pickSettlement">{{item.label}}</view>
+      </view>
 
-    <view class="filter-label">工作地点</view>
-    <input class="loc-input" placeholder="如：学校南门" value="{{location}}" bindinput="onLocationInput" />
+      <view class="filter-label">薪资范围（元）</view>
+      <view class="salary-row">
+        <input class="salary-input" type="number" placeholder="最低" value="{{salaryMin}}" bindinput="onSalaryMinInput" />
+        <text class="dash">-</text>
+        <input class="salary-input" type="number" placeholder="最高" value="{{salaryMax}}" bindinput="onSalaryMaxInput" />
+      </view>
 
-    <view class="switch-row">
-      <text class="filter-label">仅看线上</text>
-      <switch checked="{{online}}" bindchange="toggleOnline" color="{{themeColor}}" />
+      <view class="filter-label">工作地点</view>
+      <input class="loc-input" placeholder="如：学校南门" value="{{location}}" bindinput="onLocationInput" />
+
+      <view class="switch-row">
+        <text class="filter-label switch-label">仅看线上</text>
+        <switch checked="{{online}}" bindchange="toggleOnline" color="{{themeColor}}" />
+      </view>
     </view>
   </view>
 
   <view class="results" wx:if="{{posts.length > 0}}">
-    <view class="card yt-card" wx:for="{{posts}}" wx:key="id" data-id="{{item.id}}" bindtap="goDetail">
-      <view class="card-head">
-        <text class="title">{{item.title}}</text>
-        <text class="salary">{{item.salary}}</text>
-      </view>
-      <view class="card-badges" wx:if="{{item.platformPublished || item.urgent || item.online}}">
-        <text class="bd yt-platform-badge" wx:if="{{item.platformPublished}}">平台发布</text>
-        <text class="bd bd-urgent" wx:if="{{item.urgent}}">急招</text>
-        <text class="bd bd-online" wx:if="{{item.online}}">可线上</text>
-      </view>
-      <view class="shop">{{item.merchantShopName}}</view>
-      <view class="meta">
-        <text class="meta-item">📍 {{item.location}}</text>
-        <text class="meta-item">⏱ {{item.validityText}}</text>
-      </view>
-    </view>
+    <job-card wx:for="{{posts}}" wx:key="id" job="{{item}}"></job-card>
     <view class="tip" wx:if="{{loading}}">加载中...</view>
     <view class="tip" wx:elif="{{!hasMore}}">没有更多了</view>
   </view>
@@ -55,10 +58,14 @@
   <view class="yt-empty" wx:elif="{{searched && !loading}}">
     <view class="yt-empty-emoji">🔍</view>
     <view class="yt-empty-text">没有找到匹配的岗位</view>
+    <view class="empty-sub">试试减少筛选条件或更换关键词</view>
   </view>
-  <view class="yt-empty" wx:else>
+  <view class="yt-empty" wx:elif="{{!searched && !loading}}">
     <view class="yt-empty-emoji">🔍</view>
     <view class="yt-empty-text">输入关键词或选择筛选条件搜索</view>
+  </view>
+  <view class="yt-empty" wx:elif="{{loading}}">
+    <view class="yt-empty-text">正在搜索...</view>
   </view>
 </view>
 

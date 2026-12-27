@@ -1,63 +1,90 @@
 <view class="container page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
-  <view class="title">选择要招的职位类别</view>
-
-  <view class="grid">
-    <view
-      wx:for="{{categories}}"
-      wx:key="key"
-      class="grid-item {{item.key === selectedKey ? 'active' : ''}}"
-      bindtap="onPickCategory"
-      data-key="{{item.key}}"
-    >
-      <view class="icon">{{item.icon}}</view>
-      <view class="label">{{item.label}}</view>
+  <!-- 步骤指示 -->
+  <view class="step-head">
+    <view class="step-badge">1</view>
+    <view class="step-main">
+      <view class="step-title">选择岗位类别与工作地点</view>
+      <view class="step-sub">下一步填写职位详情与发布时间</view>
     </view>
+    <view class="step-total">1/2</view>
   </view>
 
-  <view wx:if="{{selectedKey === 'CUSTOM'}}" class="custom-category">
-    <input
-      class="custom-category-input"
-      value="{{customCategory}}"
-      maxlength="20"
-      placeholder="输入岗位类型"
-      placeholder-class="placeholder"
-      bindinput="onCustomCategoryInput"
-      focus
-    />
-  </view>
+  <scroll-view class="body-scroll" scroll-y>
+    <view class="content">
+      <!-- 岗位类别 -->
+      <view class="yt-card section">
+        <view class="section-head">
+          <text class="section-title">选择要招的职位类别</text>
+          <text class="section-required">必选</text>
+        </view>
 
-  <!-- 归属圈子（职位类别和工作地点之间；新建岗位默认当前圈子，可改）；P2-75 发布后全圈同步 -->
-  <view class="circle-block">
-    <view class="label">发布圈子</view>
-    <view class="circle-hint">岗位发布后全圈可见，所选圈子作为归属（治理与统计）</view>
-    <picker range="{{communityNames}}" value="{{selectedCommunityIndex}}" bindchange="onPickCommunity">
-      <view class="circle-cell" bindtap="onTapCircleField">
-        <text class="{{communityLoadFailed ? 'circle-failed' : 'circle-value'}}">{{selectedCommunityName || (communityLoadFailed ? '圈子加载失败，点击重试' : '选择圈子')}}</text>
-        <text class="circle-arrow">{{communityLoadFailed ? '重试' : '›'}}</text>
+        <view class="grid">
+          <view
+            wx:for="{{categories}}"
+            wx:key="key"
+            class="grid-item {{item.key === selectedKey ? 'active' : ''}}"
+            bindtap="onPickCategory"
+            data-key="{{item.key}}"
+          >
+            <view class="grid-check" wx:if="{{item.key === selectedKey}}">✓</view>
+            <view class="icon">{{item.icon}}</view>
+            <view class="label">{{item.label}}</view>
+          </view>
+        </view>
+        <view class="grid-loading" wx:if="{{categories.length === 0}}">类别加载中...</view>
+
+        <view wx:if="{{selectedKey === 'CUSTOM'}}" class="custom-category">
+          <input
+            class="custom-category-input"
+            value="{{customCategory}}"
+            maxlength="20"
+            placeholder="输入岗位类型"
+            placeholder-class="placeholder"
+            bindinput="onCustomCategoryInput"
+            focus
+          />
+        </view>
       </view>
-    </picker>
-  </view>
 
-  <!-- P2-79 去百度地图:微信原生地图选点(wx.chooseLocation) -->
-  <view wx:if="{{selectedKey}}" class="location-block">
-    <view class="label">
-      <text>工作地点</text>
-      <text wx:if="{{location}}" class="locked-tag">已选择</text>
-    </view>
+      <!-- 归属圈子（职位类别和工作地点之间；新建岗位默认当前圈子，可改）；P2-75 发布后全圈同步 -->
+      <view class="yt-card section">
+        <view class="section-title">发布圈子</view>
+        <view class="circle-hint">岗位发布后全圈可见，所选圈子作为归属（治理与统计）</view>
+        <picker range="{{communityNames}}" value="{{selectedCommunityIndex}}" bindchange="onPickCommunity">
+          <view class="circle-cell" bindtap="onTapCircleField">
+            <text class="{{communityLoadFailed ? 'circle-failed' : 'circle-value'}}">{{selectedCommunityName || (communityLoadFailed ? '圈子加载失败，点击重试' : '选择圈子')}}</text>
+            <text class="circle-arrow">{{communityLoadFailed ? '重试' : '›'}}</text>
+          </view>
+        </picker>
+      </view>
 
-    <view wx:if="{{location}}" class="chosen-card">
-      <view class="chosen-icon">📍</view>
-      <view class="chosen-info">
-        <view class="chosen-name">{{location.name}}</view>
-        <view class="chosen-address">{{location.address}}</view>
+      <!-- P2-79 去百度地图:微信原生地图选点(wx.chooseLocation) -->
+      <view wx:if="{{selectedKey}}" class="yt-card section">
+        <view class="section-head">
+          <view class="section-title">
+            <text>工作地点</text>
+            <text wx:if="{{location}}" class="locked-tag">已选择</text>
+          </view>
+          <text class="section-required">必选</text>
+        </view>
+
+        <view wx:if="{{location}}" class="chosen-card">
+          <view class="chosen-icon">📍</view>
+          <view class="chosen-info">
+            <view class="chosen-name">{{location.name}}</view>
+            <view class="chosen-address">{{location.address}}</view>
+          </view>
+        </view>
+        <view wx:else class="hint">请选择工作地点（地图选点，支持搜索）</view>
+
+        <button class="btn-secondary" bindtap="onChooseLocation">{{location ? '重新选点' : '地图选点'}}</button>
       </view>
     </view>
-    <view wx:else class="hint">请选择工作地点（地图选点，支持搜索）</view>
+  </scroll-view>
 
-    <button class="btn-secondary" bindtap="onChooseLocation">{{location ? '重新选点' : '地图选点'}}</button>
-  </view>
-
+  <!-- 底部操作栏（普通布局常驻，与 scroll-view 几何隔离） -->
   <view class="action">
+    <view class="footer-hint">{{canSubmit ? '已就绪，继续填写职位详情' : '请选择类别并完成地图选点'}}</view>
     <button
       class="btn-primary {{canSubmit ? '' : 'disabled'}}"
       bindtap="onNext"

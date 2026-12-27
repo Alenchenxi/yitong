@@ -1,158 +1,194 @@
 <single-page-guide wx:if="{{singlePage}}" />
-<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}} {{!isMerchantOwner && post && post.applyMode === 'CONTACT_ONLY' ? 'has-apply-bar' : ''}}">
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
 <block wx:if="{{post}}">
-  <view class="title">{{post.title}}</view>
-
-  <!-- P0-17 结构化标签 -->
-  <view class="tags" wx:if="{{post.platformPublished || post.categoryLabel || post.urgent || post.online}}">
-    <text class="yt-platform-badge" wx:if="{{post.platformPublished}}">平台发布</text>
-    <text class="tag tag-cat" wx:if="{{post.categoryLabel}}">{{post.categoryLabel}}</text>
-    <text class="tag tag-urgent" wx:if="{{post.urgent}}">急招</text>
-    <text class="tag tag-online" wx:if="{{post.online}}">可线上</text>
-  </view>
-
-  <view class="meta">
-    <text class="salary">{{post.salary}}</text>
-    <text class="loc">{{post.location}} · {{post.validityText}}</text>
-  </view>
-
-  <!-- P0-19 商家信息 -->
-  <view class="merchant">
-    <text class="shop">{{post.merchantShopName}}</text>
-    <text wx:if="{{!post.isExternalSource}}" class="verified">✓ 资质已认证</text>
-    <text wx:if="{{!isMerchantOwner && !post.isExternalSource}}" class="report-merchant" bindtap="onReportMerchant">举报商家</text>
-  </view>
-
-  <!-- P0-17 结构化信息 -->
-  <view class="info">
-    <view class="info-row" wx:if="{{post.settlementLabel}}"><text class="info-k">结算方式</text><text class="info-v">{{post.settlementLabel}}</text></view>
-    <view class="info-row" wx:if="{{post.headcount}}"><text class="info-k">招聘人数</text><text class="info-v">{{post.headcount}} 人</text></view>
-    <view class="info-row" wx:if="{{post.workDatesText}}"><text class="info-k">工作日期</text><text class="info-v">{{post.workDatesText}}</text></view>
-    <view class="info-row" wx:if="{{post.workPeriodsText}}"><text class="info-k">工作时段</text><text class="info-v">{{post.workPeriodsText}}</text></view>
-  </view>
-
-  <!-- P0-19 工作内容 / 任职要求 -->
-  <view class="section" wx:if="{{post.description}}">
-    <view class="section-title">工作内容</view>
-    <view class="section-body">{{post.description}}</view>
-  </view>
-  <view class="section" wx:if="{{post.requirements}}">
-    <view class="section-title">任职要求</view>
-    <view class="section-body">{{post.requirements}}</view>
-  </view>
-
-  <view class="section contact-section" wx:if="{{post.contactPhone || post.contactWechat}}">
-    <view class="section-title">联系方式</view>
-    <view class="contact-row" wx:if="{{post.contactPhone}}"><text class="contact-label">电话</text><text class="contact-value">{{post.contactPhone}}</text><text class="contact-copy" data-field="contactPhone" catchtap="copyContact">复制</text></view>
-    <view class="contact-row" wx:if="{{post.contactWechat}}"><text class="contact-label">微信</text><text class="contact-value">{{post.contactWechat}}</text><text class="contact-copy" data-field="contactWechat" catchtap="copyContact">复制</text></view>
-    <view class="contact-instruction" wx:if="{{post.contactInstruction}}">{{post.contactInstruction}}</view>
-  </view>
-  <!-- P0-19 操作栏：收藏 / 分享 / 举报 -->
-  <view class="actions">
-    <view class="act {{post.favorited ? 'on' : ''}}" bindtap="onFavorite">{{post.favorited ? '★ 已收藏' : '☆ 收藏'}}</view>
-    <button class="act share-btn" open-type="share">↗ 分享</button>
-    <view class="act report" bindtap="onReport">举报</view>
-  </view>
-
-  <button wx:if="{{!isMerchantOwner && post.applyMode !== 'CONTACT_ONLY'}}" class="apply-btn" bindtap="apply" disabled="{{applying}}">{{applying ? '进入中…' : (post.myApplication ? '去沟通' : '立即报名')}}</button>
-
-  <!-- P0-19 风险提示（固定区块） -->
-  <view class="risk">
-    <view class="risk-title">⚠️ 兼职安全提示</view>
-    <view class="risk-item">· 不缴纳任何押金、培训费、体检费、服装费</view>
-    <view class="risk-item">· 不扣押身份证、学生证等个人证件</view>
-    <view class="risk-item">· 警惕高薪诱惑，拒绝刷单、转账、代付类兼职</view>
-    <view class="risk-item">· 面试尽量结伴前往，注意人身与财产安全</view>
-    <view class="risk-item">· 如遇诈骗或违规请立即举报并报警处理</view>
-  </view>
-
-  <view class="apps" wx:if="{{isMerchantOwner}}">
-    <view class="apps-head">
-      <view class="section-title">报名管理 ({{apps.length}})</view>
-      <view class="batch-toggle" bindtap="toggleBatchMode">{{batchMode ? '取消批量' : '批量处理'}}</view>
-    </view>
-    <button class="subscribe-btn" size="mini" bindtap="subscribeJobApply" disabled="{{subscribingApply}}">{{subscribingApply ? '订阅中...' : '订阅报名提醒'}}</button>
-
-    <view class="batch-bar" wx:if="{{batchMode}}">
-      <view class="batch-btn" bindtap="selectAll">全选待处理</view>
-      <view class="batch-btn primary" bindtap="batchAction" data-action="accept">批量录用</view>
-      <view class="batch-btn danger" bindtap="batchAction" data-action="reject">批量拒绝</view>
-    </view>
-
-    <view class="app-item" wx:for="{{apps}}" wx:key="id">
-      <view class="app-head">
-        <view class="app-head-left">
-          <text wx:if="{{batchMode && item.status === 'PENDING'}}" class="app-check" data-id="{{item.id}}" catchtap="toggleSelect">{{item.selected ? '☑' : '☐'}}</text>
-          <text class="app-nick">{{item.userNickname}}</text>
+  <scroll-view class="detail-scroll" scroll-y>
+    <view class="detail-body">
+      <!-- 标题卡：标题 + 标签 + 薪资 + 商家信息 -->
+      <view class="yt-card hero-card">
+        <view class="tags" wx:if="{{post.platformPublished || post.categoryLabel || post.urgent || post.online}}">
+          <text class="yt-platform-badge" wx:if="{{post.platformPublished}}">平台发布</text>
+          <text class="tag tag-cat" wx:if="{{post.categoryLabel}}">{{post.categoryLabel}}</text>
+          <text class="tag tag-urgent" wx:if="{{post.urgent}}">急招</text>
+          <text class="tag tag-online" wx:if="{{post.online}}">可线上</text>
         </view>
-        <text class="app-status">{{item.statusText}}</text>
-      </view>
-      <!-- P0-21 简历快照 -->
-      <view class="app-resume" wx:if="{{item.resume}}">
-        <text class="app-resume-line">简历：{{item.resume.name}} · {{item.resume.phone}}</text>
-        <text class="app-resume-line" wx:if="{{item.resume.skills.length > 0}}">技能：{{item.resume.skills}}</text>
-      </view>
-      <!-- P0-21 报名问题回答 -->
-      <view class="app-answers" wx:if="{{item.answers && item.answers.length > 0}}">
-        <view class="app-ans" wx:for="{{item.answers}}" wx:for-item="ans" wx:for-index="ai" wx:key="ai">
-          <text class="app-q">Q：{{ans.question}}</text>
-          <text class="app-a">A：{{ans.answer}}</text>
+        <view class="title">{{post.title}}</view>
+        <view class="salary-row">
+          <text class="salary">{{post.salary}}</text>
+          <text class="validity">{{post.validityText}}</text>
+        </view>
+        <view class="merchant">
+          <view class="merchant-main">
+            <text class="shop">{{post.merchantShopName}}</text>
+            <text wx:if="{{!post.isExternalSource}}" class="verified">✓ 资质已认证</text>
+          </view>
+          <text wx:if="{{!isMerchantOwner && !post.isExternalSource}}" class="report-merchant" bindtap="onReportMerchant">举报商家</text>
         </view>
       </view>
-      <view class="app-actions" wx:if="{{!batchMode}}">
-        <button wx:if="{{item.status === 'PENDING'}}" size="mini" bindtap="transition" data-id="{{item.id}}" data-action="accept">录用</button>
-        <button wx:if="{{item.status === 'PENDING'}}" size="mini" bindtap="transition" data-id="{{item.id}}" data-action="reject">拒绝</button>
-        <button wx:if="{{item.status === 'ACCEPTED'}}" size="mini" bindtap="transition" data-id="{{item.id}}" data-action="complete">标记完成</button>
-        <!-- P1-27 商家投诉报名（非 PENDING 状态可投诉） -->
-        <button
-          wx:if="{{item.status !== 'PENDING' && item.status !== 'CANCELLED'}}"
-          class="report-app-btn"
-          size="mini"
-          data-id="{{item.id}}"
-          bindtap="onReportApplication"
-        >投诉</button>
-        <!-- P1-26 商家评价学生：DONE 状态 + 未评过 -->
-        <button
-          wx:if="{{item.status === 'DONE' && !item.reviewed}}"
-          class="review-btn"
-          size="mini"
-          data-id="{{item.id}}"
-          bindtap="openMerchantReview"
-        >评价学生</button>
-        <text wx:if="{{item.status === 'DONE' && item.reviewed}}" class="reviewed-tag">已评价</text>
-      </view>
-    </view>
-    <view class="empty" wx:if="{{apps.length === 0}}">暂无报名</view>
-  </view>
 
-  <view class="reviews">
-    <view class="section-title">评价 ({{reviews.length}})</view>
-    <view class="r-item" wx:for="{{reviews}}" wx:key="id">
-      <view class="r-dir">
-        <text wx:if="{{item.direction === 'merchant_to_stu'}}">商家评学生</text>
-        <text wx:else>学生评商家</text>
+      <!-- 岗位信息卡 -->
+      <view class="yt-card info-card" wx:if="{{post.settlementLabel || post.headcount || post.workDatesText || post.workPeriodsText || post.location}}">
+        <view class="card-head">岗位信息</view>
+        <view class="info-row" wx:if="{{post.settlementLabel}}"><text class="info-k">结算方式</text><text class="info-v">{{post.settlementLabel}}</text></view>
+        <view class="info-row" wx:if="{{post.headcount}}"><text class="info-k">招聘人数</text><text class="info-v">{{post.headcount}} 人</text></view>
+        <view class="info-row" wx:if="{{post.workDatesText}}"><text class="info-k">工作日期</text><text class="info-v">{{post.workDatesText}}</text></view>
+        <view class="info-row" wx:if="{{post.workPeriodsText}}"><text class="info-k">工作时段</text><text class="info-v">{{post.workPeriodsText}}</text></view>
+        <view class="info-row" wx:if="{{post.location}}"><text class="info-k">工作地点</text><text class="info-v">{{post.location}}</text></view>
       </view>
-      <view class="r-stars">{{item.stars}}</view>
-      <view class="r-content">{{item.content}}</view>
-    </view>
-    <view class="empty" wx:if="{{reviews.length === 0}}">暂无评价</view>
-  </view>
 
-  <view wx:if="{{!isMerchantOwner && post.applyMode === 'CONTACT_ONLY'}}" class="apply-bar">
-    <button class="apply-btn" disabled="{{true}}">请联系发布方报名</button>
-  </view>
-  <!-- P1-26 商家评价学生弹层 -->
-  <view class="mask" wx:if="{{reviewAppId && !reportSheetVisible}}" bindtap="cancelMerchantReview">
-    <view class="picker" catchtap="">
-      <view class="picker-title">评价该学生</view>
-      <view class="stars">
-        <text wx:for="{{starValues}}" wx:key="*this" wx:for-item="n" class="star {{n <= reviewRating ? 'on' : ''}}" data-r="{{n}}" bindtap="pickReviewRating">{{n <= reviewRating ? '★' : '☆'}}</text>
+      <!-- 工作内容 / 任职要求 -->
+      <view class="yt-card section" wx:if="{{post.description}}">
+        <view class="card-head">工作内容</view>
+        <view class="section-body">{{post.description}}</view>
       </view>
-      <textarea class="review-input" placeholder="说说该学生的表现…" value="{{reviewContent}}" bindinput="onMerchantReviewInput" maxlength="500" show-confirm-bar="{{false}}" />
-      <button class="send-btn" bindtap="submitMerchantReview" disabled="{{reviewSubmitting}}">{{reviewSubmitting ? '提交中…' : '提交评价'}}</button>
+      <view class="yt-card section" wx:if="{{post.requirements}}">
+        <view class="card-head">任职要求</view>
+        <view class="section-body">{{post.requirements}}</view>
+      </view>
+
+      <!-- 联系方式卡 -->
+      <view class="yt-card section contact-section" wx:if="{{post.contactPhone || post.contactWechat}}">
+        <view class="card-head">联系方式</view>
+        <view class="contact-row" wx:if="{{post.contactPhone}}">
+          <text class="contact-label">电话</text>
+          <text class="contact-value">{{post.contactPhone}}</text>
+          <text class="contact-copy" data-field="contactPhone" catchtap="copyContact">复制</text>
+        </view>
+        <view class="contact-row" wx:if="{{post.contactWechat}}">
+          <text class="contact-label">微信</text>
+          <text class="contact-value">{{post.contactWechat}}</text>
+          <text class="contact-copy" data-field="contactWechat" catchtap="copyContact">复制</text>
+        </view>
+        <view class="contact-instruction" wx:if="{{post.contactInstruction}}">{{post.contactInstruction}}</view>
+      </view>
+
+      <!-- 商家报名管理 -->
+      <view class="yt-card apps" wx:if="{{isMerchantOwner}}">
+        <view class="apps-head">
+          <view class="card-head">报名管理 ({{apps.length}})</view>
+          <view class="batch-toggle" bindtap="toggleBatchMode">{{batchMode ? '取消批量' : '批量处理'}}</view>
+        </view>
+        <button class="subscribe-btn" size="mini" bindtap="subscribeJobApply" disabled="{{subscribingApply}}">{{subscribingApply ? '订阅中...' : '订阅报名提醒'}}</button>
+
+        <view class="batch-bar" wx:if="{{batchMode}}">
+          <view class="batch-btn" bindtap="selectAll">全选待处理</view>
+          <view class="batch-btn primary" bindtap="batchAction" data-action="accept">批量录用</view>
+          <view class="batch-btn danger" bindtap="batchAction" data-action="reject">批量拒绝</view>
+        </view>
+
+        <view class="app-item" wx:for="{{apps}}" wx:key="id">
+          <view class="app-head">
+            <view class="app-head-left">
+              <text wx:if="{{batchMode && item.status === 'PENDING'}}" class="app-check" data-id="{{item.id}}" catchtap="toggleSelect">{{item.selected ? '☑' : '☐'}}</text>
+              <text class="app-nick">{{item.userNickname}}</text>
+            </view>
+            <text class="app-status">{{item.statusText}}</text>
+          </view>
+          <!-- P0-21 简历快照 -->
+          <view class="app-resume" wx:if="{{item.resume}}">
+            <text class="app-resume-line">简历：{{item.resume.name}} · {{item.resume.phone}}</text>
+            <text class="app-resume-line" wx:if="{{item.resume.skills.length > 0}}">技能：{{item.resume.skills}}</text>
+          </view>
+          <!-- P0-21 报名问题回答 -->
+          <view class="app-answers" wx:if="{{item.answers && item.answers.length > 0}}">
+            <view class="app-ans" wx:for="{{item.answers}}" wx:for-item="ans" wx:for-index="ai" wx:key="ai">
+              <text class="app-q">Q：{{ans.question}}</text>
+              <text class="app-a">A：{{ans.answer}}</text>
+            </view>
+          </view>
+          <view class="app-actions" wx:if="{{!batchMode}}">
+            <button wx:if="{{item.status === 'PENDING'}}" size="mini" bindtap="transition" data-id="{{item.id}}" data-action="accept">录用</button>
+            <button wx:if="{{item.status === 'PENDING'}}" size="mini" bindtap="transition" data-id="{{item.id}}" data-action="reject">拒绝</button>
+            <button wx:if="{{item.status === 'ACCEPTED'}}" size="mini" bindtap="transition" data-id="{{item.id}}" data-action="complete">标记完成</button>
+            <!-- P1-27 商家投诉报名（非 PENDING 状态可投诉） -->
+            <button
+              wx:if="{{item.status !== 'PENDING' && item.status !== 'CANCELLED'}}"
+              class="report-app-btn"
+              size="mini"
+              data-id="{{item.id}}"
+              bindtap="onReportApplication"
+            >投诉</button>
+            <!-- P1-26 商家评价学生：DONE 状态 + 未评过 -->
+            <button
+              wx:if="{{item.status === 'DONE' && !item.reviewed}}"
+              class="review-btn"
+              size="mini"
+              data-id="{{item.id}}"
+              bindtap="openMerchantReview"
+            >评价学生</button>
+            <text wx:if="{{item.status === 'DONE' && item.reviewed}}" class="reviewed-tag">已评价</text>
+          </view>
+        </view>
+        <view class="empty" wx:if="{{apps.length === 0}}">暂无报名</view>
+      </view>
+
+      <!-- 评价 -->
+      <view class="yt-card reviews">
+        <view class="card-head">评价 ({{reviews.length}})</view>
+        <view class="r-item" wx:for="{{reviews}}" wx:key="id">
+          <view class="r-dir">
+            <text wx:if="{{item.direction === 'merchant_to_stu'}}">商家评学生</text>
+            <text wx:else>学生评商家</text>
+          </view>
+          <view class="r-stars">{{item.stars}}</view>
+          <view class="r-content">{{item.content}}</view>
+        </view>
+        <view class="empty" wx:if="{{reviews.length === 0}}">暂无评价</view>
+      </view>
+
+      <!-- 商家视角保留收藏/分享/举报入口 -->
+      <view class="yt-card owner-actions" wx:if="{{isMerchantOwner}}">
+        <view class="owner-act {{post.favorited ? 'on' : ''}}" bindtap="onFavorite">{{post.favorited ? '★ 已收藏' : '☆ 收藏'}}</view>
+        <button class="owner-act share-btn" open-type="share">↗ 分享</button>
+        <view class="owner-act report" bindtap="onReport">举报</view>
+      </view>
+
+      <!-- P0-19 风险提示（固定区块） -->
+      <view class="risk">
+        <view class="risk-title">⚠️ 兼职安全提示</view>
+        <view class="risk-item">· 不缴纳任何押金、培训费、体检费、服装费</view>
+        <view class="risk-item">· 不扣押身份证、学生证等个人证件</view>
+        <view class="risk-item">· 警惕高薪诱惑，拒绝刷单、转账、代付类兼职</view>
+        <view class="risk-item">· 面试尽量结伴前往，注意人身与财产安全</view>
+        <view class="risk-item">· 如遇诈骗或违规请立即举报并报警处理</view>
+      </view>
     </view>
+  </scroll-view>
+
+  <!-- 求职者底部操作栏（几何隔离：内容在 scroll-view 内滚动，底栏常驻不重叠） -->
+  <view class="bottom-bar" wx:if="{{!isMerchantOwner}}">
+    <view class="bar-act {{post.favorited ? 'on' : ''}}" bindtap="onFavorite">
+      <text class="bar-glyph">{{post.favorited ? '★' : '☆'}}</text>
+      <text class="bar-label">{{post.favorited ? '已收藏' : '收藏'}}</text>
+    </view>
+    <button class="bar-act share-btn" open-type="share">
+      <text class="bar-glyph">↗</text>
+      <text class="bar-label">分享</text>
+    </button>
+    <view class="bar-act" bindtap="onReport">
+      <text class="bar-glyph">!</text>
+      <text class="bar-label">举报</text>
+    </view>
+    <button
+      wx:if="{{post.applyMode !== 'CONTACT_ONLY'}}"
+      class="apply-btn"
+      bindtap="apply"
+      disabled="{{applying}}"
+    >{{applying ? '进入中…' : (post.myApplication ? '去沟通' : '立即报名')}}</button>
+    <button wx:else class="apply-btn" disabled="{{true}}">请联系发布方报名</button>
   </view>
 </block>
+</view>
+
+<!-- P1-26 商家评价学生弹层 -->
+<view class="mask" wx:if="{{post && reviewAppId && !reportSheetVisible}}" bindtap="cancelMerchantReview">
+  <view class="picker" catchtap="">
+    <view class="picker-title">评价该学生</view>
+    <view class="stars">
+      <text wx:for="{{starValues}}" wx:key="*this" wx:for-item="n" class="star {{n <= reviewRating ? 'on' : ''}}" data-r="{{n}}" bindtap="pickReviewRating">{{n <= reviewRating ? '★' : '☆'}}</text>
+    </view>
+    <textarea class="review-input" placeholder="说说该学生的表现…" value="{{reviewContent}}" bindinput="onMerchantReviewInput" maxlength="500" show-confirm-bar="{{false}}" />
+    <button class="send-btn" bindtap="submitMerchantReview" disabled="{{reviewSubmitting}}">{{reviewSubmitting ? '提交中…' : '提交评价'}}</button>
+  </view>
 </view>
 
 <!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->

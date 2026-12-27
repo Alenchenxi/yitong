@@ -52,6 +52,7 @@ Page({
     loading: false,
     cursorResetAttempted: false,
     searched: false,
+    filterExpanded: true,
   },
 
   themeUnsubscribe: null as (() => void) | null,
@@ -74,6 +75,12 @@ Page({
 
   onKeywordInput(e: WechatMiniprogram.Input) {
     this.setData({ keyword: e.detail.value });
+  },
+  clearKeyword() {
+    this.setData({ keyword: '' });
+  },
+  toggleFilter() {
+    this.setData({ filterExpanded: !this.data.filterExpanded });
   },
   onLocationInput(e: WechatMiniprogram.Input) {
     this.setData({ location: e.detail.value });
@@ -125,6 +132,7 @@ Page({
       nextCursor: null,
       hasMore: true,
       searched: true,
+      filterExpanded: false,
       cursorResetAttempted: false,
     });
     await this.loadMore();

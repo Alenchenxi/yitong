@@ -1,3 +1,6 @@
 {
-  "navigationBarTitleText": "搜索岗位"
+  "navigationBarTitleText": "搜索岗位",
+  "usingComponents": {
+    "job-card": "/components/job-card/job-card"
+  }
 }

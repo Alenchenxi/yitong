@@ -30,39 +30,84 @@
     </view>
   </view>
 
-  <view class="page apply-page" wx:elif="{{post}}">
-    <view class="post-card">
-      <view class="title">{{post.title}}</view>
-      <view class="sub">{{post.salary}} · {{post.location}}</view>
-    </view>
+  <view class="apply-shell" wx:elif="{{post}}">
+    <scroll-view class="apply-body" scroll-y>
+      <view class="apply-content">
+        <view class="yt-card post-card">
+          <view class="post-title">{{post.title}}</view>
+          <view class="post-meta">
+            <text class="post-salary">{{post.salary}}</text>
+            <text class="post-loc">{{post.location}}</text>
+          </view>
+          <view class="post-tags" wx:if="{{post.urgent || post.online}}">
+            <text class="post-tag urgent" wx:if="{{post.urgent}}">急招</text>
+            <text class="post-tag online" wx:if="{{post.online}}">可线上</text>
+          </view>
+        </view>
 
-    <!-- 简历 -->
-    <view class="card">
-      <view class="card-title">我的简历</view>
-      <block wx:if="{{resume}}">
-        <view class="resume-row"><text class="k">姓名</text><text class="v">{{resume.name}}</text></view>
-        <view class="resume-row"><text class="k">电话</text><text class="v">{{resume.phone}}</text></view>
-        <view class="resume-row" wx:if="{{resume.skills.length > 0}}"><text class="k">技能</text><text class="v">{{resume.skills}}</text></view>
-        <view class="resume-row" wx:if="{{resume.selfIntro}}"><text class="k">介绍</text><text class="v">{{resume.selfIntro}}</text></view>
-        <view class="edit-link" bindtap="goResume">编辑简历 ›</view>
-      </block>
-      <block wx:else>
-        <view class="no-resume">建议先完善简历，商家更了解你</view>
-        <button class="create-btn" bindtap="goResume">创建简历</button>
-      </block>
-    </view>
+        <!-- 简历 -->
+        <view class="yt-card form-card">
+          <view class="card-head">
+            <text class="card-title">我的简历</text>
+            <text class="card-action" wx:if="{{resume}}" bindtap="goResume">编辑 ›</text>
+          </view>
+          <block wx:if="{{resume}}">
+            <view class="resume-complete" wx:if="{{resume.completeness}}">
+              <view class="resume-complete-head">
+                <text>简历完整度</text>
+                <text class="resume-complete-num">{{resume.completeness}}%</text>
+              </view>
+              <view class="progress-track">
+                <view class="progress-fill" style="width: {{resume.completeness}}%;"></view>
+              </view>
+              <view class="missing-row" wx:if="{{resume.missingFields.length > 0}}">
+                <text class="missing-label">待补充</text>
+                <text class="missing-item" wx:for="{{resume.missingFields}}" wx:key="*this">{{item}}</text>
+              </view>
+            </view>
+            <view class="resume-row"><text class="k">姓名</text><text class="v">{{resume.name}}</text></view>
+            <view class="resume-row"><text class="k">电话</text><text class="v">{{resume.phone}}</text></view>
+            <view class="resume-row" wx:if="{{resume.skills.length > 0}}"><text class="k">技能</text><text class="v">{{resume.skills}}</text></view>
+            <view class="resume-row" wx:if="{{resume.selfIntro}}"><text class="k">介绍</text><text class="v">{{resume.selfIntro}}</text></view>
+          </block>
+          <block wx:else>
+            <view class="no-resume">建议先完善简历，商家更了解你</view>
+            <button class="create-btn" bindtap="goResume">创建简历</button>
+          </block>
+        </view>
 
-    <!-- 报名问题 -->
-    <view class="card" wx:if="{{post.questions.length > 0}}">
-      <view class="card-title">报名问题</view>
-      <view class="q-item" wx:for="{{post.questions}}" wx:key="*this" wx:for-index="qi">
-        <view class="q-label">Q{{qi + 1}}：{{item}}</view>
-        <input class="q-input" data-idx="{{qi}}" bindinput="onAnswerInput" placeholder="请回答" value="{{answers[qi]}}" />
+        <!-- 报名问题 -->
+        <view class="yt-card form-card" wx:if="{{post.questions.length > 0}}">
+          <view class="card-head">
+            <text class="card-title">报名问题</text>
+            <text class="card-sub">{{post.questions.length}} 题</text>
+          </view>
+          <view class="q-item" wx:for="{{post.questions}}" wx:key="*this" wx:for-index="qi">
+            <view class="q-label"><text class="q-index">Q{{qi + 1}}</text>{{item}}</view>
+            <textarea
+              class="q-input"
+              data-idx="{{qi}}"
+              bindinput="onAnswerInput"
+              placeholder="请回答，方便商家了解你"
+              value="{{answers[qi]}}"
+              auto-height
+              maxlength="300"
+              show-confirm-bar="{{false}}"
+            />
+          </view>
+        </view>
+
+        <view class="apply-tip">提交后商家可查看你的简历与报名回答，请确认信息真实有效。</view>
       </view>
-    </view>
+    </scroll-view>
 
-    <button class="submit" bindtap="submit" disabled="{{applying}}">{{applying ? '报名中…' : '确认报名'}}</button>
+    <!-- 底部提交栏（普通布局常驻，与 scroll-view 几何隔离） -->
+    <view class="apply-footer">
+      <button class="submit" bindtap="submit" disabled="{{applying}}">{{applying ? '报名中…' : '确认报名'}}</button>
+    </view>
   </view>
+
+  <view class="state-tip" wx:else>加载中...</view>
 </view>
 
 <!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->

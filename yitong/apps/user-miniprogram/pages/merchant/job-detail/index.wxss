@@ -13,14 +13,43 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 16rpx;
   margin-bottom: 8rpx;
 }
 .hero-status {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
   font-size: 24rpx;
   color: var(--yt-text-body);
   font-weight: 500;
 }
+.status-pill {
+  font-size: 22rpx;
+  padding: 4rpx 16rpx;
+  border-radius: 999rpx;
+  background: var(--yt-disabled-bg);
+  color: var(--yt-text-body);
+  line-height: 1.5;
+}
+.status-pill.status-PUBLISHED {
+  background: var(--yt-primary-light);
+  color: var(--yt-text-main);
+  border: 1rpx solid var(--yt-primary);
+  font-weight: 600;
+}
+.status-pill.status-PENDING {
+  background: var(--yt-primary-lighter);
+  color: var(--yt-primary-dark);
+  border: 1rpx solid var(--yt-primary);
+}
+.status-pill.status-TAKEN_DOWN,
+.status-pill.status-EXPIRED {
+  background: var(--yt-disabled-bg);
+  color: var(--yt-text-sub);
+}
 .hero-badge {
+  flex-shrink: 0;
   font-size: 22rpx;
   color: var(--yt-text-sub);
   background: var(--yt-disabled-bg);
@@ -63,6 +92,15 @@
   background: var(--yt-primary-light);
   color: var(--yt-text-main);
   font-weight: 500;
+}
+.chip.urgent {
+  background: var(--yt-danger);
+  color: var(--color-bg-1);
+}
+.chip.online {
+  background: var(--yt-card);
+  color: var(--yt-text-main);
+  border: 1rpx solid var(--yt-border);
 }
 
 /* Card 2：工作信息卡 */

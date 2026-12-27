@@ -1,4 +1,4 @@
-/* 兼职岗位卡片（广场 圈子动态 混合流用） */
+/* 兼职岗位卡片（广场 圈子动态 混合流 / 兼职广场 / 搜索 复用） */
 .job-card {
   background: var(--yt-card);
   border-radius: 16rpx;
@@ -6,47 +6,72 @@
   padding: 24rpx;
   margin-bottom: 20rpx;
 }
+.job-card-hover {
+  opacity: 0.88;
+}
 .head {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  gap: 16rpx;
+  align-items: flex-start;
+  gap: 20rpx;
+}
+.title-wrap {
+  flex: 1;
+  min-width: 0;
 }
 .title {
-  font-size: 30rpx;
+  display: block;
+  font-size: 31rpx;
   font-weight: 600;
   color: var(--yt-text-main);
-  flex: 1;
-  line-height: 1;
+  line-height: 1.4;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.salary-wrap {
+  flex-shrink: 0;
+  max-width: 38%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
 .salary {
+  max-width: 100%;
   font-size: 32rpx;
   font-weight: 700;
   color: var(--yt-primary-dark);
-  flex-shrink: 0;
-  max-width: 40%;
-  line-height: 1;
+  line-height: 1.2;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.salary-label {
+  margin-top: 4rpx;
+  font-size: 20rpx;
+  color: var(--yt-text-sub);
+  line-height: 1.2;
 }
 .badges {
   margin-top: 12rpx;
   display: flex;
-  gap: 12rpx;
+  flex-wrap: wrap;
+  gap: 10rpx;
 }
 .bd {
   font-size: 20rpx;
   padding: 4rpx 12rpx;
   border-radius: 999rpx;
+  line-height: 1.4;
 }
 .bd-platform {
   background: var(--yt-primary-light);
   color: var(--yt-text-main);
   border: 1rpx solid var(--yt-primary-dark);
+}
+.bd-category {
+  background: var(--yt-disabled-bg);
+  color: var(--yt-text-body);
 }
 .bd-urgent {
   background: var(--yt-primary-lighter);
@@ -62,17 +87,49 @@
   color: var(--yt-text-main);
   border: 1rpx solid var(--yt-primary-dark);
 }
+.footer {
+  margin-top: 18rpx;
+  padding-top: 16rpx;
+  border-top: 1rpx solid var(--yt-border);
+}
+.shop-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
 .shop {
-  margin-top: 12rpx;
-  font-size: 24rpx;
+  flex: 1;
+  min-width: 0;
+  font-size: 26rpx;
+  color: var(--yt-text-body);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.validity {
+  flex-shrink: 0;
+  font-size: 22rpx;
   color: var(--yt-text-sub);
 }
 .meta {
-  margin-top: 12rpx;
+  margin-top: 10rpx;
   display: flex;
-  gap: 24rpx;
+  align-items: center;
+  gap: 20rpx;
 }
 .meta-item {
-  font-size: 24rpx;
+  font-size: 23rpx;
   color: var(--yt-text-sub);
+}
+.meta-location {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.meta-distance {
+  flex-shrink: 0;
+  color: var(--yt-text-body);
 }
