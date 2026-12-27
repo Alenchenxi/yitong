@@ -30,26 +30,29 @@
     <view class="quick-item" bindtap="goWallet"><text class="quick-label">钱包</text></view>
   </view>
 
-  <view class="search-row">
-    <input
-      class="search-input"
-      value="{{keyword}}"
-      placeholder="搜索物品、地址、订单号"
-      confirm-type="search"
-      bindinput="onKeywordInput"
-      bindconfirm="onSearch"
-    />
-    <view class="search-btn" bindtap="onSearch">搜索</view>
-  </view>
+  <!-- P29 列表顶部固定：搜索栏 + 类型筛选吸顶不动，任务列表从其下方滚动 -->
+  <view class="list-top">
+    <view class="search-row">
+      <input
+        class="search-input"
+        value="{{keyword}}"
+        placeholder="搜索物品、地址、订单号"
+        confirm-type="search"
+        bindinput="onKeywordInput"
+        bindconfirm="onSearch"
+      />
+      <view class="search-btn" bindtap="onSearch">搜索</view>
+    </view>
 
-  <view class="type-tabs">
-    <view
-      wx:for="{{typeTabs}}"
-      wx:key="label"
-      class="type-tab {{activeType === item.value ? 'type-tab-on' : ''}}"
-      data-value="{{item.value}}"
-      bindtap="onTypeTap"
-    >{{item.label}}</view>
+    <view class="type-tabs">
+      <view
+        wx:for="{{typeTabs}}"
+        wx:key="label"
+        class="type-tab {{activeType === item.value ? 'type-tab-on' : ''}}"
+        data-value="{{item.value}}"
+        bindtap="onTypeTap"
+      >{{item.label}}</view>
+    </view>
   </view>
 
   <view wx:if="{{loading && !loaded}}" class="state-box">

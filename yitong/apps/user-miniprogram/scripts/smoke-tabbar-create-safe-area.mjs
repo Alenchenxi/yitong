@@ -7,7 +7,6 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const appStyles = readFileSync(resolve(root, 'app.wxss'), 'utf8');
 const tabbarStyles = readFileSync(resolve(root, 'custom-tab-bar/index.wxss'), 'utf8');
 const pageStyles = [
-  'pages/square/index.wxss',
   'pages/confession/index.wxss',
   'pages/treehole/index.wxss',
 ];

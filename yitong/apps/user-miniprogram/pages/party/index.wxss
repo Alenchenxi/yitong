@@ -2,7 +2,22 @@ page {
   background: var(--color-bg, #f6f7fb);
 }
 
+/* P29 几何隔离骨架：页面纵向 flex + 100vh，顶部固定，列表区 scroll-view 独立滚动 */
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  box-sizing: border-box;
+}
+
 .party-body {
+  flex-shrink: 0;
+}
+
+.list-scroll {
+  flex: 1;
+  min-height: 0;
+  box-sizing: border-box;
   padding-bottom: calc(var(--yt-tabbar-height, 104rpx) + env(safe-area-inset-bottom) + 32rpx);
 }
 

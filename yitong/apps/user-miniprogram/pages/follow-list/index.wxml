@@ -4,26 +4,30 @@
     <text wx:if="{{anonymousContentEnabled}}" class="tab {{mode === 'anon-following' ? 'active' : ''}}" data-mode="anon-following" catchtap="switchMode">秘密校园关注</text>
     <text class="tab {{mode === 'followers' ? 'active' : ''}}" data-mode="followers" catchtap="switchMode">我的粉丝</text>
   </view>
-  <view class="list" wx:if="{{list.length > 0}}">
-    <view class="item" wx:for="{{list}}" wx:key="key" data-key="{{item.key}}" bindtap="openProfile">
-      <image wx:if="{{item.anonId && item.avatarUrl}}" class="avatar" src="{{item.avatarUrl}}" mode="aspectFill" /><view wx:elif="{{item.anonId}}" class="avatar anon-avatar">{{item.avatarText}}</view>
-      <image wx:elif="{{item.avatarUrl}}" class="avatar" src="{{item.avatarUrl}}" mode="aspectFill"></image>
-      <view wx:else class="avatar ph">{{item.avatarText}}</view>
-      <view class="meta">
-        <view class="nickname">{{item.nickname}}</view>
-        <view class="identity" wx:if="{{item.anonId}}">秘密校园匿名身份</view>
-        <view class="time">{{mode === 'followers' ? '关注我于' : '关注于'}} {{item.timeText}}</view>
+  <scroll-view class="list-scroll" scroll-y show-scrollbar="{{false}}" bindscrolltolower="onScrollToLower">
+    <view class="list-scroll-inner">
+      <view class="list" wx:if="{{list.length > 0}}">
+        <view class="item" wx:for="{{list}}" wx:key="key" data-key="{{item.key}}" bindtap="openProfile">
+          <image wx:if="{{item.anonId && item.avatarUrl}}" class="avatar" src="{{item.avatarUrl}}" mode="aspectFill" /><view wx:elif="{{item.anonId}}" class="avatar anon-avatar">{{item.avatarText}}</view>
+          <image wx:elif="{{item.avatarUrl}}" class="avatar" src="{{item.avatarUrl}}" mode="aspectFill"></image>
+          <view wx:else class="avatar ph">{{item.avatarText}}</view>
+          <view class="meta">
+            <view class="nickname">{{item.nickname}}</view>
+            <view class="identity" wx:if="{{item.anonId}}">秘密校园匿名身份</view>
+            <view class="time">{{mode === 'followers' ? '关注我于' : '关注于'}} {{item.timeText}}</view>
+          </view>
+          <text wx:if="{{mode !== 'followers'}}" class="action-btn" data-key="{{item.key}}" catchtap="unfollow">取关</text>
+          <text wx:else class="item-next">›</text>
+        </view>
       </view>
-      <text wx:if="{{mode !== 'followers'}}" class="action-btn" data-key="{{item.key}}" catchtap="unfollow">取关</text>
-      <text wx:else class="item-next">›</text>
+      <view class="empty" wx:elif="{{!loading}}">
+        <image class="empty-emoji empty-img" src="/assets/images/empty-chat.jpg" mode="aspectFit" />
+        <view class="empty-text">{{emptyText}}</view>
+      </view>
+      <view class="loading" wx:if="{{loading}}">加载中...</view>
+      <view class="tip" wx:elif="{{!hasMore && list.length > 0}}">没有更多了</view>
     </view>
-  </view>
-  <view class="empty" wx:elif="{{!loading}}">
-    <image class="empty-emoji empty-img" src="/assets/images/empty-chat.jpg" mode="aspectFit" />
-    <view class="empty-text">{{emptyText}}</view>
-  </view>
-  <view class="loading" wx:if="{{loading}}">加载中...</view>
-  <view class="tip" wx:elif="{{!hasMore && list.length > 0}}">没有更多了</view>
+  </scroll-view>
 </view>
 
 <!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->

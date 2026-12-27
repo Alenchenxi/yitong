@@ -1,11 +1,27 @@
 /* 搜索补齐 阶段4 + P18-10 订阅页：单页结构（关键词 chips + 分隔线提示 + 命中帖流）
  * 对齐逆向 packagesA/subscribeKeyword；配色只用 --color-* 主题变量（主色 #F9C801） */
+/* P29 列表顶部固定：几何隔离骨架，关键词卡/提示固定在 scroll-view 外，仅命中帖流滚动 */
 .page {
-  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
   box-sizing: border-box;
   background: var(--color-bg);
   color: var(--color-text-base);
-  padding: 24rpx 24rpx 60rpx;
+}
+.page-head {
+  flex-shrink: 0;
+  padding: 24rpx 24rpx 0;
+  box-sizing: border-box;
+}
+.page-body {
+  flex: 1;
+  min-height: 0;
+  box-sizing: border-box;
+}
+.page-inner {
+  padding: 0 24rpx 60rpx;
+  box-sizing: border-box;
 }
 
 /* ===== 关键词卡片：标题 + 订阅通知 + chips ===== */

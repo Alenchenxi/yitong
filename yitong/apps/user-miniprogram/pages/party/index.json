@@ -1,6 +1,5 @@
 {
   "navigationStyle": "custom",
-  "enablePullDownRefresh": true,
   "backgroundTextStyle": "dark",
   "usingComponents": {
     "tab-page-header": "/components/tab-page-header/index",

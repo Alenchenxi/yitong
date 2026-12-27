@@ -1,13 +1,6 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
-  <view class="loading-state" wx:if="{{loading && !author}}">正在加载...</view>
-
-  <view class="error-state" wx:elif="{{loadFailed && !author}}">
-    <view class="error-title">无法查看该匿名用户</view>
-    <view class="error-desc">用户不存在，或你们之间已设置屏蔽</view>
-    <button class="retry-btn" bindtap="loadPage">重新加载</button>
-  </view>
-
-  <block wx:elif="{{author}}">
+  <!-- 顶部作者信息（固定在列表滚动容器外，仅动态列表滚动） -->
+  <view class="author-top" wx:if="{{author}}">
     <view class="author-head">
       <image class="author-avatar author-avatar-img" src="{{author.avatar || '/assets/images/avatar-default.png'}}" mode="aspectFill" />
       <view class="author-main">
@@ -37,35 +30,57 @@
     <view class="tag-list" wx:if="{{author.displayTags.length > 0}}">
       <text class="tag" wx:for="{{author.displayTags}}" wx:key="*this">{{item}}</text>
     </view>
+  </view>
 
-    <view class="section-title">动态</view>
-    <view class="post-list" wx:if="{{posts.length > 0}}">
-      <view class="post-card" wx:for="{{posts}}" wx:key="id" data-id="{{item.id}}" bindtap="goDetail">
-        <view class="post-content"><text wx:if="{{item.platformPublished}}" class="yt-platform-badge">平台发布</text>{{item.content}}</view>
-        <!-- P2-83 视频帖（与图片互斥） -->
-        <video wx:if="{{item.videoUrl}}" class="post-video" src="{{item.videoUrl}}" poster="{{item.videoCover}}" object-fit="cover" controls></video>
-        <view class="post-images" wx:if="{{item.images.length > 0}}">
-          <image class="post-image" wx:for="{{item.images}}" wx:key="*this" src="{{item}}" mode="aspectFill"></image>
-        </view>
-        <view class="post-foot">
-          <text class="post-time">{{item.timeText}}</text>
-          <view class="post-stats">
-            <view><image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-comment.png" mode="aspectFit" />{{item.commentCount}}</view>
-            <view><image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-eye.png" mode="aspectFit" />{{item.viewCount}}</view>
-            <view class="like {{item.liked ? 'liked' : ''}}" data-id="{{item.id}}" catchtap="onLike"><image class="stat-icon ui-icon ui-icon-sm" src="{{item.liked ? '/assets/icons/ui-heart-filled.png' : '/assets/icons/ui-heart.png'}}" mode="aspectFit" />{{item.likeCount}}</view>
-          </view>
-        </view>
+  <!-- 动态列表滚动区 -->
+  <scroll-view
+    class="page-body"
+    scroll-y
+    refresher-enabled="{{true}}"
+    refresher-triggered="{{refreshing}}"
+    bindrefresherrefresh="onRefresh"
+    bindscrolltolower="onReachBottom"
+  >
+    <view class="page-inner">
+      <view class="loading-state" wx:if="{{loading && !author}}">正在加载...</view>
+
+      <view class="error-state" wx:elif="{{loadFailed && !author}}">
+        <view class="error-title">无法查看该匿名用户</view>
+        <view class="error-desc">用户不存在，或你们之间已设置屏蔽</view>
+        <button class="retry-btn" bindtap="loadPage">重新加载</button>
       </view>
-      <view class="list-tip" wx:if="{{loadingMore}}">加载中...</view>
-      <view class="list-tip" wx:elif="{{!hasMore}}">没有更多了</view>
+
+      <block wx:elif="{{author}}">
+        <view class="section-title">动态</view>
+        <view class="post-list" wx:if="{{posts.length > 0}}">
+          <view class="post-card" wx:for="{{posts}}" wx:key="id" data-id="{{item.id}}" bindtap="goDetail">
+            <view class="post-content"><text wx:if="{{item.platformPublished}}" class="yt-platform-badge">平台发布</text>{{item.content}}</view>
+            <!-- P2-83 视频帖（与图片互斥） -->
+            <video wx:if="{{item.videoUrl}}" class="post-video" src="{{item.videoUrl}}" poster="{{item.videoCover}}" object-fit="cover" controls></video>
+            <view class="post-images" wx:if="{{item.images.length > 0}}">
+              <image class="post-image" wx:for="{{item.images}}" wx:key="*this" src="{{item}}" mode="aspectFill"></image>
+            </view>
+            <view class="post-foot">
+              <text class="post-time">{{item.timeText}}</text>
+              <view class="post-stats">
+                <view><image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-comment.png" mode="aspectFit" />{{item.commentCount}}</view>
+                <view><image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-eye.png" mode="aspectFit" />{{item.viewCount}}</view>
+                <view class="like {{item.liked ? 'liked' : ''}}" data-id="{{item.id}}" catchtap="onLike"><image class="stat-icon ui-icon ui-icon-sm" src="{{item.liked ? '/assets/icons/ui-heart-filled.png' : '/assets/icons/ui-heart.png'}}" mode="aspectFit" />{{item.likeCount}}</view>
+              </view>
+            </view>
+          </view>
+          <view class="list-tip" wx:if="{{loadingMore}}">加载中...</view>
+          <view class="list-tip" wx:elif="{{!hasMore}}">没有更多了</view>
+        </view>
+
+        <view class="empty-posts" wx:elif="{{!loadingMore}}">TA 还没有发布动态</view>
+      </block>
     </view>
+  </scroll-view>
 
-    <view class="empty-posts" wx:elif="{{!loadingMore}}">TA 还没有发布动态</view>
-
-    <button class="chat-fab" bindtap="startChat" disabled="{{author.isSelf || chatting}}">
-      {{author.isSelf ? '这是你的匿名主页' : (chatting ? '正在进入聊天...' : '聊天')}}
-    </button>
-  </block>
+  <button wx:if="{{author}}" class="chat-fab" bindtap="startChat" disabled="{{author.isSelf || chatting}}">
+    {{author.isSelf ? '这是你的匿名主页' : (chatting ? '正在进入聊天...' : '聊天')}}
+  </button>
 </view>
 
 <!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->

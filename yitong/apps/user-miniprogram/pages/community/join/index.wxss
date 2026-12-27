@@ -1,6 +1,17 @@
-.page { padding: 24rpx; }
+/* P29 几何隔离骨架：顶部标题固定，列表区 scroll-view 独立滚动 */
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  box-sizing: border-box;
+  padding: 24rpx;
+}
+.list-scroll {
+  flex: 1;
+  min-height: 0;
+}
 
-.head { text-align: center; padding: 24rpx 0 32rpx; }
+.head { text-align: center; flex-shrink: 0; padding: 24rpx 0 32rpx; }
 .head-title { font-size: 38rpx; font-weight: 700; color: var(--yt-text-main); }
 .head-sub { font-size: 26rpx; color: var(--yt-text-sub); margin-top: 8rpx; }
 .create-btn {

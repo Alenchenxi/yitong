@@ -76,6 +76,18 @@
       </scroll-view>
     </view>
 
+  </view>
+
+  <!-- P29 几何隔离：顶部（导航/页头/横幅/入口/筛选）固定，仅列表区独立滚动 -->
+  <scroll-view
+    class="list-scroll"
+    scroll-y
+    show-scrollbar="{{false}}"
+    refresher-enabled="{{true}}"
+    refresher-triggered="{{refreshing}}"
+    bindrefresherrefresh="onRefresh"
+    bindscrolltolower="onScrollLower"
+  >
     <!-- 列表 -->
     <view wx:if="{{list.length > 0}}" class="group-list">
       <party-card
@@ -94,7 +106,7 @@
       <view class="empty-desc">点击「发起攒局」，组一个属于你的局吧</view>
       <view class="empty-btn" bindtap="goPublish">发起攒局</view>
     </view>
-  </view>
+  </scroll-view>
 
   <!-- 右下悬浮搜索 -->
   <view class="search-fab" bindtap="goSearch" aria-role="button" aria-label="搜索攒局">

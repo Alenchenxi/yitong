@@ -39,6 +39,7 @@ Page({
     showFormSheet: false,
     pendingForm: 'NUM' as PartyChatsForm,
     savingForm: false,
+    refreshing: false,
   },
 
   themeUnsubscribe: null as (() => void) | null,
@@ -59,9 +60,15 @@ Page({
     await this.reload();
   },
 
-  async onPullDownRefresh() {
-    await this.reload();
-    wx.stopPullDownRefresh();
+  // P29 scroll-view 下拉刷新（页面级 onPullDownRefresh 已移除，json 不再启用）
+  async onRefresh() {
+    if (this.data.refreshing) return;
+    this.setData({ refreshing: true });
+    try {
+      await this.reload();
+    } finally {
+      this.setData({ refreshing: false });
+    }
   },
 
   async reload() {

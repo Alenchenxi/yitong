@@ -1,145 +1,161 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
-  <!-- P17 透明导航：返回 + 分享胶囊 + 搜索胶囊（duoduo blockGroupIndex temp-top） -->
-  <view class="temp-top" style="padding-top: {{navTop}}px;">
-    <view class="temp-top-inner" style="height: {{navHeight}}px; padding-right: {{navRight}}px;">
-      <view class="top-back-container">
-        <view class="nav-icon-btn" catchtap="onBack"><text class="nav-icon-glyph">‹</text></view>
-        <view class="nav-divider"></view>
-        <button class="nav-icon-btn nav-share-btn" open-type="share"><image class="nav-icon-glyph nav-glyph-img" src="/assets/icons/ui-share-white.png" mode="aspectFit" /></button>
+  <!-- 顶部内容（固定在帖子流滚动容器外，仅帖子列表滚动） -->
+  <view class="page-head">
+    <!-- P17 透明导航：返回 + 分享胶囊 + 搜索胶囊（duoduo blockGroupIndex temp-top） -->
+    <view class="temp-top" style="padding-top: {{navTop}}px;">
+      <view class="temp-top-inner" style="height: {{navHeight}}px; padding-right: {{navRight}}px;">
+        <view class="top-back-container">
+          <view class="nav-icon-btn" catchtap="onBack"><text class="nav-icon-glyph">‹</text></view>
+          <view class="nav-divider"></view>
+          <button class="nav-icon-btn nav-share-btn" open-type="share"><image class="nav-icon-glyph nav-glyph-img" src="/assets/icons/ui-share-white.png" mode="aspectFit" /></button>
+        </view>
+        <view class="nav-search" catchtap="onSearch">
+          <image class="nav-search-icon nav-search-img" src="/assets/icons/ui-search-white.png" mode="aspectFit" />
+          <text class="nav-search-text">搜索{{groupName}}</text>
+        </view>
       </view>
-      <view class="nav-search" catchtap="onSearch">
-        <image class="nav-search-icon nav-search-img" src="/assets/icons/ui-search-white.png" mode="aspectFit" />
-        <text class="nav-search-text">搜索{{groupName}}</text>
+    </view>
+
+    <!-- 沉浸式封面（无封面图时主题色 + 版块名大字水印，对照逆向 fallback） -->
+    <view class="top-pic" style="height: {{coverHeightPx}}px;">
+      <view class="topic-big-name">{{groupName}}</view>
+    </view>
+    <view class="top-pic-placeholder" style="height: {{coverHeightPx}}px;"></view>
+
+    <!-- 圆形 logo 叠封面 + 版块名 + 帖子数 + 简介内联折叠 -->
+    <view class="block-info-container bg-1 division-bottom">
+      <view class="block-avatar"><text class="block-avatar-text">{{logoText}}</text></view>
+      <view class="block-top-wrap color-text-base">
+        <view class="block-name">{{groupName}}</view>
       </view>
+      <view class="block-middle-wrap color-text-base">
+        <view class="block-middle-title">
+          <text>帖子</text>
+          <text class="block-middle-num">{{groupPostCount}}</text>
+        </view>
+      </view>
+      <view catch:tap="toggleIntro" class="block-bottom-wrap">
+        <text class="block-intro-text color-text-desc {{introExpanded ? '' : 'text-limit-line'}}">{{groupIntro}}</text>
+        <view wx:if="{{!introExpanded && introHasMore}}" class="block-intro-toggle color-text-link">展开</view>
+      </view>
+    </view>
+
+    <!-- 筛选条：分区切换 + 热门/最新 + 只看本校 + 话题/子话题 chips -->
+    <view class="tag-container bg-1 color-text-desc">
+      <scroll-view scroll-x class="chip-scroll" enhanced show-scrollbar="{{false}}">
+        <view class="sub-topic-wrap">
+          <view
+            wx:for="{{groups}}"
+            wx:key="id"
+            catchtap="onSwitchGroup"
+            data-id="{{item.id}}"
+            class="sub-topic-item {{activeGroupId === item.id ? 'bg-2 color-text-base font-bold' : ''}}"
+          >{{item.name}}</view>
+        </view>
+      </scroll-view>
+      <view class="select-sort-wrap division-bottom">
+        <view class="sort-left">
+          <view
+            catchtap="onChangeSort"
+            data-sort="hot"
+            class="sort-item {{sort === 'hot' ? 'color-text-base font-bold sort-item-active' : 'color-text-desc'}}"
+          >热门</view>
+          <view
+            catchtap="onChangeSort"
+            data-sort="latest"
+            class="sort-item {{sort === 'latest' ? 'color-text-base font-bold sort-item-active' : 'color-text-desc'}}"
+          >最新</view>
+        </view>
+        <view catchtap="onToggleOnlyLocal" class="only-local-wrap">
+          <text>只看本校</text>
+          <view class="switch-wrapper {{onlyLocal ? 'on' : 'off'}}">
+            <view class="switch-bk"></view>
+            <view class="switch-btn"></view>
+          </view>
+          <view wx:if="{{showLocalTip}}" catchtap="closeLocalTip" class="blue-tip">
+            <text class="blue-tip-text">可以点击切换是否查看全网内容</text>
+            <image class="blue-tip-close blue-tip-close-img" src="/assets/icons/ui-close.png" mode="aspectFit" />
+          </view>
+        </view>
+      </view>
+      <scroll-view wx:if="{{topicChips.length > 0}}" scroll-x class="chip-scroll division-bottom" enhanced show-scrollbar="{{false}}">
+        <view class="sub-topic-wrap">
+          <view
+            wx:for="{{topicChips}}"
+            wx:key="name"
+            catchtap="onTapTopic"
+            data-id="{{item.id}}"
+            class="sub-topic-item {{selectedTopicId === item.id ? 'bg-2 color-text-base font-bold' : ''}}"
+          >{{item.name}}</view>
+          <view wx:if="{{selectedTopicId}}" catchtap="goSelectedBoard" class="enter-board-btn">进入版块 ›</view>
+        </view>
+      </scroll-view>
+      <scroll-view wx:if="{{subTopicChips.length > 0}}" scroll-x class="chip-scroll division-bottom" enhanced show-scrollbar="{{false}}">
+        <view class="sub-topic-wrap">
+          <view
+            wx:for="{{subTopicChips}}"
+            wx:key="name"
+            catchtap="onTapSubTopic"
+            data-id="{{item.id}}"
+            class="sub-topic-item {{selectedSubTopicId === item.id ? 'bg-2 color-text-base font-bold' : ''}}"
+          >{{item.name}}</view>
+        </view>
+      </scroll-view>
     </view>
   </view>
 
-  <!-- 沉浸式封面（无封面图时主题色 + 版块名大字水印，对照逆向 fallback） -->
-  <view class="top-pic" style="height: {{coverHeightPx}}px;">
-    <view class="topic-big-name">{{groupName}}</view>
-  </view>
-  <view class="top-pic-placeholder" style="height: {{coverHeightPx}}px;"></view>
-
-  <!-- 圆形 logo 叠封面 + 版块名 + 帖子数 + 简介内联折叠 -->
-  <view class="block-info-container bg-1 division-bottom">
-    <view class="block-avatar"><text class="block-avatar-text">{{logoText}}</text></view>
-    <view class="block-top-wrap color-text-base">
-      <view class="block-name">{{groupName}}</view>
-    </view>
-    <view class="block-middle-wrap color-text-base">
-      <view class="block-middle-title">
-        <text>帖子</text>
-        <text class="block-middle-num">{{groupPostCount}}</text>
-      </view>
-    </view>
-    <view catch:tap="toggleIntro" class="block-bottom-wrap">
-      <text class="block-intro-text color-text-desc {{introExpanded ? '' : 'text-limit-line'}}">{{groupIntro}}</text>
-      <view wx:if="{{!introExpanded && introHasMore}}" class="block-intro-toggle color-text-link">展开</view>
-    </view>
-  </view>
-
-  <!-- 吸顶筛选条：分区切换 + 热门/最新 + 只看本校 + 话题/子话题 chips -->
-  <view class="tag-container bg-1 color-text-desc" style="top: {{navTop + navHeight}}px;">
-    <scroll-view scroll-x class="chip-scroll" enhanced show-scrollbar="{{false}}">
-      <view class="sub-topic-wrap">
+  <!-- 帖子流滚动区 -->
+  <scroll-view
+    class="page-body"
+    scroll-y
+    scroll-top="{{postsScrollTop}}"
+    refresher-enabled="{{true}}"
+    refresher-triggered="{{refreshing}}"
+    bindrefresherrefresh="onRefresh"
+    bindscrolltolower="onReachBottom"
+  >
+    <view class="page-inner">
+      <!-- 双列瀑布流帖子流（duoduo blockList waterfall） -->
+      <view class="waterfall-container" wx:if="{{posts.length > 0}}">
         <view
-          wx:for="{{groups}}"
+          wx:for="{{posts}}"
           wx:key="id"
-          catchtap="onSwitchGroup"
+          class="waterfall-item bg-1"
           data-id="{{item.id}}"
-          class="sub-topic-item {{activeGroupId === item.id ? 'bg-2 color-text-base font-bold' : ''}}"
-        >{{item.name}}</view>
-      </view>
-    </scroll-view>
-    <view class="select-sort-wrap division-bottom">
-      <view class="sort-left">
-        <view
-          catchtap="onChangeSort"
-          data-sort="hot"
-          class="sort-item {{sort === 'hot' ? 'color-text-base font-bold sort-item-active' : 'color-text-desc'}}"
-        >热门</view>
-        <view
-          catchtap="onChangeSort"
-          data-sort="latest"
-          class="sort-item {{sort === 'latest' ? 'color-text-base font-bold sort-item-active' : 'color-text-desc'}}"
-        >最新</view>
-      </view>
-      <view catchtap="onToggleOnlyLocal" class="only-local-wrap">
-        <text>只看本校</text>
-        <view class="switch-wrapper {{onlyLocal ? 'on' : 'off'}}">
-          <view class="switch-bk"></view>
-          <view class="switch-btn"></view>
+          bindtap="onTapPost"
+        >
+          <image wx:if="{{item.hasCover}}" class="waterfall-cover" src="{{item.cover}}" mode="aspectFill" />
+          <view wx:else class="waterfall-text-cover">
+            <text class="waterfall-text-cover-content">{{item.content}}</text>
+          </view>
+          <view wx:if="{{item.isVideo}}" class="waterfall-video-badge">▶</view>
+          <view class="waterfall-body">
+            <view class="waterfall-content">{{item.content}}</view>
+            <view class="waterfall-bottom">
+              <image wx:if="{{item.hasAvatar}}" class="waterfall-avatar" src="{{item.avatarUrl}}" mode="aspectFill" />
+              <view wx:else class="waterfall-avatar waterfall-avatar-ph">{{item.avatarText}}</view>
+              <text class="waterfall-nickname">{{item.nickname}}</text>
+              <text wx:if="{{item.commentCount > 0}}" class="waterfall-desc">{{item.commentCount}} 评论</text>
+            </view>
+          </view>
         </view>
-        <view wx:if="{{showLocalTip}}" catchtap="closeLocalTip" class="blue-tip">
-          <text class="blue-tip-text">可以点击切换是否查看全网内容</text>
-          <image class="blue-tip-close blue-tip-close-img" src="/assets/icons/ui-close.png" mode="aspectFit" />
-        </view>
+      </view>
+
+      <view class="list-bottom-placeholder color-text-disabled" wx:if="{{loading && posts.length === 0}}">加载中...</view>
+      <view class="list-bottom-placeholder color-text-disabled" wx:elif="{{posts.length > 0 && hasMore}}">加载中...</view>
+
+      <view class="list-empty-placeholder" wx:if="{{!loading && !postsLoading && posts.length === 0 && !postsFailed}}">
+        <view class="empty-icon-wrap"><text class="empty-icon">i</text></view>
+        <text class="empty-text color-text-desc">这里目前空空如也</text>
+      </view>
+
+      <view class="list-empty-placeholder" wx:if="{{postsFailed && posts.length === 0}}">
+        <view class="empty-icon-wrap"><text class="empty-icon">!</text></view>
+        <text class="empty-text color-text-desc">加载失败</text>
+        <view class="retry-btn" catchtap="retryLoad">点击重试</view>
       </view>
     </view>
-    <scroll-view wx:if="{{topicChips.length > 0}}" scroll-x class="chip-scroll division-bottom" enhanced show-scrollbar="{{false}}">
-      <view class="sub-topic-wrap">
-        <view
-          wx:for="{{topicChips}}"
-          wx:key="name"
-          catchtap="onTapTopic"
-          data-id="{{item.id}}"
-          class="sub-topic-item {{selectedTopicId === item.id ? 'bg-2 color-text-base font-bold' : ''}}"
-        >{{item.name}}</view>
-        <view wx:if="{{selectedTopicId}}" catchtap="goSelectedBoard" class="enter-board-btn">进入版块 ›</view>
-      </view>
-    </scroll-view>
-    <scroll-view wx:if="{{subTopicChips.length > 0}}" scroll-x class="chip-scroll division-bottom" enhanced show-scrollbar="{{false}}">
-      <view class="sub-topic-wrap">
-        <view
-          wx:for="{{subTopicChips}}"
-          wx:key="name"
-          catchtap="onTapSubTopic"
-          data-id="{{item.id}}"
-          class="sub-topic-item {{selectedSubTopicId === item.id ? 'bg-2 color-text-base font-bold' : ''}}"
-        >{{item.name}}</view>
-      </view>
-    </scroll-view>
-  </view>
-
-  <!-- 双列瀑布流帖子流（duoduo blockList waterfall） -->
-  <view class="waterfall-container" wx:if="{{posts.length > 0}}">
-    <view
-      wx:for="{{posts}}"
-      wx:key="id"
-      class="waterfall-item bg-1"
-      data-id="{{item.id}}"
-      bindtap="onTapPost"
-    >
-      <image wx:if="{{item.hasCover}}" class="waterfall-cover" src="{{item.cover}}" mode="aspectFill" />
-      <view wx:else class="waterfall-text-cover">
-        <text class="waterfall-text-cover-content">{{item.content}}</text>
-      </view>
-      <view wx:if="{{item.isVideo}}" class="waterfall-video-badge">▶</view>
-      <view class="waterfall-body">
-        <view class="waterfall-content">{{item.content}}</view>
-        <view class="waterfall-bottom">
-          <image wx:if="{{item.hasAvatar}}" class="waterfall-avatar" src="{{item.avatarUrl}}" mode="aspectFill" />
-          <view wx:else class="waterfall-avatar waterfall-avatar-ph">{{item.avatarText}}</view>
-          <text class="waterfall-nickname">{{item.nickname}}</text>
-          <text wx:if="{{item.commentCount > 0}}" class="waterfall-desc">{{item.commentCount}} 评论</text>
-        </view>
-      </view>
-    </view>
-  </view>
-
-  <view class="list-bottom-placeholder color-text-disabled" wx:if="{{loading && posts.length === 0}}">加载中...</view>
-  <view class="list-bottom-placeholder color-text-disabled" wx:elif="{{posts.length > 0 && hasMore}}">加载中...</view>
-
-  <view class="list-empty-placeholder" wx:if="{{!loading && !postsLoading && posts.length === 0 && !postsFailed}}">
-    <view class="empty-icon-wrap"><text class="empty-icon">i</text></view>
-    <text class="empty-text color-text-desc">这里目前空空如也</text>
-  </view>
-
-  <view class="list-empty-placeholder" wx:if="{{postsFailed && posts.length === 0}}">
-    <view class="empty-icon-wrap"><text class="empty-icon">!</text></view>
-    <text class="empty-text color-text-desc">加载失败</text>
-    <view class="retry-btn" catchtap="retryLoad">点击重试</view>
-  </view>
+  </scroll-view>
 
   <!-- 底部居中上凸 FAB（duoduo button-release） -->
   <view catch:tap="onPublish" class="button-release">

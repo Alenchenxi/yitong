@@ -2,10 +2,24 @@ page {
   background: var(--color-bg, #f6f7fb);
 }
 
+/* P29 几何隔离骨架：顶部标题固定，消息列表 scroll-view 独立滚动 */
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  box-sizing: border-box;
+}
+
+.list-scroll {
+  flex: 1;
+  min-height: 0;
+}
+
 .header {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-shrink: 0;
   padding: 20rpx 30rpx;
   background: var(--color-bg-1, #ffffff);
   border-bottom: 1rpx solid var(--color-border, #e5e6eb);

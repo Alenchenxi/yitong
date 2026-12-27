@@ -44,6 +44,7 @@ Page({
     hasMore: false,
     loading: true,
     loadingMore: false,
+    refreshing: false,
   },
 
   themeUnsubscribe: null as (() => void) | null,
@@ -61,6 +62,18 @@ Page({
     const app = getApp<AppInstance>();
     app.syncThemeChrome();
     await this.loadPage(this.data.list.length > 0);
+  },
+
+  onRefresherRefresh() {
+    this.setData({ refreshing: true });
+    this.loadPage().finally(() => {
+      this.setData({ refreshing: false });
+      wx.stopPullDownRefresh();
+    });
+  },
+
+  onScrollToLower() {
+    this.loadMore();
   },
 
   onPullDownRefresh() {

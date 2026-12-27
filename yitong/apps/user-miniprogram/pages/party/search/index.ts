@@ -85,7 +85,8 @@ Page({
     void this.loadList(true);
   },
 
-  onReachBottom() {
+  // P29 scroll-view 触底加载
+  onScrollLower() {
     if (this.data.hasMore && !this.data.loading) void this.loadList(false);
   },
 

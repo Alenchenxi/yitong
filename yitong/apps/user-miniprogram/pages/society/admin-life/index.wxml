@@ -9,6 +9,15 @@
       </view>
     </view>
 
+    <!-- P29 几何隔离：顶部头卡固定，仅下方社团列表独立滚动 -->
+    <scroll-view
+      class="list-scroll"
+      scroll-y
+      show-scrollbar="{{false}}"
+      refresher-enabled="{{true}}"
+      refresher-triggered="{{refreshing}}"
+      bindrefresherrefresh="onRefresh"
+    >
     <block wx:if="{{list.length > 0}}">
       <view
         wx:for="{{list}}"
@@ -41,5 +50,6 @@
     <view class="loading-tip" wx:if="{{loading}}">加载中...</view>
 
     <view class="login-entry" bindtap="goLogin">使用登录码登录 / 添加社团</view>
+    </scroll-view>
   </view>
 </view>

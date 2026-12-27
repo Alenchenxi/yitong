@@ -33,6 +33,7 @@ Page({
     me: null as LeaderboardItemView | null,
     loading: false,
     loaded: false,
+    refreshing: false, // P29 scroll-view 下拉刷新受控态
   },
 
   themeUnsubscribe: null as (() => void) | null,
@@ -70,8 +71,15 @@ Page({
     void this.load();
   },
 
-  onPullDownRefresh() {
-    void this.load();
+  // P29 scroll-view 下拉刷新（页面级 onPullDownRefresh 已移除，json 不再启用）
+  async onRefresh() {
+    if (this.data.refreshing) return;
+    this.setData({ refreshing: true });
+    try {
+      await this.load();
+    } finally {
+      this.setData({ refreshing: false });
+    }
   },
 
   async load() {

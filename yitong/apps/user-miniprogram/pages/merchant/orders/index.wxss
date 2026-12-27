@@ -1,4 +1,7 @@
-.page { padding: 24rpx; }
+/* 列表在 scroll-view 内独立滚动（几何隔离） */
+.page { display: flex; flex-direction: column; height: 100vh; box-sizing: border-box; padding: 24rpx 24rpx 0; }
+.list-scroll { flex: 1; min-height: 0; }
+.list-scroll-inner { padding-bottom: calc(24rpx + env(safe-area-inset-bottom)); }
 .item { background: var(--yt-card); border-radius: 16rpx; padding: 24rpx; margin-bottom: 16rpx; }
 .head { display: flex; justify-content: space-between; align-items: center; }
 .job { min-width: 0; font-size: 28rpx; font-weight: 600; color: var(--yt-text-main); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

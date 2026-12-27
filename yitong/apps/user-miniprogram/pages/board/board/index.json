@@ -1,7 +1,6 @@
 {
   "navigationStyle": "custom",
   "navigationBarTitleText": "版块",
-  "enablePullDownRefresh": true,
   "backgroundTextStyle": "dark",
   "backgroundColor": "#F6F7FB",
   "usingComponents": {

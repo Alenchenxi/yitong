@@ -1,4 +1,6 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <!-- 顶部搜索框 + 类型 tabs + 筛选浮层（固定在内容滚动容器外） -->
+  <view class="page-head">
   <!-- P18-10 搜索框：圆角 + 清除图标（去文字搜索按钮，保留键盘 confirm 提交） -->
   <view class="search-bar">
     <view class="search-box">
@@ -36,7 +38,11 @@
       </view>
     </view>
   </view>
+  </view>
 
+  <!-- 内容滚动区 -->
+  <scroll-view class="page-body" scroll-y bindscrolltolower="onReachBottom">
+  <view class="page-inner">
   <!-- 无搜索：话题广场入口 + 热搜（胶囊流式，前 3 高亮）+ 历史（支持单条删除，清空需确认） -->
   <block wx:if="{{!hasSearched}}">
     <!-- P23-01 话题聚合入口（校园话题 / 活动专题） -->
@@ -204,6 +210,8 @@
   </block>
 
   <view class="loading" wx:if="{{loading}}">搜索中…</view>
+  </view>
+  </scroll-view>
 </view>
 
 <!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->

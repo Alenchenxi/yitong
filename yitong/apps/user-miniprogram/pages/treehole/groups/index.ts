@@ -23,6 +23,7 @@ Page({
     myGroups: [] as AnonGroupVo[],
     activeSort: 'recommend' as SortTab,
     loading: false,
+    refreshing: false, // P29 scroll-view 下拉刷新受控态
   },
 
   themeUnsubscribe: null as (() => void) | null,
@@ -69,9 +70,15 @@ Page({
     }
   },
 
-  onPullDownRefresh() {
-    this.load();
-    this.loadMy();
+  // P29 scroll-view 下拉刷新（页面级 onPullDownRefresh 已移除，json 不再启用）
+  async onRefresh() {
+    if (this.data.refreshing) return;
+    this.setData({ refreshing: true });
+    try {
+      await Promise.all([this.load(), this.loadMy()]);
+    } finally {
+      this.setData({ refreshing: false });
+    }
   },
 
   switchSort(e: WechatMiniprogram.TouchEvent) {

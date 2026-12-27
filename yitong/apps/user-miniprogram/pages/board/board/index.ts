@@ -95,6 +95,8 @@ Page({
     loading: false,
     loadFailed: false,
     anonymousContentEnabled: false,
+    refreshing: false, // P29 scroll-view 下拉刷新受控态
+    postsScrollTop: 0, // P29 scroll-view 切换筛选后回到顶部
   },
 
   themeUnsubscribe: null as (() => void) | null,
@@ -178,13 +180,25 @@ Page({
     this.setData({ anonymousContentEnabled: enabled, posts, waterfallPosts });
   },
 
-  onPullDownRefresh() {
-    const task = this.data.boardId
-      ? Promise.all([this.loadDetail(), this.reloadPosts()])
-      : Promise.resolve();
-    void task.finally(() => wx.stopPullDownRefresh());
+  // P29 scroll-view 下拉刷新（页面级 onPullDownRefresh 已移除，json 不再启用）
+  async onRefresh() {
+    if (this.data.refreshing) return;
+    this.setData({ refreshing: true });
+    try {
+      if (this.data.boardId) {
+        await Promise.all([this.loadDetail(), this.reloadPosts()]);
+      }
+    } finally {
+      this.setData({ refreshing: false });
+    }
   },
 
+  // P29 scroll-view 内滚：切换排序/子版块/筛选后回到顶部（0/0.01 交替确保重复触发）
+  scrollPostsToTop() {
+    this.setData({ postsScrollTop: this.data.postsScrollTop === 0 ? 0.01 : 0 });
+  },
+
+  // scroll-view bindscrolltolower 触底加载
   onReachBottom() {
     void this.loadMorePosts();
   },
@@ -353,7 +367,7 @@ Page({
     if (sort !== 'hot' && sort !== 'latest') return;
     if (this.data.sort === sort) return;
     this.setData({ sort });
-    wx.pageScrollTo({ scrollTop: 0, duration: 200 });
+    this.scrollPostsToTop();
     void this.reloadPosts();
   },
 
@@ -362,14 +376,14 @@ Page({
     const nextId = id || '';
     if (nextId === this.data.selectedChildId) return;
     this.setData({ selectedChildId: nextId });
-    wx.pageScrollTo({ scrollTop: 0, duration: 200 });
+    this.scrollPostsToTop();
     void this.reloadPosts();
   },
 
   onToggleOnlyLocal() {
     this.closeLocalTip();
     this.setData({ onlyLocal: !this.data.onlyLocal });
-    wx.pageScrollTo({ scrollTop: 0, duration: 200 });
+    this.scrollPostsToTop();
     void this.reloadPosts();
   },
 

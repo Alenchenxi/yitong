@@ -1,11 +1,26 @@
-/* P17 版块页：严格对齐逆向 packagesBlock/blockIndex，配色走 yitong 主题变量 */
+/* P17 版块页：严格对齐逆向 packagesBlock/blockIndex，配色走 yitong 主题变量
+ * P29 列表顶部固定：几何隔离骨架，封面/版块信息/筛选条固定在 scroll-view 外，仅帖子流滚动 */
 .page {
   position: relative;
-  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
   box-sizing: border-box;
   background: var(--color-bg);
   color: var(--color-text-base);
+}
+.page-head {
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+.page-body {
+  flex: 1;
+  min-height: 0;
+  box-sizing: border-box;
+}
+.page-inner {
   padding-bottom: calc(160rpx + env(safe-area-inset-bottom));
+  box-sizing: border-box;
 }
 
 .font-bold { font-weight: 700; }

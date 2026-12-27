@@ -14,6 +14,15 @@
     </view>
   </view>
 
+  <!-- P29 几何隔离：顶部 Tabs 固定，仅会话/瓶子列表独立滚动 -->
+  <scroll-view
+    class="list-scroll"
+    scroll-y
+    show-scrollbar="{{false}}"
+    refresher-enabled="{{true}}"
+    refresher-triggered="{{refreshing}}"
+    bindrefresherrefresh="onRefresh"
+  >
   <view class="content" wx:if="{{activeTab === 'conversations'}}">
     <view class="conv-list" wx:if="{{conversations.length > 0}}">
       <view
@@ -77,4 +86,5 @@
     </view>
     <view class="loading" wx:else>加载中…</view>
   </view>
+  </scroll-view>
 </view>

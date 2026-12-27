@@ -1,35 +1,47 @@
 <wxs src="../../../utils/format.wxs" module="fmt" />
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
-  <view class="list" wx:if="{{list.length > 0}}">
-    <view class="list-head" wx:if="{{total > 0}}">
-      <text class="list-title">最近浏览</text>
-      <text class="list-count">共 {{total}} 个岗位</text>
-    </view>
-    <view class="card" wx:for="{{list}}" wx:key="jobId" data-id="{{item.jobId}}" bindtap="goDetail" hover-class="card-hover" hover-stay-time="80">
-      <view class="card-head">
-        <text class="title">{{item.title}}</text>
-        <text class="salary">{{item.salary}}</text>
-      </view>
-      <view class="card-badges" wx:if="{{item.urgent || item.online || item.categoryLabel}}">
-        <text class="bd bd-category" wx:if="{{item.categoryLabel}}">{{item.categoryLabel}}</text>
-        <text class="bd bd-urgent" wx:if="{{item.urgent}}">急招</text>
-        <text class="bd bd-online" wx:if="{{item.online}}">可线上</text>
-      </view>
-      <view class="shop">{{item.merchantShopName}}</view>
-      <view class="meta">
-        <view class="meta-item meta-location"><image class="meta-icon ui-icon ui-icon-sm" src="/assets/icons/ui-location.png" mode="aspectFit" />{{item.location}}</view>
-        <view class="meta-item"><image class="meta-icon ui-icon ui-icon-sm" src="/assets/icons/ui-clock.png" mode="aspectFit" />{{item.validityText}}</view>
-      </view>
-      <view class="viewed-at">浏览于 {{fmt.dateTime(item.viewedAt)}}</view>
-    </view>
-    <view class="tip" wx:if="{{loading}}">加载中...</view>
-    <view class="tip" wx:elif="{{!hasMore}}">没有更多了</view>
+  <view class="list-head" wx:if="{{list.length > 0 && total > 0}}">
+    <text class="list-title">最近浏览</text>
+    <text class="list-count">共 {{total}} 个岗位</text>
   </view>
+  <scroll-view
+    class="list-scroll"
+    scroll-y
+    show-scrollbar="{{false}}"
+    refresher-enabled="{{true}}"
+    refresher-triggered="{{refreshing}}"
+    bindrefresherrefresh="onRefresherRefresh"
+    bindscrolltolower="onScrollToLower"
+  >
+    <view class="list-scroll-inner">
+      <view class="list" wx:if="{{list.length > 0}}">
+        <view class="card" wx:for="{{list}}" wx:key="jobId" data-id="{{item.jobId}}" bindtap="goDetail" hover-class="card-hover" hover-stay-time="80">
+          <view class="card-head">
+            <text class="title">{{item.title}}</text>
+            <text class="salary">{{item.salary}}</text>
+          </view>
+          <view class="card-badges" wx:if="{{item.urgent || item.online || item.categoryLabel}}">
+            <text class="bd bd-category" wx:if="{{item.categoryLabel}}">{{item.categoryLabel}}</text>
+            <text class="bd bd-urgent" wx:if="{{item.urgent}}">急招</text>
+            <text class="bd bd-online" wx:if="{{item.online}}">可线上</text>
+          </view>
+          <view class="shop">{{item.merchantShopName}}</view>
+          <view class="meta">
+            <view class="meta-item meta-location"><image class="meta-icon ui-icon ui-icon-sm" src="/assets/icons/ui-location.png" mode="aspectFit" />{{item.location}}</view>
+            <view class="meta-item"><image class="meta-icon ui-icon ui-icon-sm" src="/assets/icons/ui-clock.png" mode="aspectFit" />{{item.validityText}}</view>
+          </view>
+          <view class="viewed-at">浏览于 {{fmt.dateTime(item.viewedAt)}}</view>
+        </view>
+        <view class="tip" wx:if="{{loading}}">加载中...</view>
+        <view class="tip" wx:elif="{{!hasMore}}">没有更多了</view>
+      </view>
 
-  <view class="empty" wx:elif="{{!loading}}">
-    <image class="empty-emoji empty-img" src="/assets/images/empty-job.jpg" mode="aspectFit" />
-    <view class="empty-text">还没有浏览过兼职岗位</view>
-  </view>
+      <view class="empty" wx:elif="{{!loading}}">
+        <image class="empty-emoji empty-img" src="/assets/images/empty-job.jpg" mode="aspectFit" />
+        <view class="empty-text">还没有浏览过兼职岗位</view>
+      </view>
+    </view>
+  </scroll-view>
 </view>
 
 <!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->

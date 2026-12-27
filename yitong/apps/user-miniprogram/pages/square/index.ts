@@ -1004,24 +1004,6 @@ Page({
       imageUrl: this.data.sharePosterPath || community.backgroundImage || community.logo || undefined,
     };
   },
-  // FAB：匿名内容开启时菜单含秘密校园；活动项仅圈管理员/平台管理员可见（与活动页 FAB 同口径）。
-  goCreate() {
-    const anon = this.data.anonymousContentEnabled;
-    const items = anon ? ['表白墙', '秘密校园'] : ['表白墙'];
-    const urls = anon ? ['/pages/post-create/index', '/pages/treehole/post/index'] : ['/pages/post-create/index'];
-    if (this.data.canPublish) {
-      items.push('活动');
-      urls.push('/pages/activity/publish/index');
-    }
-    wx.showActionSheet({
-      itemList: items,
-      success: (result) => {
-        const url = urls[result.tapIndex];
-        if (url) wx.navigateTo({ url });
-      },
-    });
-  },
-
   goPostDetail(e: WechatMiniprogram.TouchEvent) {
     const id = e.currentTarget.dataset.id as string;
     if (id) wx.navigateTo({ url: `/pages/treehole/detail/index?id=${id}` });

@@ -73,7 +73,7 @@
       </view>
 
       <!-- 帖子 / 相册 tab（滑块） -->
-      <view class="type-tabs">
+      <view class="type-tabs" style="top: {{navTop + navHeight}}px;">
         <view class="type-slider {{typeIndex === 1 ? 'right' : ''}}"></view>
         <view
           wx:for="{{typeList}}"
@@ -85,7 +85,7 @@
       </view>
 
       <!-- 热门 / 最新 chips（吸顶） -->
-      <view class="sort-row" style="top: {{navTop + navHeight}}px;">
+      <view class="sort-row" style="top: calc({{navTop + navHeight}}px + 90rpx);">
         <view
           wx:for="{{sortList}}"
           wx:key="key"

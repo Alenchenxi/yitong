@@ -1,8 +1,22 @@
-.page { padding: 20rpx 24rpx 40rpx; }
+/* P29 几何隔离骨架：顶部搜索栏固定，下方历史/结果区 scroll-view 独立滚动 */
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  box-sizing: border-box;
+  padding: 20rpx 24rpx 0;
+}
+.list-scroll {
+  flex: 1;
+  min-height: 0;
+  padding-bottom: 40rpx;
+  box-sizing: border-box;
+}
 
 .search-bar {
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 16rpx;
   margin-bottom: 20rpx;
 }

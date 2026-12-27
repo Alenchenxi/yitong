@@ -1,6 +1,10 @@
-.page { padding: 0 24rpx 120rpx; }
+/* 顶部搜索 + 筛选条件固定，仅结果列表在 scroll-view 内滚动（几何隔离） */
+.page { display: flex; flex-direction: column; height: 100vh; box-sizing: border-box; padding: 0 24rpx; }
+.list-scroll { flex: 1; min-height: 0; }
+.list-scroll-inner { padding-bottom: calc(120rpx + env(safe-area-inset-bottom)); }
 
 .search-bar {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 16rpx;
@@ -50,7 +54,7 @@
   border-radius: 999rpx;
 }
 
-.filter-card { padding: 0; margin-bottom: 20rpx; overflow: hidden; }
+.filter-card { flex-shrink: 0; padding: 0; margin-bottom: 20rpx; overflow: hidden; }
 .filter-head {
   display: flex;
   align-items: center;

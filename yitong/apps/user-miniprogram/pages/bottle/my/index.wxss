@@ -1,10 +1,20 @@
+/* P29 几何隔离骨架：页面纵向 flex + 100vh，顶部 Tabs 固定，列表区 scroll-view 独立滚动 */
 .page {
-  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  box-sizing: border-box;
   background: var(--yt-bg);
 }
 
 .head {
+  flex-shrink: 0;
   padding: 20rpx 24rpx 0;
+}
+
+.list-scroll {
+  flex: 1;
+  min-height: 0;
 }
 
 .tabs {

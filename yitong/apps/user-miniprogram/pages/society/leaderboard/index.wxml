@@ -1,17 +1,19 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
-  <!-- 顶部胶囊切换 + 滑块（transform 过渡） -->
-  <view class="board-tab">
-    <view class="board-tab-slider {{type === 'track' ? 'track' : ''}}"></view>
-    <view
-      class="board-tab-item {{type === 'hot' ? 'active' : ''}}"
-      data-type="hot"
-      bindtap="switchType"
-    >人气榜</view>
-    <view
-      class="board-tab-item {{type === 'track' ? 'active' : ''}}"
-      data-type="track"
-      bindtap="switchType"
-    >关注榜</view>
+  <!-- 顶部胶囊切换 + 滑块（transform 过渡）；P29 吸顶固定，背景实色盖住列表 -->
+  <view class="board-top">
+    <view class="board-tab">
+      <view class="board-tab-slider {{type === 'track' ? 'track' : ''}}"></view>
+      <view
+        class="board-tab-item {{type === 'hot' ? 'active' : ''}}"
+        data-type="hot"
+        bindtap="switchType"
+      >人气榜</view>
+      <view
+        class="board-tab-item {{type === 'track' ? 'active' : ''}}"
+        data-type="track"
+        bindtap="switchType"
+      >关注榜</view>
+    </view>
   </view>
 
   <!-- 前三名领奖台 2-1-3（CSS 色带，无图片） -->

@@ -1,4 +1,15 @@
 /* 活动首页：tab-page-header 统一导航 + 状态筛选 chips + 活动卡列表（UI设计规范 §5 频道统一结构） */
+/* P29 几何隔离骨架：页面纵向 flex + 100vh，顶部固定，列表区 scroll-view 独立滚动 */
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  box-sizing: border-box;
+}
+.list-scroll {
+  flex: 1;
+  min-height: 0;
+}
 /* 顶部工具行：搜索框 + 我的活动（与表白墙顶部同款结构，样式复制自 confession） */
 .topbar {
   display: flex;
@@ -13,6 +24,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-shrink: 0;
   margin: 16rpx 24rpx 0;
   padding: 22rpx 24rpx;
   border-radius: 16rpx;
@@ -80,6 +92,7 @@
 
 .tabs {
   display: flex;
+  flex-shrink: 0;
   background: var(--yt-card);
   padding: 0 12rpx 8rpx;
 }

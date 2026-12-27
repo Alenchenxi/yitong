@@ -2,44 +2,48 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
   <!-- P24-04 邀请海报离屏画布（尺寸由 TS 动态设置，不可见且不拦截点击） -->
   <canvas canvas-id="referralPoster" class="poster-canvas" width="{{posterCanvasWidth}}" height="{{posterCanvasHeight}}" style="width: {{posterCanvasWidth}}px; height: {{posterCanvasHeight}}px;"></canvas>
-  <view class="card invite-tip-card" wx:if="{{inviterCode}}">
-    <view class="invite-tip-title">好友邀请你加入温州大学校园墙</view>
-    <view class="invite-tip-code">{{inviterCode}}</view>
-    <view class="invite-tip-hint">注册时填写此码，即可绑定邀请关系</view>
-    <button class="share-btn" bindtap="onCopyInviterCode">复制好友邀请码</button>
-  </view>
-  <view class="card code-card" wx:if="{{!loading}}">
-    <view class="label">我的邀请码</view>
-    <view class="code">{{code || '生成中...'}}</view>
-    <view class="hint">好友注册时输入此码，即记为你邀请</view>
-    <button class="copy-btn" bindtap="onCopyCode">复制邀请码</button>
-    <button class="share-btn" open-type="share">分享给好友</button>
-    <button class="share-btn poster-btn" bindtap="onOpenPoster">生成邀请海报</button>
-  </view>
-
-  <view class="card stats-card">
-    <view class="stats-num">{{inviteCount}}</view>
-    <view class="stats-label">已邀请人数</view>
-  </view>
-
-  <view class="card list-card" wx:if="{{records.length > 0}}">
-    <view class="list-title">邀请记录</view>
-    <view class="record" wx:for="{{records}}" wx:key="refereeId">
-      <view class="r-avatar">
-        <image wx:if="{{item.refereeAvatarUrl}}" class="avatar" src="{{item.refereeAvatarUrl}}" mode="aspectFill"></image>
-        <view wx:else class="avatar avatar-ph">{{item.refereeNickname[0] || '?'}}</view>
+  <scroll-view class="list-scroll" scroll-y show-scrollbar="{{false}}">
+    <view class="list-scroll-inner">
+      <view class="card invite-tip-card" wx:if="{{inviterCode}}">
+        <view class="invite-tip-title">好友邀请你加入温州大学校园墙</view>
+        <view class="invite-tip-code">{{inviterCode}}</view>
+        <view class="invite-tip-hint">注册时填写此码，即可绑定邀请关系</view>
+        <button class="share-btn" bindtap="onCopyInviterCode">复制好友邀请码</button>
       </view>
-      <view class="r-main">
-        <view class="r-nick">{{item.refereeNickname}}</view>
-        <view class="r-time">{{fmt.dateTime(item.createdAt)}}</view>
+      <view class="card code-card" wx:if="{{!loading}}">
+        <view class="label">我的邀请码</view>
+        <view class="code">{{code || '生成中...'}}</view>
+        <view class="hint">好友注册时输入此码，即记为你邀请</view>
+        <button class="copy-btn" bindtap="onCopyCode">复制邀请码</button>
+        <button class="share-btn" open-type="share">分享给好友</button>
+        <button class="share-btn poster-btn" bindtap="onOpenPoster">生成邀请海报</button>
+      </view>
+
+      <view class="card stats-card">
+        <view class="stats-num">{{inviteCount}}</view>
+        <view class="stats-label">已邀请人数</view>
+      </view>
+
+      <view class="card list-card" wx:if="{{records.length > 0}}">
+        <view class="list-title">邀请记录</view>
+        <view class="record" wx:for="{{records}}" wx:key="refereeId">
+          <view class="r-avatar">
+            <image wx:if="{{item.refereeAvatarUrl}}" class="avatar" src="{{item.refereeAvatarUrl}}" mode="aspectFill"></image>
+            <view wx:else class="avatar avatar-ph">{{item.refereeNickname[0] || '?'}}</view>
+          </view>
+          <view class="r-main">
+            <view class="r-nick">{{item.refereeNickname}}</view>
+            <view class="r-time">{{fmt.dateTime(item.createdAt)}}</view>
+          </view>
+        </view>
+      </view>
+
+      <view class="empty" wx:elif="{{!loading && inviteCount === 0}}">
+        <image class="empty-emoji empty-img" src="/assets/images/empty-activity.jpg" mode="aspectFit" />
+        <view class="empty-text">还没有邀请记录，快去分享吧</view>
       </view>
     </view>
-  </view>
-
-  <view class="empty" wx:elif="{{!loading && inviteCount === 0}}">
-    <image class="empty-emoji empty-img" src="/assets/images/empty-activity.jpg" mode="aspectFit" />
-    <view class="empty-text">还没有邀请记录，快去分享吧</view>
-  </view>
+  </scroll-view>
 </view>
 
 <!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->

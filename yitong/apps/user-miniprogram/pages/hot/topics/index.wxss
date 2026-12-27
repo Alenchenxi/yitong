@@ -1,10 +1,25 @@
-/* P23-01 话题广场：校园话题 / 活动专题列表；仅用主题 token，支持暗色，无新增图片 */
+/* P23-01 话题广场：校园话题 / 活动专题列表；仅用主题 token，支持暗色，无新增图片
+ * P29 列表顶部固定：几何隔离骨架，tab 固定在上方，仅列表滚动 */
 .page {
-  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
   box-sizing: border-box;
   background: var(--color-bg);
   color: var(--color-text-base);
-  padding-bottom: 40rpx;
+}
+.page-head {
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+.page-body {
+  flex: 1;
+  min-height: 0;
+  box-sizing: border-box;
+}
+.page-inner {
+  padding: 0 0 40rpx;
+  box-sizing: border-box;
 }
 .tab-bar {
   display: flex;

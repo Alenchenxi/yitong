@@ -1,12 +1,21 @@
+/* P29 几何隔离骨架：页面纵向 flex + 100vh，顶部搜索/入口固定，下方内容 scroll-view 独立滚动 */
 .page {
-  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
   background: var(--color-bg);
+  box-sizing: border-box;
+}
+.list-scroll {
+  flex: 1;
+  min-height: 0;
   padding-bottom: 40rpx;
   box-sizing: border-box;
 }
 .search-bar {
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   margin: 24rpx 30rpx 0;
   height: 76rpx;
   padding: 0 30rpx;
@@ -27,6 +36,7 @@
 }
 .entry-row {
   display: flex;
+  flex-shrink: 0;
   gap: 20rpx;
   padding: 20rpx 30rpx 0;
 }

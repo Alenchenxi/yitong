@@ -1,9 +1,13 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
-  <view class="faq-item" wx:for="{{items}}" wx:key="id">
-    <view class="faq-q">Q{{index + 1}}：{{item.q}}</view>
-    <view class="faq-a">{{item.a}}</view>
-  </view>
-  <view class="empty" wx:if="{{items.length === 0}}">暂无内容</view>
+  <scroll-view class="list-scroll" scroll-y show-scrollbar="{{false}}">
+    <view class="list-scroll-inner">
+      <view class="faq-item" wx:for="{{items}}" wx:key="id">
+        <view class="faq-q">Q{{index + 1}}：{{item.q}}</view>
+        <view class="faq-a">{{item.a}}</view>
+      </view>
+      <view class="empty" wx:if="{{items.length === 0}}">暂无内容</view>
+    </view>
+  </scroll-view>
 </view>
 
 <!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->

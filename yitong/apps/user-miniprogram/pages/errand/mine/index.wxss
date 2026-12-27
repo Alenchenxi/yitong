@@ -1,4 +1,12 @@
 /* 我的跑腿订单：身份切换 + 状态筛选 + 任务卡列表 */
+/* P29 列表顶部（身份切换 + 状态筛选）吸顶固定：整块实色背景，滚动时订单卡从下方经过 */
+.list-top {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--color-bg);
+}
+
 .identity-tabs {
   display: flex;
   gap: 16rpx;

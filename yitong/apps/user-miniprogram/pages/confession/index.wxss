@@ -1,4 +1,24 @@
-.page { padding: 0 0 calc(120rpx + env(safe-area-inset-bottom)); }
+/* P29 列表顶部固定：几何隔离骨架，顶部内容固定在 scroll-view 外，仅列表滚动 */
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  box-sizing: border-box;
+  background: var(--color-bg);
+}
+.page-head {
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+.page-body {
+  flex: 1;
+  min-height: 0;
+  box-sizing: border-box;
+}
+.page-inner {
+  padding: 0 0 calc(120rpx + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+}
 
 /* 顶部搜索 + 发布 */
 .topbar {

@@ -1,7 +1,9 @@
-<view class="page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+<view class="page-theme-root page-shell theme-{{theme}} theme-color-{{themeColorName}}">
 <tab-page-header title="我的" />
 
 <view class="page">
+  <scroll-view class="page-body" scroll-y show-scrollbar="{{false}}">
+    <view class="page-inner">
   <!-- 身份卡 -->
   <view class="profile-card">
     <image wx:if="{{user && user.avatarUrl}}" class="avatar" src="{{user.avatarUrl}}" mode="aspectFill"></image>
@@ -90,6 +92,8 @@
   </view>
 
   <button class="logout-btn" bindtap="logout">退出登录</button>
+    </view>
+  </scroll-view>
 </view>
 
 <!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->

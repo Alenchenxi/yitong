@@ -1,10 +1,6 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
-  <view wx:if="{{failed}}" class="state-box">
-    <text class="state-text">{{errorText}}</text>
-    <view class="retry-btn" bindtap="retry">重新加载</view>
-  </view>
-
-  <block wx:else>
+  <!-- 顶部话题头（固定在列表滚动容器外，仅帖子列表滚动） -->
+  <view class="page-head" wx:if="{{!failed}}">
     <view wx:if="{{header}}" class="topic-header">
       <image wx:if="{{header.coverUrl}}" class="topic-cover" src="{{header.coverUrl}}" mode="aspectFill" />
       <view wx:else class="topic-cover topic-cover-fallback">{{header.coverChar}}</view>
@@ -14,20 +10,39 @@
         <text class="topic-count">{{header.countText}}</text>
       </view>
     </view>
+  </view>
 
-    <view wx:if="{{posts.length > 0}}" class="post-list">
-      <post-card
-        wx:for="{{posts}}"
-        wx:key="id"
-        post="{{item}}"
-        bind:like="onLike"
-      ></post-card>
-    </view>
+  <!-- 帖子列表滚动区 -->
+  <scroll-view
+    class="page-body"
+    scroll-y
+    refresher-enabled="{{true}}"
+    refresher-triggered="{{refreshing}}"
+    bindrefresherrefresh="onRefresh"
+    bindscrolltolower="onReachBottom"
+  >
+    <view class="page-inner">
+      <view wx:if="{{failed}}" class="state-box">
+        <text class="state-text">{{errorText}}</text>
+        <view class="retry-btn" bindtap="retry">重新加载</view>
+      </view>
 
-    <view wx:if="{{placeholderText}}" class="placeholder-box">
-      <view class="placeholder-line"></view>
-      <text class="placeholder-text">{{placeholderText}}</text>
-      <view class="placeholder-line"></view>
+      <block wx:else>
+        <view wx:if="{{posts.length > 0}}" class="post-list">
+          <post-card
+            wx:for="{{posts}}"
+            wx:key="id"
+            post="{{item}}"
+            bind:like="onLike"
+          ></post-card>
+        </view>
+
+        <view wx:if="{{placeholderText}}" class="placeholder-box">
+          <view class="placeholder-line"></view>
+          <text class="placeholder-text">{{placeholderText}}</text>
+          <view class="placeholder-line"></view>
+        </view>
+      </block>
     </view>
-  </block>
+  </scroll-view>
 </view>

@@ -72,6 +72,7 @@ Page({
     activityList: [] as ActivityTopicDisplayItem[],
     loading: true,
     failed: false,
+    refreshing: false, // P29 scroll-view 下拉刷新受控态
   },
 
   themeUnsubscribe: null as (() => void) | null,
@@ -92,9 +93,15 @@ Page({
     this.themeUnsubscribe = null;
   },
 
-  async onPullDownRefresh() {
-    await this.load();
-    wx.stopPullDownRefresh();
+  // P29 scroll-view 下拉刷新（页面级 onPullDownRefresh 已移除，json 不再启用）
+  async onRefresh() {
+    if (this.data.refreshing) return;
+    this.setData({ refreshing: true });
+    try {
+      await this.load();
+    } finally {
+      this.setData({ refreshing: false });
+    }
   },
 
   switchTab(e: WechatMiniprogram.TouchEvent) {

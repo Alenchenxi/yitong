@@ -519,22 +519,6 @@
   font-weight: 600;
   color: var(--color-text-base);
 }
-.fab {
-  position: fixed;
-  right: 32rpx;
-  bottom: calc(var(--yt-fab-bottom) + 116rpx);
-  width: 96rpx;
-  height: 96rpx;
-  background: var(--yt-primary);
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.22);
-  z-index: 30;
-}
-.fab-plus { font-size: 48rpx; color: var(--yt-text-main); font-weight: 300; line-height: 1; }
-
 .timeline-invite-poster {
   position: fixed;
   left: -9999px;
@@ -770,4 +754,3 @@
   font-size: 20rpx;
   color: var(--color-text-desc);
 }
-.fab-plus-img { width: 44rpx; height: 44rpx; filter: brightness(0); opacity: 0.82; }

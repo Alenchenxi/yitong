@@ -49,24 +49,28 @@
     </view>
   </view>
 
-  <view class="results" wx:if="{{posts.length > 0}}">
-    <job-card wx:for="{{posts}}" wx:key="id" job="{{item}}"></job-card>
-    <view class="tip" wx:if="{{loading}}">加载中...</view>
-    <view class="tip" wx:elif="{{!hasMore}}">没有更多了</view>
-  </view>
+  <scroll-view class="list-scroll" scroll-y show-scrollbar="{{false}}" bindscrolltolower="onScrollToLower">
+    <view class="list-scroll-inner">
+      <view class="results" wx:if="{{posts.length > 0}}">
+        <job-card wx:for="{{posts}}" wx:key="id" job="{{item}}"></job-card>
+        <view class="tip" wx:if="{{loading}}">加载中...</view>
+        <view class="tip" wx:elif="{{!hasMore}}">没有更多了</view>
+      </view>
 
-  <view class="yt-empty" wx:elif="{{searched && !loading}}">
-    <image class="yt-empty-emoji empty-img" src="/assets/images/empty-search.jpg" mode="aspectFit" />
-    <view class="yt-empty-text">没有找到匹配的岗位</view>
-    <view class="empty-sub">试试减少筛选条件或更换关键词</view>
-  </view>
-  <view class="yt-empty" wx:elif="{{!searched && !loading}}">
-    <image class="yt-empty-emoji empty-img" src="/assets/images/empty-search.jpg" mode="aspectFit" />
-    <view class="yt-empty-text">输入关键词或选择筛选条件搜索</view>
-  </view>
-  <view class="yt-empty" wx:elif="{{loading}}">
-    <view class="yt-empty-text">正在搜索...</view>
-  </view>
+      <view class="yt-empty" wx:elif="{{searched && !loading}}">
+        <image class="yt-empty-emoji empty-img" src="/assets/images/empty-search.jpg" mode="aspectFit" />
+        <view class="yt-empty-text">没有找到匹配的岗位</view>
+        <view class="empty-sub">试试减少筛选条件或更换关键词</view>
+      </view>
+      <view class="yt-empty" wx:elif="{{!searched && !loading}}">
+        <image class="yt-empty-emoji empty-img" src="/assets/images/empty-search.jpg" mode="aspectFit" />
+        <view class="yt-empty-text">输入关键词或选择筛选条件搜索</view>
+      </view>
+      <view class="yt-empty" wx:elif="{{loading}}">
+        <view class="yt-empty-text">正在搜索...</view>
+      </view>
+    </view>
+  </scroll-view>
 </view>
 
 <!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->

@@ -9,40 +9,44 @@
       <text class="tab {{activeTab === 'private' ? 'active' : ''}}" data-tab="private" catchtap="switchTab">私密</text>
     </view>
   </scroll-view>
-  <view class="list" wx:if="{{posts.length > 0}}">
-    <view
-      class="item"
-      wx:for="{{posts}}"
-      wx:key="id"
-    >
-      <view class="item-main" data-id="{{item.id}}" bindtap="goDetail">
-        <view class="content">
-          <text wx:if="{{item.isAuditPending}}" class="badge badge-pending">审核中</text>
-          <text wx:if="{{item.isAuditRejected}}" class="badge badge-rejected">未通过</text>
-          <text wx:if="{{activeTab === 'private'}}" class="badge badge-private">私密</text>
-          <!-- P22 W2 闲置交易：已售出 / 在售状态 -->
-          <text wx:if="{{item.isSold}}" class="badge badge-sold">已售出</text>
-          <text wx:if="{{activeTab === 'trade' && !item.isSold}}" class="badge badge-onsale">在售</text>
-          <text wx:if="{{item.platformPublished}}" class="yt-platform-badge">平台发布</text><text>{{item.content}}</text>
-        </view>
-        <view class="meta">
-          <text>{{item.timeText}}</text>
-          <view class="stats" wx:if="{{item.likeCount !== undefined && activeTab !== 'favorites'}}"><image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-heart.png" mode="aspectFit" />{{item.likeCount}} · <image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-comment.png" mode="aspectFit" />{{item.commentCount}}</view>
+  <scroll-view class="list-scroll" scroll-y show-scrollbar="{{false}}" bindscrolltolower="onScrollToLower">
+    <view class="list-scroll-inner">
+      <view class="list" wx:if="{{posts.length > 0}}">
+        <view
+          class="item"
+          wx:for="{{posts}}"
+          wx:key="id"
+        >
+          <view class="item-main" data-id="{{item.id}}" bindtap="goDetail">
+            <view class="content">
+              <text wx:if="{{item.isAuditPending}}" class="badge badge-pending">审核中</text>
+              <text wx:if="{{item.isAuditRejected}}" class="badge badge-rejected">未通过</text>
+              <text wx:if="{{activeTab === 'private'}}" class="badge badge-private">私密</text>
+              <!-- P22 W2 闲置交易：已售出 / 在售状态 -->
+              <text wx:if="{{item.isSold}}" class="badge badge-sold">已售出</text>
+              <text wx:if="{{activeTab === 'trade' && !item.isSold}}" class="badge badge-onsale">在售</text>
+              <text wx:if="{{item.platformPublished}}" class="yt-platform-badge">平台发布</text><text>{{item.content}}</text>
+            </view>
+            <view class="meta">
+              <text>{{item.timeText}}</text>
+              <view class="stats" wx:if="{{item.likeCount !== undefined && activeTab !== 'favorites'}}"><image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-heart.png" mode="aspectFit" />{{item.likeCount}} · <image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-comment.png" mode="aspectFit" />{{item.commentCount}}</view>
+            </view>
+          </view>
+          <!-- P22 W2 我的闲置：标记已售出 / 重新上架 -->
+          <text wx:if="{{activeTab === 'trade'}}" class="action" data-id="{{item.id}}" catchtap="onToggleTrade">{{item.tradeActionText}}</text>
+          <!-- CR-007 我的发布/私密 tab：本人编辑/删除入口 -->
+          <text wx:if="{{activeTab === 'posts' || activeTab === 'private' || activeTab === 'trade'}}" class="action" data-id="{{item.id}}" catchtap="continueDraft">编辑</text>
+          <text wx:if="{{activeTab === 'posts' || activeTab === 'private' || activeTab === 'trade'}}" class="action danger" data-id="{{item.id}}" catchtap="onDeletePost">删除</text>
         </view>
       </view>
-      <!-- P22 W2 我的闲置：标记已售出 / 重新上架 -->
-      <text wx:if="{{activeTab === 'trade'}}" class="action" data-id="{{item.id}}" catchtap="onToggleTrade">{{item.tradeActionText}}</text>
-      <!-- CR-007 我的发布/私密 tab：本人编辑/删除入口 -->
-      <text wx:if="{{activeTab === 'posts' || activeTab === 'private' || activeTab === 'trade'}}" class="action" data-id="{{item.id}}" catchtap="continueDraft">编辑</text>
-      <text wx:if="{{activeTab === 'posts' || activeTab === 'private' || activeTab === 'trade'}}" class="action danger" data-id="{{item.id}}" catchtap="onDeletePost">删除</text>
+      <view class="empty" wx:elif="{{!loading}}">
+        <image class="empty-emoji empty-img" src="/assets/images/empty-post.jpg" mode="aspectFit" />
+        <view class="empty-text">{{activeTab === 'posts' ? '还没发过帖子' : activeTab === 'trade' ? '还没有发过闲置' : activeTab === 'liked' ? '还没有点赞过帖子' : activeTab === 'favorites' ? '还没有收藏帖子' : activeTab === 'commented' ? '还没评论过帖子' : '还没有私密投稿'}}</view>
+      </view>
+      <view class="loading" wx:if="{{loading}}">加载中...</view>
+      <view class="tip" wx:elif="{{!hasMore && posts.length > 0}}">没有更多了</view>
     </view>
-  </view>
-  <view class="empty" wx:elif="{{!loading}}">
-    <image class="empty-emoji empty-img" src="/assets/images/empty-post.jpg" mode="aspectFit" />
-    <view class="empty-text">{{activeTab === 'posts' ? '还没发过帖子' : activeTab === 'trade' ? '还没有发过闲置' : activeTab === 'liked' ? '还没有点赞过帖子' : activeTab === 'favorites' ? '还没有收藏帖子' : activeTab === 'commented' ? '还没评论过帖子' : '还没有私密投稿'}}</view>
-  </view>
-  <view class="loading" wx:if="{{loading}}">加载中...</view>
-  <view class="tip" wx:elif="{{!hasMore && posts.length > 0}}">没有更多了</view>
+  </scroll-view>
 </view>
 
 <!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->

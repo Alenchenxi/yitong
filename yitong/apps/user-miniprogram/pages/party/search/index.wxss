@@ -2,10 +2,23 @@ page {
   background: var(--color-bg, #f6f7fb);
 }
 
+/* P29 几何隔离骨架：搜索栏/筛选固定，结果列表 scroll-view 独立滚动 */
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  box-sizing: border-box;
+}
+
+.list-scroll {
+  flex: 1;
+  min-height: 0;
+}
+
 .search-head {
-  position: sticky;
-  top: 0;
+  position: relative;
   z-index: 20;
+  flex-shrink: 0;
   background: var(--color-bg, #f6f7fb);
 }
 

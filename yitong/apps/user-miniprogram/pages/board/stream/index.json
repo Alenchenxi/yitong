@@ -1,6 +1,5 @@
 {
   "navigationBarTitleText": "媒体流",
-  "enablePullDownRefresh": true,
   "backgroundTextStyle": "dark",
   "backgroundColor": "#F6F7FB"
 }

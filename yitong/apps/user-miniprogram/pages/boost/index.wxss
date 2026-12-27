@@ -1,4 +1,7 @@
-.page { padding: 24rpx; }
+/* 页面内容收进 scroll-view 独立滚动（几何隔离） */
+.page { display: flex; flex-direction: column; height: 100vh; box-sizing: border-box; padding: 24rpx 24rpx 0; }
+.list-scroll { flex: 1; min-height: 0; }
+.list-scroll-inner { padding-bottom: calc(24rpx + env(safe-area-inset-bottom)); }
 .card { margin-bottom: 32rpx; }
 .title { font-size: 34rpx; font-weight: 600; color: var(--yt-text-main); margin-bottom: 12rpx; }
 .subtitle { font-size: 26rpx; color: var(--yt-text-sub); margin-bottom: 24rpx; line-height: 1.6; }

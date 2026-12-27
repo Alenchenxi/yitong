@@ -1,5 +1,13 @@
 @import "../admin-common.wxss";
 
+/* P29 列表顶部固定：审核子 Tabs 在 shell scroll-view 内吸顶，整条实色背景盖住滚动内容 */
+.adm-subtabs {
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  background: var(--yt-bg);
+}
+
 .adm-reason-list {
   display: flex;
   flex-wrap: wrap;

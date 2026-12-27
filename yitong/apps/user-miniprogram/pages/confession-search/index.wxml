@@ -1,67 +1,75 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
-  <view class="search-bar">
-    <input class="input" placeholder="搜索帖子/用户/话题" value="{{q}}" bindinput="onInput" bindconfirm="onConfirm" confirm-type="search" focus="{{true}}" />
-    <text class="search-btn" bindtap="runSearch">搜索</text>
-  </view>
-  <view class="tabs">
-    <text class="tab {{tab === 'post' ? 'active' : ''}}" data-tab="post" catchtap="switchTab">帖子</text>
-    <text class="tab {{tab === 'user' ? 'active' : ''}}" data-tab="user" catchtap="switchTab">用户</text>
-    <text class="tab {{tab === 'tag' ? 'active' : ''}}" data-tab="tag" catchtap="switchTab">话题</text>
+  <!-- 顶部搜索框 + 分类 tabs（固定在列表滚动容器外） -->
+  <view class="page-head">
+    <view class="search-bar">
+      <input class="input" placeholder="搜索帖子/用户/话题" value="{{q}}" bindinput="onInput" bindconfirm="onConfirm" confirm-type="search" focus="{{true}}" />
+      <text class="search-btn" bindtap="runSearch">搜索</text>
+    </view>
+    <view class="tabs">
+      <text class="tab {{tab === 'post' ? 'active' : ''}}" data-tab="post" catchtap="switchTab">帖子</text>
+      <text class="tab {{tab === 'user' ? 'active' : ''}}" data-tab="user" catchtap="switchTab">用户</text>
+      <text class="tab {{tab === 'tag' ? 'active' : ''}}" data-tab="tag" catchtap="switchTab">话题</text>
+    </view>
   </view>
 
-  <!-- 无搜索：展示历史与热搜 -->
-  <block wx:if="{{!hasSearched}}">
-    <view class="section" wx:if="{{history.length}}">
-      <view class="section-head">
-        <text class="section-title">历史搜索</text>
-        <text class="section-action" bindtap="clearHistoryTap">清空</text>
-      </view>
-      <view class="chips">
-        <text class="chip" wx:for="{{history}}" wx:key="*this" data-kw="{{item}}" catchtap="tapHistory">{{item}}</text>
-      </view>
-    </view>
-    <view class="section">
-      <view class="section-head">
-        <text class="section-title">热门搜索</text>
-      </view>
-      <view class="hot-list">
-        <view class="hot-item" wx:for="{{hot}}" wx:key="keyword" data-kw="{{item.keyword}}" catchtap="tapHistory">
-          <view wx:if="{{item.isBusiness}}" class="hot-business-dot"></view>
-          <text class="hot-keyword">{{item.keyword}}</text>
-          <text class="hot-count">{{item.count}} 次</text>
+  <!-- 内容滚动区 -->
+  <scroll-view class="page-body" scroll-y>
+    <view class="page-inner">
+      <!-- 无搜索：展示历史与热搜 -->
+      <block wx:if="{{!hasSearched}}">
+        <view class="section" wx:if="{{history.length}}">
+          <view class="section-head">
+            <text class="section-title">历史搜索</text>
+            <text class="section-action" bindtap="clearHistoryTap">清空</text>
+          </view>
+          <view class="chips">
+            <text class="chip" wx:for="{{history}}" wx:key="*this" data-kw="{{item}}" catchtap="tapHistory">{{item}}</text>
+          </view>
         </view>
-      </view>
-    </view>
-  </block>
+        <view class="section">
+          <view class="section-head">
+            <text class="section-title">热门搜索</text>
+          </view>
+          <view class="hot-list">
+            <view class="hot-item" wx:for="{{hot}}" wx:key="keyword" data-kw="{{item.keyword}}" catchtap="tapHistory">
+              <view wx:if="{{item.isBusiness}}" class="hot-business-dot"></view>
+              <text class="hot-keyword">{{item.keyword}}</text>
+              <text class="hot-count">{{item.count}} 次</text>
+            </view>
+          </view>
+        </view>
+      </block>
 
-  <!-- 搜索结果 -->
-  <block wx:elif="{{tab === 'post'}}">
-    <view class="post" wx:for="{{postResults}}" wx:key="id" data-id="{{item.id}}" catchtap="openPost">
-      <view class="post-content"><text wx:if="{{item.platformPublished}}" class="yt-platform-badge">平台发布</text>{{item.content}}</view>
-      <view class="post-meta">{{item.authorNickname}} · {{item.timeText}} · <image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-heart.png" mode="aspectFit" />{{item.likeCount}} · <image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-comment.png" mode="aspectFit" />{{item.commentCount}}</view>
-    </view>
-    <view class="empty" wx:if="{{!loading && postResults.length === 0}}">无结果</view>
-  </block>
+      <!-- 搜索结果 -->
+      <block wx:elif="{{tab === 'post'}}">
+        <view class="post" wx:for="{{postResults}}" wx:key="id" data-id="{{item.id}}" catchtap="openPost">
+          <view class="post-content"><text wx:if="{{item.platformPublished}}" class="yt-platform-badge">平台发布</text>{{item.content}}</view>
+          <view class="post-meta">{{item.authorNickname}} · {{item.timeText}} · <image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-heart.png" mode="aspectFit" />{{item.likeCount}} · <image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-comment.png" mode="aspectFit" />{{item.commentCount}}</view>
+        </view>
+        <view class="empty" wx:if="{{!loading && postResults.length === 0}}">无结果</view>
+      </block>
 
-  <block wx:elif="{{tab === 'user'}}">
-    <view class="user" wx:for="{{userResults}}" wx:key="id" data-id="{{item.id}}" bindtap="openUserProfile">
-      <image wx:if="{{item.avatarUrl}}" class="u-avatar" src="{{item.avatarUrl}}" mode="aspectFill"></image>
-      <view wx:else class="u-avatar u-ph">{{item.nickname[0]}}</view>
-      <view class="u-nick">{{item.nickname}}</view>
-      <text class="user-next">›</text>
-    </view>
-    <view class="empty" wx:if="{{!loading && userResults.length === 0}}">无结果</view>
-  </block>
+      <block wx:elif="{{tab === 'user'}}">
+        <view class="user" wx:for="{{userResults}}" wx:key="id" data-id="{{item.id}}" bindtap="openUserProfile">
+          <image wx:if="{{item.avatarUrl}}" class="u-avatar" src="{{item.avatarUrl}}" mode="aspectFill"></image>
+          <view wx:else class="u-avatar u-ph">{{item.nickname[0]}}</view>
+          <view class="u-nick">{{item.nickname}}</view>
+          <text class="user-next">›</text>
+        </view>
+        <view class="empty" wx:if="{{!loading && userResults.length === 0}}">无结果</view>
+      </block>
 
-  <block wx:else>
-    <view class="tag-row" wx:for="{{tagResults}}" wx:key="tag">
-      <text class="tag-name">#{{item.tag}}</text>
-      <text class="tag-count">{{item.postCount}} 帖</text>
-    </view>
-    <view class="empty" wx:if="{{!loading && tagResults.length === 0}}">无结果</view>
-  </block>
+      <block wx:else>
+        <view class="tag-row" wx:for="{{tagResults}}" wx:key="tag">
+          <text class="tag-name">#{{item.tag}}</text>
+          <text class="tag-count">{{item.postCount}} 帖</text>
+        </view>
+        <view class="empty" wx:if="{{!loading && tagResults.length === 0}}">无结果</view>
+      </block>
 
-  <view class="loading" wx:if="{{loading}}">搜索中…</view>
+      <view class="loading" wx:if="{{loading}}">搜索中…</view>
+    </view>
+  </scroll-view>
 </view>
 
 <!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->

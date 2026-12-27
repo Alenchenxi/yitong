@@ -1,7 +1,23 @@
+/* P29 列表顶部固定：几何隔离骨架，标题/排序 tabs 固定在 scroll-view 外，仅媒体流列表滚动 */
 .page {
-  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
   background: var(--color-bg);
-  padding: 24rpx 24rpx 80rpx;
+  box-sizing: border-box;
+}
+.page-head {
+  flex-shrink: 0;
+  padding: 24rpx 24rpx 0;
+  box-sizing: border-box;
+}
+.page-body {
+  flex: 1;
+  min-height: 0;
+  box-sizing: border-box;
+}
+.page-inner {
+  padding: 0 24rpx 80rpx;
   box-sizing: border-box;
 }
 .head { padding: 8rpx 6rpx 0; }

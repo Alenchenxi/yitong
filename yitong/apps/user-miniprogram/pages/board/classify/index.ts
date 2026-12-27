@@ -100,6 +100,8 @@ Page({
     loading: false,
     loadFailed: false,
     anonymousContentEnabled: false,
+    refreshing: false, // P29 scroll-view 下拉刷新受控态
+    postsScrollTop: 0, // P29 scroll-view 切换筛选后回到顶部
   },
 
   themeUnsubscribe: null as (() => void) | null,
@@ -159,13 +161,27 @@ Page({
     });
   },
 
-  onPullDownRefresh() {
-    const task = this.data.activeGroupId
-      ? this.loadGroupBoards(this.data.activeGroupId)
-      : this.loadGroups();
-    void task.finally(() => wx.stopPullDownRefresh());
+  // P29 scroll-view 下拉刷新（页面级 onPullDownRefresh 已移除，json 不再启用）
+  async onRefresh() {
+    if (this.data.refreshing) return;
+    this.setData({ refreshing: true });
+    try {
+      if (this.data.activeGroupId) {
+        await this.loadGroupBoards(this.data.activeGroupId);
+      } else {
+        await this.loadGroups();
+      }
+    } finally {
+      this.setData({ refreshing: false });
+    }
   },
 
+  // P29 scroll-view 内滚：切换分区/话题/排序/筛选后回到顶部（0/0.01 交替确保重复触发）
+  scrollPostsToTop() {
+    this.setData({ postsScrollTop: this.data.postsScrollTop === 0 ? 0.01 : 0 });
+  },
+
+  // scroll-view bindscrolltolower 触底加载
   onReachBottom() {
     void this.loadPosts();
   },
@@ -303,7 +319,7 @@ Page({
     if (!id || id === this.data.activeGroupId) return;
     this.closeLocalTip();
     this.setData({ activeGroupId: id });
-    wx.pageScrollTo({ scrollTop: 0, duration: 200 });
+    this.scrollPostsToTop();
     void this.loadGroupBoards(id);
   },
 
@@ -321,7 +337,7 @@ Page({
       selectedSubTopicId: '',
       subTopicChips,
     });
-    wx.pageScrollTo({ scrollTop: 0, duration: 200 });
+    this.scrollPostsToTop();
     void this.reloadPosts();
   },
 
@@ -339,7 +355,7 @@ Page({
     const id = (e.currentTarget.dataset.id as string) || '';
     if (id === this.data.selectedSubTopicId) return;
     this.setData({ selectedSubTopicId: id });
-    wx.pageScrollTo({ scrollTop: 0, duration: 200 });
+    this.scrollPostsToTop();
     void this.reloadPosts();
   },
 
@@ -348,14 +364,14 @@ Page({
     if (sort !== 'hot' && sort !== 'latest') return;
     if (this.data.sort === sort) return;
     this.setData({ sort });
-    wx.pageScrollTo({ scrollTop: 0, duration: 200 });
+    this.scrollPostsToTop();
     void this.reloadPosts();
   },
 
   onToggleOnlyLocal() {
     this.closeLocalTip();
     this.setData({ onlyLocal: !this.data.onlyLocal });
-    wx.pageScrollTo({ scrollTop: 0, duration: 200 });
+    this.scrollPostsToTop();
     void this.reloadPosts();
   },
 

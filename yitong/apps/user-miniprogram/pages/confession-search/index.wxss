@@ -1,4 +1,25 @@
-.page { padding: 20rpx 24rpx 40rpx; }
+/* P29 列表顶部固定：几何隔离骨架，搜索框/tabs 固定在 scroll-view 外，仅内容区滚动 */
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  box-sizing: border-box;
+  background: var(--color-bg);
+}
+.page-head {
+  flex-shrink: 0;
+  padding: 20rpx 24rpx 0;
+  box-sizing: border-box;
+}
+.page-body {
+  flex: 1;
+  min-height: 0;
+  box-sizing: border-box;
+}
+.page-inner {
+  padding: 0 24rpx 40rpx;
+  box-sizing: border-box;
+}
 .search-bar {
   display: flex; align-items: center; gap: 16rpx; margin-bottom: 20rpx;
 }

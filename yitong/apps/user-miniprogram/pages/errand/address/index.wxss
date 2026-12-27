@@ -4,11 +4,16 @@
   box-sizing: border-box;
 }
 
+/* P29 列表顶部固定：标题栏吸顶不动，地址卡片从下方滚动经过 */
 .top-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 24rpx 0 12rpx;
+  background: var(--color-bg);
 }
 
 .top-title {

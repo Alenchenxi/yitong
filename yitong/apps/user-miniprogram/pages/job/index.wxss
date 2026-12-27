@@ -1,4 +1,8 @@
-.page { padding: 0 24rpx calc(120rpx + env(safe-area-inset-bottom)); }
+/* 顶部自定义导航 + Tabs + 筛选摘要固定，仅岗位列表在 scroll-view 内滚动（几何隔离） */
+.page-shell { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+.page { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 24rpx; box-sizing: border-box; }
+.list-scroll { flex: 1; min-height: 0; }
+.list-scroll-inner { padding-bottom: calc(120rpx + env(safe-area-inset-bottom)); }
 
 .topbar {
   display: flex;
@@ -52,7 +56,7 @@
   text-align: center;
 }
 
-.main-tabs { display: flex; gap: 40rpx; padding: 16rpx 0; }
+.main-tabs { flex-shrink: 0; display: flex; gap: 40rpx; padding: 16rpx 0; }
 .main-tab { font-size: 28rpx; color: var(--yt-text-sub); padding: 8rpx 0; position: relative; }
 .main-tab.active { color: var(--yt-text-main); font-weight: 600; }
 .main-tab.active::after {
@@ -69,6 +73,7 @@
 
 /* 已应用筛选摘要条 */
 .applied-bar {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;

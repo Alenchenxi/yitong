@@ -36,6 +36,7 @@ Page({
     moods: [] as string[], // E3 从标签库动态拉取（getAnonTags.mood）
     selectedMood: '',
     singlePage: false, // 朋友圈单页模式（scene 1154）：展示兜底引导
+    refreshing: false, // P29 scroll-view 下拉刷新受控态
   },
 
   themeUnsubscribe: null as (() => void) | null,
@@ -152,13 +153,21 @@ Page({
     }
   },
 
-  onPullDownRefresh() {
-    if (this.data.activeTab === 'nearby') {
-      this.getNearbyComponent()?.refresh();
-      return;
+  // P29 scroll-view 下拉刷新（页面级 onPullDownRefresh 已移除，json 不再启用）
+  async onRefresh() {
+    if (this.data.refreshing) return;
+    this.setData({ refreshing: true });
+    try {
+      if (this.data.activeTab === 'nearby') {
+        this.getNearbyComponent()?.refresh();
+      } else {
+        await this.reload();
+      }
+    } finally {
+      this.setData({ refreshing: false });
     }
-    this.reload();
   },
+  // scroll-view bindscrolltolower 触底加载（同时保留附近的人组件委托）
   onReachBottom() {
     if (this.data.activeTab === 'nearby') {
       this.getNearbyComponent()?.loadMore();

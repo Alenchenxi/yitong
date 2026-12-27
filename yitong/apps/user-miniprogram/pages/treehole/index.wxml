@@ -1,129 +1,141 @@
-<view class="page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+<view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
 <tab-page-header title="秘密校园" back="{{true}}" />
 
-<view class="page">
-  <!-- 匿名身份卡 -->
-  <view class="anon-card yt-card" bindtap="goProfile">
-    <image class="anon-avatar anon-avatar-img" src="/assets/images/avatar-default.png" mode="aspectFill" />
-    <view class="anon-info">
-      <view class="anon-nick">{{anonNickname || '匿名用户'}}</view>
-      <view class="anon-sub">匿名身份 · 点击编辑资料</view>
-    </view>
-    <view class="anon-tag yt-tag-accent">匿名</view>
-  </view>
-
-  <!-- 入口区：心情 / 灵魂问卷 / 随机匹配 / 群聊广场 -->
-  <view class="entries">
-    <view class="entry" bindtap="goMood">
-      <image class="entry-icon ui-icon-lg" src="/assets/icons/ui-emoji.png" mode="aspectFit" />
-      <view class="entry-text">心情</view>
-    </view>
-    <view class="entry" bindtap="goQuiz">
-      <image class="entry-icon ui-icon-lg" src="/assets/icons/ui-sparkles.png" mode="aspectFit" />
-      <view class="entry-text">灵魂问卷</view>
-    </view>
-    <view class="entry" bindtap="goMatch">
-      <image class="entry-icon ui-icon-lg" src="/assets/icons/ui-dice.png" mode="aspectFit" />
-      <view class="entry-text">随机匹配</view>
-    </view>
-    <view class="entry" bindtap="goMatches">
-      <image class="entry-icon ui-icon-lg" src="/assets/icons/ui-clipboard.png" mode="aspectFit" />
-      <view class="entry-text">匹配历史</view>
-    </view>
-    <view class="entry" bindtap="goGroups">
-      <image class="entry-icon ui-icon-lg" src="/assets/icons/ui-users.png" mode="aspectFit" />
-      <view class="entry-text">群聊广场</view>
-    </view>
-    <view class="entry" bindtap="goChats">
-      <image class="entry-icon ui-icon-lg" src="/assets/icons/ui-comment.png" mode="aspectFit" />
-      <view class="entry-text">私聊</view>
-    </view>
-    <view class="entry" bindtap="goBottle">
-      <image class="entry-icon ui-icon-lg" src="/assets/icons/ui-bottle.png" mode="aspectFit" />
-      <view class="entry-text">漂流瓶</view>
-    </view>
-    <view class="entry" bindtap="goBottleMatch">
-      <image class="entry-icon ui-icon-lg" src="/assets/icons/ui-compass.png" mode="aspectFit" />
-      <view class="entry-text">匹配池</view>
-    </view>
-    <view class="entry" bindtap="goQiubo">
-      <image class="entry-icon ui-icon-lg" src="/assets/icons/ui-heart-handshake.png" mode="aspectFit" />
-      <view class="entry-text">秋波暗号</view>
-    </view>
-    <view class="entry" bindtap="goBottleAccount">
-      <image class="entry-icon ui-icon-lg" src="/assets/icons/ui-coin.png" mode="aspectFit" />
-      <view class="entry-text">校园豆</view>
-    </view>
-  </view>
-
-  <!-- tab：推荐/最新/情绪/附近的人 -->
-  <view class="main-tabs">
-    <view class="main-tab {{activeTab === 'recommend' ? 'active' : ''}}" data-tab="recommend" bindtap="switchTab">推荐</view>
-    <view class="main-tab {{activeTab === 'latest' ? 'active' : ''}}" data-tab="latest" bindtap="switchTab">最新</view>
-    <view class="main-tab {{activeTab === 'mood' ? 'active' : ''}}" data-tab="mood" bindtap="switchTab">情绪</view>
-    <view class="main-tab {{activeTab === 'nearby' ? 'active' : ''}}" data-tab="nearby" bindtap="switchTab">附近的人</view>
-  </view>
-
-  <nearby-people wx:if="{{activeTab === 'nearby'}}" id="treehole-nearby" channel="treehole" />
-
-  <!-- 情绪分类筛选 -->
-  <scroll-view scroll-x class="mood-bar" wx:if="{{activeTab === 'mood'}}">
-    <view class="mood-chip {{selectedMood === item ? 'on' : ''}}" wx:for="{{moods}}" wx:key="*this" data-mood="{{item}}" bindtap="pickMood">{{item}}</view>
-  </scroll-view>
-
-  <!-- 广场列表 -->
-  <single-page-guide wx:if="{{singlePage}}" />
-  <view class="list" wx:if="{{activeTab !== 'nearby' && posts.length > 0}}">
-    <view class="card yt-card" wx:for="{{posts}}" wx:key="id" data-id="{{item.id}}" bindtap="goDetail">
-      <view class="anon" data-anon-id="{{item.anonId}}" catchtap="goAuthor"><image class="anon-mini-icon" src="/assets/images/avatar-default.png" mode="aspectFill" />{{item.anonShort}}<text wx:if="{{item.platformPublished}}" class="yt-platform-badge">平台发布</text><text wx:if="{{item.mood}}" class="post-mood">{{item.mood}}</text><view wx:if="{{item.locationCity}}" class="post-loc"><image class="post-loc-icon ui-icon ui-icon-sm" src="/assets/icons/ui-location.png" mode="aspectFit" />{{item.locationCity}}{{item.locationDistrict ? ' · ' + item.locationDistrict : ''}}</view><text wx:if="{{item.boosted}}" class="post-boost">推广</text></view>
-      <view class="content">{{item.content}}</view>
-      <!-- P2-83 视频帖（与图片互斥） -->
-      <video wx:if="{{item.videoUrl}}" class="post-video" src="{{item.videoUrl}}" poster="{{item.videoCover}}" object-fit="cover" controls></video>
-      <view class="post-images {{item.images.length === 1 ? 'post-images-1' : item.images.length === 2 ? 'post-images-2' : ''}}" wx:if="{{item.images.length > 0}}">
-        <image
-          wx:for="{{item.images}}"
-          wx:for-item="image"
-          wx:key="*this"
-          class="post-image"
-          src="{{image}}"
-          mode="aspectFill"
-          data-id="{{item.id}}"
-          data-src="{{image}}"
-          catchtap="previewImage"
-        />
+  <!-- 顶部内容（固定在列表滚动容器外，仅列表滚动） -->
+  <view class="page-head">
+    <!-- 匿名身份卡 -->
+    <view class="anon-card yt-card" bindtap="goProfile">
+      <image class="anon-avatar anon-avatar-img" src="/assets/images/avatar-default.png" mode="aspectFill" />
+      <view class="anon-info">
+        <view class="anon-nick">{{anonNickname || '匿名用户'}}</view>
+        <view class="anon-sub">匿名身份 · 点击编辑资料</view>
       </view>
-      <view class="row">
-        <text class="time">{{item.timeText}}<text wx:if="{{item.isUpdated}}" class="updated-tag">已更新</text></text>
-        <view class="row-stats">
-          <view class="stat" wx:if="{{item.allowComment !== false}}"><image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-comment.png" mode="aspectFit" />{{item.commentCount || 0}}</view>
-          <text class="stat stat-closed" wx:else>评论已关闭</text>
-          <view class="stat"><image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-eye.png" mode="aspectFit" />{{item.viewCount || 0}}</view>
-          <!-- 转发给微信好友：open-type=share 触发宿主页 onShareAppMessage；catchtap 吞冒泡防跳详情 -->
-          <button class="share-btn" open-type="share" data-id="{{item.id}}" catchtap="onShareTap"><image class="share-icon ui-icon ui-icon-sm" src="/assets/icons/ui-share.png" mode="aspectFit" /></button>
-          <view class="like {{item.liked ? 'liked' : ''}}" data-id="{{item.id}}" catchtap="onLike">
-            <image class="stat-icon ui-icon ui-icon-sm" src="{{item.liked ? '/assets/icons/ui-heart-filled.png' : '/assets/icons/ui-heart.png'}}" mode="aspectFit" /> {{item.likeCount || 0}}
+      <view class="anon-tag yt-tag-accent">匿名</view>
+    </view>
+
+    <!-- 入口区：心情 / 灵魂问卷 / 随机匹配 / 群聊广场 -->
+    <view class="entries">
+      <view class="entry" bindtap="goMood">
+        <image class="entry-icon ui-icon-lg" src="/assets/icons/ui-emoji.png" mode="aspectFit" />
+        <view class="entry-text">心情</view>
+      </view>
+      <view class="entry" bindtap="goQuiz">
+        <image class="entry-icon ui-icon-lg" src="/assets/icons/ui-sparkles.png" mode="aspectFit" />
+        <view class="entry-text">灵魂问卷</view>
+      </view>
+      <view class="entry" bindtap="goMatch">
+        <image class="entry-icon ui-icon-lg" src="/assets/icons/ui-dice.png" mode="aspectFit" />
+        <view class="entry-text">随机匹配</view>
+      </view>
+      <view class="entry" bindtap="goMatches">
+        <image class="entry-icon ui-icon-lg" src="/assets/icons/ui-clipboard.png" mode="aspectFit" />
+        <view class="entry-text">匹配历史</view>
+      </view>
+      <view class="entry" bindtap="goGroups">
+        <image class="entry-icon ui-icon-lg" src="/assets/icons/ui-users.png" mode="aspectFit" />
+        <view class="entry-text">群聊广场</view>
+      </view>
+      <view class="entry" bindtap="goChats">
+        <image class="entry-icon ui-icon-lg" src="/assets/icons/ui-comment.png" mode="aspectFit" />
+        <view class="entry-text">私聊</view>
+      </view>
+      <view class="entry" bindtap="goBottle">
+        <image class="entry-icon ui-icon-lg" src="/assets/icons/ui-bottle.png" mode="aspectFit" />
+        <view class="entry-text">漂流瓶</view>
+      </view>
+      <view class="entry" bindtap="goBottleMatch">
+        <image class="entry-icon ui-icon-lg" src="/assets/icons/ui-compass.png" mode="aspectFit" />
+        <view class="entry-text">匹配池</view>
+      </view>
+      <view class="entry" bindtap="goQiubo">
+        <image class="entry-icon ui-icon-lg" src="/assets/icons/ui-heart-handshake.png" mode="aspectFit" />
+        <view class="entry-text">秋波暗号</view>
+      </view>
+      <view class="entry" bindtap="goBottleAccount">
+        <image class="entry-icon ui-icon-lg" src="/assets/icons/ui-coin.png" mode="aspectFit" />
+        <view class="entry-text">校园豆</view>
+      </view>
+    </view>
+
+    <!-- tab：推荐/最新/情绪/附近的人 -->
+    <view class="main-tabs">
+      <view class="main-tab {{activeTab === 'recommend' ? 'active' : ''}}" data-tab="recommend" bindtap="switchTab">推荐</view>
+      <view class="main-tab {{activeTab === 'latest' ? 'active' : ''}}" data-tab="latest" bindtap="switchTab">最新</view>
+      <view class="main-tab {{activeTab === 'mood' ? 'active' : ''}}" data-tab="mood" bindtap="switchTab">情绪</view>
+      <view class="main-tab {{activeTab === 'nearby' ? 'active' : ''}}" data-tab="nearby" bindtap="switchTab">附近的人</view>
+    </view>
+
+    <!-- 情绪分类筛选 -->
+    <scroll-view scroll-x class="mood-bar" wx:if="{{activeTab === 'mood'}}">
+      <view class="mood-chip {{selectedMood === item ? 'on' : ''}}" wx:for="{{moods}}" wx:key="*this" data-mood="{{item}}" bindtap="pickMood">{{item}}</view>
+    </scroll-view>
+  </view>
+
+  <!-- 列表滚动区 -->
+  <scroll-view
+    class="page-body"
+    scroll-y
+    refresher-enabled="{{true}}"
+    refresher-triggered="{{refreshing}}"
+    bindrefresherrefresh="onRefresh"
+    bindscrolltolower="onReachBottom"
+  >
+    <view class="page-inner">
+      <nearby-people wx:if="{{activeTab === 'nearby'}}" id="treehole-nearby" channel="treehole" />
+
+      <!-- 广场列表 -->
+      <single-page-guide wx:if="{{singlePage}}" />
+      <view class="list" wx:if="{{activeTab !== 'nearby' && posts.length > 0}}">
+        <view class="card yt-card" wx:for="{{posts}}" wx:key="id" data-id="{{item.id}}" bindtap="goDetail">
+          <view class="anon" data-anon-id="{{item.anonId}}" catchtap="goAuthor"><image class="anon-mini-icon" src="/assets/images/avatar-default.png" mode="aspectFill" />{{item.anonShort}}<text wx:if="{{item.platformPublished}}" class="yt-platform-badge">平台发布</text><text wx:if="{{item.mood}}" class="post-mood">{{item.mood}}</text><view wx:if="{{item.locationCity}}" class="post-loc"><image class="post-loc-icon ui-icon ui-icon-sm" src="/assets/icons/ui-location.png" mode="aspectFit" />{{item.locationCity}}{{item.locationDistrict ? ' · ' + item.locationDistrict : ''}}</view><text wx:if="{{item.boosted}}" class="post-boost">推广</text></view>
+          <view class="content">{{item.content}}</view>
+          <!-- P2-83 视频帖（与图片互斥） -->
+          <video wx:if="{{item.videoUrl}}" class="post-video" src="{{item.videoUrl}}" poster="{{item.videoCover}}" object-fit="cover" controls></video>
+          <view class="post-images {{item.images.length === 1 ? 'post-images-1' : item.images.length === 2 ? 'post-images-2' : ''}}" wx:if="{{item.images.length > 0}}">
+            <image
+              wx:for="{{item.images}}"
+              wx:for-item="image"
+              wx:key="*this"
+              class="post-image"
+              src="{{image}}"
+              mode="aspectFill"
+              data-id="{{item.id}}"
+              data-src="{{image}}"
+              catchtap="previewImage"
+            />
           </view>
-          <view class="favorite {{item.favorited ? 'favorited' : ''}}" data-id="{{item.id}}" catchtap="onFavorite">
-            <image class="stat-icon ui-icon ui-icon-sm" src="{{item.favorited ? '/assets/icons/ui-star-filled.png' : '/assets/icons/ui-star.png'}}" mode="aspectFit" />
+          <view class="row">
+            <text class="time">{{item.timeText}}<text wx:if="{{item.isUpdated}}" class="updated-tag">已更新</text></text>
+            <view class="row-stats">
+              <view class="stat" wx:if="{{item.allowComment !== false}}"><image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-comment.png" mode="aspectFit" />{{item.commentCount || 0}}</view>
+              <text class="stat stat-closed" wx:else>评论已关闭</text>
+              <view class="stat"><image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-eye.png" mode="aspectFit" />{{item.viewCount || 0}}</view>
+              <!-- 转发给微信好友：open-type=share 触发宿主页 onShareAppMessage；catchtap 吞冒泡防跳详情 -->
+              <button class="share-btn" open-type="share" data-id="{{item.id}}" catchtap="onShareTap"><image class="share-icon ui-icon ui-icon-sm" src="/assets/icons/ui-share.png" mode="aspectFit" /></button>
+              <view class="like {{item.liked ? 'liked' : ''}}" data-id="{{item.id}}" catchtap="onLike">
+                <image class="stat-icon ui-icon ui-icon-sm" src="{{item.liked ? '/assets/icons/ui-heart-filled.png' : '/assets/icons/ui-heart.png'}}" mode="aspectFit" /> {{item.likeCount || 0}}
+              </view>
+              <view class="favorite {{item.favorited ? 'favorited' : ''}}" data-id="{{item.id}}" catchtap="onFavorite">
+                <image class="stat-icon ui-icon ui-icon-sm" src="{{item.favorited ? '/assets/icons/ui-star-filled.png' : '/assets/icons/ui-star.png'}}" mode="aspectFit" />
+              </view>
+            </view>
           </view>
         </view>
+        <view class="tip" wx:if="{{loading}}">加载中...</view>
+        <view class="tip" wx:elif="{{!hasMore}}">没有更多了</view>
+      </view>
+
+      <view class="yt-empty" wx:elif="{{activeTab !== 'nearby' && !loading && !singlePage}}">
+        <image class="yt-empty-emoji empty-img" src="/assets/images/empty-post.jpg" mode="aspectFit" />
+        <view class="yt-empty-text">秘密校园空空的，说点什么吧</view>
       </view>
     </view>
-    <view class="tip" wx:if="{{loading}}">加载中...</view>
-    <view class="tip" wx:elif="{{!hasMore}}">没有更多了</view>
-  </view>
-
-  <view class="yt-empty" wx:elif="{{activeTab !== 'nearby' && !loading && !singlePage}}">
-    <image class="yt-empty-emoji empty-img" src="/assets/images/empty-post.jpg" mode="aspectFit" />
-    <view class="yt-empty-text">秘密校园空空的，说点什么吧</view>
-  </view>
+  </scroll-view>
 
   <!-- 发动态 FAB -->
   <view wx:if="{{activeTab !== 'nearby' && !singlePage}}" class="fab" bindtap="goPost">
     <image class="fab-plus-img" src="/assets/icons/ui-plus.png" mode="aspectFit" />
   </view>
-</view>
-
 </view>
 
 <!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->

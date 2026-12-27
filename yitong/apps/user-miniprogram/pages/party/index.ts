@@ -51,6 +51,7 @@ Page({
     page: 1,
     hasMore: false,
     loaded: false,
+    refreshing: false,
   },
 
   themeUnsubscribe: null as (() => void) | null,
@@ -75,12 +76,19 @@ Page({
     await this.reloadAll();
   },
 
-  async onPullDownRefresh() {
-    await this.reloadAll();
-    wx.stopPullDownRefresh();
+  // P29 scroll-view 下拉刷新（页面级 onPullDownRefresh 已移除，json 不再启用）
+  async onRefresh() {
+    if (this.data.refreshing) return;
+    this.setData({ refreshing: true });
+    try {
+      await this.reloadAll();
+    } finally {
+      this.setData({ refreshing: false });
+    }
   },
 
-  onReachBottom() {
+  // P29 scroll-view 触底加载
+  onScrollLower() {
     if (this.data.hasMore && !this.data.loadingMore) void this.loadList(false);
   },
 

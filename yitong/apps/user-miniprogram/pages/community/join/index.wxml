@@ -5,19 +5,22 @@
     <view class="create-btn" bindtap="goCreate">＋ 创建圈子</view>
   </view>
 
-  <view class="list">
-    <view class="card yt-card" wx:for="{{circles}}" wx:key="id" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="onJoin">
-      <image wx:if="{{item.logo}}" class="logo" src="{{item.logo}}" mode="aspectFill" />
-      <view wx:else class="logo logo-fallback">{{item.name[0]}}</view>
-      <view class="info">
-        <view class="name">{{item.name}}</view>
-        <view class="stats">{{item.memberCount}} 圈友</view>
+  <!-- P29 几何隔离：顶部标题/创建入口固定，仅圈子列表独立滚动 -->
+  <scroll-view class="list-scroll" scroll-y show-scrollbar="{{false}}">
+    <view class="list">
+      <view class="card yt-card" wx:for="{{circles}}" wx:key="id" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="onJoin">
+        <image wx:if="{{item.logo}}" class="logo" src="{{item.logo}}" mode="aspectFill" />
+        <view wx:else class="logo logo-fallback">{{item.name[0]}}</view>
+        <view class="info">
+          <view class="name">{{item.name}}</view>
+          <view class="stats">{{item.memberCount}} 圈友</view>
+        </view>
+        <view class="join-tip">加入</view>
       </view>
-      <view class="join-tip">加入</view>
     </view>
-  </view>
 
-  <view class="loading-tip" wx:if="{{loading}}">加载中...</view>
+    <view class="loading-tip" wx:if="{{loading}}">加载中...</view>
+  </scroll-view>
 </view>
 
 <!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->

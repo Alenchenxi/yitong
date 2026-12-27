@@ -28,47 +28,50 @@
     </block>
   </view>
 
-  <!-- 我的圈子 -->
-  <view class="section">
-    <view class="section-title">我的圈子</view>
-    <view wx:if="{{myCommunities.length === 0 && !loading}}" class="yt-empty">
-      <image class="yt-empty-emoji empty-img" src="/assets/images/empty-activity.jpg" mode="aspectFit" />
-      <view class="yt-empty-text">还没有加入圈子，去广场逛逛吧</view>
-    </view>
-    <view class="card yt-card" wx:for="{{myCommunities}}" wx:key="id" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="onSwitch">
-      <image wx:if="{{item.logo}}" class="logo" src="{{item.logo}}" mode="aspectFill" />
-      <view wx:else class="logo logo-fallback">{{item.name[0]}}</view>
-      <view class="info">
-        <view class="name-row">
-          <text class="name">{{item.name}}</text>
-          <text class="active-tag" wx:if="{{item.id === activeId}}">当前</text>
-        </view>
-        <view class="stats">动态 {{item.postCount}} · 圈友 {{item.memberCount}}</view>
+  <!-- P29 几何隔离：顶部当前圈子头卡固定，仅下方列表区独立滚动 -->
+  <scroll-view class="list-scroll" scroll-y show-scrollbar="{{false}}">
+    <!-- 我的圈子 -->
+    <view class="section">
+      <view class="section-title">我的圈子</view>
+      <view wx:if="{{myCommunities.length === 0 && !loading}}" class="yt-empty">
+        <image class="yt-empty-emoji empty-img" src="/assets/images/empty-activity.jpg" mode="aspectFit" />
+        <view class="yt-empty-text">还没有加入圈子，去广场逛逛吧</view>
       </view>
-      <view class="switch-tip">{{item.id === activeId ? '' : '切换'}}</view>
+      <view class="card yt-card" wx:for="{{myCommunities}}" wx:key="id" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="onSwitch">
+        <image wx:if="{{item.logo}}" class="logo" src="{{item.logo}}" mode="aspectFill" />
+        <view wx:else class="logo logo-fallback">{{item.name[0]}}</view>
+        <view class="info">
+          <view class="name-row">
+            <text class="name">{{item.name}}</text>
+            <text class="active-tag" wx:if="{{item.id === activeId}}">当前</text>
+          </view>
+          <view class="stats">动态 {{item.postCount}} · 圈友 {{item.memberCount}}</view>
+        </view>
+        <view class="switch-tip">{{item.id === activeId ? '' : '切换'}}</view>
+      </view>
     </view>
-  </view>
 
-  <!-- 圈子入口：广场 / 搜索 / 创建 -->
-  <view class="entries yt-card">
-    <view class="entry" bindtap="goPlaza">
-      <image class="entry-icon ui-icon" src="/assets/icons/ui-city.png" mode="aspectFit" />
-      <text class="entry-text">圈子广场</text>
-      <text class="entry-arrow">›</text>
+    <!-- 圈子入口：广场 / 搜索 / 创建 -->
+    <view class="entries yt-card">
+      <view class="entry" bindtap="goPlaza">
+        <image class="entry-icon ui-icon" src="/assets/icons/ui-city.png" mode="aspectFit" />
+        <text class="entry-text">圈子广场</text>
+        <text class="entry-arrow">›</text>
+      </view>
+      <view class="entry" bindtap="goSearchCircle">
+        <image class="entry-icon ui-icon" src="/assets/icons/ui-search.png" mode="aspectFit" />
+        <text class="entry-text">搜索圈子</text>
+        <text class="entry-arrow">›</text>
+      </view>
+      <view class="entry" bindtap="goCreate">
+        <text class="entry-icon">＋</text>
+        <text class="entry-text">创建圈子</text>
+        <text class="entry-arrow">›</text>
+      </view>
     </view>
-    <view class="entry" bindtap="goSearchCircle">
-      <image class="entry-icon ui-icon" src="/assets/icons/ui-search.png" mode="aspectFit" />
-      <text class="entry-text">搜索圈子</text>
-      <text class="entry-arrow">›</text>
-    </view>
-    <view class="entry" bindtap="goCreate">
-      <text class="entry-icon">＋</text>
-      <text class="entry-text">创建圈子</text>
-      <text class="entry-arrow">›</text>
-    </view>
-  </view>
 
-  <view class="loading-tip" wx:if="{{loading}}">加载中...</view>
+    <view class="loading-tip" wx:if="{{loading}}">加载中...</view>
+  </scroll-view>
 </view>
 
 <!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->

@@ -25,6 +25,7 @@ interface PageData {
   announcements: AnnouncementVo[];
   anonymousContentEnabled: boolean;
   singlePage: boolean;
+  refreshing: boolean;
 }
 
 Page({
@@ -38,6 +39,7 @@ Page({
     announcements: [],
     anonymousContentEnabled: false,
     singlePage: false, // 朋友圈单页模式（scene 1154）：展示兜底引导
+    refreshing: false, // P29 scroll-view 下拉刷新受控态
   } as PageData,
 
   themeUnsubscribe: null as (() => void) | null,
@@ -112,14 +114,22 @@ Page({
     }
   },
 
-  onPullDownRefresh() {
-    if (this.data.activeMainTab === 'nearby') {
-      this.getNearbyComponent()?.refresh();
-      return;
+  // P29 scroll-view 下拉刷新（页面级 onPullDownRefresh 已移除，json 不再启用）
+  async onRefresh() {
+    if (this.data.refreshing) return;
+    this.setData({ refreshing: true });
+    try {
+      if (this.data.activeMainTab === 'nearby') {
+        this.getNearbyComponent()?.refresh();
+      } else {
+        await this.reloadFeed();
+      }
+    } finally {
+      this.setData({ refreshing: false });
     }
-    this.reloadFeed();
   },
 
+  // scroll-view bindscrolltolower 触底加载（同时保留附近的人组件委托）
   onReachBottom() {
     if (this.data.activeMainTab === 'nearby') {
       this.getNearbyComponent()?.loadMore();

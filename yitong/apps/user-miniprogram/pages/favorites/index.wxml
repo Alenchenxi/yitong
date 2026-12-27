@@ -17,34 +17,38 @@
     </view>
   </scroll-view>
 
-  <view class="list" wx:if="{{items.length > 0}}">
-    <view class="card" wx:for="{{items}}" wx:key="id" data-id="{{item.targetId}}" data-type="{{item.targetType}}" data-route="{{item.targetRoute}}" bindtap="goTarget">
-      <view class="card-head">
-        <text class="type-tag">{{item.typeLabel}}</text>
-        <view class="card-author">
-          <image wx:if="{{item.authorAvatarUrl}}" class="author-avatar" src="{{item.authorAvatarUrl}}" mode="aspectFill" />
-          <text class="author-name">{{item.authorName}}</text>
+  <scroll-view class="list-scroll" scroll-y show-scrollbar="{{false}}">
+    <view class="list-scroll-inner">
+      <view class="list" wx:if="{{items.length > 0}}">
+        <view class="card" wx:for="{{items}}" wx:key="id" data-id="{{item.targetId}}" data-type="{{item.targetType}}" data-route="{{item.targetRoute}}" bindtap="goTarget">
+          <view class="card-head">
+            <text class="type-tag">{{item.typeLabel}}</text>
+            <view class="card-author">
+              <image wx:if="{{item.authorAvatarUrl}}" class="author-avatar" src="{{item.authorAvatarUrl}}" mode="aspectFill" />
+              <text class="author-name">{{item.authorName}}</text>
+            </view>
+            <text class="card-time">{{item.timeText}}</text>
+          </view>
+          <view class="card-body">
+            <view class="card-main">
+              <text class="card-title">{{item.title}}</text>
+              <text wx:if="{{item.summary}}" class="card-summary">{{item.summary}}</text>
+            </view>
+            <image wx:if="{{item.coverUrl}}" class="card-cover" src="{{item.coverUrl}}" mode="aspectFill" lazy-load />
+          </view>
+          <view class="card-foot">
+            <text class="unfav-btn" data-id="{{item.id}}" catchtap="onUnfavorite">取消收藏</text>
+          </view>
         </view>
-        <text class="card-time">{{item.timeText}}</text>
       </view>
-      <view class="card-body">
-        <view class="card-main">
-          <text class="card-title">{{item.title}}</text>
-          <text wx:if="{{item.summary}}" class="card-summary">{{item.summary}}</text>
-        </view>
-        <image wx:if="{{item.coverUrl}}" class="card-cover" src="{{item.coverUrl}}" mode="aspectFill" lazy-load />
-      </view>
-      <view class="card-foot">
-        <text class="unfav-btn" data-id="{{item.id}}" catchtap="onUnfavorite">取消收藏</text>
-      </view>
-    </view>
-  </view>
 
-  <view class="empty" wx:elif="{{!loading}}">
-    <image class="empty-emoji empty-img" src="/assets/images/empty-post.jpg" mode="aspectFit" />
-    <view class="empty-text">{{emptyText}}</view>
-  </view>
-  <view class="loading" wx:if="{{loading}}">加载中...</view>
+      <view class="empty" wx:elif="{{!loading}}">
+        <image class="empty-emoji empty-img" src="/assets/images/empty-post.jpg" mode="aspectFit" />
+        <view class="empty-text">{{emptyText}}</view>
+      </view>
+      <view class="loading" wx:if="{{loading}}">加载中...</view>
+    </view>
+  </scroll-view>
 </view>
 
 <!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->

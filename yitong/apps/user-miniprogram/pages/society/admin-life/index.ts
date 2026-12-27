@@ -27,6 +27,7 @@ Page({
     hasLoaded: false,
     hasSession: false,
     sessionName: '',
+    refreshing: false,
   },
 
   themeUnsubscribe: null as (() => void) | null,
@@ -50,10 +51,16 @@ Page({
     await this.loadList();
   },
 
-  async onPullDownRefresh() {
+  // P29 scroll-view 下拉刷新（页面级 onPullDownRefresh 已移除，json 不再启用）
+  async onRefresh() {
+    if (this.data.refreshing) return;
+    this.setData({ refreshing: true });
     this.refreshSession();
-    await this.loadList();
-    wx.stopPullDownRefresh();
+    try {
+      await this.loadList();
+    } finally {
+      this.setData({ refreshing: false });
+    }
   },
 
   refreshSession() {

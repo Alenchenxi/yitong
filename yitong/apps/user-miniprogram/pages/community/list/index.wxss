@@ -1,9 +1,21 @@
-.page { padding: 24rpx; }
+/* P29 几何隔离骨架：顶部头卡固定，列表区 scroll-view 独立滚动 */
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  box-sizing: border-box;
+  padding: 24rpx;
+}
+.list-scroll {
+  flex: 1;
+  min-height: 0;
+}
 
 /* 当前圈子头卡 */
 .active-card {
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 20rpx;
   padding: 28rpx 24rpx;
   margin-bottom: 32rpx;

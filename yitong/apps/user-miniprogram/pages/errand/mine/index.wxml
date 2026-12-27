@@ -1,31 +1,34 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
-  <view class="identity-tabs">
-    <view
-      wx:for="{{identityTabs}}"
-      wx:key="key"
-      class="id-tab {{identity === item.key ? 'id-tab-on' : ''}}"
-      data-key="{{item.key}}"
-      bindtap="switchIdentity"
-    >
-      <text>{{item.label}}</text>
-      <text wx:if="{{item.key === 'author' ? authorBadge : takerBadge}}" class="id-badge">{{item.key === 'author' ? authorBadge : takerBadge}}</text>
-    </view>
-  </view>
-
-  <scroll-view class="state-scroll" scroll-x enhanced show-scrollbar="{{false}}">
-    <view class="state-row">
+  <!-- P29 列表顶部固定：身份切换 + 状态筛选吸顶不动，订单列表从其下方滚动 -->
+  <view class="list-top">
+    <view class="identity-tabs">
       <view
-        wx:for="{{stateOptions}}"
-        wx:key="label"
-        class="state-chip {{activeState === item.value ? 'state-chip-on' : ''}}"
-        data-value="{{item.value}}"
-        bindtap="pickState"
+        wx:for="{{identityTabs}}"
+        wx:key="key"
+        class="id-tab {{identity === item.key ? 'id-tab-on' : ''}}"
+        data-key="{{item.key}}"
+        bindtap="switchIdentity"
       >
         <text>{{item.label}}</text>
-        <text wx:if="{{item.count}}" class="state-badge">{{item.count}}</text>
+        <text wx:if="{{item.key === 'author' ? authorBadge : takerBadge}}" class="id-badge">{{item.key === 'author' ? authorBadge : takerBadge}}</text>
       </view>
     </view>
-  </scroll-view>
+
+    <scroll-view class="state-scroll" scroll-x enhanced show-scrollbar="{{false}}">
+      <view class="state-row">
+        <view
+          wx:for="{{stateOptions}}"
+          wx:key="label"
+          class="state-chip {{activeState === item.value ? 'state-chip-on' : ''}}"
+          data-value="{{item.value}}"
+          bindtap="pickState"
+        >
+          <text>{{item.label}}</text>
+          <text wx:if="{{item.count}}" class="state-badge">{{item.count}}</text>
+        </view>
+      </view>
+    </scroll-view>
+  </view>
 
   <view wx:if="{{loading && !loaded}}" class="state-box">
     <view class="state-text">加载中…</view>

@@ -1,5 +1,8 @@
-.page { padding: 20rpx 24rpx 120rpx; }
-.tabs-scroll { white-space: nowrap; }
+/* 顶部 Tabs 固定，仅列表在 scroll-view 内滚动（几何隔离） */
+.page { display: flex; flex-direction: column; height: 100vh; box-sizing: border-box; padding: 20rpx 24rpx 0; }
+.tabs-scroll { flex-shrink: 0; white-space: nowrap; }
+.list-scroll { flex: 1; min-height: 0; }
+.list-scroll-inner { padding-bottom: calc(120rpx + env(safe-area-inset-bottom)); }
 .tabs {
   display: inline-flex;
   gap: 32rpx;

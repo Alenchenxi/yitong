@@ -11,21 +11,24 @@
     </view>
   </scroll-view>
 
-  <view wx:if="{{!loading && !list.length}}" class="yt-empty">暂无活动</view>
+  <!-- P29 几何隔离：顶部状态 Tabs 固定，仅活动列表独立滚动 -->
+  <scroll-view class="list-scroll" scroll-y show-scrollbar="{{false}}">
+    <view wx:if="{{!loading && !list.length}}" class="yt-empty">暂无活动</view>
 
-  <view class="list">
-    <view wx:for="{{list}}" wx:key="id" class="yt-card my-card">
-      <view class="my-main" data-id="{{item.id}}" bindtap="openDetail">
-        <image class="my-cover" src="{{item.coverImage}}" mode="aspectFill" />
-        <view class="my-body">
-          <view class="my-title-row">
-            <text class="my-title">{{item.title}}</text>
-            <text class="my-status">{{item.statusText}}</text>
+    <view class="list">
+      <view wx:for="{{list}}" wx:key="id" class="yt-card my-card">
+        <view class="my-main" data-id="{{item.id}}" bindtap="openDetail">
+          <image class="my-cover" src="{{item.coverImage}}" mode="aspectFill" />
+          <view class="my-body">
+            <view class="my-title-row">
+              <text class="my-title">{{item.title}}</text>
+              <text class="my-status">{{item.statusText}}</text>
+            </view>
+            <view class="my-meta">{{item.scope === 'PLATFORM' ? '全圈' : item.communityName}}</view>
           </view>
-          <view class="my-meta">{{item.scope === 'PLATFORM' ? '全圈' : item.communityName}}</view>
         </view>
+        <view wx:if="{{activeTab === 'not_interested'}}" class="my-restore" data-id="{{item.id}}" bindtap="restore">恢复展示</view>
       </view>
-      <view wx:if="{{activeTab === 'not_interested'}}" class="my-restore" data-id="{{item.id}}" bindtap="restore">恢复展示</view>
     </view>
-  </view>
+  </scroll-view>
 </view>

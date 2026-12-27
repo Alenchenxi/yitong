@@ -18,6 +18,7 @@ Page({
     pageSize: 20,
     loading: false,
     hasMore: true,
+    refreshing: false,
   },
 
   themeUnsubscribe: null as (() => void) | null,
@@ -62,6 +63,15 @@ Page({
       this.setData({ loading: false });
       wx.stopPullDownRefresh();
     }
+  },
+
+  onRefresherRefresh() {
+    this.setData({ refreshing: true });
+    void this.load(1).finally(() => this.setData({ refreshing: false }));
+  },
+
+  onScrollToLower() {
+    if (this.data.hasMore) void this.load(this.data.page + 1);
   },
 
   onPullDownRefresh() {

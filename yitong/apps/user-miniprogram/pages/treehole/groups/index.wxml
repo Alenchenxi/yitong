@@ -1,43 +1,57 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
-  <!-- 我的群聊入口 + 创建入口 -->
-  <view class="ops">
-    <view class="ops-btn" bindtap="goMyGroups">
-      <image class="ops-emoji ui-icon ui-icon-sm" src="/assets/icons/ui-comment.png" mode="aspectFit" /><text>我的群聊 ({{myGroups.length}})</text>
-    </view>
-    <view class="ops-btn ops-create" bindtap="goCreate">
-      <image class="ops-emoji ui-icon ui-icon-sm" src="/assets/icons/ui-plus.png" mode="aspectFit" /><text>创建群聊</text>
-    </view>
-  </view>
-
-  <!-- tab：推荐/最新/热门 -->
-  <view class="sort-tabs">
-    <view class="sort-tab {{activeSort === 'recommend' ? 'active' : ''}}" data-sort="recommend" bindtap="switchSort">推荐</view>
-    <view class="sort-tab {{activeSort === 'latest' ? 'active' : ''}}" data-sort="latest" bindtap="switchSort">最新</view>
-    <view class="sort-tab {{activeSort === 'hot' ? 'active' : ''}}" data-sort="hot" bindtap="switchSort">热门</view>
-  </view>
-
-  <!-- 群列表 -->
-  <view class="list" wx:if="{{groups.length > 0}}">
-    <view class="group-item" wx:for="{{groups}}" wx:key="id" data-id="{{item.id}}" bindtap="goGroup">
-      <view class="group-avatar">{{item.initial}}</view>
-      <view class="group-info">
-        <view class="group-name">
-          <text class="group-name-text">{{item.name}}</text>
-          <image class="group-private ui-icon ui-icon-sm" wx:if="{{item.isPrivate}}" src="/assets/icons/ui-lock.png" mode="aspectFit" />
-          <text class="group-joined" wx:if="{{item.isMember}}">已加入</text>
-        </view>
-        <view class="group-desc" wx:if="{{item.description}}">{{item.description}}</view>
-        <view class="group-meta">
-          <view class="group-count"><image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-users.png" mode="aspectFit" />{{item.memberCount}}/{{item.maxMembers}}</view>
-          <text class="group-tag" wx:for="{{item.tags}}" wx:for-item="tag" wx:key="*this">{{tag}}</text>
-        </view>
+  <!-- 顶部内容（固定在列表滚动容器外，仅列表滚动） -->
+  <view class="page-head">
+    <!-- 我的群聊入口 + 创建入口 -->
+    <view class="ops">
+      <view class="ops-btn" bindtap="goMyGroups">
+        <image class="ops-emoji ui-icon ui-icon-sm" src="/assets/icons/ui-comment.png" mode="aspectFit" /><text>我的群聊 ({{myGroups.length}})</text>
+      </view>
+      <view class="ops-btn ops-create" bindtap="goCreate">
+        <image class="ops-emoji ui-icon ui-icon-sm" src="/assets/icons/ui-plus.png" mode="aspectFit" /><text>创建群聊</text>
       </view>
     </view>
+
+    <!-- tab：推荐/最新/热门 -->
+    <view class="sort-tabs">
+      <view class="sort-tab {{activeSort === 'recommend' ? 'active' : ''}}" data-sort="recommend" bindtap="switchSort">推荐</view>
+      <view class="sort-tab {{activeSort === 'latest' ? 'active' : ''}}" data-sort="latest" bindtap="switchSort">最新</view>
+      <view class="sort-tab {{activeSort === 'hot' ? 'active' : ''}}" data-sort="hot" bindtap="switchSort">热门</view>
+    </view>
   </view>
-  <view class="yt-empty" wx:elif="{{!loading}}">
-    <image class="yt-empty-emoji empty-img" src="/assets/images/empty-chat.jpg" mode="aspectFit" />
-    <view class="yt-empty-text">暂无群聊</view>
-  </view>
+
+  <!-- 列表滚动区 -->
+  <scroll-view
+    class="page-body"
+    scroll-y
+    refresher-enabled="{{true}}"
+    refresher-triggered="{{refreshing}}"
+    bindrefresherrefresh="onRefresh"
+  >
+    <view class="page-inner">
+      <!-- 群列表 -->
+      <view class="list" wx:if="{{groups.length > 0}}">
+        <view class="group-item" wx:for="{{groups}}" wx:key="id" data-id="{{item.id}}" bindtap="goGroup">
+          <view class="group-avatar">{{item.initial}}</view>
+          <view class="group-info">
+            <view class="group-name">
+              <text class="group-name-text">{{item.name}}</text>
+              <image class="group-private ui-icon ui-icon-sm" wx:if="{{item.isPrivate}}" src="/assets/icons/ui-lock.png" mode="aspectFit" />
+              <text class="group-joined" wx:if="{{item.isMember}}">已加入</text>
+            </view>
+            <view class="group-desc" wx:if="{{item.description}}">{{item.description}}</view>
+            <view class="group-meta">
+              <view class="group-count"><image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-users.png" mode="aspectFit" />{{item.memberCount}}/{{item.maxMembers}}</view>
+              <text class="group-tag" wx:for="{{item.tags}}" wx:for-item="tag" wx:key="*this">{{tag}}</text>
+            </view>
+          </view>
+        </view>
+      </view>
+      <view class="yt-empty" wx:elif="{{!loading}}">
+        <image class="yt-empty-emoji empty-img" src="/assets/images/empty-chat.jpg" mode="aspectFit" />
+        <view class="yt-empty-text">暂无群聊</view>
+      </view>
+    </view>
+  </scroll-view>
 </view>
 
 <!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->

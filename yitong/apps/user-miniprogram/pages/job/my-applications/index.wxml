@@ -5,42 +5,46 @@
     <text class="summary-count">共 {{apps.length}} 条</text>
   </view>
 
-  <view class="app yt-card" wx:for="{{apps}}" wx:key="id">
-    <view class="app-head">
-      <text class="app-title">{{item.jobPostTitle}}</text>
-      <text class="app-status {{item.status}}">{{item.statusText}}</text>
-    </view>
-    <view class="app-time">{{fmt.dateTime(item.createdAt)}}</view>
-    <view class="app-divider"></view>
-    <view class="app-actions">
-      <button class="chat-btn" size="mini" data-id="{{item.id}}" bindtap="goChat">
-        <image class="chat-btn-icon" src="/assets/icons/recruitment/message-circle.svg" />
-        <text>沟通</text>
-      </button>
-      <button
-        wx:if="{{item.status === 'PENDING'}}"
-        class="cancel-btn"
-        size="mini"
-        data-id="{{item.id}}"
-        bindtap="confirmCancel"
-      >取消报名</button>
-      <button wx:if="{{item.status === 'DONE'}}" class="review-btn" size="mini" data-id="{{item.id}}" bindtap="openReview">评价</button>
-      <!-- P1-27 学生投诉商家（录用/完成状态可投诉） -->
-      <button
-        wx:if="{{item.status === 'ACCEPTED' || item.status === 'DONE'}}"
-        class="report-btn"
-        size="mini"
-        data-id="{{item.id}}"
-        bindtap="onReport"
-      >投诉</button>
-    </view>
-  </view>
+  <scroll-view class="list-scroll" scroll-y show-scrollbar="{{false}}">
+    <view class="list-scroll-inner">
+      <view class="app yt-card" wx:for="{{apps}}" wx:key="id">
+        <view class="app-head">
+          <text class="app-title">{{item.jobPostTitle}}</text>
+          <text class="app-status {{item.status}}">{{item.statusText}}</text>
+        </view>
+        <view class="app-time">{{fmt.dateTime(item.createdAt)}}</view>
+        <view class="app-divider"></view>
+        <view class="app-actions">
+          <button class="chat-btn" size="mini" data-id="{{item.id}}" bindtap="goChat">
+            <image class="chat-btn-icon" src="/assets/icons/recruitment/message-circle.svg" />
+            <text>沟通</text>
+          </button>
+          <button
+            wx:if="{{item.status === 'PENDING'}}"
+            class="cancel-btn"
+            size="mini"
+            data-id="{{item.id}}"
+            bindtap="confirmCancel"
+          >取消报名</button>
+          <button wx:if="{{item.status === 'DONE'}}" class="review-btn" size="mini" data-id="{{item.id}}" bindtap="openReview">评价</button>
+          <!-- P1-27 学生投诉商家（录用/完成状态可投诉） -->
+          <button
+            wx:if="{{item.status === 'ACCEPTED' || item.status === 'DONE'}}"
+            class="report-btn"
+            size="mini"
+            data-id="{{item.id}}"
+            bindtap="onReport"
+          >投诉</button>
+        </view>
+      </view>
 
-  <view class="empty" wx:if="{{apps.length === 0}}">
-    <image class="empty-emoji empty-img" src="/assets/images/empty-job.jpg" mode="aspectFit" />
-    <view class="empty-title">暂无报名记录</view>
-    <view class="empty-sub">去兼职广场看看合适的机会吧</view>
-  </view>
+      <view class="empty" wx:if="{{apps.length === 0}}">
+        <image class="empty-emoji empty-img" src="/assets/images/empty-job.jpg" mode="aspectFit" />
+        <view class="empty-title">暂无报名记录</view>
+        <view class="empty-sub">去兼职广场看看合适的机会吧</view>
+      </view>
+    </view>
+  </scroll-view>
 </view>
 
 <!-- 评价弹层 -->

@@ -1,6 +1,10 @@
-.page { padding: 24rpx; }
+/* 顶部搜索栏固定，仅内容区在 scroll-view 内滚动（几何隔离） */
+.page { display: flex; flex-direction: column; height: 100vh; box-sizing: border-box; padding: 24rpx 24rpx 0; }
+.list-scroll { flex: 1; min-height: 0; }
+.list-scroll-inner { padding-bottom: calc(24rpx + env(safe-area-inset-bottom)); }
 
 .search-bar {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   background: var(--yt-card);

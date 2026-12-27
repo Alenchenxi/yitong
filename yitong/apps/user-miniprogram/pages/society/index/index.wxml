@@ -17,6 +17,15 @@
     </view>
   </view>
 
+  <!-- P29 几何隔离：顶部搜索/入口固定，下方内容与社团列表独立滚动 -->
+  <scroll-view
+    class="list-scroll"
+    scroll-y
+    show-scrollbar="{{false}}"
+    refresher-enabled="{{true}}"
+    refresher-triggered="{{refreshing}}"
+    bindrefresherrefresh="onRefresh"
+  >
   <!-- 我关注的社团（横滑，最多 15 个 + 查看全部入口） -->
   <view class="section">
     <view class="section-head">
@@ -139,4 +148,5 @@
     <view class="bottom-end" wx:if="{{allSocietyList.length > 0}}">到底啦</view>
   </view>
   <view class="safe-bottom" />
+  </scroll-view>
 </view>

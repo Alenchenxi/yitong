@@ -1,38 +1,42 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
-  <view class="list" wx:if="{{posts.length > 0}}">
-    <view class="item" wx:for="{{posts}}" wx:key="id">
-      <view class="content"><text wx:if="{{item.isAuditPending}}" class="audit-badge">审核中</text><text wx:if="{{item.isAuditRejected}}" class="audit-badge audit-badge-rejected">未通过</text><text wx:if="{{item.platformPublished}}" class="yt-platform-badge">平台发布</text>{{item.content}}</view>
-      <!-- P2-83 视频帖（与图片互斥） -->
-      <video wx:if="{{item.videoUrl}}" class="post-video" src="{{item.videoUrl}}" poster="{{item.videoCover}}" object-fit="cover" controls></video>
-      <view class="post-images {{item.images.length === 1 ? 'post-images-1' : item.images.length === 2 ? 'post-images-2' : ''}}" wx:if="{{item.images.length > 0}}">
-        <image
-          wx:for="{{item.images}}"
-          wx:for-item="image"
-          wx:key="*this"
-          class="post-image"
-          src="{{image}}"
-          mode="aspectFill"
-          data-id="{{item.id}}"
-          data-src="{{image}}"
-          catchtap="previewImage"
-        />
-      </view>
-      <view class="meta">
-        <text>{{item.timeText}}<text wx:if="{{item.editedAt}}" class="edited-tip"> · 已编辑</text><text wx:if="{{item.visibility === 'PRIVATE'}}" class="private-badge">私密</text></text>
-        <view class="item-actions">
-          <!-- CR-007 本人编辑/删除入口 -->
-          <text class="action" data-id="{{item.id}}" catchtap="onEditItem">编辑</text>
-          <text class="action danger" data-id="{{item.id}}" catchtap="onDeleteItem">删除</text>
-          <view class="stats"><image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-heart.png" mode="aspectFit" />{{item.likeCount}}</view>
+  <scroll-view class="list-scroll" scroll-y show-scrollbar="{{false}}">
+    <view class="list-scroll-inner">
+      <view class="list" wx:if="{{posts.length > 0}}">
+        <view class="item" wx:for="{{posts}}" wx:key="id">
+          <view class="content"><text wx:if="{{item.isAuditPending}}" class="audit-badge">审核中</text><text wx:if="{{item.isAuditRejected}}" class="audit-badge audit-badge-rejected">未通过</text><text wx:if="{{item.platformPublished}}" class="yt-platform-badge">平台发布</text>{{item.content}}</view>
+          <!-- P2-83 视频帖（与图片互斥） -->
+          <video wx:if="{{item.videoUrl}}" class="post-video" src="{{item.videoUrl}}" poster="{{item.videoCover}}" object-fit="cover" controls></video>
+          <view class="post-images {{item.images.length === 1 ? 'post-images-1' : item.images.length === 2 ? 'post-images-2' : ''}}" wx:if="{{item.images.length > 0}}">
+            <image
+              wx:for="{{item.images}}"
+              wx:for-item="image"
+              wx:key="*this"
+              class="post-image"
+              src="{{image}}"
+              mode="aspectFill"
+              data-id="{{item.id}}"
+              data-src="{{image}}"
+              catchtap="previewImage"
+            />
+          </view>
+          <view class="meta">
+            <text>{{item.timeText}}<text wx:if="{{item.editedAt}}" class="edited-tip"> · 已编辑</text><text wx:if="{{item.visibility === 'PRIVATE'}}" class="private-badge">私密</text></text>
+            <view class="item-actions">
+              <!-- CR-007 本人编辑/删除入口 -->
+              <text class="action" data-id="{{item.id}}" catchtap="onEditItem">编辑</text>
+              <text class="action danger" data-id="{{item.id}}" catchtap="onDeleteItem">删除</text>
+              <view class="stats"><image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-heart.png" mode="aspectFit" />{{item.likeCount}}</view>
+            </view>
+          </view>
         </view>
       </view>
+      <view class="empty" wx:elif="{{!loading}}">
+        <image class="empty-emoji empty-img" src="/assets/images/empty-post.jpg" mode="aspectFit" />
+        <view class="empty-text">还没有在秘密校园发过帖</view>
+      </view>
+      <view class="loading" wx:if="{{loading}}">加载中...</view>
     </view>
-  </view>
-  <view class="empty" wx:elif="{{!loading}}">
-    <image class="empty-emoji empty-img" src="/assets/images/empty-post.jpg" mode="aspectFit" />
-    <view class="empty-text">还没有在秘密校园发过帖</view>
-  </view>
-  <view class="loading" wx:if="{{loading}}">加载中...</view>
+  </scroll-view>
 </view>
 
 <!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->

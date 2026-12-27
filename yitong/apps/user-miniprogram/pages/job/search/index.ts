@@ -169,6 +169,10 @@ Page({
     if (resetExpiredCursor) await this.loadMore();
   },
 
+  onScrollToLower() {
+    if (this.data.searched) this.loadMore();
+  },
+
   onReachBottom() {
     if (this.data.searched) this.loadMore();
   },

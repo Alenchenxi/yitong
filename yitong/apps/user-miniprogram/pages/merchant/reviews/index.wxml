@@ -1,14 +1,18 @@
 <wxs src="../../../utils/format.wxs" module="fmt" />
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
-  <view class="item" wx:for="{{reviews}}" wx:key="id">
-    <view class="head">
-      <text class="job">{{item.jobPostTitle}}</text>
-      <text class="stars">{{item.stars}}</text>
+  <scroll-view class="list-scroll" scroll-y show-scrollbar="{{false}}">
+    <view class="list-scroll-inner">
+      <view class="item" wx:for="{{reviews}}" wx:key="id">
+        <view class="head">
+          <text class="job">{{item.jobPostTitle}}</text>
+          <text class="stars">{{item.stars}}</text>
+        </view>
+        <view class="content">{{item.content}}</view>
+        <view class="meta">{{item.reviewerNickname}} · {{fmt.dateTime(item.createdAt)}}</view>
+      </view>
+      <view class="empty" wx:if="{{reviews.length === 0 && !loading}}">暂无评价</view>
     </view>
-    <view class="content">{{item.content}}</view>
-    <view class="meta">{{item.reviewerNickname}} · {{fmt.dateTime(item.createdAt)}}</view>
-  </view>
-  <view class="empty" wx:if="{{reviews.length === 0 && !loading}}">暂无评价</view>
+  </scroll-view>
 </view>
 
 <!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->

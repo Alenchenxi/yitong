@@ -1,15 +1,21 @@
+/* 顶部列表标题固定，仅岗位列表在 scroll-view 内滚动（几何隔离） */
 .page {
-  min-height: 100vh;
-  padding: 24rpx;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  padding: 24rpx 24rpx 0;
   box-sizing: border-box;
   background: var(--yt-bg);
 }
+.list-scroll { flex: 1; min-height: 0; }
+.list-scroll-inner { padding-bottom: calc(40rpx + env(safe-area-inset-bottom)); }
 .list { display: flex; flex-direction: column; gap: 20rpx; }
 .list-head {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 4rpx;
+  padding: 0 4rpx 20rpx;
 }
 .list-title { font-size: 28rpx; font-weight: 600; color: var(--yt-text-main); }
 .list-count { font-size: 23rpx; color: var(--yt-text-sub); }

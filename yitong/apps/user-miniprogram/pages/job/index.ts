@@ -49,6 +49,7 @@ Page({
     facetsLoading: false,
     facetsError: '',
     districtsLoading: false,
+    refreshing: false,
   },
 
   themeUnsubscribe: null as (() => void) | null,
@@ -286,6 +287,15 @@ Page({
       filterSummary: '',
     });
     this.reload();
+  },
+
+  onRefresherRefresh() {
+    this.setData({ refreshing: true });
+    this.reload().finally(() => this.setData({ refreshing: false }));
+  },
+
+  onScrollToLower() {
+    if (this.data.tab !== 'recommend') this.loadMore();
   },
 
   onPullDownRefresh() {

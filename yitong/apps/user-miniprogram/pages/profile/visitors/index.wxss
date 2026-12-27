@@ -1,10 +1,14 @@
 /* P18-5 最近访客：三态渲染（可访问 / 不可访问模糊 / 隐身置灰脱敏不可点） */
 .page {
-  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
   background: var(--color-bg);
-  padding: 24rpx 0 60rpx;
+  padding: 24rpx 0 0;
   box-sizing: border-box;
 }
+.list-scroll { flex: 1; min-height: 0; }
+.list-scroll-inner { padding-bottom: calc(60rpx + env(safe-area-inset-bottom)); }
 .list { background: var(--color-bg-1); }
 .record {
   display: flex;

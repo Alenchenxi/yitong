@@ -224,10 +224,13 @@
   color: var(--color-text-link);
 }
 
-/* ===== 帖子 / 相册 tab 滑块 ===== */
+/* ===== 帖子 / 相册 tab 滑块（P29 与排序 chips 一起吸顶，背景实色、层级在内容之上） ===== */
 .type-tabs {
-  position: relative;
+  position: sticky;
+  z-index: 6;
   display: flex;
+  height: 90rpx;
+  box-sizing: border-box;
   background: var(--color-bg-1);
   border-bottom: 1rpx solid var(--color-border);
 }
@@ -256,8 +259,11 @@
 }
 .type-tab {
   flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
   text-align: center;
-  padding: 24rpx 0;
   font-size: 30rpx;
   color: var(--color-text-desc);
   transition: color 0.2s;

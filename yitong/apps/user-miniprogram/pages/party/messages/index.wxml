@@ -12,43 +12,53 @@
     </view>
   </view>
 
-  <block wx:if="{{list.length > 0}}">
-    <view
-      wx:for="{{list}}"
-      wx:key="partyId"
-      class="msg-item {{item.unreadCount > 0 && chatForm !== 'NONE' ? 'msg-item-unread' : ''}}"
-      data-party-id="{{item.partyId}}"
-      bindtap="onItemTap"
-      hover-class="msg-item-hover"
-      hover-start-time="30"
-      hover-stay-time="100"
-    >
-      <view class="msg-top">
-        <view wx:if="{{item.unreadCount > 0 && chatForm !== 'NONE'}}" class="msg-top-main">
-          <block wx:if="{{chatForm === 'DOT'}}">
-            <view class="msg-dot"></view>
-            <text class="msg-new">有新消息</text>
-          </block>
-          <block wx:else>
-            <text class="msg-new">攒局新增</text>
-            <text class="msg-num">{{item.unreadCount}}</text>
-            <text class="msg-new">条消息</text>
-          </block>
+  <!-- P29 几何隔离：顶部标题/操作固定，仅消息列表独立滚动 -->
+  <scroll-view
+    class="list-scroll"
+    scroll-y
+    show-scrollbar="{{false}}"
+    refresher-enabled="{{true}}"
+    refresher-triggered="{{refreshing}}"
+    bindrefresherrefresh="onRefresh"
+  >
+    <block wx:if="{{list.length > 0}}">
+      <view
+        wx:for="{{list}}"
+        wx:key="partyId"
+        class="msg-item {{item.unreadCount > 0 && chatForm !== 'NONE' ? 'msg-item-unread' : ''}}"
+        data-party-id="{{item.partyId}}"
+        bindtap="onItemTap"
+        hover-class="msg-item-hover"
+        hover-start-time="30"
+        hover-stay-time="100"
+      >
+        <view class="msg-top">
+          <view wx:if="{{item.unreadCount > 0 && chatForm !== 'NONE'}}" class="msg-top-main">
+            <block wx:if="{{chatForm === 'DOT'}}">
+              <view class="msg-dot"></view>
+              <text class="msg-new">有新消息</text>
+            </block>
+            <block wx:else>
+              <text class="msg-new">攒局新增</text>
+              <text class="msg-num">{{item.unreadCount}}</text>
+              <text class="msg-new">条消息</text>
+            </block>
+          </view>
+          <text wx:elif="{{item.unreadCount > 0 && chatForm === 'NONE'}}" class="msg-none">不提示新消息</text>
+          <text wx:else class="msg-none">暂无新消息</text>
+          <text class="msg-time">{{item.timeText}}</text>
         </view>
-        <text wx:elif="{{item.unreadCount > 0 && chatForm === 'NONE'}}" class="msg-none">不提示新消息</text>
-        <text wx:else class="msg-none">暂无新消息</text>
-        <text class="msg-time">{{item.timeText}}</text>
+        <view class="msg-body {{item.unreadCount > 0 && chatForm !== 'NONE' ? 'msg-body-unread' : ''}}">
+          <text class="msg-text">{{item.targetText}}</text>
+        </view>
       </view>
-      <view class="msg-body {{item.unreadCount > 0 && chatForm !== 'NONE' ? 'msg-body-unread' : ''}}">
-        <text class="msg-text">{{item.targetText}}</text>
-      </view>
+      <view class="bottom-space"></view>
+    </block>
+    <view wx:elif="{{loading}}" class="empty-tip">加载中…</view>
+    <view wx:elif="{{loaded}}" class="empty-state">
+      <text class="empty-text">暂无消息</text>
     </view>
-    <view class="bottom-space"></view>
-  </block>
-  <view wx:elif="{{loading}}" class="empty-tip">加载中…</view>
-  <view wx:elif="{{loaded}}" class="empty-state">
-    <text class="empty-text">暂无消息</text>
-  </view>
+  </scroll-view>
 
   <!-- P24-07b 攒局消息提示方式设置（用户级 dot / num / none，保存到服务端） -->
   <view wx:if="{{showFormSheet}}" class="sheet-mask" bindtap="onCloseFormSheet"></view>

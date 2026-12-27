@@ -35,21 +35,24 @@
     <view class="submit-btn {{submitting ? 'btn-disabled' : ''}}" bindtap="submitWithdraw">{{submitting ? '提交中…' : '提交'}}</view>
   </view>
 
-  <view class="detail-head">
-    <text class="detail-title">账户明细</text>
-  </view>
-
-  <scroll-view class="filter-scroll" scroll-x enhanced show-scrollbar="{{false}}">
-    <view class="filter-row">
-      <view
-        wx:for="{{filterTabs}}"
-        wx:key="value"
-        class="filter-chip {{activeType === item.value ? 'filter-chip-on' : ''}}"
-        data-value="{{item.value}}"
-        bindtap="pickType"
-      >{{item.label}}</view>
+  <!-- P29 列表明细顶部（标题 + 类型筛选）吸顶固定：整块实色背景，明细卡从下方滚动经过 -->
+  <view class="log-top">
+    <view class="detail-head">
+      <text class="detail-title">账户明细</text>
     </view>
-  </scroll-view>
+
+    <scroll-view class="filter-scroll" scroll-x enhanced show-scrollbar="{{false}}">
+      <view class="filter-row">
+        <view
+          wx:for="{{filterTabs}}"
+          wx:key="value"
+          class="filter-chip {{activeType === item.value ? 'filter-chip-on' : ''}}"
+          data-value="{{item.value}}"
+          bindtap="pickType"
+        >{{item.label}}</view>
+      </view>
+    </scroll-view>
+  </view>
 
   <view wx:if="{{logsLoading && !logsLoaded}}" class="state-box">
     <view class="state-text">加载中…</view>

@@ -1,4 +1,7 @@
-.page { padding: 24rpx; }
+/* 列表在 scroll-view 内独立滚动（几何隔离） */
+.page { display: flex; flex-direction: column; height: 100vh; box-sizing: border-box; padding: 24rpx 24rpx 0; }
+.list-scroll { flex: 1; min-height: 0; }
+.list-scroll-inner { padding-bottom: calc(24rpx + env(safe-area-inset-bottom)); }
 .faq-item {
   background: var(--yt-card);
   border-radius: 12rpx;

@@ -38,6 +38,7 @@ Page({
     unreadTotal: 0,
     loading: true,
     loaded: false,
+    refreshing: false,
   },
 
   themeUnsubscribe: null as (() => void) | null,
@@ -93,9 +94,15 @@ Page({
     }
   },
 
-  async onPullDownRefresh() {
-    await this.loadData();
-    wx.stopPullDownRefresh();
+  // P29 scroll-view 下拉刷新（页面级 onPullDownRefresh 已移除，json 不再启用）
+  async onRefresh() {
+    if (this.data.refreshing) return;
+    this.setData({ refreshing: true });
+    try {
+      await this.loadData();
+    } finally {
+      this.setData({ refreshing: false });
+    }
   },
 
   switchTab(e: WechatMiniprogram.TouchEvent) {

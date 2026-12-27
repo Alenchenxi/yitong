@@ -1,5 +1,17 @@
 /* 我的活动：横向分组 tab + 活动卡（UI设计规范 §6.5） */
+/* P29 几何隔离骨架：顶部 Tabs 固定，列表区 scroll-view 独立滚动 */
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  box-sizing: border-box;
+}
+.list-scroll {
+  flex: 1;
+  min-height: 0;
+}
 .tabs {
+  flex-shrink: 0;
   background: var(--yt-card);
   white-space: nowrap;
 }

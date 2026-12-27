@@ -1,4 +1,4 @@
-<view class="page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+<view class="page-theme-root page-shell theme-{{theme}} theme-color-{{themeColorName}}">
 <tab-page-header title="兼职" back="{{true}}">
   <view slot="actions" class="topbar">
     <view class="search-box" bindtap="goSearch">
@@ -40,25 +40,37 @@
     <view class="applied-clear" bindtap="clearAppliedFilter">清除</view>
   </view>
 
-  <view class="list" wx:if="{{posts.length > 0}}">
-    <job-card wx:for="{{posts}}" wx:key="id" job="{{item}}"></job-card>
-    <view class="tip" wx:if="{{loading}}">加载中...</view>
-    <view class="tip" wx:elif="{{!hasMore}}">没有更多了</view>
-  </view>
+  <scroll-view
+    class="list-scroll"
+    scroll-y
+    show-scrollbar="{{false}}"
+    refresher-enabled="{{true}}"
+    refresher-triggered="{{refreshing}}"
+    bindrefresherrefresh="onRefresherRefresh"
+    bindscrolltolower="onScrollToLower"
+  >
+    <view class="list-scroll-inner">
+      <view class="list" wx:if="{{posts.length > 0}}">
+        <job-card wx:for="{{posts}}" wx:key="id" job="{{item}}"></job-card>
+        <view class="tip" wx:if="{{loading}}">加载中...</view>
+        <view class="tip" wx:elif="{{!hasMore}}">没有更多了</view>
+      </view>
 
-  <block wx:elif="{{loading}}">
-    <view class="skeleton-card yt-card" wx:for="{{skeletonItems}}" wx:key="*this">
-      <view class="sk-line sk-title"></view>
-      <view class="sk-line sk-mid"></view>
-      <view class="sk-line sk-short"></view>
+      <block wx:elif="{{loading}}">
+        <view class="skeleton-card yt-card" wx:for="{{skeletonItems}}" wx:key="*this">
+          <view class="sk-line sk-title"></view>
+          <view class="sk-line sk-mid"></view>
+          <view class="sk-line sk-short"></view>
+        </view>
+      </block>
+
+      <view class="yt-empty" wx:else>
+        <image class="yt-empty-emoji empty-img" src="/assets/images/empty-job.jpg" mode="aspectFit" />
+        <view class="yt-empty-text">{{filterCount > 0 ? '暂无符合筛选条件的岗位' : (tab === 'recommend' ? '暂无推荐，先去报名几个岗位吧' : '暂无兼职岗位')}}</view>
+        <view class="empty-action" wx:if="{{filterCount > 0}}" bindtap="clearAppliedFilter">清除筛选条件</view>
+      </view>
     </view>
-  </block>
-
-  <view class="yt-empty" wx:else>
-    <image class="yt-empty-emoji empty-img" src="/assets/images/empty-job.jpg" mode="aspectFit" />
-    <view class="yt-empty-text">{{filterCount > 0 ? '暂无符合筛选条件的岗位' : (tab === 'recommend' ? '暂无推荐，先去报名几个岗位吧' : '暂无兼职岗位')}}</view>
-    <view class="empty-action" wx:if="{{filterCount > 0}}" bindtap="clearAppliedFilter">清除筛选条件</view>
-  </view>
+  </scroll-view>
 </view>
 
 <view class="filter-mask theme-{{theme}} theme-color-{{themeColorName}}" wx:if="{{filterVisible}}" bindtap="closeFilter">

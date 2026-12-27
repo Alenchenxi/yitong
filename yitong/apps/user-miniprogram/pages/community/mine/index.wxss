@@ -1,13 +1,23 @@
 /* P2-26 我的圈子页 3 tab */
 
+/* P29 几何隔离骨架：顶部 Tabs 固定，列表区 scroll-view 独立滚动 */
 .page {
-  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  box-sizing: border-box;
   background: var(--yt-bg);
+}
+.list-scroll {
+  flex: 1;
+  min-height: 0;
   padding-bottom: 48rpx;
+  box-sizing: border-box;
 }
 
 .tabs {
   display: flex;
+  flex-shrink: 0;
   background: var(--yt-card);
   border-bottom: 1rpx solid var(--yt-border);
   position: sticky;

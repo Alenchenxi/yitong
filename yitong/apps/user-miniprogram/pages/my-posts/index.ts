@@ -236,6 +236,10 @@ Page({
     }
   },
 
+  onScrollToLower() {
+    this.loadMore();
+  },
+
   onReachBottom() {
     this.loadMore();
   },

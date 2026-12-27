@@ -52,6 +52,7 @@ Page({
     errorText: '',
     placeholderText: '',
     anonymousContentEnabled: false,
+    refreshing: false, // P29 scroll-view 下拉刷新受控态
   },
 
   themeUnsubscribe: null as (() => void) | null,
@@ -99,11 +100,18 @@ Page({
     unbindAnonymousContentVisibility(this);
   },
 
-  async onPullDownRefresh() {
-    if (this.data.topicId) await this.reload();
-    wx.stopPullDownRefresh();
+  // P29 scroll-view 下拉刷新（页面级 onPullDownRefresh 已移除，json 不再启用）
+  async onRefresh() {
+    if (this.data.refreshing) return;
+    this.setData({ refreshing: true });
+    try {
+      if (this.data.topicId) await this.reload();
+    } finally {
+      this.setData({ refreshing: false });
+    }
   },
 
+  // scroll-view bindscrolltolower 触底加载
   onReachBottom() {
     void this.loadMore();
   },
