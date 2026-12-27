@@ -4,28 +4,54 @@
     <image class="clear clear-icon-img" wx:if="{{keyword}}" bindtap="clearInput" src="/assets/icons/ui-close.png" mode="aspectFit" />
   </view>
 
-  <scroll-view class="list-scroll" scroll-y show-scrollbar="{{false}}">
-    <view class="list-scroll-inner">
-      <block wx:if="{{!searching}}">
-        <view class="cat-list">
-          <view class="cat-card" wx:for="{{categories}}" wx:key="id" data-path="{{item.path}}" bindtap="goCategory">
-            <view class="cat-title">{{item.title}}</view>
-            <view class="cat-desc">{{item.desc}}</view>
-            <text class="cat-arrow">›</text>
-          </view>
-        </view>
-      </block>
+  <!-- 顶部固定分类 tab（对齐逆向 packagesMy/help：分类 tab + 横向 swiper 文档切换） -->
+  <view class="tag-container" wx:if="{{!searching && tabs.length > 0}}">
+    <view
+      class="tag-item-wrapper {{index < tabs.length - 1 ? 'has-divide' : ''}}"
+      wx:for="{{tabs}}"
+      wx:key="id"
+      data-index="{{index}}"
+      bindtap="changePage"
+    >
+      <view class="tag-item {{active === index ? 'active' : ''}}">{{item.title}}</view>
+    </view>
+  </view>
 
-      <block wx:else>
-        <view class="result-title">搜索结果（{{searchResults.length}}）</view>
-        <view class="result-list" wx:if="{{searchResults.length > 0}}">
-          <view class="result-item" wx:for="{{searchResults}}" wx:key="id" data-id="{{item.id}}" bindtap="tapResult">
-            <view class="result-q">{{item.q}}</view>
-            <view class="result-a">{{item.a}}</view>
+  <swiper
+    wx:if="{{!searching && tabs.length > 0}}"
+    class="content-swiper"
+    current="{{active}}"
+    bindchange="onSwipePage"
+  >
+    <swiper-item class="swiper-item" wx:for="{{tabs}}" wx:key="id">
+      <scroll-view class="tab-scroll" scroll-y show-scrollbar="{{false}}">
+        <view class="content-wrapper">
+          <view class="faq-item" wx:for="{{item.items}}" wx:for-item="faq" wx:for-index="qIndex" wx:key="id">
+            <view class="faq-q">Q{{qIndex + 1}}：{{faq.q}}</view>
+            <view class="faq-a">{{faq.a}}</view>
           </view>
+          <view class="empty" wx:if="{{item.items.length === 0}}">暂无内容</view>
         </view>
-        <view class="empty" wx:else>未找到相关问题</view>
-      </block>
+      </scroll-view>
+    </swiper-item>
+  </swiper>
+
+  <scroll-view wx:if="{{!searching && tabs.length === 0}}" class="list-scroll" scroll-y show-scrollbar="{{false}}">
+    <view class="list-scroll-inner">
+      <view class="empty">暂无内容</view>
+    </view>
+  </scroll-view>
+
+  <scroll-view wx:if="{{searching}}" class="list-scroll" scroll-y show-scrollbar="{{false}}">
+    <view class="list-scroll-inner">
+      <view class="result-title">搜索结果（{{searchResults.length}}）</view>
+      <view class="result-list" wx:if="{{searchResults.length > 0}}">
+        <view class="result-item" wx:for="{{searchResults}}" wx:key="id" data-id="{{item.id}}" bindtap="tapResult">
+          <view class="result-q">{{item.q}}</view>
+          <view class="result-a">{{item.a}}</view>
+        </view>
+      </view>
+      <view class="empty" wx:else>未找到相关问题</view>
     </view>
   </scroll-view>
 </view>

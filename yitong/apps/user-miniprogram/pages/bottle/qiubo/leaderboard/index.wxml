@@ -19,7 +19,13 @@
     <view class="card">
       <view class="board-head">
         <text class="board-title">{{activeName}}</text>
-        <text class="link-text" bindtap="goSearch">搜索暗号 ›</text>
+        <view class="board-actions">
+          <button class="board-share-btn" open-type="share" catchtap="onShareTap">
+            <image class="board-share-icon" src="/assets/icons/ui-share.png" mode="aspectFit" />
+            <text>分享</text>
+          </button>
+          <text class="link-text" bindtap="goSearch">搜索暗号 ›</text>
+        </view>
       </view>
       <view class="rank-row" wx:for="{{list}}" wx:key="code">
         <view class="rank-num {{item.rankTop ? 'rank-top' : ''}}">{{item.rank}}</view>

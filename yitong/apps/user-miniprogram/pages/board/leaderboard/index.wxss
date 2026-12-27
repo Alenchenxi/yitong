@@ -1,4 +1,4 @@
-/* P29 列表顶部固定：几何隔离骨架，标题/周期 tabs 固定在 scroll-view 外，仅榜单列表滚动 */
+/* 版块贡献榜：对齐逆向 packagesBlock/blockLeaderboard（周期 tabs + 前三领奖台 + 底部固定我的贡献面板） */
 .page {
   display: flex;
   flex-direction: column;
@@ -17,7 +17,7 @@
   box-sizing: border-box;
 }
 .page-inner {
-  padding: 0 24rpx 180rpx;
+  padding: 0 24rpx 40rpx;
   box-sizing: border-box;
 }
 .head { padding: 8rpx 6rpx 0; }
@@ -46,7 +46,86 @@
   font-weight: 700;
 }
 
-.list { margin-top: 24rpx; display: flex; flex-direction: column; gap: 16rpx; }
+/* 前三领奖台：亚军 / 冠军 / 季军（中间最高） */
+.podium {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-around;
+  margin-top: 40rpx;
+  padding: 0 4rpx;
+}
+.podium-item {
+  position: relative;
+  width: 198rpx;
+  box-sizing: border-box;
+  padding: 60rpx 10rpx 24rpx;
+  border-radius: 20rpx;
+  background: var(--color-bg-1);
+  border: 1rpx solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.podium-first {
+  min-height: 360rpx;
+  border-color: var(--color-theme);
+  background: linear-gradient(180deg, var(--yt-primary-light), var(--color-bg-1));
+}
+.podium-second { min-height: 320rpx; }
+.podium-third { min-height: 300rpx; }
+.podium-medal {
+  position: absolute;
+  right: 16rpx;
+  top: -16rpx;
+  width: 54rpx;
+  height: 67rpx;
+}
+.podium-avatar {
+  width: 130rpx;
+  height: 130rpx;
+  border-radius: 50%;
+  border: 4rpx solid var(--color-theme);
+  box-sizing: border-box;
+  background: var(--color-bg-2);
+}
+.podium-avatar.avatar-ph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 48rpx;
+  font-weight: 600;
+  color: var(--yt-primary-dark);
+  background: var(--yt-primary-light);
+}
+.podium-name {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  margin-top: 12rpx;
+  max-width: 100%;
+  font-size: 28rpx;
+  font-weight: 700;
+  line-height: 40rpx;
+  color: var(--color-text-base);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.podium-label {
+  margin-top: 4rpx;
+  font-size: 20rpx;
+  line-height: 28rpx;
+  color: var(--color-text-desc);
+}
+.podium-score {
+  margin-top: 6rpx;
+  font-size: 40rpx;
+  font-weight: 700;
+  line-height: 44rpx;
+  color: var(--color-text-base);
+}
+
+.list { margin-top: 28rpx; display: flex; flex-direction: column; gap: 16rpx; }
 .rank-item {
   display: flex;
   align-items: center;
@@ -56,28 +135,28 @@
   background: var(--color-bg-1);
   border: 1rpx solid var(--color-border);
 }
-.rank-top { border-color: var(--color-theme); }
 .rank-no {
   flex-shrink: 0;
   width: 56rpx;
   text-align: center;
-  font-size: 30rpx;
+  font-size: 32rpx;
   font-weight: 700;
   color: var(--color-text-desc);
 }
-.rank-top .rank-no { font-size: 38rpx; }
 .avatar {
   flex-shrink: 0;
-  width: 76rpx;
-  height: 76rpx;
+  width: 88rpx;
+  height: 88rpx;
   border-radius: 50%;
+  border: 4rpx solid var(--color-theme);
+  box-sizing: border-box;
   background: var(--color-bg-2);
 }
 .avatar-ph {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 30rpx;
+  font-size: 32rpx;
   font-weight: 600;
   color: var(--yt-primary-dark);
   background: var(--yt-primary-light);
@@ -106,27 +185,94 @@
 .stats { margin-top: 8rpx; font-size: 22rpx; color: var(--color-text-desc); }
 .score {
   flex-shrink: 0;
-  font-size: 32rpx;
+  font-size: 36rpx;
   font-weight: 700;
   color: var(--color-text-base);
 }
 .score-unit { margin-left: 4rpx; font-size: 20rpx; font-weight: 400; color: var(--color-text-desc); }
 
 .tip { text-align: center; font-size: 24rpx; color: var(--color-text-desc); padding: 24rpx 0; }
-.empty { padding-top: 200rpx; text-align: center; }
-.empty-emoji { font-size: 88rpx; }
+.empty { padding-top: 160rpx; text-align: center; }
+.empty-img { width: 165rpx; height: 173rpx; }
 .empty-text { margin-top: 16rpx; font-size: 28rpx; color: var(--color-text-desc); }
 
-.my-card {
-  margin-top: 28rpx;
-  padding: 24rpx;
-  border-radius: 16rpx;
+/* 底部固定「我的贡献」面板 */
+.my-panel {
+  position: relative;
+  flex-shrink: 0;
+  padding: 26rpx 32rpx calc(24rpx + env(safe-area-inset-bottom));
+  border-radius: 30rpx 30rpx 0 0;
   background: var(--color-bg-1);
-  border: 1rpx solid var(--color-theme);
+  box-shadow: 0 -4rpx 12rpx rgba(0, 0, 0, 0.1);
+  box-sizing: border-box;
 }
-.my-rank { font-size: 28rpx; font-weight: 600; color: var(--color-text-base); }
-.my-stats { margin-top: 8rpx; font-size: 24rpx; color: var(--color-text-desc); }
-
-/* P32 奖牌图标 */
-.rank-medal { width: 56rpx; height: 56rpx; flex-shrink: 0; }
-.rank-top .rank-medal { width: 60rpx; height: 60rpx; }
+.my-panel-handle {
+  width: 40rpx;
+  height: 6rpx;
+  margin: -8rpx auto 18rpx;
+  border-radius: 999rpx;
+  background: var(--color-border);
+  opacity: 0.6;
+}
+.my-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16rpx;
+}
+.my-panel-title { font-size: 30rpx; font-weight: 700; color: var(--color-text-base); }
+.my-panel-rank { font-size: 24rpx; color: var(--color-text-desc); }
+.my-panel-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+.my-panel-no {
+  width: 48rpx;
+  text-align: center;
+  font-size: 30rpx;
+  font-weight: 700;
+  color: var(--color-text-desc);
+  flex-shrink: 0;
+}
+.my-panel-avatar {
+  width: 80rpx;
+  height: 80rpx;
+  border-radius: 50%;
+  border: 4rpx solid var(--color-theme);
+  box-sizing: border-box;
+  background: var(--color-bg-2);
+  flex-shrink: 0;
+}
+.my-panel-avatar.avatar-ph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 30rpx;
+  font-weight: 600;
+  color: var(--yt-primary-dark);
+  background: var(--yt-primary-light);
+}
+.my-panel-info { flex: 1; min-width: 0; }
+.my-panel-nick {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--color-text-base);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.my-panel-stats { margin-top: 6rpx; font-size: 22rpx; color: var(--color-text-desc); }
+.my-panel-score {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex-shrink: 0;
+}
+.my-panel-score-label { font-size: 20rpx; color: var(--color-text-desc); }
+.my-panel-score-num { font-size: 36rpx; font-weight: 700; color: var(--color-text-base); }
+.my-panel-empty { display: flex; flex-direction: column; gap: 8rpx; }
+.my-panel-empty-tip { font-size: 24rpx; color: var(--color-text-desc); }

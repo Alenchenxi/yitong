@@ -250,7 +250,7 @@
 
 /* ===== P17 十大卡 + Banner 24 栅格 ===== */
 .top-card-box {
-  padding: 20rpx 24rpx 0;
+  padding: 20rpx 30rpx 0;
   box-sizing: border-box;
 }
 .top-hot-card-wrap {
@@ -311,30 +311,53 @@
 .banner-item-wrap {
   position: relative;
   overflow: hidden;
-  border-radius: 10rpx;
-  background: var(--color-bg-2);
+  border-radius: 8rpx;
+  border: 1rpx solid var(--color-theme);
+  box-sizing: border-box;
+  background: var(--yt-primary-light);
 }
-.banner-item-wrap.small { grid-column-start: span 8; height: 140rpx; }
-.banner-item-wrap.medium { grid-column-start: span 12; height: 150rpx; }
-.banner-item-wrap.large { grid-column-start: span 24; height: 180rpx; }
-.banner-item-img { width: 100%; height: 100%; display: block; }
-.banner-item-mask {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  padding: 20rpx 14rpx 10rpx;
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.55));
+.banner-item-wrap.small { grid-column-start: span 8; height: 108rpx; padding: 20rpx 16rpx; }
+.banner-item-wrap.medium { grid-column-start: span 12; height: 104rpx; padding: 12rpx 24rpx; }
+.banner-item-wrap.large { grid-column-start: span 24; height: 90rpx; padding: 10rpx 40rpx; }
+.banner-item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  height: 100%;
 }
+.banner-item-main { flex: 1; min-width: 0; }
 .banner-item-title {
   display: block;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: 24rpx;
-  font-weight: 700;
-  color: #fff;
+  font-size: 26rpx;
+  font-weight: 900;
+  line-height: 32rpx;
+  color: var(--color-text-base);
 }
+.banner-item-wrap.medium .banner-item-title,
+.banner-item-wrap.large .banner-item-title {
+  font-size: 28rpx;
+  line-height: 38rpx;
+}
+.banner-item-icon {
+  flex-shrink: 0;
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 8rpx;
+}
+.banner-item-wrap.small .banner-item-icon {
+  position: absolute;
+  right: -10rpx;
+  bottom: -10rpx;
+  width: 64rpx;
+  height: 64rpx;
+  opacity: 0.9;
+}
+.banner-item-wrap.medium .banner-item-icon { width: 80rpx; height: 80rpx; }
+.banner-item-wrap.large .banner-item-icon { width: 70rpx; height: 70rpx; }
 
 /* 今日上头 */
 .hot-section { margin-top: 24rpx; }
@@ -477,7 +500,7 @@
   justify-content: center;
 }
 .empty-emoji { font-size: 80rpx; }
-.empty-img { width: 320rpx; height: 240rpx; border-radius: 24rpx; }
+.empty-img { width: 165rpx; height: 173rpx; border-radius: 24rpx; }
 .empty-text { margin-top: 16rpx; font-size: 28rpx; color: var(--color-text-disabled); }
 
 /* ===== 角落悬浮：搜索胶囊 + 发帖 FAB ===== */
@@ -515,7 +538,7 @@
 .search-capsule-text {
   flex: 1;
   padding-left: 12rpx;
-  font-size: 26rpx;
+  font-size: 32rpx;
   font-weight: 600;
   color: var(--color-text-base);
 }

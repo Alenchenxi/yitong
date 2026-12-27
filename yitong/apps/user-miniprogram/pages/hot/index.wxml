@@ -313,4 +313,10 @@
       <view class="empty-tip">{{historyEmptyText}}</view>
     </block>
   </view>
+
+  <!-- 右下「搜索与版块」悬浮胶囊（对齐 square search-capsule / 逆向 classify） -->
+  <view class="search-capsule" bindtap="goSearch">
+    <view class="search-capsule-icon"><image class="search-capsule-img" src="/assets/icons/ui-search.png" mode="aspectFit" /></view>
+    <text class="search-capsule-text">搜索与版块</text>
+  </view>
 </view>

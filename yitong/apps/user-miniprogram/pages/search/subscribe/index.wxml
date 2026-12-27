@@ -22,11 +22,14 @@
 
     <!-- 分隔线提示（含消息通知权限 → wx.openSetting） -->
     <view class="tips-box">
-      <text>添加你想订阅的关键词，包含关键词的内容将会即刻以推送的形式通知你，让你不错过重要的信息。为了保证推送通畅，请打开小程序的</text>
-      <text catchtap="onOpenSetting" class="tips-link">消息通知权限</text>
-      <text>，并时常点击</text>
-      <text class="tips-strong">订阅通知</text>
-      <text>按钮，补充推送能力（微信自身限制）</text>
+      <image class="tips-bell" src="/assets/icons/ui-announce.png" mode="aspectFit" />
+      <view class="tips-text">
+        <text>添加你想订阅的关键词，包含关键词的内容将会即刻以推送的形式通知你，让你不错过重要的信息。为了保证推送通畅，请打开小程序的</text>
+        <text catchtap="onOpenSetting" class="tips-link">消息通知权限</text>
+        <text>，并时常点击</text>
+        <text class="tips-strong">订阅通知</text>
+        <text>按钮，补充推送能力（微信自身限制）</text>
+      </view>
     </view>
   </view>
 
@@ -60,7 +63,7 @@
       <view class="sheet-title">添加关键词</view>
       <view class="field-input-wrap">
         <input class="field-input" value="{{keywordInput}}" maxlength="30" focus="{{inputFocus}}" confirm-type="done" bindinput="onKeywordInput" bindconfirm="onAddConfirm" />
-        <view wx:if="{{!keywordInput}}" class="input-ph">输入关键词，最多 30 字</view>
+        <view wx:if="{{!keywordInput}}" class="input-ph">请输入关键词</view>
       </view>
       <view class="field-count">{{keywordCount}}/30</view>
       <view class="modal-actions">

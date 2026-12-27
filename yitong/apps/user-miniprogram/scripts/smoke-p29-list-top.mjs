@@ -34,7 +34,6 @@ const geoPages = [
   'pages/board/board/index',
   'pages/board/classify/index',
   'pages/board/leaderboard/index',
-  'pages/board/stream/index',
   'pages/party/index',
   'pages/party/search/index',
   'pages/party/messages/index',

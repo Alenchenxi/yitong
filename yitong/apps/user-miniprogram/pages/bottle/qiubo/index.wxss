@@ -257,6 +257,45 @@
   gap: 14rpx;
 }
 
+.intro-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.intro-title-wrap {
+  display: flex;
+  align-items: center;
+}
+.intro-icon {
+  width: 32rpx;
+  height: 32rpx;
+  margin-right: 10rpx;
+}
+.intro-title {
+  font-size: 29rpx;
+  font-weight: 700;
+  color: var(--yt-text-main);
+}
+.intro-toggle {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--yt-primary-dark);
+}
+.intro-sub {
+  margin-top: 10rpx;
+  font-size: 23rpx;
+  color: var(--yt-text-sub);
+}
+.intro-body {
+  margin-top: 12rpx;
+}
+.intro-step {
+  margin-top: 8rpx;
+  font-size: 24rpx;
+  line-height: 1.6;
+  color: var(--yt-text-body);
+}
+
 .stat-item {
   width: calc(33.33% - 10rpx);
   box-sizing: border-box;

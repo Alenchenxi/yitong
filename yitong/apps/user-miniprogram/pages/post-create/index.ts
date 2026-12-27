@@ -924,7 +924,7 @@ Page({
     const options = this.data.voteOptions.map((o) => ({ ...o }));
     const target = options[idx];
     if (!target) return;
-    target.text = e.detail.value.slice(0, 20);
+    target.text = e.detail.value.slice(0, 18);
     this.setData({ voteOptions: options });
     this.scheduleDraftSave();
   },

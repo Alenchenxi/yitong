@@ -86,7 +86,6 @@
 }
 .mood-chip.on { background: var(--yt-primary-light); color: var(--yt-text-main); border-color: var(--yt-primary); font-weight: 500; }
 .post-mood {
-  margin-left: 12rpx;
   padding: 2rpx 14rpx;
   border-radius: 999rpx;
   background: var(--yt-disabled-bg);
@@ -96,7 +95,6 @@
 }
 /* CR-006 发布地：市·区（与 post-mood 同灰阶体系） */
 .post-loc {
-  margin-left: 12rpx;
   padding: 2rpx 14rpx;
   border-radius: 999rpx;
   background: var(--yt-disabled-bg);
@@ -105,7 +103,6 @@
   font-weight: 400;
 }
 .post-boost {
-  margin-left: 12rpx;
   padding: 2rpx 14rpx;
   border-radius: 999rpx;
   background: var(--yt-primary);
@@ -114,15 +111,36 @@
   font-weight: 600;
 }
 
-/* 列表 */
-.list { margin-top: 8rpx; }
-.anon { font-size: 24rpx; color: var(--yt-primary-dark); font-weight: 600; }
-.content { font-size: 30rpx; line-height: 1.6; color: var(--yt-text-main); margin: 12rpx 0; white-space: pre-wrap; }
+/* 列表（间距与 post-card 对齐：卡片 16rpx 圆角 / 24rpx 内边距 / 卡间 20rpx） */
+.list { display: flex; flex-direction: column; gap: 20rpx; margin-top: 8rpx; }
+.card-header { display: flex; align-items: center; margin-bottom: 16rpx; }
+.card-avatar {
+  flex-shrink: 0;
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 50%;
+  margin-right: 16rpx;
+  background: var(--yt-disabled-bg);
+}
+.card-meta { flex: 1; min-width: 0; }
+.card-nick-row { display: flex; align-items: center; }
+.card-nick {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--yt-text-main);
+}
+.card-time { font-size: 22rpx; color: var(--yt-text-sub); margin-top: 4rpx; }
+.content { font-size: 30rpx; line-height: 1.6; color: var(--yt-text-main); white-space: pre-wrap; word-break: break-word; }
+.card-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 12rpx; margin-top: 16rpx; }
 .post-images {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8rpx;
-  margin: 16rpx 0;
+  margin-top: 16rpx;
 }
 .post-images-1 { grid-template-columns: 1fr; width: 66%; }
 .post-images-2 { grid-template-columns: repeat(2, 1fr); }
@@ -134,15 +152,20 @@
   border-radius: 8rpx;
   background: var(--yt-disabled-bg);
 }
-.post-images-1 .post-image { height: 320rpx; }
+.post-images-1 .post-image { height: 360rpx; }
 /* P2-83 视频帖 */
-.post-video { width: 100%; height: 360rpx; margin: 16rpx 0; border-radius: 8rpx; background: #000; }
-.row { display: flex; justify-content: space-between; align-items: center; margin-top: 12rpx; }
-.time { font-size: 22rpx; color: var(--yt-text-sub); }
+.post-video { width: 100%; height: 380rpx; margin-top: 16rpx; border-radius: 8rpx; background: #000; }
 /* CR-008 编辑过的帖子：时间旁「已更新」小标 */
-.updated-tag { margin-left: 8rpx; font-size: 20rpx; color: var(--yt-primary-dark); }
-.row-stats { display: flex; align-items: center; gap: 20rpx; }
-.stat { font-size: 22rpx; color: var(--yt-text-sub); }
+.updated-tag { margin-left: 8rpx; font-size: 20rpx; color: #C59A00; }
+.card-actions {
+  display: flex;
+  align-items: center;
+  gap: 48rpx;
+  margin-top: 20rpx;
+  padding-top: 16rpx;
+  border-top: 1rpx solid var(--yt-border);
+}
+.stat { font-size: 26rpx; color: var(--yt-text-sub); }
 .stat-closed { opacity: 0.75; }
 .share-btn { font-size: 26rpx; color: var(--yt-text-sub) !important; background: transparent !important; line-height: normal; padding: 0; margin: 0; }
 .share-btn::after { border: none; }

@@ -28,6 +28,7 @@ type PostView = PostVo & {
   tradeStatusText: string;
   isAuditPending: boolean; // P23-06 异步图片审核中
   isAuditRejected: boolean; // P23-06 图片审核未通过
+  checked: boolean; // 管理态勾选
 };
 
 interface PageData {
@@ -39,6 +40,24 @@ interface PageData {
   total: number;
   hasMore: boolean;
   anonymousContentEnabled: boolean;
+  keyword: string;
+  manageMode: boolean;
+  selectedCount: number;
+  allSelected: boolean;
+  canManageTab: boolean;
+  batchDeleting: boolean;
+}
+
+type ManageTab = 'posts' | 'trade' | 'private';
+const MANAGE_TABS: ManageTab[] = ['posts', 'trade', 'private'];
+
+function isManageTab(tab: Tab): boolean {
+  return (MANAGE_TABS as string[]).includes(tab);
+}
+
+function countChecked(posts: PostView[]): { selectedCount: number; allSelected: boolean } {
+  const selectedCount = posts.filter((post) => post.checked).length;
+  return { selectedCount, allSelected: posts.length > 0 && selectedCount === posts.length };
 }
 
 function toViews(arr: PostVo[]): PostView[] {
@@ -54,6 +73,7 @@ function toViews(arr: PostVo[]): PostView[] {
       tradeStatusText: isTrade ? (isSold ? '已售出' : '在售') : '',
       isAuditPending: p.status === 'PENDING',
       isAuditRejected: p.status === 'REJECTED',
+      checked: false,
     };
   });
 }
@@ -69,9 +89,16 @@ Page({
     total: 0,
     hasMore: true,
     anonymousContentEnabled: false,
+    keyword: '',
+    manageMode: false,
+    selectedCount: 0,
+    allSelected: false,
+    canManageTab: true,
+    batchDeleting: false,
   } as PageData,
 
   themeUnsubscribe: null as (() => void) | null,
+  rawPosts: [] as PostView[], // 未按关键词过滤的原始列表（搜索/管理态基于它派生）
 
   onLoad() {
     if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
@@ -87,10 +114,11 @@ Page({
   },
 
   updateAnonymousContentVisibility(enabled: boolean) {
-    this.setData({
-      anonymousContentEnabled: enabled,
-      posts: enabled ? this.data.posts : this.data.posts.filter((post) => !post.isAnonymous),
-    });
+    if (!enabled) {
+      this.rawPosts = this.rawPosts.filter((post) => !post.isAnonymous);
+    }
+    this.setData({ anonymousContentEnabled: enabled });
+    this.applyPosts();
   },
 
   async onShow() {
@@ -104,13 +132,45 @@ Page({
   switchTab(e: WechatMiniprogram.TouchEvent) {
     const tab = e.currentTarget.dataset.tab as Tab;
     if (tab === this.data.activeTab) return;
-    this.setData({ activeTab: tab });
+    this.setData({
+      activeTab: tab,
+      manageMode: false,
+      canManageTab: isManageTab(tab),
+      selectedCount: 0,
+      allSelected: false,
+    });
     this.reload();
+  },
+
+  // 关键词过滤 + 管理态勾选态派生（WXML 零方法调用）
+  applyPosts() {
+    const kw = this.data.keyword.trim().toLowerCase();
+    const checkedMap = new Map<string, boolean>();
+    for (const p of this.data.posts) {
+      if (p.checked) checkedMap.set(p.id, true);
+    }
+    const base = this.data.anonymousContentEnabled
+      ? this.rawPosts
+      : this.rawPosts.filter((post) => !post.isAnonymous);
+    const filtered = kw
+      ? base.filter((post) => {
+          const content = (post.content || '').toLowerCase();
+          const board = (post.boardName || '').toLowerCase();
+          const author = (post.authorNickname || '').toLowerCase();
+          return content.includes(kw) || board.includes(kw) || author.includes(kw);
+        })
+      : base;
+    const posts = filtered.map((post) => {
+      const checked = !!checkedMap.get(post.id);
+      return checked === post.checked ? post : { ...post, checked };
+    });
+    this.setData({ posts, ...countChecked(posts) });
   },
 
   async reload() {
     const tab = this.data.activeTab;
-    this.setData({ posts: [], page: 1, total: 0, hasMore: true, loading: true });
+    this.rawPosts = [];
+    this.setData({ posts: [], page: 1, total: 0, hasMore: true, loading: true, selectedCount: 0, allSelected: false });
     try {
       let list: PostVo[] = [];
       let total = 0;
@@ -137,62 +197,60 @@ Page({
         const visibleFavorites = this.data.anonymousContentEnabled
           ? favorites
           : favorites.filter((favorite) => !favorite.targetAnonymous);
-        list = [];
-        total = visibleFavorites.length;
-        this.setData({
-          posts: visibleFavorites.map((fav) => ({
-            id: fav.targetId,
-            circleId: '',
-            authorId: '',
-            authorNickname: fav.authorName,
-            authorAvatarUrl: fav.authorAvatarUrl,
-            content: fav.title,
-            images: fav.coverUrl ? [fav.coverUrl] : [],
-            tags: [],
-            isAnonymous: fav.targetAnonymous,
-            videoUrl: null,
-            videoCover: null,
-            likeCount: 0,
-            liked: false,
-            commentCount: 0,
-            viewCount: 0,
-            visibility: 'PUBLIC' as const,
-            pinned: false,
-            featured: false,
-            boosted: false,
-            boostUntil: null,
-            publishAt: null,
-            allowComment: true,
-            createdAt: fav.createdAt,
-            editedAt: null,
-            platformPublished: false,
-            boardId: null,
-            boardName: fav.summary || null,
-            peizhenInfo: null,
-            tradeStatus: null,
-            isTrade: false,
-            isSold: false,
-            tradeActionText: '',
-            tradeStatusText: '',
-            isAuditPending: false,
-            isAuditRejected: false,
-            timeText: formatTime(fav.createdAt),
-          })),
-          loading: false,
-          hasMore: false,
-          total: visibleFavorites.length,
-        });
+        const favViews: PostView[] = visibleFavorites.map((fav) => ({
+          id: fav.targetId,
+          circleId: '',
+          authorId: '',
+          authorNickname: fav.authorName,
+          authorAvatarUrl: fav.authorAvatarUrl,
+          content: fav.title,
+          images: fav.coverUrl ? [fav.coverUrl] : [],
+          tags: [],
+          isAnonymous: fav.targetAnonymous,
+          videoUrl: null,
+          videoCover: null,
+          likeCount: 0,
+          liked: false,
+          commentCount: 0,
+          viewCount: 0,
+          visibility: 'PUBLIC' as const,
+          pinned: false,
+          featured: false,
+          boosted: false,
+          boostUntil: null,
+          publishAt: null,
+          allowComment: true,
+          createdAt: fav.createdAt,
+          editedAt: null,
+          platformPublished: false,
+          boardId: null,
+          boardName: fav.summary || null,
+          peizhenInfo: null,
+          tradeStatus: null,
+          isTrade: false,
+          isSold: false,
+          tradeActionText: '',
+          tradeStatusText: '',
+          isAuditPending: false,
+          isAuditRejected: false,
+          timeText: formatTime(fav.createdAt),
+          checked: false,
+        }));
+        this.rawPosts = favViews;
+        this.setData({ loading: false, hasMore: false, total: visibleFavorites.length });
+        this.applyPosts();
         return;
       }
       const visibleList = this.data.anonymousContentEnabled
         ? list
         : list.filter((post) => !post.isAnonymous);
+      this.rawPosts = toViews(visibleList);
       this.setData({
-        posts: toViews(visibleList),
         total,
         hasMore: list.length < total,
         loading: false,
       });
+      this.applyPosts();
     } catch {
       this.setData({ loading: false });
     }
@@ -223,14 +281,14 @@ Page({
       const visibleList = this.data.anonymousContentEnabled
         ? list
         : list.filter((post) => !post.isAnonymous);
-      const combined = [...this.data.posts, ...toViews(visibleList)];
+      this.rawPosts = [...this.rawPosts, ...toViews(visibleList)];
       this.setData({
-        posts: combined,
         page: nextPage,
         total,
         hasMore: list.length > 0 && nextPage * this.data.pageSize < total,
         loading: false,
       });
+      this.applyPosts();
     } catch {
       this.setData({ loading: false });
     }
@@ -244,8 +302,113 @@ Page({
     this.loadMore();
   },
 
-  goDetail(e: WechatMiniprogram.TouchEvent) {
+  onKeywordInput(e: WechatMiniprogram.Input) {
+    this.setData({ keyword: e.detail.value || '' });
+    this.applyPosts();
+  },
+
+  onClearKeyword() {
+    this.setData({ keyword: '' });
+    this.applyPosts();
+  },
+
+  onItemTap(e: WechatMiniprogram.TouchEvent) {
     const id = e.currentTarget.dataset.id as string;
+    if (!id) return;
+    if (this.data.manageMode) {
+      this.toggleManageItem(id);
+      return;
+    }
+    this.goDetail(id);
+  },
+
+  // ===== 管理态：管理按钮 / 勾选 / 全选 / 批量删除 =====
+
+  onToggleManage() {
+    if (!this.data.canManageTab) return;
+    const next = !this.data.manageMode;
+    if (!next && this.data.posts.some((p) => p.checked)) {
+      this.setData({ posts: this.data.posts.map((p) => (p.checked ? { ...p, checked: false } : p)) });
+    }
+    this.setData({
+      manageMode: next,
+      selectedCount: 0,
+      allSelected: false,
+    });
+  },
+
+  toggleManageItem(id: string) {
+    const index = this.data.posts.findIndex((p) => p.id === id);
+    if (index < 0) return;
+    const posts = this.data.posts.map((p, i) => (i === index ? { ...p, checked: !p.checked } : p));
+    this.setData({ posts, ...countChecked(posts) });
+  },
+
+  onToggleSelectAll() {
+    if (this.data.posts.length === 0) return;
+    const next = !this.data.allSelected;
+    const posts = this.data.posts.map((p) => (p.checked === next ? p : { ...p, checked: next }));
+    this.setData({ posts, ...countChecked(posts) });
+  },
+
+  onBatchDelete() {
+    if (this.data.batchDeleting) return;
+    const targets = this.data.posts.filter((p) => p.checked);
+    if (targets.length === 0) {
+      wx.showToast({ title: '请先选择要删除的帖子', icon: 'none' });
+      return;
+    }
+    wx.showModal({
+      title: '批量删除',
+      content: `删除后所有圈子都不再可见，确定删除选中的 ${targets.length} 条帖子吗？`,
+      confirmText: '删除',
+      confirmColor: '#E63946',
+      success: (res) => {
+        if (res.confirm) void this.doBatchDelete(targets.map((p) => p.id));
+      },
+    });
+  },
+
+  async doBatchDelete(ids: string[]) {
+    this.setData({ batchDeleting: true });
+    let ok = 0;
+    let fail = 0;
+    const deleted = new Set<string>();
+    for (const id of ids) {
+      try {
+        await deletePost(id);
+        ok += 1;
+        deleted.add(id);
+      } catch {
+        fail += 1;
+      }
+    }
+    this.rawPosts = this.rawPosts.filter((p) => !deleted.has(p.id));
+    this.setData({
+      batchDeleting: false,
+      manageMode: false,
+      selectedCount: 0,
+      allSelected: false,
+      total: Math.max(0, this.data.total - ok),
+    });
+    if (fail === 0) {
+      wx.showToast({ title: `已删除 ${ok} 条`, icon: 'success' });
+    } else if (ok === 0) {
+      wx.showToast({ title: '删除失败', icon: 'none' });
+    } else {
+      wx.showToast({ title: `已删除 ${ok} 条，${fail} 条失败`, icon: 'none' });
+    }
+    this.applyPosts();
+  },
+
+  // 擦亮帖子：跳现有 boost 曝光页
+  onBoostPost(e: WechatMiniprogram.TouchEvent) {
+    const id = e.currentTarget.dataset.id as string;
+    if (!id) return;
+    wx.navigateTo({ url: `/pages/boost/index?type=post&id=${encodeURIComponent(id)}` });
+  },
+
+  goDetail(id: string) {
     if (!id) return;
     // P1-11 draft 在我的草稿 tab 下不可点（草稿状态 getPost 仍可读，因 author=me）；允许正常导航
     wx.navigateTo({ url: `/pages/post-detail/index?id=${id}` });
@@ -276,19 +439,18 @@ Page({
         try {
           const r = await updatePostTradeStatus(id, next);
           const isSold = r.tradeStatus === 'SOLD';
-          this.setData({
-            posts: this.data.posts.map((p) =>
-              p.id === id
-                ? {
-                    ...p,
-                    tradeStatus: r.tradeStatus,
-                    isSold,
-                    tradeActionText: isSold ? '重新上架' : '标记已售出',
-                    tradeStatusText: isSold ? '已售出' : '在售',
-                  }
-                : p,
-            ),
-          });
+          this.rawPosts = this.rawPosts.map((p) =>
+            p.id === id
+              ? {
+                  ...p,
+                  tradeStatus: r.tradeStatus,
+                  isSold,
+                  tradeActionText: isSold ? '重新上架' : '标记已售出',
+                  tradeStatusText: isSold ? '已售出' : '在售',
+                }
+              : p,
+          );
+          this.applyPosts();
           wx.showToast({ title: isSold ? '已标记为已售出' : '已重新上架', icon: 'none' });
         } catch {
           /* toast */
@@ -311,7 +473,9 @@ Page({
         if (!res.confirm) return;
         try {
           await deletePost(id);
-          this.setData({ posts: this.data.posts.filter((p) => p.id !== id) });
+          this.rawPosts = this.rawPosts.filter((p) => p.id !== id);
+          this.setData({ total: Math.max(0, this.data.total - 1) });
+          this.applyPosts();
           wx.showToast({ title: '已删除', icon: 'success' });
         } catch {
           /* toast */

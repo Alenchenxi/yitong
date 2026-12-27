@@ -4,8 +4,9 @@
 <canvas canvas-id="postPoster" class="poster-canvas" width="{{posterCanvasWidth}}" height="{{posterCanvasHeight}}" style="width: {{posterCanvasWidth}}px; height: {{posterCanvasHeight}}px;"></canvas>
 <!-- P0-31 分享深链进入已删除/下架帖：明确状态页（20003） -->
 <view class="not-found" wx:if="{{notFound}}">
-  <view class="not-found-title">帖子不存在或已被删除</view>
-  <view class="not-found-tip">该帖子可能已被作者删除或下架，去看看其他内容吧</view>
+  <image class="not-found-img" src="/assets/images/empty-post.jpg" mode="aspectFit"></image>
+  <view class="not-found-title">你来晚了一步</view>
+  <view class="not-found-tip">帖子已进入隐秘的角落</view>
   <button class="not-found-btn" size="mini" bindtap="goConfession">逛逛表白墙</button>
 </view>
 <!-- P14 单页公开接口加载失败（非 20003）：错误态 + 重试按钮，避免页面空白 -->
@@ -206,12 +207,16 @@
   </view>
 
   <view class="comments {{bigFont ? 'big-font' : ''}}">
+    <!-- 对齐逆向 pages/post/detail/detail.wxml：行内四档排序「赞数/评论/最早/最新」 -->
     <view class="comments-top">
-      <text class="comments-title">共 {{post.commentCount}} 条评论</text>
-      <view class="sort-btn" wx:if="{{!singlePage}}" bindtap="onClickSort" bindlongpress="onLongPressSort">
-        <text>{{commentSortText}}</text>
-        <view class="sort-arrow"></view>
+      <view class="comment-tabs" wx:if="{{!singlePage}}">
+        <text class="comment-tab {{commentSortTab === 1 ? 'active' : ''}}" data-tab="1" bindtap="onSelectSortTab">赞数</text>
+        <text class="comment-tab {{commentSortTab === 2 ? 'active' : ''}}" data-tab="2" bindtap="onSelectSortTab">评论</text>
+        <text class="comment-tab {{commentSortTab === 3 ? 'active' : ''}}" data-tab="3" bindtap="onSelectSortTab">最早</text>
+        <text class="comment-tab {{commentSortTab === 4 ? 'active' : ''}}" data-tab="4" bindtap="onSelectSortTab">最新</text>
       </view>
+      <text class="comments-title" wx:if="{{singlePage}}">评论</text>
+      <text class="comments-title" bindlongpress="onLongPressSort">共 {{post.commentCount}} 条评论</text>
     </view>
     <block wx:if="{{!hideComment}}">
     <view class="comment {{anchorId === item.id ? 'anchor' : ''}} {{item.deleted ? 'deleted' : ''}}" id="c-{{item.id}}" wx:for="{{commentList}}" wx:key="id" data-id="{{item.id}}" catchlongpress="onCommentLongPress">

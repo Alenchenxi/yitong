@@ -54,6 +54,14 @@ import {
 } from '../../utils/poster';
 import type { ReportSheetInstance, ReportSubmitDetail } from '../../services/report';
 
+// 行内四档评论排序（对齐逆向）：后端仅支持 hot / time_asc / time_desc，赞数与评论均映射 hot 降级
+const COMMENT_SORT_TABS: Array<{ tab: number; label: string; sort: CommentSort }> = [
+  { tab: 1, label: '赞数', sort: 'hot' },
+  { tab: 2, label: '评论', sort: 'hot' },
+  { tab: 3, label: '最早', sort: 'time_asc' },
+  { tab: 4, label: '最新', sort: 'time_desc' },
+];
+
 // P0-30 陪诊信息小卡：TS 预计算展示行（WXML 无表达式，标签+值拼好整行透出）
 // P0-31 投票卡视图：myOptionIndex/votable/expired 在 TS 预计算；barStyle 拼好 width 百分比串
 interface VoteOptionView {
@@ -194,6 +202,7 @@ interface PageData {
   // P6 评论排序 / 大字号 / 评论图片 / 当前用户 id
   commentSort: CommentSort;
   commentSortText: string;
+  commentSortTab: number; // 行内四档排序高亮：1 赞数 / 2 评论 / 3 最早 / 4 最新
   bigFont: boolean;
   commentImageUrl: string;
   uploadingCommentImage: boolean;
@@ -458,7 +467,8 @@ Page({
     admiring: false,
     // P6 评论排序 / 大字号 / 评论图片 / 当前用户 id
     commentSort: 'hot' as CommentSort,
-    commentSortText: '热门',
+    commentSortText: '赞数',
+    commentSortTab: 1,
     bigFont: false,
     commentImageUrl: '',
     uploadingCommentImage: false,
@@ -1046,25 +1056,23 @@ Page({
 
   // ===== P6 评论排序 / 大字号 / 长按菜单 =====
 
-  onClickSort() {
+  // 行内四档排序（对齐逆向 pages/post/detail/detail.wxml：赞数/评论/最早/最新）
+  // 后端仅支持 hot / time_asc / time_desc：赞数与评论均映射 hot（hot 先按 likeCount 再按回复数降序），
+  // 最早→time_asc，最新→time_desc；无独立「评论数」排序时降级复用 hot。
+  onSelectSortTab(e: WechatMiniprogram.TouchEvent) {
     if (this.guardSinglePage()) return;
-    if (Date.now() - this.sortLongPressedAt < 600) return; // 长按切换大字号后不弹排序面板
-    const options: Array<{ label: string; sort: CommentSort; text: string }> = [
-      { label: '热门排序', sort: 'hot', text: '热门' },
-      { label: '时间正序', sort: 'time_asc', text: '正序' },
-      { label: '时间倒序', sort: 'time_desc', text: '倒序' },
-    ];
-    wx.showActionSheet({
-      itemList: options.map((o) => o.label),
-      success: (res) => {
-        const chosen = options[res.tapIndex];
-        if (!chosen || chosen.sort === this.requestedSort) return;
-        // P6 返工：不先改文案；请求成功后与列表一并更新，失败保持原排序，连点以最后一次请求为准
-        this.requestedSort = chosen.sort;
-        this.commentSortSeq += 1;
-        void this.reloadComments(chosen.sort, chosen.text, this.commentSortSeq);
-      },
-    });
+    const tab = Number((e.currentTarget.dataset as { tab?: number | string }).tab);
+    const chosen = COMMENT_SORT_TABS.find((t) => t.tab === tab);
+    if (!chosen || chosen.tab === this.data.commentSortTab) return;
+    if (chosen.sort === this.requestedSort) {
+      // 同一后端排序（赞数/评论均映射 hot）：只切换高亮，不重复请求
+      this.setData({ commentSortTab: chosen.tab, commentSortText: chosen.label });
+      return;
+    }
+    // P6 返工：不先改高亮；请求成功后与列表一并更新，失败保持原排序，连点以最后一次请求为准
+    this.requestedSort = chosen.sort;
+    this.commentSortSeq += 1;
+    void this.reloadComments(chosen.sort, chosen.label, chosen.tab, this.commentSortSeq);
   },
 
   // 长按排序按钮：切换大字号评论模式（对齐 duoduo onLongClickSort）
@@ -1076,17 +1084,18 @@ Page({
     wx.showToast({ title: bigFont ? '大字号评论模式' : '标准字号模式', icon: 'none', duration: 1500 });
   },
 
-  async reloadComments(sort: CommentSort, text: string, seq: number) {
+  async reloadComments(sort: CommentSort, text: string, tab: number, seq: number) {
     if (seq === this.commentSortSeq) this.setData({ loading: true });
     try {
       const resp = await listComments(this.postId, 1, this.data.pageSize, sort);
       if (seq !== this.commentSortSeq) return; // 已被更新的排序请求覆盖
       const list = resp.list.map((c) => toCommentView(c, this.postAuthorId));
-      if (this.data.commentSort !== sort) {
+      if (this.data.commentSort !== sort || this.data.commentSortTab !== tab) {
         // 切换排序并刷新列表，清掉旧排序下的锚点/回复态高亮
         this.setData({
           commentSort: sort,
           commentSortText: text,
+          commentSortTab: tab,
           commentList: list,
           page: 1,
           total: resp.total,

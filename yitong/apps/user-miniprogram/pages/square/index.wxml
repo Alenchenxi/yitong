@@ -136,10 +136,26 @@
             data-banner="{{item}}"
             bindtap="onBannerTap"
           >
-            <image class="banner-item-img" src="{{item.imageUrl}}" mode="aspectFill" />
-            <view wx:if="{{item.title}}" class="banner-item-mask">
-              <text class="banner-item-title">{{item.title}}</text>
-            </view>
+            <block wx:if="{{item.sizeClass === 'small'}}">
+              <view class="banner-item-title">{{item.title}}</view>
+              <image wx:if="{{item.hasImage}}" class="banner-item-icon" src="{{item.imageUrl}}" mode="aspectFill" />
+            </block>
+            <block wx:elif="{{item.sizeClass === 'medium'}}">
+              <view class="banner-item-row">
+                <view class="banner-item-main">
+                  <view class="banner-item-title">{{item.title}}</view>
+                </view>
+                <image wx:if="{{item.hasImage}}" class="banner-item-icon" src="{{item.imageUrl}}" mode="aspectFill" />
+              </view>
+            </block>
+            <block wx:else>
+              <view class="banner-item-row">
+                <view class="banner-item-main">
+                  <view class="banner-item-title">{{item.title}}</view>
+                </view>
+                <image wx:if="{{item.hasImage}}" class="banner-item-icon" src="{{item.imageUrl}}" mode="aspectFill" />
+              </view>
+            </block>
           </view>
         </view>
       </view>

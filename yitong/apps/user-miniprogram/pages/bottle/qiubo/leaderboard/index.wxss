@@ -92,6 +92,36 @@
   color: var(--yt-primary-dark);
 }
 
+.board-actions {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+
+.board-share-btn {
+  display: flex;
+  align-items: center;
+  height: 52rpx;
+  margin: 0;
+  padding: 0 18rpx;
+  border-radius: 26rpx;
+  border: 1rpx solid var(--yt-border);
+  background: var(--yt-bg);
+  color: var(--yt-text-body);
+  font-size: 23rpx;
+  line-height: normal;
+}
+
+.board-share-btn::after {
+  border: none;
+}
+
+.board-share-icon {
+  width: 26rpx;
+  height: 26rpx;
+  margin-right: 6rpx;
+}
+
 .rank-row {
   display: flex;
   align-items: center;

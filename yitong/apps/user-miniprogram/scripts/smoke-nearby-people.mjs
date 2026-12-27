@@ -29,11 +29,7 @@ assert.match(
 );
 assert.match(treeholeWxml, /data-tab="nearby"[^>]*>附近的人</, '树洞必须有附近的人分类');
 assert.match(treeholeWxml, /nearby-people[^>]*channel="treehole"/, '树洞必须使用匿名附近列表');
-assert.match(
-  confessionWxml,
-  /wx:if="\{\{activeMainTab !== 'nearby' && !singlePage\}\}"[^>]*class="fab"/,
-  '附近的人分类必须隐藏表白墙发布按钮',
-);
+assert.ok(!/class="fab"/.test(confessionWxml), '表白墙已移除右下悬浮发布 FAB（保留顶栏发布），不再出现重复发布按钮');
 assert.match(
   treeholeWxml,
   /wx:if="\{\{activeTab !== 'nearby' && !singlePage\}\}"[^>]*class="fab"/,

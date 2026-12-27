@@ -1,10 +1,13 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
-  <view class="search-bar">
-    <view class="search-box">
-      <image class="search-icon ui-icon ui-icon-sm" src="/assets/icons/ui-search.png" mode="aspectFit" />
-      <input class="search-input" placeholder="搜索收藏内容/作者" value="{{keyword}}" confirm-type="search" bindinput="onKeywordInput" bindconfirm="onSearchConfirm" />
-      <view wx:if="{{keyword}}" class="search-clear" catchtap="onClearKeyword"><image class="clear-icon-img" src="/assets/icons/ui-close.png" mode="aspectFit" /></view>
+  <view class="top-row">
+    <view class="search-bar">
+      <view class="search-box">
+        <image class="search-icon ui-icon ui-icon-sm" src="/assets/icons/ui-search.png" mode="aspectFit" />
+        <input class="search-input" placeholder="搜索我的收藏" value="{{keyword}}" confirm-type="search" bindinput="onKeywordInput" bindconfirm="onSearchConfirm" />
+        <view wx:if="{{keyword}}" class="search-clear" catchtap="onClearKeyword"><image class="clear-icon-img" src="/assets/icons/ui-close.png" mode="aspectFit" /></view>
+      </view>
     </view>
+    <view class="manage-btn" catchtap="onToggleManage">{{manageMode ? '完成' : '管理'}}</view>
   </view>
 
   <scroll-view scroll-x class="tabs-scroll" enhanced show-scrollbar="{{false}}">
@@ -20,24 +23,38 @@
   <scroll-view class="list-scroll" scroll-y show-scrollbar="{{false}}">
     <view class="list-scroll-inner">
       <view class="list" wx:if="{{items.length > 0}}">
-        <view class="card" wx:for="{{items}}" wx:key="id" data-id="{{item.targetId}}" data-type="{{item.targetType}}" data-route="{{item.targetRoute}}" bindtap="goTarget">
-          <view class="card-head">
-            <text class="type-tag">{{item.typeLabel}}</text>
-            <view class="card-author">
-              <image wx:if="{{item.authorAvatarUrl}}" class="author-avatar" src="{{item.authorAvatarUrl}}" mode="aspectFill" />
-              <text class="author-name">{{item.authorName}}</text>
-            </view>
-            <text class="card-time">{{item.timeText}}</text>
+        <view
+          class="card {{manageMode ? 'card-managing' : ''}}"
+          wx:for="{{items}}"
+          wx:key="id"
+          data-fav-id="{{item.id}}"
+          data-id="{{item.targetId}}"
+          data-type="{{item.targetType}}"
+          data-route="{{item.targetRoute}}"
+          bindtap="onCardTap"
+        >
+          <view class="card-select" wx:if="{{manageMode}}">
+            <image class="card-check-img" src="{{item.checked ? '/assets/icons/ui-checkbox-on.png' : '/assets/icons/ui-checkbox-off.png'}}" mode="aspectFit" />
           </view>
-          <view class="card-body">
-            <view class="card-main">
-              <text class="card-title">{{item.title}}</text>
-              <text wx:if="{{item.summary}}" class="card-summary">{{item.summary}}</text>
+          <view class="card-content">
+            <view class="card-head">
+              <text class="type-tag">{{item.typeLabel}}</text>
+              <view class="card-author">
+                <image wx:if="{{item.authorAvatarUrl}}" class="author-avatar" src="{{item.authorAvatarUrl}}" mode="aspectFill" />
+                <text class="author-name">{{item.authorName}}</text>
+              </view>
+              <text class="card-time">{{item.timeText}}</text>
             </view>
-            <image wx:if="{{item.coverUrl}}" class="card-cover" src="{{item.coverUrl}}" mode="aspectFill" lazy-load />
-          </view>
-          <view class="card-foot">
-            <text class="unfav-btn" data-id="{{item.id}}" catchtap="onUnfavorite">取消收藏</text>
+            <view class="card-body">
+              <view class="card-main">
+                <text class="card-title">{{item.title}}</text>
+                <text wx:if="{{item.summary}}" class="card-summary">{{item.summary}}</text>
+              </view>
+              <image wx:if="{{item.coverUrl}}" class="card-cover" src="{{item.coverUrl}}" mode="aspectFill" lazy-load />
+            </view>
+            <view class="card-foot" wx:if="{{!manageMode}}">
+              <text class="unfav-btn" data-id="{{item.id}}" catchtap="onUnfavorite">取消收藏</text>
+            </view>
           </view>
         </view>
       </view>
@@ -49,6 +66,16 @@
       <view class="loading" wx:if="{{loading}}">加载中...</view>
     </view>
   </scroll-view>
+
+  <!-- 管理态底部固定操作栏（普通布局常驻底部，列表区独立内滚） -->
+  <view class="manage-bar" wx:if="{{manageMode}}">
+    <view class="manage-all" catchtap="onToggleSelectAll">
+      <image class="manage-check-img" src="{{allSelected ? '/assets/icons/ui-checkbox-on.png' : '/assets/icons/ui-checkbox-off.png'}}" mode="aspectFit" />
+      <text class="manage-all-text">全选</text>
+    </view>
+    <text class="manage-count">已选 {{selectedCount}} 个</text>
+    <view class="manage-remove {{selectedCount === 0 || batchRemoving ? 'disabled' : ''}}" catchtap="onBatchRemove">{{batchRemoving ? '处理中…' : '取消收藏'}}</view>
+  </view>
 </view>
 
 <!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->

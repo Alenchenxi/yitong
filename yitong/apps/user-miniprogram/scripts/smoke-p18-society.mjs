@@ -48,7 +48,8 @@ assert.match(searchWxml, /showSlogan/, 'onlyTracked 关闭口号');
 // S5 主页
 assert.match(homeJson, /"navigationStyle"\s*:\s*"custom"/, '社团主页自定义导航');
 assert.match(homeTs, /showShareMenu/, '主页开启右上角分享菜单');
-assert.ok(!/nav-share|open-type="share"/.test(homeWxml), '主页自绘导航不另加分享按钮');
+assert.match(homeWxml, /搜索社团帖子/, '主页导航包含搜索社团帖子输入');
+assert.match(homeWxml, /open-type="share"|nav-share/, '主页导航包含分享按钮（对齐逆向）');
 assert.match(homeWxml, /nav-back/, '主页自定义导航返回');
 assert.match(homeWxss, /position:\s*fixed/, '主页封面 fixed 固定');
 assert.match(homeWxss, /position:\s*sticky/, '主页排序 chips 吸顶');

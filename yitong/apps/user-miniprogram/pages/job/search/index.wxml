@@ -59,7 +59,7 @@
 
       <view class="yt-empty" wx:elif="{{searched && !loading}}">
         <image class="yt-empty-emoji empty-img" src="/assets/images/empty-search.jpg" mode="aspectFit" />
-        <view class="yt-empty-text">没有找到匹配的岗位</view>
+        <view class="yt-empty-text">暂无匹配的内容</view>
         <view class="empty-sub">试试减少筛选条件或更换关键词</view>
       </view>
       <view class="yt-empty" wx:elif="{{!searched && !loading}}">

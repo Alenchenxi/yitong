@@ -1,8 +1,24 @@
-/* 顶部 Tabs 固定，仅列表在 scroll-view 内滚动（几何隔离） */
+/* 顶部搜索/Tabs 固定，底部管理栏常驻，仅列表在 scroll-view 内滚动（几何隔离） */
 .page { display: flex; flex-direction: column; height: 100vh; box-sizing: border-box; padding: 20rpx 24rpx 0; }
+.top-row { flex-shrink: 0; display: flex; align-items: center; gap: 16rpx; margin-bottom: 20rpx; }
+.search-bar { flex: 1; min-width: 0; }
+.search-box { display: flex; align-items: center; gap: 12rpx; background: var(--yt-card); border-radius: 40rpx; padding: 14rpx 24rpx; }
+.search-icon { font-size: 30rpx; color: var(--yt-text-sub); }
+.search-input { flex: 1; font-size: 26rpx; color: var(--yt-text-main); }
+.search-clear { font-size: 24rpx; color: var(--yt-text-sub); padding: 0 8rpx; }
+.clear-icon-img { width: 28rpx; height: 28rpx; vertical-align: middle; }
+.manage-btn {
+  flex-shrink: 0;
+  padding: 12rpx 8rpx 12rpx 12rpx;
+  font-size: 28rpx;
+  color: var(--yt-text-main);
+  font-weight: 500;
+}
+.manage-btn:active { opacity: 0.6; }
+
 .tabs-scroll { flex-shrink: 0; white-space: nowrap; }
 .list-scroll { flex: 1; min-height: 0; }
-.list-scroll-inner { padding-bottom: calc(120rpx + env(safe-area-inset-bottom)); }
+.list-scroll-inner { padding-bottom: 40rpx; }
 .tabs {
   display: inline-flex;
   gap: 32rpx;
@@ -16,13 +32,16 @@
 .list { display: flex; flex-direction: column; gap: 16rpx; }
 .item {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
+  gap: 16rpx;
   background: var(--yt-card);
   border-radius: 12rpx;
   padding: 24rpx;
-  gap: 16rpx;
 }
-.item-main { flex: 1; min-width: 0; }
+.item-check { flex-shrink: 0; padding-top: 4rpx; }
+.item-check-img { width: 40rpx; height: 40rpx; display: block; }
+.item-body { flex: 1; min-width: 0; }
+.item-main { min-width: 0; }
 
 .badge {
   display: inline-block;
@@ -45,16 +64,17 @@
 .meta { display: flex; justify-content: space-between; margin-top: 16rpx; font-size: 22rpx; color: var(--yt-text-sub); }
 .stats { color: var(--yt-danger); }
 
+.item-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12rpx; margin-top: 16rpx; }
 .action {
-  padding: 12rpx 24rpx;
+  padding: 8rpx 20rpx;
   border-radius: 999rpx;
   background: var(--yt-primary);
   color: var(--yt-text-main);
-  font-size: 24rpx;
+  font-size: 22rpx;
   font-weight: 600;
   flex-shrink: 0;
 }
-
+.action-boost { background: var(--yt-primary-light); color: var(--yt-primary-dark); }
 /* CR-007 删除入口（危险色，同表白墙详情 danger 口径） */
 .action.danger {
   background: var(--yt-disabled-bg);
@@ -66,6 +86,32 @@
 .empty-text { font-size: 28rpx; }
 .loading { text-align: center; color: var(--yt-text-sub); font-size: 24rpx; padding: 24rpx 0; }
 .tip { text-align: center; color: var(--yt-text-weak); font-size: 24rpx; padding: 16rpx 0; }
+
+/* 管理态底部固定操作栏 */
+.manage-bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  margin: 0 -24rpx;
+  padding: 20rpx 24rpx calc(20rpx + env(safe-area-inset-bottom));
+  background: var(--yt-card);
+  border-top: 1rpx solid var(--yt-border);
+  box-sizing: border-box;
+}
+.manage-all { display: flex; align-items: center; gap: 10rpx; flex-shrink: 0; }
+.manage-check-img { width: 36rpx; height: 36rpx; display: block; }
+.manage-all-text { font-size: 26rpx; color: var(--yt-text-main); }
+.manage-count { flex: 1; text-align: center; font-size: 24rpx; color: var(--yt-text-sub); }
+.manage-remove {
+  flex-shrink: 0;
+  padding: 14rpx 40rpx;
+  border-radius: 999rpx;
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #fff;
+  background: var(--yt-danger);
+}
+.manage-remove.disabled { opacity: 0.4; }
 
 /* 暗色下 primary-dark 文字改浅色，保证状态标签/选中项可读 */
 .page.theme-dark { --yt-primary-dark: var(--yt-text-main); }

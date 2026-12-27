@@ -1,53 +1,92 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
-  <!-- 顶部标题 + 排序切换（固定在列表滚动容器外，仅媒体流列表滚动） -->
-  <view class="page-head">
-    <view class="head">
-      <view class="head-title">{{boardName || '全站'}} · 媒体流</view>
-      <view class="tabs">
-        <view class="tab {{sort === 'hot' ? 'active' : ''}}" data-sort="hot" bindtap="switchSort">热门</view>
-        <view class="tab {{sort === 'latest' ? 'active' : ''}}" data-sort="latest" bindtap="switchSort">最新</view>
-      </view>
-    </view>
-  </view>
-
-  <!-- 媒体流滚动区 -->
-  <scroll-view
-    class="page-body"
-    scroll-y
-    refresher-enabled="{{true}}"
-    refresher-triggered="{{refreshing}}"
-    bindrefresherrefresh="onRefresh"
-    bindscrolltolower="onReachBottom"
-  >
-    <view class="page-inner">
-      <view class="grid" wx:if="{{list.length > 0}}">
-        <view class="media-card" wx:for="{{list}}" wx:key="id" data-id="{{item.id}}" bindtap="goDetail">
-          <view class="cover-wrap">
-            <image wx:if="{{item.hasCover}}" class="cover" src="{{item.cover}}" mode="aspectFill" />
-            <view wx:else class="cover cover-ph"><image class="cover-ph-icon" src="/assets/icons/ui-image.png" mode="aspectFit" /></view>
-            <view wx:if="{{item.badge}}" class="media-badge">{{item.badge}}</view>
+  <!-- 对齐逆向 packagesBlock/blockStream：全屏竖向 swiper 媒体流（顶部作者/正文浮层 + 底部固定操作栏） -->
+  <view class="stream-wrap" wx:if="{{list.length > 0}}">
+    <swiper
+      class="stream-swiper"
+      vertical="{{true}}"
+      current="{{current}}"
+      duration="300"
+      easing-function="easeOutCubic"
+      bindchange="onSwiperChange"
+    >
+      <swiper-item wx:for="{{list}}" wx:key="id">
+        <view class="stream-item">
+          <image
+            wx:if="{{item.hasCover && !item.isVideo}}"
+            class="stream-media"
+            src="{{item.cover}}"
+            mode="aspectFill"
+            data-id="{{item.id}}"
+            bindtap="goDetail"
+          />
+          <video
+            wx:elif="{{item.isVideo && item.videoUrl}}"
+            class="stream-media"
+            src="{{item.videoUrl}}"
+            poster="{{item.cover}}"
+            object-fit="cover"
+            controls="{{false}}"
+            show-center-play-btn="{{false}}"
+            data-id="{{item.id}}"
+            bindtap="goDetail"
+          ></video>
+          <view wx:else class="stream-media stream-ph" data-id="{{item.id}}" bindtap="goDetail">
+            <image class="stream-ph-icon" src="/assets/icons/ui-image.png" mode="aspectFit" />
           </view>
-          <view class="card-body">
-            <view class="content">{{item.content}}</view>
-            <view class="card-foot">
-              <image wx:if="{{item.hasAvatar}}" class="avatar" src="{{item.avatarUrl}}" mode="aspectFill" />
-              <view wx:else class="avatar avatar-ph">{{item.avatarText}}</view>
-              <text class="nickname">{{item.nickname}}</text>
-              <view class="like"><image class="like-icon-img" src="/assets/icons/ui-heart.png" mode="aspectFit" />{{item.likeCount}}</view>
+
+          <view class="stream-top">
+            <view class="stream-head">
+              <text class="stream-board-name">{{boardName || '全站'}} · 媒体流</text>
+              <view class="stream-sort">
+                <text class="stream-sort-item {{sort === 'hot' ? 'active' : ''}}" data-sort="hot" catchtap="switchSort">热门</text>
+                <text class="stream-sort-item {{sort === 'latest' ? 'active' : ''}}" data-sort="latest" catchtap="switchSort">最新</text>
+              </view>
+            </view>
+            <view class="stream-user">
+              <image wx:if="{{item.hasAvatar}}" class="stream-avatar" src="{{item.avatarUrl}}" mode="aspectFill" />
+              <view wx:else class="stream-avatar stream-avatar-ph">{{item.avatarText}}</view>
+              <view class="stream-user-meta">
+                <view class="stream-name">{{item.nickname}}</view>
+                <view class="stream-time">{{item.timeText}}</view>
+              </view>
+              <view wx:if="{{item.badge}}" class="stream-badge">{{item.badge}}</view>
+            </view>
+            <view class="stream-content" wx:if="{{item.content}}" data-id="{{item.id}}" bindtap="goDetail">{{item.content}}</view>
+          </view>
+
+          <view class="stream-bottom">
+            <view class="stream-actions-left">
+              <button class="stream-act stream-share-btn" open-type="share" data-id="{{item.id}}">
+                <image class="stream-act-icon" src="/assets/icons/ui-share-white.png" mode="aspectFit" />
+                <text class="stream-act-text">分享</text>
+              </button>
+              <view class="stream-act" data-id="{{item.id}}" bindtap="goDetail">
+                <image class="stream-act-icon" src="/assets/icons/ui-comment.png" mode="aspectFit" />
+                <text class="stream-act-text">{{item.commentText}}</text>
+              </view>
+              <view class="stream-act" data-id="{{item.id}}" bindtap="goDetail">
+                <image class="stream-act-icon" src="/assets/icons/ui-heart-handshake.png" mode="aspectFit" />
+                <text class="stream-act-text">{{item.admireText}}</text>
+              </view>
+            </view>
+            <view class="stream-actions-right">
+              <view class="stream-like {{item.liked ? 'liked' : ''}}" data-id="{{item.id}}" catchtap="onLike">
+                <image class="stream-act-icon" src="{{item.liked ? '/assets/icons/ui-heart-filled.png' : '/assets/icons/ui-heart.png'}}" mode="aspectFit" />
+                <text class="stream-act-text">{{item.likeText}}</text>
+              </view>
             </view>
           </view>
         </view>
-        <view class="tip" wx:if="{{loading}}">加载中...</view>
-        <view class="tip" wx:elif="{{!hasMore}}">没有更多了</view>
-      </view>
+      </swiper-item>
+    </swiper>
+    <view class="stream-tip" wx:if="{{loading}}">加载中...</view>
+  </view>
 
-      <view class="empty" wx:elif="{{loaded && !loading}}">
-        <image class="empty-emoji empty-img" src="/assets/images/empty-post.jpg" mode="aspectFit" />
-        <view class="empty-text">这里还没有图片或视频内容</view>
-      </view>
-      <view class="tip" wx:if="{{loading && list.length === 0}}">加载中...</view>
-    </view>
-  </scroll-view>
+  <view class="empty" wx:elif="{{loaded && !loading}}">
+    <image class="empty-img" src="/assets/images/empty-post.jpg" mode="aspectFit" />
+    <view class="empty-text">这里还没有图片或视频内容</view>
+  </view>
+  <view class="tip" wx:if="{{loading && list.length === 0}}">加载中...</view>
 </view>
 
 <!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->

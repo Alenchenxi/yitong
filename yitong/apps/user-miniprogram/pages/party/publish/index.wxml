@@ -27,7 +27,7 @@
           maxlength="999"
           value="{{content}}"
           cursor-spacing="20"
-          placeholder="在此输入活动详情，如时间、地点和活动内容，禁止以任何形式拉群或宣传群聊"
+          placeholder="{{model === 'release' ? '在此输入活动详情，如时间、地点和活动内容，禁止以任何形式拉群或宣传群聊' : '在此输入需要补充活动详情，如时间、地点和活动内容，禁止以任何形式拉群或宣传群聊'}}"
           placeholder-class="input-placeholder"
           show-confirm-bar="{{false}}"
           bindinput="onContentInput"

@@ -34,6 +34,7 @@
                 <view class="addr-main">{{startText}}</view>
                 <view wx:if="{{startContactText}}" class="addr-sub">{{startContactText}}</view>
               </view>
+              <view wx:if="{{order.contactAvailable && !order.isAuthor && startPhone}}" class="addr-contact" data-phone="{{startPhone}}" catchtap="callAddressPhone">联系</view>
             </view>
             <view class="addr-row">
               <view class="addr-mark addr-mark-end">终</view>
@@ -41,6 +42,7 @@
                 <view class="addr-main">{{endText}}</view>
                 <view wx:if="{{endContactText}}" class="addr-sub">{{endContactText}}</view>
               </view>
+              <view wx:if="{{order.contactAvailable && !order.isAuthor && endPhone}}" class="addr-contact" data-phone="{{endPhone}}" catchtap="callAddressPhone">联系</view>
             </view>
           </view>
         </block>
@@ -58,7 +60,7 @@
         </block>
         <view class="info-row"><text class="info-k">接单员性别</text><text class="info-v">{{genderText}}</text></view>
         <block wx:if="{{order.type === 'ERRAND'}}">
-          <view class="info-row"><text class="info-k">是否上楼</text><text class="info-v">{{upstairsText}}</text></view>
+          <view class="info-row"><text class="info-k">是否需要上门</text><text class="info-v">{{upstairsText}}</text></view>
           <view class="info-row"><text class="info-k">电梯</text><text class="info-v">{{elevatorText}}</text></view>
           <view wx:if="{{floorsText}}" class="info-row"><text class="info-k">楼层</text><text class="info-v">{{floorsText}}</text></view>
         </block>

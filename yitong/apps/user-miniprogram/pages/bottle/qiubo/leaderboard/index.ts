@@ -80,6 +80,7 @@ Page({
   onLoad() {
     this.themeUnsubscribe = bindThemePage(this);
     bindAnonymousContentPageGuard(this);
+    wx.showShareMenu({ menus: ['shareAppMessage'] });
   },
 
   onUnload() {
@@ -135,5 +136,17 @@ Page({
 
   goQiubo() {
     wx.navigateTo({ url: '/pages/bottle/qiubo/index' });
+  },
+
+  onShareTap() {
+    // noop：仅阻止冒泡，分享由 button open-type="share" 触发
+  },
+
+  onShareAppMessage() {
+    const name = this.data.activeName || '秋波排行榜';
+    return {
+      title: `${name} · 看看谁的人气最旺`,
+      path: '/pages/bottle/qiubo/leaderboard/index',
+    };
   },
 });

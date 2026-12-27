@@ -68,6 +68,7 @@ Page({
     codeFormatTip: '',
     freeSendTip: '',
     guessTip: '',
+    introExpanded: false,
   },
 
   themeUnsubscribe: null as (() => void) | null,
@@ -171,6 +172,10 @@ Page({
   copyCode() {
     if (!this.data.code) return;
     wx.setClipboardData({ data: this.data.code });
+  },
+
+  toggleIntro() {
+    this.setData({ introExpanded: !this.data.introExpanded });
   },
 
   goSend() {

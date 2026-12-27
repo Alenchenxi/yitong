@@ -157,6 +157,19 @@
   color: var(--color-text-desc);
 }
 
+.addr-contact {
+  flex-shrink: 0;
+  align-self: center;
+  height: 52rpx;
+  line-height: 52rpx;
+  padding: 0 22rpx;
+  border-radius: 999rpx;
+  border: 1rpx solid var(--color-border);
+  background: var(--color-bg-1);
+  font-size: 24rpx;
+  color: var(--color-text-base);
+}
+
 .remark {
   margin-top: 16rpx;
   font-size: 28rpx;

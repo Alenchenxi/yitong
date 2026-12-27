@@ -103,19 +103,38 @@
 
 /* ===== 分隔线提示：消息通知权限 ===== */
 .tips-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 12rpx;
   padding: 20rpx 8rpx 16rpx;
   font-size: 24rpx;
   line-height: 1.7;
   color: var(--color-text-disabled);
 }
+.tips-bell {
+  flex-shrink: 0;
+  width: 32rpx;
+  height: 32rpx;
+  margin-top: 4rpx;
+}
+.tips-text { flex: 1; min-width: 0; }
 .tips-link {
   color: var(--color-text-link);
   font-weight: 600;
 }
 .tips-strong {
-  color: var(--color-text-like);
-  font-weight: 600;
+  display: inline-block;
+  padding: 0 8rpx;
   margin: 0 4rpx;
+  border-radius: 6rpx;
+  background: var(--yt-primary-light);
+  color: var(--yt-primary-dark);
+  font-weight: 700;
+  line-height: 34rpx;
+}
+.theme-dark .tips-strong {
+  background: var(--color-bg-2);
+  color: var(--color-text-base);
 }
 
 /* ===== 命中帖流 + 分隔线占位 ===== */

@@ -1,4 +1,4 @@
-/* P29 列表顶部固定：几何隔离骨架，标题/排序 tabs 固定在 scroll-view 外，仅媒体流列表滚动 */
+/* 版块媒体流：对齐逆向 packagesBlock/blockStream（全屏竖向 swiper + 顶部浮层 + 底部固定操作栏） */
 .page {
   display: flex;
   flex-direction: column;
@@ -6,105 +6,203 @@
   background: var(--color-bg);
   box-sizing: border-box;
 }
-.page-head {
-  flex-shrink: 0;
-  padding: 24rpx 24rpx 0;
-  box-sizing: border-box;
-}
-.page-body {
+.stream-wrap {
+  position: relative;
   flex: 1;
   min-height: 0;
-  box-sizing: border-box;
+  width: 100%;
+  background: #000;
 }
-.page-inner {
-  padding: 0 24rpx 80rpx;
-  box-sizing: border-box;
+.stream-swiper {
+  width: 100%;
+  height: 100%;
 }
-.head { padding: 8rpx 6rpx 0; }
-.head-title { font-size: 36rpx; font-weight: 700; color: var(--color-text-base); }
-.tabs {
+.stream-item {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+}
+.stream-media {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.stream-ph {
   display: flex;
-  gap: 16rpx;
-  margin-top: 20rpx;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-bg-2);
 }
-.tab {
-  padding: 10rpx 32rpx;
+.stream-ph-icon { width: 96rpx; height: 96rpx; opacity: 0.5; }
+
+/* 顶部渐变浮层：版块/排序 + 作者 + 正文 */
+.stream-top {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  padding: 24rpx 32rpx 60rpx;
+  background: linear-gradient(rgba(0, 0, 0, 0.45), transparent);
+  box-sizing: border-box;
+}
+.stream-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20rpx;
+}
+.stream-board-name {
+  font-size: 24rpx;
+  color: rgba(255, 255, 255, 0.85);
+  text-shadow: 1rpx 1rpx 2rpx rgba(0, 0, 0, 0.5);
+}
+.stream-sort {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+.stream-sort-item {
+  padding: 6rpx 20rpx;
   border-radius: 999rpx;
-  font-size: 26rpx;
-  color: var(--color-text-desc);
-  background: var(--color-bg-1);
-  border: 1rpx solid var(--color-border);
+  font-size: 22rpx;
+  color: rgba(255, 255, 255, 0.85);
+  background: rgba(0, 0, 0, 0.35);
 }
-.tab.active {
+.stream-sort-item.active {
   color: var(--yt-text-main);
   background: var(--color-theme);
-  border-color: var(--color-theme);
   font-weight: 700;
 }
-
-.grid {
-  margin-top: 24rpx;
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 18rpx;
+.stream-user {
+  display: flex;
+  align-items: center;
 }
-.media-card {
-  border-radius: 16rpx;
-  overflow: hidden;
-  background: var(--color-bg-1);
-  border: 1rpx solid var(--color-border);
+.stream-avatar {
+  width: 70rpx;
+  height: 70rpx;
+  border-radius: 50%;
+  border: 1rpx solid #ddd;
+  box-sizing: border-box;
+  margin-right: 18rpx;
+  background: #777;
+  flex-shrink: 0;
 }
-.cover-wrap { position: relative; width: 100%; height: 300rpx; background: var(--color-bg-2); }
-.cover { width: 100%; height: 100%; display: block; }
-.cover-ph { display: flex; align-items: center; justify-content: center; }
-.cover-ph-icon { width: 64rpx; height: 64rpx; opacity: 0.5; }
-.media-badge {
-  position: absolute;
-  right: 12rpx;
-  top: 12rpx;
+.stream-avatar-ph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #fff;
+}
+.stream-user-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.stream-name {
+  color: #fff;
+  font-size: 28rpx;
+  font-weight: 700;
+  line-height: 40rpx;
+  text-shadow: 1rpx 1rpx 2rpx rgba(0, 0, 0, 0.5);
+}
+.stream-time {
+  color: #eee;
+  font-size: 22rpx;
+  line-height: 30rpx;
+}
+.stream-badge {
+  margin-left: auto;
   padding: 2rpx 14rpx;
   border-radius: 999rpx;
   font-size: 20rpx;
   color: #fff;
   background: rgba(0, 0, 0, 0.55);
+  flex-shrink: 0;
 }
-.card-body { padding: 16rpx 18rpx 18rpx; }
-.content {
-  font-size: 26rpx;
+.stream-content {
+  margin-top: 16rpx;
+  color: #fff;
+  font-size: 32rpx;
   line-height: 1.5;
-  color: var(--color-text-base);
+  text-shadow: 1rpx 1rpx 2rpx rgba(0, 0, 0, 0.5);
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 4;
   overflow: hidden;
   word-break: break-word;
 }
-.card-foot { display: flex; align-items: center; gap: 10rpx; margin-top: 14rpx; }
-.avatar { width: 40rpx; height: 40rpx; border-radius: 50%; flex-shrink: 0; background: var(--color-bg-2); }
-.avatar-ph {
+
+/* 底部渐变固定操作栏：分享/评论/赞赏 | 点赞 */
+.stream-bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
   display: flex;
   align-items: center;
-  justify-content: center;
-  font-size: 20rpx;
-  font-weight: 600;
-  color: var(--yt-primary-dark);
-  background: var(--yt-primary-light);
+  justify-content: space-between;
+  height: 113rpx;
+  padding: 20rpx 0 0;
+  box-sizing: border-box;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.45));
 }
-.nickname {
-  flex: 1;
-  min-width: 0;
-  font-size: 22rpx;
-  color: var(--color-text-desc);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+.stream-actions-left,
+.stream-actions-right {
+  display: flex;
+  align-items: center;
 }
-.like { flex-shrink: 0; font-size: 22rpx; color: var(--color-text-desc); }
+.stream-act,
+.stream-like {
+  display: flex;
+  align-items: center;
+  min-width: 104rpx;
+  height: 93rpx;
+  padding-left: 32rpx;
+  box-sizing: border-box;
+}
+.stream-act.stream-share-btn {
+  margin: 0;
+  padding: 0 0 0 32rpx;
+  background: transparent;
+  border: none;
+  line-height: normal;
+  color: #fff;
+  font-size: 26rpx;
+}
+.stream-act.stream-share-btn::after { border: none; }
+.stream-act-icon {
+  width: 40rpx;
+  height: 40rpx;
+  margin-right: 10rpx;
+  flex-shrink: 0;
+}
+.stream-act-text {
+  color: #fff;
+  font-size: 26rpx;
+  line-height: 26rpx;
+  text-shadow: 1rpx 1rpx 1rpx rgba(0, 0, 0, 0.5);
+}
+.stream-like {
+  padding: 0 10rpx 0 30rpx;
+  width: 126rpx;
+}
+.stream-like.liked .stream-act-text { color: #eb7a76; }
 
-.tip { grid-column: 1 / -1; text-align: center; font-size: 24rpx; color: var(--color-text-desc); padding: 24rpx 0; }
-.empty { padding-top: 220rpx; text-align: center; }
-.empty-emoji { font-size: 88rpx; }
+.stream-tip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 130rpx;
+  text-align: center;
+  font-size: 24rpx;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.tip { text-align: center; font-size: 24rpx; color: var(--color-text-desc); padding: 24rpx 0; }
+.empty { flex: 1; padding-top: 220rpx; text-align: center; }
+.empty-img { width: 320rpx; height: 240rpx; }
 .empty-text { margin-top: 16rpx; font-size: 28rpx; color: var(--color-text-desc); }
-
-/* P32 点赞图标对齐 */
-.like { display: inline-flex; align-items: center; }

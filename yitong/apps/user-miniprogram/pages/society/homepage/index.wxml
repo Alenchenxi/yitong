@@ -1,11 +1,38 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
-  <!-- 自定义导航：返回（避让胶囊）；分享走右上角菜单 -->
+  <!-- 自定义导航：返回 + 标题 + 搜索社团帖子 + 分享（避让胶囊） -->
   <view class="nav-bar" style="padding-top: {{navTop}}px;">
     <view class="nav-inner" style="height: {{navHeight}}px; padding-right: {{navRight}}px;">
       <view class="nav-back" catchtap="onBack">
         <text class="nav-back-glyph">‹</text>
       </view>
-      <view class="nav-title">{{society ? society.name : '社团主页'}}</view>
+      <block wx:if="{{searchMode}}">
+        <view class="nav-search-box">
+          <image class="nav-search-icon" src="/assets/icons/ui-search.png" mode="aspectFit" />
+          <input
+            class="nav-search-input"
+            value="{{searchKeyword}}"
+            focus="{{searchFocus}}"
+            confirm-type="search"
+            placeholder="搜索社团帖子"
+            placeholder-class="nav-search-ph"
+            bindinput="onSearchInput"
+          />
+          <view class="nav-search-clear" wx:if="{{searchKeyword}}" catchtap="onSearchClear">
+            <image class="nav-search-clear-icon" src="/assets/icons/ui-close.png" mode="aspectFit" />
+          </view>
+        </view>
+        <view class="nav-cancel" bindtap="closeSearch">取消</view>
+      </block>
+      <block wx:else>
+        <view class="nav-title">{{society ? society.name : '社团主页'}}</view>
+        <view class="nav-search-entry" bindtap="toggleSearch">
+          <image class="nav-search-icon" src="/assets/icons/ui-search.png" mode="aspectFit" />
+          <text class="nav-search-entry-text">搜索社团帖子</text>
+        </view>
+        <button class="nav-share-btn" open-type="share" catchtap="onShareTap">
+          <image class="nav-share-icon" src="/assets/icons/ui-share.png" mode="aspectFit" />
+        </button>
+      </block>
     </view>
   </view>
 
@@ -29,10 +56,20 @@
           <image class="avatar" src="{{society.logo}}" mode="aspectFill" />
         </view>
         <view class="info-top">
-          <view
-            class="follow-btn {{society.level !== -1 ? 'followed' : ''}}"
-            bindtap="onClickFollow"
-          >{{society.level !== -1 ? '已关注' : '+ 关注'}}</view>
+          <view class="follow-actions">
+            <view
+              wx:if="{{society.level !== -1}}"
+              class="push-level-btn"
+              catchtap="onClickFollow"
+            >
+              <image class="push-level-icon" src="/assets/icons/ui-announce.png" mode="aspectFit" />
+              <text>{{pushLevelText}}</text>
+            </view>
+            <view
+              class="follow-btn {{society.level !== -1 ? 'followed' : ''}}"
+              bindtap="onClickFollow"
+            >{{society.level !== -1 ? '已关注' : '+ 关注'}}</view>
+          </view>
         </view>
         <view class="society-name">{{society.name}}</view>
         <view class="stats">
@@ -97,7 +134,7 @@
 
       <!-- 帖子流 -->
       <view class="post-list" wx:if="{{typeIndex === 0}}">
-        <view class="post-card" wx:for="{{posts}}" wx:key="id" data-id="{{item.id}}" bindtap="openPost">
+        <view class="post-card" wx:for="{{displayPosts}}" wx:key="id" data-id="{{item.id}}" bindtap="openPost">
           <view class="post-head">
             <image wx:if="{{item.hasAvatar}}" class="post-avatar" src="{{item.authorAvatarUrl}}" mode="aspectFill" />
             <view wx:else class="post-avatar post-avatar-ph">{{item.avatarChar}}</view>
@@ -108,7 +145,7 @@
             <view class="post-manage" wx:if="{{canManage}}" data-id="{{item.id}}" catchtap="openPostManage">管理</view>
           </view>
           <view class="post-content">{{item.displayContent}}</view>
-          <view class="post-expand" wx:if="{{item.needsExpand}}" data-index="{{index}}" catchtap="togglePostExpand">
+          <view class="post-expand" wx:if="{{item.needsExpand}}" data-id="{{item.id}}" catchtap="togglePostExpand">
             {{item.expanded ? '收起' : '展开全文'}}
           </view>
           <view class="post-images {{item.imgLayout}}" wx:if="{{item.images.length > 0}}">
@@ -134,12 +171,12 @@
             </view>
           </view>
         </view>
-        <view class="empty-box" wx:if="{{!listLoading && posts.length === 0}}">
+        <view class="empty-box" wx:if="{{!listLoading && displayPosts.length === 0}}">
           <image class="empty-emoji empty-img" src="/assets/images/empty-activity.jpg" mode="aspectFit" />
-          <view class="empty-text">{{emptyText}}</view>
+          <view class="empty-text">{{searchKeyword ? '未找到相关帖子' : emptyText}}</view>
         </view>
         <view class="list-tip" wx:if="{{listLoading}}">加载中...</view>
-        <view class="list-tip" wx:if="{{!listLoading && posts.length > 0 && !hasMore}}">没有更多内容</view>
+        <view class="list-tip" wx:if="{{!listLoading && displayPosts.length > 0 && !hasMore}}">没有更多内容</view>
       </view>
 
       <!-- 相册流（3 列） -->

@@ -5,7 +5,7 @@
   box-sizing: border-box;
   background: var(--color-bg);
   color: var(--color-text-base);
-  padding-bottom: 60rpx;
+  padding-bottom: calc(140rpx + env(safe-area-inset-bottom));
 }
 
 /* ===== 顶部吸顶：三段锚点 + 首次提示条 ===== */
@@ -738,3 +738,38 @@
 /* P32 图标 */
 .area-icon-img { width: 28rpx; height: 28rpx; }
 .tip-close-img { width: 28rpx; height: 28rpx; }
+
+/* 右下悬浮「搜索与版块」胶囊（复用 square search-capsule 样式） */
+.search-capsule {
+  position: fixed;
+  right: 30rpx;
+  bottom: var(--yt-fab-bottom);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  width: 268rpx;
+  height: 92rpx;
+  box-sizing: border-box;
+  border-radius: 50rpx;
+  background: var(--color-bg-1);
+  box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.18);
+  overflow: hidden;
+}
+.search-capsule-icon {
+  width: 92rpx;
+  height: 92rpx;
+  border-radius: 50rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--yt-primary);
+  flex-shrink: 0;
+}
+.search-capsule-img { width: 42rpx; height: 42rpx; }
+.search-capsule-text {
+  flex: 1;
+  padding-left: 12rpx;
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--color-text-base);
+}

@@ -73,6 +73,11 @@ Page({
     typeIndex: 0,
     sortIndex: 0,
     posts: [] as PostView[],
+    displayPosts: [] as PostView[],
+    searchMode: false,
+    searchKeyword: '',
+    searchFocus: false,
+    pushLevelText: '',
     photos: [] as PhotoView[],
     page: 1,
     hasMore: false,
@@ -90,7 +95,6 @@ Page({
     const layout = getNavigationLayout();
     const societyId = query.societyId ?? '';
     this.setData({ ...layout, societyId });
-    // 分享走右上角胶囊菜单转发（自绘导航不另加分享按钮）
     wx.showShareMenu({ menus: ['shareAppMessage'] });
   },
 
@@ -148,6 +152,7 @@ Page({
         society,
         introText: intro || '暂无简介',
         hasMoreIntro: intro.includes('\n') || intro.length > 60,
+        pushLevelText: pushLevelLabelOf(society.level),
         adminSessionActive,
         canManage: society.canManage || adminSessionActive,
       });
@@ -181,8 +186,10 @@ Page({
           emptyText: '暂无相册内容',
         });
       } else {
+        const nextPosts = reset ? mapped : [...this.data.posts, ...mapped];
         this.setData({
-          posts: reset ? mapped : [...this.data.posts, ...mapped],
+          posts: nextPosts,
+          displayPosts: filterPosts(nextPosts, this.data.searchKeyword),
           hasMore: res.hasMore,
           page,
           emptyText: '暂无帖子',
@@ -206,6 +213,7 @@ Page({
     this.setData({
       typeIndex: index,
       posts: [],
+      displayPosts: [],
       photos: [],
       page: 1,
       hasMore: false,
@@ -217,9 +225,51 @@ Page({
   async onChangeSort(e: WechatMiniprogram.TouchEvent) {
     const index = Number(e.currentTarget.dataset.index ?? 0);
     if (index === this.data.sortIndex) return;
-    this.setData({ sortIndex: index, posts: [], photos: [], page: 1, hasMore: false });
+    this.setData({ sortIndex: index, posts: [], displayPosts: [], photos: [], page: 1, hasMore: false });
     wx.pageScrollTo({ scrollTop: 0, duration: 200 });
     await this.loadPosts(true);
+  },
+
+  // ===== 社团帖子页内搜索（后端无社团内帖子搜索接口，过滤已加载帖子，滚动继续加载） =====
+
+  toggleSearch() {
+    if (!this.data.society) return;
+    const patch: { searchMode: boolean; searchFocus: boolean; typeIndex?: number; photos?: PhotoView[] } = {
+      searchMode: true,
+      searchFocus: true,
+    };
+    if (this.data.typeIndex !== 0) {
+      patch.typeIndex = 0;
+      patch.photos = [];
+    }
+    this.setData(patch, () => {
+      if (this.data.posts.length === 0 && !this.data.listLoading) void this.loadPosts(true);
+    });
+  },
+
+  closeSearch() {
+    this.setData({
+      searchMode: false,
+      searchFocus: false,
+      searchKeyword: '',
+      displayPosts: this.data.posts,
+    });
+  },
+
+  onSearchInput(e: WechatMiniprogram.Input) {
+    const keyword = e.detail.value || '';
+    this.setData({
+      searchKeyword: keyword,
+      displayPosts: filterPosts(this.data.posts, keyword),
+    });
+  },
+
+  onSearchClear() {
+    this.setData({ searchKeyword: '', displayPosts: this.data.posts });
+  },
+
+  onShareTap() {
+    // noop：仅阻止冒泡，分享由 button open-type="share" 触发
   },
 
   async onClickFollow() {
@@ -249,6 +299,7 @@ Page({
       this.setData({
         'society.level': res.level,
         'society.followerCount': res.followerCount,
+        pushLevelText: pushLevelLabelOf(res.level),
       });
       if (op === 'track') {
         wx.showToast({ title: res.level === 0 ? '已关注（不提醒）' : '关注成功', icon: 'none' });
@@ -261,15 +312,18 @@ Page({
   },
 
   togglePostExpand(e: WechatMiniprogram.TouchEvent) {
-    const index = Number(e.currentTarget.dataset.index ?? -1);
-    if (index < 0 || index >= this.data.posts.length) return;
+    const id = String(e.currentTarget.dataset.id ?? '');
+    const index = this.data.posts.findIndex((p) => p.id === id);
+    if (index < 0) return;
     const post = this.data.posts[index];
     if (!post || !post.needsExpand) return;
     const expanded = !post.expanded;
     const displayContent = expanded ? post.content : post.content.slice(0, 80) + '…';
     this.setData({
-      [`posts[${index}].expanded`]: expanded,
-      [`posts[${index}].displayContent`]: displayContent,
+      posts: this.data.posts.map((p, i) => (i === index ? { ...p, expanded, displayContent } : p)),
+      displayPosts: this.data.displayPosts.map((p) =>
+        p.id === id ? { ...p, expanded, displayContent } : p,
+      ),
     });
   },
 
@@ -408,6 +462,24 @@ function toPostView(p: SocietyPostVo): PostView {
     avatarChar: authorNickname.slice(0, 1),
     boardName: p.boardName,
   };
+}
+
+function pushLevelLabelOf(level: number): string {
+  if (level === 0) return '不提醒';
+  if (level === 1) return 'App提醒';
+  if (level === 2) return '推送提醒';
+  return '';
+}
+
+function filterPosts(list: PostView[], keyword: string): PostView[] {
+  const kw = keyword.trim().toLowerCase();
+  if (!kw) return list;
+  return list.filter(
+    (p) =>
+      p.content.toLowerCase().includes(kw) ||
+      p.authorNickname.toLowerCase().includes(kw) ||
+      (p.boardName || '').toLowerCase().includes(kw),
+  );
 }
 
 function flattenPhotos(list: SocietyPostVo[]): PhotoView[] {

@@ -24,6 +24,7 @@ interface ReceivedView {
   fromCode: string;
   toCode: string;
   matched: boolean;
+  guessed: boolean;
 }
 
 interface SentView {
@@ -45,7 +46,7 @@ function statusLabel(status: string): string {
   return status;
 }
 
-function toReceivedView(item: QiuboReceivedItem, markedRead: boolean): ReceivedView {
+function toReceivedView(item: QiuboReceivedItem, markedRead: boolean, guessed: boolean): ReceivedView {
   const status = markedRead && item.status === 'ACTIVE' ? 'READ' : item.status;
   return {
     id: item.id,
@@ -56,6 +57,7 @@ function toReceivedView(item: QiuboReceivedItem, markedRead: boolean): ReceivedV
     fromCode: item.fromCode || '',
     toCode: item.toCode || '',
     matched: !!item.matched,
+    guessed,
   };
 }
 
@@ -105,9 +107,21 @@ Page({
   async loadData() {
     try {
       const resp = await listQiuboReceived();
+      const records = await getRecordsSafe();
+      const guessedCodes = new Set(
+        (records.guesses || []).filter((g) => g.matched).map((g) => g.code),
+      );
       const shouldMark = (resp.unreadCount || 0) > 0;
-      const list = (resp.list || []).map((item) => toReceivedView(item, shouldMark));
-      this.setData({ received: list, unreadCount: resp.unreadCount || 0 });
+      const list = (resp.list || []).map((item) =>
+        toReceivedView(item, shouldMark, guessedCodes.has(item.fromCode || '')),
+      );
+      this.setData({
+        received: list,
+        unreadCount: resp.unreadCount || 0,
+        sent: (records.sent || []).map(toSentView),
+        loading: false,
+        loaded: true,
+      });
       if (shouldMark) {
         try {
           await markQiuboRead();
@@ -116,12 +130,6 @@ Page({
           /* 标记已读失败不阻塞列表 */
         }
       }
-      const records = await getRecordsSafe();
-      this.setData({
-        sent: (records.sent || []).map(toSentView),
-        loading: false,
-        loaded: true,
-      });
     } catch {
       this.setData({ loading: false, loaded: true });
     }
@@ -178,6 +186,16 @@ Page({
 
   goGuess() {
     wx.navigateTo({ url: '/pages/bottle/qiubo/guess/index' });
+  },
+
+  onGuessTap(e: WechatMiniprogram.TouchEvent) {
+    const code = String(e.currentTarget.dataset.code ?? '');
+    if (!code) return;
+    if (e.currentTarget.dataset.matched === '1') {
+      wx.showToast({ title: '已互送秋波，匹配成功', icon: 'none' });
+      return;
+    }
+    wx.navigateTo({ url: `/pages/bottle/qiubo/guess/index?code=${encodeURIComponent(code)}` });
   },
 
   goBack() {

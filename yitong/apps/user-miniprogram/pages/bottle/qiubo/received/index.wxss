@@ -132,6 +132,31 @@
   margin-top: 16rpx;
 }
 
+.item-actions {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.guess-btn {
+  padding: 8rpx 22rpx;
+  border-radius: 24rpx;
+  background: var(--yt-primary);
+  color: var(--yt-text-main);
+  font-size: 23rpx;
+  font-weight: 700;
+}
+
+.guess-btn-guessed {
+  background: var(--yt-primary-light);
+  color: var(--yt-primary-dark);
+}
+
+.guess-btn-matched {
+  background: var(--yt-primary-lighter);
+  color: var(--yt-primary-dark);
+}
+
 .item-time {
   font-size: 22rpx;
   color: var(--yt-text-sub);

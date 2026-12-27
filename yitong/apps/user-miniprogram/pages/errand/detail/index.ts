@@ -84,6 +84,8 @@ Page({
     endText: '',
     startContactText: '',
     endContactText: '',
+    startPhone: '',
+    endPhone: '',
     cargoTypeText: '',
     cargoCountText: '',
     genderText: '不限',
@@ -175,6 +177,8 @@ Page({
       endText: formatAddress(order.endPoint, related),
       startContactText: related ? formatContact(order.startPoint) : '',
       endContactText: related ? formatContact(order.endPoint) : '',
+      startPhone: order.contactAvailable ? (order.startPoint?.phone || '') : '',
+      endPhone: order.contactAvailable ? (order.endPoint?.phone || '') : '',
       cargoTypeText: cargo ? (CARGO_TYPE_TEXT[cargo.type] || cargo.type) : '',
       cargoCountText: cargoCountText(cargo),
       genderText: genderText(req.gender),
@@ -466,6 +470,12 @@ Page({
     } catch {
       /* toast 已由 request 处理 */
     }
+  },
+
+  callAddressPhone(e: WechatMiniprogram.TouchEvent) {
+    const phone = e.currentTarget.dataset.phone as string;
+    if (!phone) return;
+    wx.makePhoneCall({ phoneNumber: phone }).catch(() => undefined);
   },
 
   copyOrderNo() {

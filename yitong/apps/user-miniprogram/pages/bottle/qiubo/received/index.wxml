@@ -21,7 +21,16 @@
           <view class="item-content" wx:if="{{item.content}}">{{item.content}}</view>
           <view class="item-foot">
             <text class="item-time">{{item.timeText}}</text>
-            <text class="item-action" data-id="{{item.id}}" bindtap="report">举报</text>
+            <view class="item-actions">
+              <view
+                wx:if="{{item.fromCode}}"
+                class="guess-btn {{item.matched ? 'guess-btn-matched' : item.guessed ? 'guess-btn-guessed' : ''}}"
+                data-code="{{item.fromCode}}"
+                data-matched="{{item.matched ? '1' : '0'}}"
+                catchtap="onGuessTap"
+              >{{item.matched ? '匹配成功' : item.guessed ? '猜中' : '猜猜TA是谁'}}</view>
+              <text class="item-action" data-id="{{item.id}}" bindtap="report">举报</text>
+            </view>
           </view>
         </view>
       </view>

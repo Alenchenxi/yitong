@@ -501,6 +501,10 @@ Page({
     }
   },
 
+  goSearch() {
+    wx.navigateTo({ url: '/pages/content-search/index' });
+  },
+
   goTopicsPlaza() {
     wx.navigateTo({ url: '/pages/hot/topics/index' });
   },

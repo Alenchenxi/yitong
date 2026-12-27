@@ -1,5 +1,5 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
-  <!-- 顶部标题 + 周期切换（固定在列表滚动容器外，仅榜单列表滚动） -->
+  <!-- 对齐逆向 packagesBlock/blockLeaderboard：周期 tabs + 前三领奖台 + 底部固定「我的贡献」面板 -->
   <view class="page-head">
     <view class="head">
       <view class="head-title">{{boardName || '全站'}} · 贡献榜</view>
@@ -21,9 +21,24 @@
     bindrefresherrefresh="onRefresh"
   >
     <view class="page-inner">
-      <view class="list" wx:if="{{list.length > 0}}">
-        <view class="rank-item {{item.rank <= 3 ? 'rank-top' : ''}}" wx:for="{{list}}" wx:key="rank">
-          <image wx:if="{{item.medal}}" class="rank-medal" src="{{item.medal}}" mode="aspectFit" /><view wx:else class="rank-no">{{item.rank}}</view>
+      <!-- 前三领奖台（顺序：亚军 / 冠军 / 季军） -->
+      <view class="podium" wx:if="{{top3.length > 0}}">
+        <view class="podium-item podium-{{item.podiumClass}}" wx:for="{{top3}}" wx:key="rank">
+          <image wx:if="{{item.medal}}" class="podium-medal" src="{{item.medal}}" mode="aspectFit" />
+          <image wx:if="{{item.hasAvatar}}" class="podium-avatar" src="{{item.avatarUrl}}" mode="aspectFill" />
+          <view wx:else class="podium-avatar avatar-ph">{{item.avatarText}}</view>
+          <view class="podium-name">
+            <text>{{item.nickname}}</text>
+            <text class="anon-tag" wx:if="{{item.anonymous}}">匿名</text>
+          </view>
+          <view class="podium-label">贡献值</view>
+          <view class="podium-score">{{item.score}}</view>
+        </view>
+      </view>
+
+      <view class="list" wx:if="{{restList.length > 0}}">
+        <view class="rank-item" wx:for="{{restList}}" wx:key="rank">
+          <view class="rank-no">{{item.rank}}</view>
           <image wx:if="{{item.hasAvatar}}" class="avatar" src="{{item.avatarUrl}}" mode="aspectFill" />
           <view wx:else class="avatar avatar-ph">{{item.avatarText}}</view>
           <view class="user-info">
@@ -37,18 +52,44 @@
         </view>
       </view>
 
-      <view class="empty" wx:elif="{{loaded && !loading}}">
+      <view class="empty" wx:elif="{{loaded && !loading && list.length === 0}}">
         <image class="empty-emoji empty-img" src="/assets/images/empty-activity.jpg" mode="aspectFit" />
         <view class="empty-text">这段时间还没有贡献数据</view>
       </view>
       <view class="tip" wx:if="{{loading}}">加载中...</view>
-
-      <view class="my-card" wx:if="{{me}}">
-        <view class="my-rank">我的排名 第 {{me.rank}} 名</view>
-        <view class="my-stats">发帖 {{me.postCount}} · 评论 {{me.commentCount}} · 获赞 {{me.likeCount}} · {{me.score}} 分</view>
-      </view>
     </view>
   </scroll-view>
+
+  <!-- 底部固定「我的贡献」面板（普通布局常驻底部，滚动区独立内滚） -->
+  <view class="my-panel" wx:if="{{loaded && !loading}}">
+    <view class="my-panel-handle"></view>
+    <block wx:if="{{me}}">
+      <view class="my-panel-head">
+        <text class="my-panel-title">我的贡献 - {{days === 7 ? '周榜' : '月榜'}}</text>
+        <text class="my-panel-rank">当前排名 第 {{me.rank}} 名</text>
+      </view>
+      <view class="my-panel-row">
+        <view class="my-panel-no">{{me.rank}}</view>
+        <image wx:if="{{me.hasAvatar}}" class="my-panel-avatar" src="{{me.avatarUrl}}" mode="aspectFill" />
+        <view wx:else class="my-panel-avatar avatar-ph">{{me.avatarText}}</view>
+        <view class="my-panel-info">
+          <view class="my-panel-nick">
+            <text>{{me.nickname}}</text>
+            <text class="anon-tag" wx:if="{{me.anonymous}}">匿名</text>
+          </view>
+          <view class="my-panel-stats">发帖 {{me.postCount}} · 评论 {{me.commentCount}} · 获赞 {{me.likeCount}}</view>
+        </view>
+        <view class="my-panel-score">
+          <text class="my-panel-score-label">贡献值</text>
+          <text class="my-panel-score-num">{{me.score}}</text>
+        </view>
+      </view>
+    </block>
+    <view wx:else class="my-panel-empty">
+      <text class="my-panel-title">我的贡献</text>
+      <text class="my-panel-empty-tip">暂未上榜，发帖 / 评论 / 获赞即可提升贡献值</text>
+    </view>
+  </view>
 </view>
 
 <!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->

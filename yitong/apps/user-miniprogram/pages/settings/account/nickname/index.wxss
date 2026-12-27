@@ -9,10 +9,30 @@
   border-radius: 16rpx;
   padding: 28rpx;
 }
+.input-row {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
 .input {
+  flex: 1;
+  min-width: 0;
   font-size: 30rpx;
   color: var(--color-text-base);
   height: 72rpx;
+}
+.clear-btn {
+  flex-shrink: 0;
+  width: 44rpx;
+  height: 44rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.clear-btn-img {
+  width: 32rpx;
+  height: 32rpx;
+  display: block;
 }
 .input-ph { color: var(--color-text-disabled); }
 .hint {

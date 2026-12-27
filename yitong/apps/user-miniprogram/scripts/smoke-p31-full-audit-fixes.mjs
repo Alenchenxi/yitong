@@ -62,7 +62,7 @@ assert.match(favTs, /this\.data\.items\.filter\(\(item\) => item\.targetType !==
 assert.match(favTs, /bindAnonymousContentVisibility\(this,/, '收藏页订阅匿名内容开关');
 assert.match(favTs, /bindJobModuleVisibility\(this,/, '收藏页订阅兼职模块开关');
 assert.match(favTs, /onKeywordInput[\s\S]*?onSearchConfirm[\s\S]*?onClearKeyword/, '收藏页支持搜索输入/确认/清除');
-assert.match(favTs, /emptyText: hasKeyword \? '没有找到匹配的收藏' : '暂无收藏'/, '收藏页空态区分搜索无结果');
+assert.match(favTs, /emptyText: hasKeyword \? '没有找到匹配的收藏' : '你还未收藏任何帖子'/, '收藏页空态区分搜索无结果（逆向文案）');
 for (const field of ['item.typeLabel', 'item.authorName', 'item.timeText', 'item.title', 'item.summary', 'item.coverUrl']) {
   assert.ok(favWxml.includes(field), `收藏卡片渲染 ${field}`);
 }
@@ -70,7 +70,8 @@ assert.ok(!/id:\s*\{\{\s*item\.targetId/.test(favWxml), '收藏页不得裸露�
 assert.match(favWxml, /wx:if="\{\{jobModuleEnabled\}\}"[^>]*data-tab="job_post"/, '兼职 tab 受模块开关控制');
 assert.match(favWxml, /data-tab="board_follow"/, '收藏页提供版块关注 tab');
 assert.match(favWxml, /catchtap="onUnfavorite"/, '收藏卡片取消收藏按钮阻止冒泡');
-assert.match(favWxml, /bindtap="goTarget"/, '收藏卡片点击跳目标详情');
+assert.match(favWxml, /bindtap="onCardTap"/, '收藏卡片点击跳目标详情/管理态勾选');
+assert.match(favTs, /onCardTap[\s\S]*?this\.goTarget\(e\)/, '非管理态点击卡片走 goTarget');
 assert.ok(!/#ff4d6d|#6b7fd7/i.test(favWxss), '收藏页不使用独立频道配色');
 assert.ok(/var\(--yt-/.test(favWxss) && /\.theme-dark/.test(favWxss), '收藏页走主题变量并兼容暗色');
 assertBalancedWxml('pages/favorites/index.wxml', favWxml);

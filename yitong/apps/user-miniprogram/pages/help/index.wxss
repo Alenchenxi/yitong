@@ -1,7 +1,12 @@
-/* 顶部搜索栏固定，仅内容区在 scroll-view 内滚动（几何隔离） */
-.page { display: flex; flex-direction: column; height: 100vh; box-sizing: border-box; padding: 24rpx 24rpx 0; }
-.list-scroll { flex: 1; min-height: 0; }
-.list-scroll-inner { padding-bottom: calc(24rpx + env(safe-area-inset-bottom)); }
+/* 帮助中心（对齐逆向 packagesMy/help）：顶部固定搜索 + 分类 tab + 横向 swiper 文档切换 */
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  box-sizing: border-box;
+  padding: 24rpx 24rpx 0;
+  overflow: hidden;
+}
 
 .search-bar {
   flex-shrink: 0;
@@ -10,21 +15,90 @@
   background: var(--yt-card);
   border-radius: 32rpx;
   padding: 12rpx 24rpx;
-  margin-bottom: 32rpx;
+  margin-bottom: 20rpx;
 }
-.search-input { flex: 1; font-size: 28rpx; }
+.search-input { flex: 1; font-size: 28rpx; color: var(--yt-text-main); }
 .clear { color: var(--yt-text-weak); font-size: 32rpx; padding: 0 8rpx; }
+.clear-icon-img { vertical-align: middle; }
 
-.cat-list { display: flex; flex-direction: column; gap: 16rpx; }
-.cat-card {
-  position: relative;
+/* 分类 tab：常驻顶部，内容在 swiper 内滚动 */
+.tag-container {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  height: 85rpx;
   background: var(--yt-card);
   border-radius: 16rpx;
-  padding: 32rpx;
+  margin-bottom: 20rpx;
+  overflow: hidden;
 }
-.cat-title { font-size: 30rpx; font-weight: 600; color: var(--yt-text-main); margin-bottom: 8rpx; }
-.cat-desc { font-size: 24rpx; color: var(--yt-text-sub); padding-right: 40rpx; }
-.cat-arrow { position: absolute; right: 24rpx; top: 50%; transform: translateY(-50%); color: var(--yt-text-weak); font-size: 36rpx; }
+.tag-item-wrapper {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  position: relative;
+}
+.tag-item-wrapper.has-divide::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 2rpx;
+  height: 48rpx;
+  background: var(--yt-border);
+}
+.tag-item {
+  box-sizing: border-box;
+  height: 85rpx;
+  line-height: 85rpx;
+  font-size: 30rpx;
+  color: var(--yt-text-sub);
+  border-bottom: 5rpx solid transparent;
+}
+.tag-item.active {
+  color: var(--yt-text-main);
+  font-weight: 700;
+  border-bottom-color: var(--yt-primary);
+}
+
+.content-swiper {
+  flex: 1;
+  min-height: 0;
+  height: 0;
+  width: 100%;
+}
+.swiper-item { overflow: hidden; }
+.tab-scroll { height: 100%; }
+.content-wrapper {
+  margin: 0 8rpx 32rpx;
+  padding: 24rpx;
+  border-radius: 22rpx;
+  border: 1rpx solid var(--yt-border);
+  background: var(--yt-card);
+}
+.faq-item + .faq-item {
+  margin-top: 28rpx;
+  padding-top: 28rpx;
+  border-top: 1rpx solid var(--yt-border);
+}
+.faq-q {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--yt-text-main);
+  line-height: 1.5;
+}
+.faq-a {
+  margin-top: 12rpx;
+  font-size: 26rpx;
+  color: var(--yt-text-body);
+  line-height: 1.7;
+}
+
+.list-scroll { flex: 1; min-height: 0; }
+.list-scroll-inner { padding-bottom: calc(24rpx + env(safe-area-inset-bottom)); }
 
 .result-title { font-size: 26rpx; color: var(--yt-text-sub); margin-bottom: 16rpx; }
 .result-list { display: flex; flex-direction: column; gap: 16rpx; }
@@ -36,9 +110,3 @@
 .result-q { font-size: 28rpx; font-weight: 600; color: var(--yt-text-main); margin-bottom: 12rpx; }
 .result-a { font-size: 26rpx; color: var(--yt-text-body); line-height: 1.6; }
 .empty { text-align: center; color: var(--yt-text-weak); padding: 80rpx 0; font-size: 26rpx; }
-
-/* 暗色输入文字可读 */
-.search-input { color: var(--yt-text-main); }
-
-/* P32 清除图标 */
-.clear-icon-img { vertical-align: middle; }

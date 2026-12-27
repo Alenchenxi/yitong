@@ -1,8 +1,17 @@
-/* 顶部搜索/标签固定，仅列表在 scroll-view 内滚动（几何隔离） */
+/* 顶部搜索/标签固定，底部管理栏常驻，仅列表在 scroll-view 内滚动（几何隔离） */
 .page { display: flex; flex-direction: column; height: 100vh; box-sizing: border-box; padding: 24rpx 24rpx 0; }
+.top-row { flex-shrink: 0; display: flex; align-items: center; gap: 16rpx; margin-bottom: 20rpx; }
+.search-bar { flex: 1; min-width: 0; }
+.manage-btn {
+  flex-shrink: 0;
+  padding: 12rpx 8rpx 12rpx 12rpx;
+  font-size: 28rpx;
+  color: var(--yt-text-main);
+  font-weight: 500;
+}
+.manage-btn:active { opacity: 0.6; }
 .list-scroll { flex: 1; min-height: 0; }
-.list-scroll-inner { padding-bottom: calc(120rpx + env(safe-area-inset-bottom)); }
-.search-bar { flex-shrink: 0; margin-bottom: 20rpx; }
+.list-scroll-inner { padding-bottom: 40rpx; }
 .search-box { display: flex; align-items: center; gap: 12rpx; background: var(--yt-card); border-radius: 40rpx; padding: 14rpx 24rpx; }
 .search-icon { font-size: 30rpx; color: var(--yt-text-sub); }
 .search-input { flex: 1; font-size: 26rpx; color: var(--yt-text-main); }
@@ -12,7 +21,10 @@
 .tab { padding: 10rpx 24rpx; border-radius: 40rpx; background: var(--yt-card); font-size: 24rpx; color: var(--yt-text-body); }
 .tab.active { background: var(--yt-primary); color: var(--yt-text-main); font-weight: 600; }
 .list { display: flex; flex-direction: column; gap: 16rpx; }
-.card { background: var(--yt-card); border-radius: 16rpx; padding: 24rpx; }
+.card { background: var(--yt-card); border-radius: 16rpx; padding: 24rpx; display: flex; align-items: flex-start; gap: 16rpx; }
+.card-content { flex: 1; min-width: 0; }
+.card-select { flex-shrink: 0; padding-top: 2rpx; }
+.card-check-img { width: 40rpx; height: 40rpx; display: block; }
 .card-head { display: flex; align-items: center; gap: 12rpx; margin-bottom: 16rpx; }
 .type-tag { flex-shrink: 0; padding: 4rpx 12rpx; border-radius: 8rpx; background: var(--yt-primary-light); color: var(--yt-primary-dark); font-size: 22rpx; }
 .card-author { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8rpx; }
@@ -30,6 +42,32 @@
 .empty-emoji { font-size: 80rpx; margin-bottom: 16rpx; }
 .empty-text { font-size: 28rpx; }
 .loading { text-align: center; padding: 40rpx 0; font-size: 24rpx; color: var(--yt-text-sub); }
+
+/* 管理态底部固定操作栏 */
+.manage-bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  margin: 0 -24rpx;
+  padding: 20rpx 24rpx calc(20rpx + env(safe-area-inset-bottom));
+  background: var(--yt-card);
+  border-top: 1rpx solid var(--yt-border);
+  box-sizing: border-box;
+}
+.manage-all { display: flex; align-items: center; gap: 10rpx; flex-shrink: 0; }
+.manage-check-img { width: 36rpx; height: 36rpx; display: block; }
+.manage-all-text { font-size: 26rpx; color: var(--yt-text-main); }
+.manage-count { flex: 1; text-align: center; font-size: 24rpx; color: var(--yt-text-sub); }
+.manage-remove {
+  flex-shrink: 0;
+  padding: 14rpx 32rpx;
+  border-radius: 999rpx;
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #fff;
+  background: var(--yt-danger);
+}
+.manage-remove.disabled { opacity: 0.4; }
 
 /* 暗色下 primary-dark 文字改浅色，保证状态标签/选中项可读 */
 .page.theme-dark { --yt-primary-dark: var(--yt-text-main); }

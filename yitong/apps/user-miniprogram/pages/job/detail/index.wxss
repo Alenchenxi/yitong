@@ -22,7 +22,7 @@
 .tag-cat { background: var(--yt-disabled-bg); color: var(--yt-text-body); }
 .tag-urgent { background: var(--yt-danger); color: var(--color-bg-1); }
 .tag-online { background: var(--color-bg-2); color: var(--yt-danger); border: 1rpx solid var(--yt-danger); }
-.title { font-size: 38rpx; font-weight: 700; color: var(--yt-text-main); line-height: 1.35; }
+.title { font-size: 48rpx; font-weight: 700; color: var(--yt-text-main); line-height: 1.35; }
 .salary-row {
   display: flex;
   align-items: baseline;
@@ -30,7 +30,7 @@
   gap: 20rpx;
   margin-top: 16rpx;
 }
-.salary { font-size: 38rpx; font-weight: 700; color: var(--yt-danger); line-height: 1.2; }
+.salary { font-size: 36rpx; font-weight: 700; color: var(--yt-danger); line-height: 1.2; }
 .validity { flex-shrink: 0; font-size: 24rpx; color: var(--yt-text-sub); }
 .merchant {
   display: flex;

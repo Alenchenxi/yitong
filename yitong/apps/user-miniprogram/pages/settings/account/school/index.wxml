@@ -1,15 +1,65 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
-  <view class="card">
-    <view class="label">学校</view>
-    <input
-      class="input"
-      value="{{school}}"
-      bindinput="onInput"
-      maxlength="50"
-      placeholder="如：温州大学"
-      placeholder-class="input-ph"
-    />
-    <view class="hint">留空时默认展示当前圈子名称</view>
+  <view class="search-container">
+    <view class="search-wrapper">
+      <image class="search-icon" src="/assets/icons/ui-search.png" mode="aspectFit" />
+      <input
+        class="input"
+        value="{{keyword}}"
+        bindinput="onInput"
+        maxlength="50"
+        placeholder="搜索我日常浏览的学校"
+        placeholder-class="input-ph"
+        confirm-type="search"
+      />
+      <view wx:if="{{keyword}}" class="clear-btn" catchtap="clearKeyword" aria-label="清空搜索">
+        <image class="clear-btn-img" src="/assets/icons/ui-close.png" mode="aspectFit" />
+      </view>
+    </view>
   </view>
-  <button class="save-btn" bindtap="onSave" disabled="{{saving}}">{{saving ? '保存中…' : '保存'}}</button>
+
+  <scroll-view class="list-scroll" scroll-y show-scrollbar="{{false}}">
+    <view class="list-inner">
+      <block wx:if="{{mode === 'normal'}}">
+        <view class="title">热门院校</view>
+        <view class="hot-group-wrapper">
+          <view class="hot-item" wx:for="{{hotList}}" wx:key="name" data-name="{{item.name}}" bindtap="selectSchool">
+            <view class="hot-badge {{item.name === school ? 'is-selected' : ''}}">{{item.initial}}</view>
+            <view class="hot-name">{{item.name}}</view>
+          </view>
+        </view>
+        <view class="title">全部院校</view>
+        <view class="school-list">
+          <view class="list-item" wx:for="{{allList}}" wx:key="name" data-name="{{item.name}}" bindtap="selectSchool">
+            <view class="school-badge">{{item.initial}}</view>
+            <view class="school-info">
+              <view class="school-name">{{item.name}}</view>
+            </view>
+            <view wx:if="{{item.name === school}}" class="selected-tag">当前</view>
+          </view>
+        </view>
+      </block>
+
+      <block wx:else>
+        <view class="school-list" wx:if="{{searchList.length > 0}}">
+          <view class="list-item" wx:for="{{searchList}}" wx:key="name" data-name="{{item.name}}" bindtap="selectSchool">
+            <view class="school-badge">{{item.initial}}</view>
+            <view class="school-info">
+              <view class="school-name">{{item.name}}</view>
+            </view>
+            <view wx:if="{{item.name === school}}" class="selected-tag">当前</view>
+          </view>
+        </view>
+        <view wx:else class="tip">暂未收录相关学校</view>
+        <view wx:if="{{keyword && !hasExactMatch}}" class="list-item custom-item" bindtap="useCustomSchool">
+          <view class="school-badge custom-badge">自</view>
+          <view class="school-info">
+            <view class="school-name">使用「{{keyword}}」</view>
+            <view class="custom-tip">作为学校名称保存</view>
+          </view>
+        </view>
+      </block>
+      <view class="hint">留空时默认展示当前圈子名称</view>
+      <view class="bottom-space"></view>
+    </view>
+  </scroll-view>
 </view>

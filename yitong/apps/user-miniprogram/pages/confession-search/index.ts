@@ -105,6 +105,18 @@ Page({
     this.setData({ q: e.detail.value });
   },
 
+  // 清除图标：清空输入并回到历史/热搜首页
+  onClearInput() {
+    this.setData({
+      q: '',
+      hasSearched: false,
+      loading: false,
+      postResults: [],
+      userResults: [],
+      tagResults: [],
+    });
+  },
+
   switchTab(e: WechatMiniprogram.TouchEvent) {
     const tab = e.currentTarget.dataset.tab as Tab;
     this.setData({ tab });

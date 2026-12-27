@@ -48,6 +48,89 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+.nav-search-entry {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  height: 60rpx;
+  margin-right: 12rpx;
+  padding: 0 18rpx;
+  border-radius: 30rpx;
+  background: var(--color-bg-2);
+  box-sizing: border-box;
+}
+.nav-search-entry-text {
+  margin-left: 8rpx;
+  font-size: 22rpx;
+  color: var(--color-text-desc);
+  white-space: nowrap;
+}
+.nav-search-icon {
+  width: 28rpx;
+  height: 28rpx;
+  flex-shrink: 0;
+}
+.nav-search-box {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  height: 60rpx;
+  margin-left: 12rpx;
+  padding: 0 16rpx;
+  border-radius: 30rpx;
+  background: var(--color-bg-2);
+  box-sizing: border-box;
+}
+.nav-search-input {
+  flex: 1;
+  min-width: 0;
+  height: 60rpx;
+  margin-left: 10rpx;
+  font-size: 24rpx;
+  color: var(--color-text-base);
+}
+.nav-search-ph {
+  color: var(--color-text-desc);
+}
+.nav-search-clear {
+  flex-shrink: 0;
+  width: 40rpx;
+  height: 40rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.nav-search-clear-icon {
+  width: 26rpx;
+  height: 26rpx;
+}
+.nav-cancel {
+  flex-shrink: 0;
+  margin-left: 12rpx;
+  font-size: 26rpx;
+  color: var(--color-text-link);
+}
+.nav-share-btn {
+  flex-shrink: 0;
+  width: 60rpx;
+  height: 60rpx;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--color-bg-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: normal;
+}
+.nav-share-btn::after {
+  border: none;
+}
+.nav-share-icon {
+  width: 30rpx;
+  height: 30rpx;
+}
 
 /* ===== 加载态 ===== */
 .loading-tip {
@@ -134,6 +217,26 @@
   align-items: center;
   justify-content: flex-end;
   height: 64rpx;
+}
+.follow-actions {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+.push-level-btn {
+  display: flex;
+  align-items: center;
+  height: 52rpx;
+  padding: 0 18rpx;
+  border-radius: 999rpx;
+  background: var(--color-bg-2);
+  font-size: 22rpx;
+  color: var(--color-text-desc);
+}
+.push-level-icon {
+  width: 26rpx;
+  height: 26rpx;
+  margin-right: 6rpx;
 }
 .follow-btn {
   padding: 0 28rpx;

@@ -56,11 +56,6 @@
       </view>
     </view>
   </scroll-view>
-
-  <!-- 悬浮发帖 -->
-  <view wx:if="{{activeMainTab !== 'nearby' && !singlePage}}" class="fab" bindtap="goCreate">
-    <image class="fab-plus fab-plus-img" src="/assets/icons/ui-plus.png" mode="aspectFit" />
-  </view>
 </view>
 
 <!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->

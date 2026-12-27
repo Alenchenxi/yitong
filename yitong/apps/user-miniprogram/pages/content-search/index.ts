@@ -249,6 +249,7 @@ Page({
     jobModuleEnabled: false,
     loading: false,
     history: [] as string[],
+    historyExpanded: false,
     hasSearched: false,
     hotWords: [] as HotWordView[],
     nextCursor: null as string | null,
@@ -515,7 +516,12 @@ Page({
     });
     if (!res.confirm) return;
     clearHistory();
-    this.setData({ history: [] });
+    this.setData({ history: [], historyExpanded: false });
+  },
+
+  // 历史标签展开/收起（对齐逆向 SearchIndex switchAllHistory）
+  toggleHistoryExpand() {
+    this.setData({ historyExpanded: !this.data.historyExpanded });
   },
 
   currentRange(key: TabKey): SearchAggregateRange {

@@ -124,7 +124,7 @@
       <view class="vote-opt-del" wx:if="{{index >= 2}}" data-idx="{{index}}" catchtap="removeVoteOption">
         <view class="icon-del"></view>
       </view>
-      <input class="vote-opt-input {{index < 2 ? 'vote-opt-input-first' : ''}}" value="{{item.text}}" data-idx="{{index}}" bindinput="onVoteOptionInput" maxlength="20" placeholder="编辑选项 {{index + 1}}" placeholder-class="vote-opt-placeholder" />
+      <input class="vote-opt-input {{index < 2 ? 'vote-opt-input-first' : ''}}" value="{{item.text}}" data-idx="{{index}}" bindinput="onVoteOptionInput" maxlength="18" placeholder="编辑选项 {{index + 1}}" placeholder-class="vote-opt-placeholder" />
       <view class="vote-opt-img-wrap" wx:if="{{item.imagePath || item.imageUrl}}">
         <image class="vote-opt-img" src="{{item.imagePath || item.imageUrl}}" mode="aspectFill" data-idx="{{index}}" bindtap="previewVoteOptionImage"></image>
         <view class="vote-opt-img-del" data-idx="{{index}}" catchtap="removeVoteOptionImage">
@@ -147,7 +147,7 @@
       <view class="vote-tip-icon" catchtap="showVoteDaysTip">
         <view class="icon-help"></view>
       </view>
-      <input class="vote-days-input" type="number" value="{{voteDays}}" bindinput="onVoteDaysInput" maxlength="2" placeholder="1-30" placeholder-class="vote-opt-placeholder" />
+      <input class="vote-days-input" type="number" value="{{voteDays}}" bindinput="onVoteDaysInput" maxlength="2" placeholder="输入有效期" placeholder-class="vote-opt-placeholder" />
       <text class="vote-days-unit">天</text>
     </view>
     <view class="section-tip">有效期最短 1 天、最长 30 天；匿名帖不支持投票；投票发布后不可修改</view>

@@ -38,6 +38,10 @@ Page({
     this.setData({ nickname: e.detail.value });
   },
 
+  clearInput() {
+    this.setData({ nickname: '' });
+  },
+
   async onSave() {
     if (this.data.saving) return;
     const nickname = this.data.nickname.trim();

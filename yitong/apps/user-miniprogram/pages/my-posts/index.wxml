@@ -1,4 +1,15 @@
 <view class="page page-theme-root theme-{{theme}} theme-color-{{themeColorName}}">
+  <view class="top-row">
+    <view class="search-bar">
+      <view class="search-box">
+        <image class="search-icon ui-icon ui-icon-sm" src="/assets/icons/ui-search.png" mode="aspectFit" />
+        <input class="search-input" placeholder="搜索我的帖子" value="{{keyword}}" confirm-type="search" bindinput="onKeywordInput" />
+        <view wx:if="{{keyword}}" class="search-clear" catchtap="onClearKeyword"><image class="clear-icon-img" src="/assets/icons/ui-close.png" mode="aspectFit" /></view>
+      </view>
+    </view>
+    <view class="manage-btn" wx:if="{{canManageTab}}" catchtap="onToggleManage">{{manageMode ? '完成' : '管理'}}</view>
+  </view>
+
   <scroll-view scroll-x class="tabs-scroll">
     <view class="tabs">
       <text class="tab {{activeTab === 'posts' ? 'active' : ''}}" data-tab="posts" catchtap="switchTab">我的发布</text>
@@ -13,40 +24,61 @@
     <view class="list-scroll-inner">
       <view class="list" wx:if="{{posts.length > 0}}">
         <view
-          class="item"
+          class="item {{manageMode ? 'item-managing' : ''}}"
           wx:for="{{posts}}"
           wx:key="id"
+          data-id="{{item.id}}"
+          bindtap="onItemTap"
         >
-          <view class="item-main" data-id="{{item.id}}" bindtap="goDetail">
-            <view class="content">
-              <text wx:if="{{item.isAuditPending}}" class="badge badge-pending">审核中</text>
-              <text wx:if="{{item.isAuditRejected}}" class="badge badge-rejected">未通过</text>
-              <text wx:if="{{activeTab === 'private'}}" class="badge badge-private">私密</text>
-              <!-- P22 W2 闲置交易：已售出 / 在售状态 -->
-              <text wx:if="{{item.isSold}}" class="badge badge-sold">已售出</text>
-              <text wx:if="{{activeTab === 'trade' && !item.isSold}}" class="badge badge-onsale">在售</text>
-              <text wx:if="{{item.platformPublished}}" class="yt-platform-badge">平台发布</text><text>{{item.content}}</text>
+          <view class="item-check" wx:if="{{manageMode}}">
+            <image class="item-check-img" src="{{item.checked ? '/assets/icons/ui-checkbox-on.png' : '/assets/icons/ui-checkbox-off.png'}}" mode="aspectFit" />
+          </view>
+          <view class="item-body">
+            <view class="item-main">
+              <view class="content">
+                <text wx:if="{{item.isAuditPending}}" class="badge badge-pending">审核中</text>
+                <text wx:if="{{item.isAuditRejected}}" class="badge badge-rejected">未通过</text>
+                <text wx:if="{{activeTab === 'private'}}" class="badge badge-private">私密</text>
+                <!-- P22 W2 闲置交易：已售出 / 在售状态 -->
+                <text wx:if="{{item.isSold}}" class="badge badge-sold">已售出</text>
+                <text wx:if="{{activeTab === 'trade' && !item.isSold}}" class="badge badge-onsale">在售</text>
+                <text wx:if="{{item.platformPublished}}" class="yt-platform-badge">平台发布</text><text>{{item.content}}</text>
+              </view>
+              <view class="meta">
+                <text>{{item.timeText}}</text>
+                <view class="stats" wx:if="{{item.likeCount !== undefined && activeTab !== 'favorites'}}"><image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-heart.png" mode="aspectFit" />{{item.likeCount}} · <image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-comment.png" mode="aspectFit" />{{item.commentCount}}</view>
+              </view>
             </view>
-            <view class="meta">
-              <text>{{item.timeText}}</text>
-              <view class="stats" wx:if="{{item.likeCount !== undefined && activeTab !== 'favorites'}}"><image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-heart.png" mode="aspectFit" />{{item.likeCount}} · <image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-comment.png" mode="aspectFit" />{{item.commentCount}}</view>
+            <view class="item-actions" wx:if="{{!manageMode}}">
+              <!-- 擦亮帖子入口：跳现有 boost 曝光页 -->
+              <text wx:if="{{activeTab === 'posts' || activeTab === 'private' || activeTab === 'trade'}}" class="action action-boost" data-id="{{item.id}}" catchtap="onBoostPost">擦亮帖子</text>
+              <!-- P22 W2 我的闲置：标记已售出 / 重新上架 -->
+              <text wx:if="{{activeTab === 'trade'}}" class="action" data-id="{{item.id}}" catchtap="onToggleTrade">{{item.tradeActionText}}</text>
+              <!-- CR-007 我的发布/私密 tab：本人编辑/删除入口 -->
+              <text wx:if="{{activeTab === 'posts' || activeTab === 'private' || activeTab === 'trade'}}" class="action" data-id="{{item.id}}" catchtap="continueDraft">编辑</text>
+              <text wx:if="{{activeTab === 'posts' || activeTab === 'private' || activeTab === 'trade'}}" class="action danger" data-id="{{item.id}}" catchtap="onDeletePost">删除</text>
             </view>
           </view>
-          <!-- P22 W2 我的闲置：标记已售出 / 重新上架 -->
-          <text wx:if="{{activeTab === 'trade'}}" class="action" data-id="{{item.id}}" catchtap="onToggleTrade">{{item.tradeActionText}}</text>
-          <!-- CR-007 我的发布/私密 tab：本人编辑/删除入口 -->
-          <text wx:if="{{activeTab === 'posts' || activeTab === 'private' || activeTab === 'trade'}}" class="action" data-id="{{item.id}}" catchtap="continueDraft">编辑</text>
-          <text wx:if="{{activeTab === 'posts' || activeTab === 'private' || activeTab === 'trade'}}" class="action danger" data-id="{{item.id}}" catchtap="onDeletePost">删除</text>
         </view>
       </view>
       <view class="empty" wx:elif="{{!loading}}">
         <image class="empty-emoji empty-img" src="/assets/images/empty-post.jpg" mode="aspectFit" />
-        <view class="empty-text">{{activeTab === 'posts' ? '还没发过帖子' : activeTab === 'trade' ? '还没有发过闲置' : activeTab === 'liked' ? '还没有点赞过帖子' : activeTab === 'favorites' ? '还没有收藏帖子' : activeTab === 'commented' ? '还没评论过帖子' : '还没有私密投稿'}}</view>
+        <view class="empty-text">{{keyword ? '没有找到匹配的帖子' : activeTab === 'posts' ? '还没发过帖子' : activeTab === 'trade' ? '还没有发过闲置' : activeTab === 'liked' ? '还没有点赞过帖子' : activeTab === 'favorites' ? '还没有收藏帖子' : activeTab === 'commented' ? '还没评论过帖子' : '还没有私密投稿'}}</view>
       </view>
       <view class="loading" wx:if="{{loading}}">加载中...</view>
       <view class="tip" wx:elif="{{!hasMore && posts.length > 0}}">没有更多了</view>
     </view>
   </scroll-view>
+
+  <!-- 管理态底部固定操作栏（普通布局常驻底部，列表区独立内滚） -->
+  <view class="manage-bar" wx:if="{{manageMode}}">
+    <view class="manage-all" catchtap="onToggleSelectAll">
+      <image class="manage-check-img" src="{{allSelected ? '/assets/icons/ui-checkbox-on.png' : '/assets/icons/ui-checkbox-off.png'}}" mode="aspectFit" />
+      <text class="manage-all-text">全选</text>
+    </view>
+    <text class="manage-count">已选 {{selectedCount}} 条</text>
+    <view class="manage-remove {{selectedCount === 0 || batchDeleting ? 'disabled' : ''}}" catchtap="onBatchDelete">{{batchDeleting ? '处理中…' : '删除'}}</view>
+  </view>
 </view>
 
 <!-- P2-81 版本升级弹窗（全局组件，utils/update.ts 广播驱动） -->

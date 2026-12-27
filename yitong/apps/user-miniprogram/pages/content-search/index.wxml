@@ -33,8 +33,14 @@
         </view>
       </scroll-view>
       <view class="filter-actions">
-        <text class="filter-action" catchtap="resetFilter">重置</text>
-        <text class="filter-action filter-action-primary" catchtap="closeFilter">收起</text>
+        <view class="filter-action" catchtap="resetFilter">
+          <image class="filter-action-icon" src="/assets/icons/ui-refresh.png" mode="aspectFit" />
+          <text>重置</text>
+        </view>
+        <view class="filter-action filter-action-primary" catchtap="closeFilter">
+          <image class="filter-action-icon" src="/assets/icons/ui-chevron-up.png" mode="aspectFit" />
+          <text>收起</text>
+        </view>
       </view>
     </view>
   </view>
@@ -55,7 +61,7 @@
     </view>
     <view class="section" wx:if="{{hotWords.length}}">
       <view class="section-head">
-        <text class="section-title">热搜</text>
+        <text class="section-title">热门搜索</text>
       </view>
       <view class="hot-grid">
         <view class="hot-item {{item.hot ? 'hot' : ''}}" wx:for="{{hotWords}}" wx:key="text" data-kw="{{item.text}}" catchtap="tapHot">
@@ -66,14 +72,23 @@
     </view>
     <view class="section" wx:if="{{history.length}}">
       <view class="section-head">
-        <text class="section-title">历史搜索</text>
-        <text class="section-action" catchtap="clearHistoryTap">清空</text>
+        <text class="section-title">搜索历史</text>
+        <view class="section-actions">
+          <view class="section-icon-btn" catchtap="clearHistoryTap" aria-role="button" aria-label="清空搜索历史">
+            <image class="section-icon-img" src="/assets/icons/form-trash.png" mode="aspectFit" />
+          </view>
+          <view wx:if="{{history.length > 6}}" class="section-divider"></view>
+          <view wx:if="{{history.length > 6}}" class="section-icon-btn" catchtap="toggleHistoryExpand" aria-role="button" aria-label="展开或收起搜索历史">
+            <image class="section-icon-img" src="{{historyExpanded ? '/assets/icons/ui-chevron-up.png' : '/assets/icons/ui-chevron-down.png'}}" mode="aspectFit" />
+          </view>
+        </view>
       </view>
       <view class="chips">
-        <view class="chip" wx:for="{{history}}" wx:key="*this">
-          <text class="chip-text" data-kw="{{item}}" catchtap="tapHistory">{{item}}</text>
-          <image class="chip-del chip-del-img" data-kw="{{item}}" catchtap="deleteHistoryTap" src="/assets/icons/ui-close.png" mode="aspectFit" />
-        </view>
+        <block wx:for="{{history}}" wx:key="*this">
+          <view class="chip" wx:if="{{historyExpanded || index < 6}}">
+            <text class="chip-text" data-kw="{{item}}" catchtap="tapHistory">{{item}}</text>
+          </view>
+        </block>
       </view>
     </view>
   </block>
@@ -84,6 +99,7 @@
     <view wx:if="{{localFallback}}" class="local-fallback-tip">本校内容不足，以下展示全网</view>
     <!-- 待上线/独立入口类型提示 -->
     <view class="empty" wx:if="{{resultKind === 'pending'}}">
+      <view class="empty-info-icon"></view>
       <view>{{pendingHint}}</view>
       <view wx:if="{{type === 'party'}}" class="pending-action" catchtap="goPartySearch">前往攒局搜索 ›</view>
     </view>
@@ -168,7 +184,10 @@
         </view>
       </block>
 
-      <view class="empty" wx:if="{{!loading && postResults.length === 0}}">{{pendingHint ? pendingHint : '没有找到对应的搜索内容'}}</view>
+      <view class="empty" wx:if="{{!loading && postResults.length === 0}}">
+        <view class="empty-info-icon"></view>
+        <text>{{pendingHint ? pendingHint : '没有找到对应的搜索内容'}}</text>
+      </view>
       <view class="list-end" wx:if="{{loadingMore}}">加载中…</view>
       <view class="list-end" wx:elif="{{hasSearched && postResults.length > 0 && !hasMore}}">已经到底了</view>
     </block>
@@ -180,7 +199,10 @@
         <view class="job-desc"><text wx:for="{{item.descSegments}}" wx:for-item="seg" wx:key="k" class="{{seg.hit ? 'seg-hit' : ''}}">{{seg.text}}</text></view>
         <view class="job-meta">{{item.merchantShopName}} · {{item.salary}} · {{item.location}}</view>
       </view>
-      <view class="empty" wx:if="{{!loading && jobResults.length === 0}}">{{pendingHint ? pendingHint : '没有找到对应的搜索内容'}}</view>
+      <view class="empty" wx:if="{{!loading && jobResults.length === 0}}">
+        <view class="empty-info-icon"></view>
+        <text>{{pendingHint ? pendingHint : '没有找到对应的搜索内容'}}</text>
+      </view>
       <view class="list-end" wx:if="{{loadingMore}}">加载中…</view>
       <view class="list-end" wx:elif="{{hasSearched && jobResults.length > 0 && !hasMore}}">已经到底了</view>
     </block>
@@ -195,7 +217,10 @@
           <view class="society-meta">{{item.postCount}} 帖子 · {{item.followerCount}} 关注 · {{item.popularity}} 人气</view>
         </view>
       </view>
-      <view class="empty" wx:if="{{!loading && societyResults.length === 0}}">没有找到对应的搜索内容</view>
+      <view class="empty" wx:if="{{!loading && societyResults.length === 0}}">
+        <view class="empty-info-icon"></view>
+        <text>没有找到对应的搜索内容</text>
+      </view>
     </block>
 
     <!-- 树洞结果（既有能力保留） -->
@@ -205,7 +230,10 @@
         <view class="post-content"><text wx:for="{{item.contentSegments}}" wx:for-item="seg" wx:key="k" class="{{seg.hit ? 'seg-hit' : ''}}">{{seg.text}}</text></view>
         <view class="post-meta">{{item.timeText}} · <image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-heart.png" mode="aspectFit" />{{item.likeCount}} · <image class="stat-icon ui-icon ui-icon-sm" src="/assets/icons/ui-comment.png" mode="aspectFit" />{{item.commentCount}}</view>
       </view>
-      <view class="empty" wx:if="{{!loading && treeholeResults.length === 0}}">{{pendingHint ? pendingHint : '没有找到对应的搜索内容'}}</view>
+      <view class="empty" wx:if="{{!loading && treeholeResults.length === 0}}">
+        <view class="empty-info-icon"></view>
+        <text>{{pendingHint ? pendingHint : '没有找到对应的搜索内容'}}</text>
+      </view>
     </block>
   </block>
 

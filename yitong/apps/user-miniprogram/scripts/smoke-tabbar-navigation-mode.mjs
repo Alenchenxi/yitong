@@ -64,6 +64,11 @@ for (const [pagePath, title, back] of [
   assert.equal(config.navigationStyle, 'custom', `${pagePath} 必须与其他 tab 页统一使用 custom 导航`);
 
   if (!title) continue;
+  if (pagePath === 'pages/profile/index') {
+    const template = readFileSync(resolve(root, `${pagePath}.wxml`), 'utf8');
+    assert.match(template, /mine-nav-title[^>]*>我的</, '我的页主题色头图展示标题「我的」');
+    continue;
+  }
   assert.equal(
     config.usingComponents?.['tab-page-header'],
     '/components/tab-page-header/index',

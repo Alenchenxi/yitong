@@ -239,7 +239,7 @@
 }
 .textarea {
   width: 100%;
-  min-height: 360rpx;
+  min-height: 420rpx;
   padding: 0;
   background: transparent;
   font-size: 32rpx;
@@ -298,9 +298,9 @@
 .media-grid {
   display: grid;
   grid-template-columns: repeat(3, 190rpx);
-  gap: 16rpx;
+  gap: 24rpx;
   background: var(--yt-card);
-  padding: 24rpx 30rpx 28rpx;
+  padding: 24rpx 104rpx 28rpx 30rpx;
   margin-bottom: 12rpx;
   box-sizing: border-box;
 }
@@ -467,7 +467,7 @@
   align-items: center;
 }
 .vote-days-input {
-  width: 140rpx;
+  width: 180rpx;
   height: 64rpx;
   margin-left: auto;
   padding: 0 16rpx;

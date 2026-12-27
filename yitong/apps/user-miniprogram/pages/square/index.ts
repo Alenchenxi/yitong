@@ -82,6 +82,7 @@ interface HotTenDisplayItem {
 // P17 Banner 24 栅格：按数量分配 small(span8)/medium(span12)/large(span24)
 interface BannerGridItem extends BannerVo {
   sizeClass: 'small' | 'medium' | 'large';
+  hasImage: boolean;
 }
 
 // P17 置顶帖区（duoduo top-timeline-container）展示模型
@@ -164,7 +165,7 @@ function buildBannerCards(list: BannerVo[]): BannerGridItem[] {
   if (list.length === 0) return [];
   const sizeClass: BannerGridItem['sizeClass'] =
     list.length === 1 ? 'large' : list.length === 2 ? 'medium' : 'small';
-  return list.map((banner) => ({ ...banner, sizeClass }));
+  return list.map((banner) => ({ ...banner, sizeClass, hasImage: !!banner.imageUrl }));
 }
 
 function buildPinnedPostView(post: PostVo): PinnedPostView {

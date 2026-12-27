@@ -93,6 +93,27 @@
       </view>
     </view>
 
+    <!-- 玩法介绍（逆向 small-card toIntro；无独立说明页，页内折叠说明） -->
+    <view class="card intro-card">
+      <view class="intro-head" bindtap="toggleIntro">
+        <view class="intro-title-wrap">
+          <image class="intro-icon ui-icon ui-icon-sm" src="/assets/icons/ui-bulb.png" mode="aspectFit" />
+          <text class="intro-title">玩法介绍</text>
+        </view>
+        <text class="intro-toggle">{{introExpanded ? '收起' : '展开'}}</text>
+      </view>
+      <view class="intro-sub" wx:if="{{!introExpanded}}">了解秋波暗号怎么发、怎么猜</view>
+      <view class="intro-body" wx:if="{{introExpanded}}">
+        <view class="intro-step">1. 设置专属秋波暗号（入学年份 + 姓名首字母），分享给同学</view>
+        <view class="intro-step">2. 给心动的人送秋波，互送秋波即匹配成功</view>
+        <view class="intro-step">3. 收到秋波后输入对方暗号，猜猜 TA 是谁</view>
+        <view class="intro-step">4. 鼓掌、被猜、收到秋波都会计入排行榜人气</view>
+        <view class="intro-step">{{codeFormatTip}}</view>
+        <view class="intro-step">{{freeSendTip}}</view>
+        <view class="intro-step">{{guessTip}}</view>
+      </view>
+    </view>
+
     <view class="card">
       <view class="card-title">秋波数据</view>
       <view class="stat-grid">

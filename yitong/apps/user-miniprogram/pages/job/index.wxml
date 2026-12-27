@@ -3,7 +3,7 @@
   <view slot="actions" class="topbar">
     <view class="search-box" bindtap="goSearch">
       <image class="search-icon ui-icon ui-icon-sm" src="/assets/icons/ui-search.png" mode="aspectFit" />
-      <text class="search-ph">搜索兼职岗位</text>
+      <text class="search-ph">搜索意向岗位</text>
     </view>
     <view
       class="filter-trigger {{filterCount > 0 ? 'active' : ''}}"
