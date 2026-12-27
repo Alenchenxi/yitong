@@ -4,6 +4,8 @@ import { BizException } from '../../common/exceptions/biz.exception';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ConfessionService } from '../confession/confession.service';
 import { MediaCheckService } from '../moderation/media-check.service';
+import { MEDIA_CHECK_BIZ_TYPE_LABELS } from '../moderation/media-check.constants';
+import { MEDIA_CHECK_QUERY_BIZ_TYPES } from './dto/list-media-checks-query.dto';
 import { NotificationService, NotificationType } from '../notification/notification.service';
 import { PointsService } from '../points/points.service';
 import {
@@ -430,7 +432,7 @@ export class AdminService {
     if (query.status && (Object.values(MediaCheckStatus) as string[]).includes(query.status)) {
       where.status = query.status as MediaCheckStatus;
     }
-    if (query.bizType === 'post' || query.bizType === 'anon_post') {
+    if (query.bizType && (MEDIA_CHECK_QUERY_BIZ_TYPES as readonly string[]).includes(query.bizType)) {
       where.bizType = query.bizType;
     }
     if (!access.isPlatform) {
@@ -478,6 +480,7 @@ export class AdminService {
         suggest: t.suggest,
         errno: t.errno,
         bizType: t.bizType,
+        bizTypeLabel: MEDIA_CHECK_BIZ_TYPE_LABELS[t.bizType] ?? t.bizType,
         bizId: t.bizId,
         retryCount: t.retryCount,
         expireAt: t.expireAt.toISOString(),

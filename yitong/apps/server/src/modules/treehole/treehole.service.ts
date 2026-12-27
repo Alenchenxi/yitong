@@ -515,15 +515,20 @@ export class TreeholeService {
     }
     const images = dto.videoUrl ? [] : dto.images ?? [];
     // 编辑重走内容安全（含私密帖，对齐表白墙 editPost）
-    await this.moderation.checkText(dto.content, await this.resolveAnonOpenid(anonId));
-    for (const url of images) {
-      await this.moderation.checkImage(url);
+    const editorOpenid = await this.resolveAnonOpenid(anonId);
+    await this.moderation.checkText(dto.content, editorOpenid);
+    // P25-04：开关开启时编辑图片改走先发后审（更新后异步提交；openid 仅进内部审核表）
+    const asyncImageCheck = this.moderation.isImageAsyncEnabled?.() === true;
+    if (!asyncImageCheck) {
+      for (const url of images) {
+        await this.moderation.checkImage(url);
+      }
+      if (dto.videoCover) {
+        await this.moderation.checkImage(dto.videoCover);
+      }
     }
     if (dto.videoUrl) {
       this.moderation.checkVideoStub(dto.videoUrl);
-    }
-    if (dto.videoCover) {
-      await this.moderation.checkImage(dto.videoCover);
     }
     if (dto.mood) {
       await this.assertTagsInLibrary('mood', [dto.mood]);
@@ -556,6 +561,22 @@ export class TreeholeService {
       },
       include: { _count: { select: { comments: true } } },
     });
+    if (asyncImageCheck) {
+      const editedImages = [...images, ...(dto.videoCover ? [dto.videoCover] : [])].filter(
+        (url): url is string => !!url,
+      );
+      if (editedImages.length > 0) {
+        void Promise.resolve(
+          this.moderation.submitMediaChecksForBiz?.({
+            bizType: 'anon_post_edit',
+            bizId: postId,
+            openid: editorOpenid,
+            mediaUrls: editedImages,
+            type: 'image',
+          }),
+        ).catch(() => undefined);
+      }
+    }
     return this.toVo(updated);
   }
 
@@ -1830,12 +1851,27 @@ export class TreeholeService {
     if (content) {
       await this.moderation.checkText(content, ownerOpenid);
     }
-    for (const url of images) {
-      await this.moderation.checkImage(url);
+    // P25-04：开关开启时评论图片改走先发后审（评论落库后异步提交；openid 仅进内部审核表）
+    const asyncImageCheck = this.moderation.isImageAsyncEnabled?.() === true;
+    if (!asyncImageCheck) {
+      for (const url of images) {
+        await this.moderation.checkImage(url);
+      }
     }
     const comment = await this.prisma.anonComment.create({
       data: { postId, anonId, content, images, parentId, replyToAnonId },
     });
+    if (asyncImageCheck && images.length > 0) {
+      void Promise.resolve(
+        this.moderation.submitMediaChecksForBiz?.({
+          bizType: 'anon_comment',
+          bizId: comment.id,
+          openid: ownerOpenid,
+          mediaUrls: images,
+          type: 'image',
+        }),
+      ).catch(() => undefined);
+    }
     const nicknameMap = replyToAnonId
       ? await this.resolveAnonNicknames([replyToAnonId])
       : new Map<string, string>();

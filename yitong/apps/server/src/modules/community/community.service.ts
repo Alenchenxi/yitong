@@ -287,18 +287,21 @@ export class CommunityService {
     const name = dto.name.trim();
     await this.moderation.checkText(name, openid);
     if (dto.description) await this.moderation.checkText(dto.description, openid);
-    await Promise.all(
-      [dto.logo, dto.backgroundImage]
-        .filter((url): url is string => Boolean(url))
-        .map((url) => this.moderation.checkImage(url)),
+    // P25-04：开关开启时圈子图片改走先发后审（创建后异步提交），关闭时保持同步 checkImage
+    const asyncImageCheck = this.moderation.isImageAsyncEnabled?.() === true;
+    const communityImages = [dto.logo, dto.backgroundImage].filter(
+      (url): url is string => Boolean(url),
     );
+    if (!asyncImageCheck) {
+      await Promise.all(communityImages.map((url) => this.moderation.checkImage(url)));
+    }
 
     // P2-26 读审核开关（缺/为 false → 旧行为）
     const cfg = await this.prisma.appConfig.findUnique({ where: { key: CFG_COMMUNITY_NEED_REVIEW } });
     const needReview = cfg?.value === true
       && !(await this.publicationPolicy.isPlatformUser(uid));
 
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const community = await tx.community.create({
         data: {
           name,
@@ -322,6 +325,18 @@ export class CommunityService {
       }
       return { ...this.toVo(community, CommunityMemberRole.OWNER), pending: needReview };
     });
+    if (asyncImageCheck && communityImages.length > 0) {
+      void Promise.resolve(
+        this.moderation.submitMediaChecksForBiz?.({
+          bizType: 'community',
+          bizId: result.id,
+          openid,
+          mediaUrls: communityImages,
+          type: 'image',
+        }),
+      ).catch(() => undefined);
+    }
+    return result;
   }
 
   /**
@@ -384,13 +399,15 @@ export class CommunityService {
     const owner = await this.prisma.user.findUnique({ where: { id: uid }, select: { openid: true } });
     await this.moderation.checkText(c.name, owner?.openid);
     if (c.description) await this.moderation.checkText(c.description, owner?.openid);
-    await Promise.all(
-      [c.logo, c.backgroundImage]
-        .filter((url): url is string => Boolean(url))
-        .map((url) => this.moderation.checkImage(url)),
+    const asyncImageCheck = this.moderation.isImageAsyncEnabled?.() === true;
+    const communityImages = [c.logo, c.backgroundImage].filter(
+      (url): url is string => Boolean(url),
     );
+    if (!asyncImageCheck) {
+      await Promise.all(communityImages.map((url) => this.moderation.checkImage(url)));
+    }
 
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const updated = await tx.community.update({
         where: { id },
         data: {
@@ -405,6 +422,18 @@ export class CommunityService {
       });
       return { ...this.toVo(updated, CommunityMemberRole.OWNER), pending: true };
     });
+    if (asyncImageCheck && communityImages.length > 0) {
+      void Promise.resolve(
+        this.moderation.submitMediaChecksForBiz?.({
+          bizType: 'community',
+          bizId: id,
+          openid: owner?.openid,
+          mediaUrls: communityImages,
+          type: 'image',
+        }),
+      ).catch(() => undefined);
+    }
+    return result;
   }
 
   /** 加入圈子（同时置为当前圈子） */

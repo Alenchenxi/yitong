@@ -328,8 +328,9 @@ export class ConfessionService {
         await this.moderation.checkText(opt, openid);
       }
       // P3 选项图内容安全（已上传 URL；空串跳过）
+      // P25-04：开关开启时投票选项图改走先发后审（帖子落库后异步提交）
       for (const img of voteInput.optionImages) {
-        if (img) await this.moderation.checkImage(img);
+        if (img && !asyncImageCheck) await this.moderation.checkImage(img);
       }
     }
 
@@ -425,6 +426,20 @@ export class ConfessionService {
         await this.points.awardPost(uid, post.id).catch((e) =>
           this.logger.warn(`points awardPost failed: ${e instanceof Error ? e.message : String(e)}`),
         );
+      }
+    }
+    if (asyncImageCheck && voteInput) {
+      const voteImages = voteInput.optionImages.filter((img): img is string => !!img);
+      if (voteImages.length > 0) {
+        void Promise.resolve(
+          this.moderation.submitMediaChecksForBiz?.({
+            bizType: 'post_edit',
+            bizId: post.id,
+            openid,
+            mediaUrls: voteImages,
+            type: 'image',
+          }),
+        ).catch(() => undefined);
       }
     }
     return this.toPostVo(post);
@@ -835,8 +850,12 @@ export class ConfessionService {
       throw new BizException(20003, '图片与视频不能同时发布', HttpStatus.BAD_REQUEST);
     }
     await this.moderation.checkText(dto.content, openid);
-    for (const url of dto.images ?? []) await this.moderation.checkImage(url);
-    if (dto.videoCover) await this.moderation.checkImage(dto.videoCover);
+    // P25-04：开关开启时编辑图片改走先发后审（更新后异步提交）
+    const asyncImageCheck = this.moderation.isImageAsyncEnabled?.() === true;
+    if (!asyncImageCheck) {
+      for (const url of dto.images ?? []) await this.moderation.checkImage(url);
+      if (dto.videoCover) await this.moderation.checkImage(dto.videoCover);
+    }
     if (dto.videoUrl) this.moderation.checkVideoStub(dto.videoUrl);
 
     // P0-31 投票编辑：已有投票且携带 vote → 400 拒（投票创建后不可改）；
@@ -857,7 +876,7 @@ export class ConfessionService {
         await this.moderation.checkText(opt, openid);
       }
       for (const img of voteCreate.optionImages) {
-        if (img) await this.moderation.checkImage(img);
+        if (img && !asyncImageCheck) await this.moderation.checkImage(img);
       }
     }
 
@@ -896,6 +915,24 @@ export class ConfessionService {
       include: postInclude(uid),
     });
     invalidateFeedCache();
+    if (asyncImageCheck) {
+      const editedImages = [
+        ...(dto.images ?? []),
+        ...(dto.videoCover ? [dto.videoCover] : []),
+        ...(voteCreate?.optionImages.filter((img): img is string => !!img) ?? []),
+      ].filter((url): url is string => !!url);
+      if (editedImages.length > 0) {
+        void Promise.resolve(
+          this.moderation.submitMediaChecksForBiz?.({
+            bizType: 'post_edit',
+            bizId: postId,
+            openid,
+            mediaUrls: editedImages,
+            type: 'image',
+          }),
+        ).catch(() => undefined);
+      }
+    }
     // 搜索关键词订阅命中：草稿/私密→公开编辑后异步触发（已有通知去重，不阻塞编辑）
     if (updated.visibility === 'PUBLIC' && post.visibility !== 'PUBLIC') {
       this.subscriptionNotify.schedule({
@@ -1196,7 +1233,8 @@ export class ConfessionService {
     if (dto.content.trim()) {
       await this.moderation.checkText(dto.content, openid);
     }
-    if (image) {
+    const asyncImageCheck = this.moderation.isImageAsyncEnabled?.() === true;
+    if (image && !asyncImageCheck) {
       await this.moderation.checkImage(image);
     }
 
@@ -1229,6 +1267,17 @@ export class ConfessionService {
       },
     });
     invalidateFeedCache();
+    if (asyncImageCheck && image) {
+      void Promise.resolve(
+        this.moderation.submitMediaChecksForBiz?.({
+          bizType: 'post_comment',
+          bizId: comment.id,
+          openid,
+          mediaUrls: [image],
+          type: 'image',
+        }),
+      ).catch(() => undefined);
+    }
     // 人品任务：评论（≥5 字未删）每日最多 3 条每条 +5；失败不阻断评论
     if (this.points) {
       await this.points.awardComment(uid, comment.id, dto.content).catch((e) =>

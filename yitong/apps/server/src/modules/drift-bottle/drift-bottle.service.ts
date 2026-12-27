@@ -260,9 +260,11 @@ export class DriftBottleService {
       );
     }
     // 内容安全：文字必过 checkText（传真实 openid），单图必过 checkImage；命中违规抛 90002
+    // P25-04：开关开启时瓶子图改走先发后审（落库后异步提交，openid 仅写内部审核表，匿名红线不变）
+    const asyncImageCheck = this.moderation.isImageAsyncEnabled?.() === true;
     const openid = await this.resolveOpenidByUserId(profile.userId);
     await this.moderation.checkText(content, openid);
-    if (imageUrl) {
+    if (imageUrl && !asyncImageCheck) {
       await this.moderation.checkImage(imageUrl);
     }
     const bottle = await this.prisma.driftBottle.create({
@@ -273,6 +275,17 @@ export class DriftBottleService {
         imageUrl,
       },
     });
+    if (asyncImageCheck && imageUrl) {
+      void Promise.resolve(
+        this.moderation.submitMediaChecksForBiz?.({
+          bizType: 'drift_bottle',
+          bizId: bottle.id,
+          openid,
+          mediaUrls: [imageUrl],
+          type: 'image',
+        }),
+      ).catch(() => undefined);
+    }
     return this.toBottleVo(bottle);
   }
 

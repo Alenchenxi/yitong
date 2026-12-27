@@ -356,6 +356,8 @@ export class ActivityService {
     // msgSecCheck v2 必传真实 openid（P2-86），缺失会导致微信返回业务错误 → 生产 fail-closed 90003
     const creator = await this.prisma.user.findUnique({ where: { id: uid }, select: { openid: true } });
     await this.moderation.checkText(`${dto.title}\n${dto.description}`, creator?.openid);
+    // P25-04：封面图开关开启时走先发后审（创建后异步提交）；开关关闭保持旧行为不新增同步拦截
+    const asyncImageCheck = this.moderation.isImageAsyncEnabled?.() === true;
 
     // P11 社团活动：可选挂社团；圈子活动必须挂本圈社团
     const societyId = dto.societyId?.trim() || null;
@@ -403,6 +405,17 @@ export class ActivityService {
       },
     });
     if (publish) void this.notifyInterestedPublished(activity);
+    if (asyncImageCheck && dto.coverImage) {
+      void Promise.resolve(
+        this.moderation.submitMediaChecksForBiz?.({
+          bizType: 'activity',
+          bizId: activity.id,
+          openid: creator?.openid,
+          mediaUrls: [dto.coverImage],
+          type: 'image',
+        }),
+      ).catch(() => undefined);
+    }
     return this.detail(uid, activity.id);
   }
 
@@ -411,6 +424,7 @@ export class ActivityService {
     await this.assertManager(activity, uid);
     const editor = await this.prisma.user.findUnique({ where: { id: uid }, select: { openid: true } });
     await this.moderation.checkText(`${dto.title}\n${dto.description}`, editor?.openid);
+    const asyncImageCheck = this.moderation.isImageAsyncEnabled?.() === true;
 
     const startTime = this.parseDate(dto.startTime, '活动开始');
     const endTime = this.parseDate(dto.endTime, '活动结束');
@@ -471,6 +485,17 @@ export class ActivityService {
     if (importantChanged) {
       // P23-01：关键信息变更 → 通知正式参与人 + 感兴趣用户（按变更内容指纹幂等去重）
       void this.notifyActivityChanged(updated);
+    }
+    if (asyncImageCheck && dto.coverImage) {
+      void Promise.resolve(
+        this.moderation.submitMediaChecksForBiz?.({
+          bizType: 'activity',
+          bizId: id,
+          openid: editor?.openid,
+          mediaUrls: [dto.coverImage],
+          type: 'image',
+        }),
+      ).catch(() => undefined);
     }
     return this.detail(uid, id);
   }
@@ -709,12 +734,22 @@ export class ActivityService {
     const form = this.readForm(activity);
     const data = this.validateFormData(form, dto.data);
     // 内容安全：文本字段 checkText、图片字段 checkImage（红线：用户输入内联审核）
+    // P25-04：开关开启时报名图片改走先发后审（报名落库后异步提交）
+    const asyncImageCheck = this.moderation.isImageAsyncEnabled?.() === true;
+    const enrollmentImages: string[] = [];
     const user = await this.prisma.user.findUnique({ where: { id: uid }, select: { openid: true } });
     for (const field of form) {
       const value = data[field.key];
       if (value === undefined) continue;
       if (field.type === 'image') {
-        for (const url of value as string[]) await this.moderation.checkImage(url);
+        const urls = (Array.isArray(value) ? value : []).filter(
+          (url): url is string => typeof url === 'string' && !!url,
+        );
+        if (asyncImageCheck) {
+          enrollmentImages.push(...urls);
+        } else {
+          for (const url of urls) await this.moderation.checkImage(url);
+        }
       } else if (typeof value === 'string' && ['text', 'textarea'].includes(field.type)) {
         await this.moderation.checkText(value, user?.openid);
       }
@@ -759,6 +794,17 @@ export class ActivityService {
       await this.notifyManagers(id, activity, '有新报名待审核', `「${activity.title}」有新的报名待审核`);
     }
     void this.larkSync.markPending(id, enrollment.id).catch(() => undefined);
+    if (asyncImageCheck && enrollmentImages.length > 0) {
+      void Promise.resolve(
+        this.moderation.submitMediaChecksForBiz?.({
+          bizType: 'activity_enrollment',
+          bizId: enrollment.id,
+          openid: user?.openid,
+          mediaUrls: enrollmentImages,
+          type: 'image',
+        }),
+      ).catch(() => undefined);
+    }
     return this.detail(uid, id);
   }
 
@@ -777,12 +823,21 @@ export class ActivityService {
 
     const form = this.readForm(activity);
     const data = this.validateFormData(form, dto.data);
+    const asyncImageCheck = this.moderation.isImageAsyncEnabled?.() === true;
+    const enrollmentImages: string[] = [];
     const user = await this.prisma.user.findUnique({ where: { id: uid }, select: { openid: true } });
     for (const field of form) {
       const value = data[field.key];
       if (value === undefined) continue;
       if (field.type === 'image') {
-        for (const url of value as string[]) await this.moderation.checkImage(url);
+        const urls = (Array.isArray(value) ? value : []).filter(
+          (url): url is string => typeof url === 'string' && !!url,
+        );
+        if (asyncImageCheck) {
+          enrollmentImages.push(...urls);
+        } else {
+          for (const url of urls) await this.moderation.checkImage(url);
+        }
       } else if (typeof value === 'string' && ['text', 'textarea'].includes(field.type)) {
         await this.moderation.checkText(value, user?.openid);
       }
@@ -813,6 +868,17 @@ export class ActivityService {
       }
     }
     void this.larkSync.markPending(id, enrollment.id).catch(() => undefined);
+    if (asyncImageCheck && enrollmentImages.length > 0) {
+      void Promise.resolve(
+        this.moderation.submitMediaChecksForBiz?.({
+          bizType: 'activity_enrollment',
+          bizId: enrollment.id,
+          openid: user?.openid,
+          mediaUrls: enrollmentImages,
+          type: 'image',
+        }),
+      ).catch(() => undefined);
+    }
     return this.detail(uid, id);
   }
 

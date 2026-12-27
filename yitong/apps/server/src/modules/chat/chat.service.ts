@@ -125,11 +125,17 @@ export class ChatService {
       msgDuration = d;
     }
     // P0-15 聊天安全审核：文字 checkText / 图片 checkImage（命中违规抛 90002）
+    // P25-04：开关开启时图片/语音改走先发后审（消息落库后异步提交审核任务）
+    const asyncImageCheck = this.moderation.isImageAsyncEnabled?.() === true;
     if (msgType === 'image') {
-      await this.moderation.checkImage(content);
+      if (!asyncImageCheck) await this.moderation.checkImage(content);
     } else if (msgType === 'text') {
       await this.moderation.checkText(content, await this.resolveAnonOpenid(fromId));
     }
+    const mediaOpenid =
+      asyncImageCheck && (msgType === 'image' || msgType === 'voice')
+        ? await this.resolveAnonOpenid(fromId)
+        : undefined;
     const result = await this.prisma.$transaction(async (tx) => {
       const m = await tx.chatMessage.create({
         data: { fromId, toId, content, type: msgType, duration: msgDuration },
@@ -148,6 +154,17 @@ export class ChatService {
       });
       return { msg: m, toUnread: toSession.unreadCount };
     });
+    if (asyncImageCheck && (msgType === 'image' || msgType === 'voice')) {
+      void Promise.resolve(
+        this.moderation.submitMediaChecksForBiz?.({
+          bizType: 'chat_message',
+          bizId: result.msg.id,
+          openid: mediaOpenid,
+          mediaUrls: [content],
+          type: msgType === 'voice' ? 'voice' : 'image',
+        }),
+      ).catch(() => undefined);
+    }
     // 主动 forward 给对方（含真实 id 让对方能撤回匹配），不依赖发送方前端 WS 双发；对方不在线丢
     try {
       this.gateway.sendToUser(toId, {
@@ -571,14 +588,27 @@ export class ChatService {
   // 缺省按树洞匿名链路解析（resolveAnonOpenid）。
   async sendGroupMessage(fromId: string, groupId: string, content: string, type = 'text', openid?: string): Promise<MessageVo> {
     const msgType = type === 'image' ? 'image' : 'text';
+    const asyncImageCheck = this.moderation.isImageAsyncEnabled?.() === true;
     if (msgType === 'image') {
-      await this.moderation.checkImage(content);
+      if (!asyncImageCheck) await this.moderation.checkImage(content);
     } else {
       await this.moderation.checkText(content, openid ?? await this.resolveAnonOpenid(fromId));
     }
     const m = await this.prisma.chatMessage.create({
       data: { fromId, toId: null, groupId, content, type: msgType },
     });
+    if (asyncImageCheck && msgType === 'image') {
+      const mediaOpenid = openid ?? (await this.resolveAnonOpenid(fromId));
+      void Promise.resolve(
+        this.moderation.submitMediaChecksForBiz?.({
+          bizType: 'chat_message',
+          bizId: m.id,
+          openid: mediaOpenid,
+          mediaUrls: [content],
+          type: 'image',
+        }),
+      ).catch(() => undefined);
+    }
     // P2-11 实时广播给群房间在线成员（排除发送方，发送方靠前端乐观更新）；离线成员靠历史拉取。
     // 由后端主动广播，不依赖发送方前端 WS 双发，避免发送方 WS 断连时其他人收不到实时推送。
     // payload 带 id（真实 DB id），前端撤回广播靠它匹配。

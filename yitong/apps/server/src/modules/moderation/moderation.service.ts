@@ -1,4 +1,5 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { BizException } from '../../common/exceptions/biz.exception';
 import { WxAccessTokenService } from '../../common/wx/wx-access-token.service';
@@ -169,6 +170,101 @@ export class ModerationService {
     }
     if (!this.prisma?.mediaCheckTask) return;
     await this.prisma.mediaCheckTask.create({ data });
+  }
+
+  // P25-04 通用异步提交（先发后审业务用）：内容创建成功后提交 mediaCheckAsync 并登记任务。
+  // - 支持 image / voice（voice 走 media_type=1，由同一开关 WX_MEDIA_CHECK_ASYNC 控制）
+  // - 不抛错、不回滚已发布内容；提交失败（含 prod 90003）记 FAILED 人工任务 + error 告警，
+  //   管理员可在 /admin/media-checks 人工通过/驳回（驳回走同一自动下架链路）
+  // - 匿名红线：openid 只写入内部 media_check_tasks，不进入业务表
+  async submitMediaChecksForBiz(input: {
+    bizType: string;
+    bizId: string;
+    openid?: string;
+    mediaUrls: string[];
+    type?: 'image' | 'voice';
+  }): Promise<{ submitted: number; failed: number }> {
+    const type = input.type === 'voice' ? 'voice' : 'image';
+    const urls = (input.mediaUrls ?? []).map((url) => (url ?? '').trim()).filter(Boolean);
+    let submitted = 0;
+    let failed = 0;
+    for (const mediaUrl of urls) {
+      let traceId: string | null = null;
+      if (!input.openid) {
+        this.logger.error(`async media submit missing openid biz=${input.bizType}:${input.bizId}`);
+      } else {
+        try {
+          const res = await this.submitMediaCheck({
+            mediaUrl,
+            openid: input.openid,
+            mediaType: type,
+          });
+          traceId = res?.traceId ?? null;
+        } catch (e) {
+          this.logger.error(
+            `async media submit failed biz=${input.bizType}:${input.bizId}: ${e instanceof Error ? e.message : String(e)}`,
+          );
+        }
+      }
+      if (traceId && input.openid) {
+        try {
+          await this.trackMediaCheckTask({
+            traceId,
+            mediaUrl,
+            openid: input.openid,
+            bizType: input.bizType,
+            bizId: input.bizId,
+            type,
+          });
+          submitted += 1;
+          continue;
+        } catch (e) {
+          this.logger.error(
+            `async media track failed biz=${input.bizType}:${input.bizId}: ${e instanceof Error ? e.message : String(e)}`,
+          );
+        }
+      }
+      // 提交/登记失败：告警 + 记 FAILED 人工处置任务（合成 traceId 避免与微信 trace 冲突）
+      await this.recordFailedMediaCheckTask({
+        mediaUrl,
+        openid: input.openid,
+        bizType: input.bizType,
+        bizId: input.bizId,
+        type,
+      }).catch((e: unknown) =>
+        this.logger.error(
+          `record failed media task error: ${e instanceof Error ? e.message : String(e)}`,
+        ),
+      );
+      failed += 1;
+    }
+    return { submitted, failed };
+  }
+
+  private async recordFailedMediaCheckTask(input: {
+    mediaUrl: string;
+    openid?: string;
+    bizType: string;
+    bizId: string;
+    type: 'image' | 'voice';
+  }): Promise<void> {
+    if (!this.prisma?.mediaCheckTask) return;
+    const openid = input.openid ?? 'unknown';
+    await this.prisma.mediaCheckTask.create({
+      data: {
+        traceId: `local-failed-${randomUUID()}`,
+        type: input.type,
+        openid,
+        ownerOpenid: openid,
+        url: input.mediaUrl,
+        mediaUrl: input.mediaUrl,
+        status: 'FAILED',
+        suggest: 'submit-failed',
+        bizType: input.bizType,
+        bizId: input.bizId,
+        expireAt: new Date(Date.now() + this.mediaCheckTimeoutMs()),
+      },
+    });
   }
 
   // 文本检测；openid 用于 v2 接口的用户维度（可为空，mock 模式忽略）

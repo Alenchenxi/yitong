@@ -290,8 +290,12 @@ export class AuthService {
     const photosToCheck = (dto.photos ?? []).map((p) => p.trim()).filter(Boolean);
     const avatarToCheck = (dto.avatarUrl ?? '').trim();
     const needImageCheck = photosToCheck.length > 0 || !!avatarToCheck;
+    // P25-04：开关开启时资料图改走先发后审（资料更新后异步提交），关闭时保持同步 checkImage
+    const asyncImageCheck = this.moderation.isImageAsyncEnabled?.() === true;
+    let profileOpenid: string | undefined;
     if (needTextCheck || needImageCheck) {
       const me = await this.prisma.user.findUnique({ where: { id: uid }, select: { openid: true } });
+      profileOpenid = me?.openid;
       const hobbyText = dto.hobbies
         ? dto.hobbies.flatMap((h) => (Array.isArray(h.value) ? h.value : []))
         : [];
@@ -306,10 +310,12 @@ export class AuthService {
       ].filter(Boolean).join('\n');
       if (text) await this.moderation.checkText(text, me?.openid);
       // 相册逐张、头像有值时走图片内容安全（checkImage 维持 img_sec_check v1 二进制协议，无 openid 参数）
-      for (const photo of photosToCheck) {
-        await this.moderation.checkImage(photo);
+      if (!asyncImageCheck) {
+        for (const photo of photosToCheck) {
+          await this.moderation.checkImage(photo);
+        }
+        if (avatarToCheck) await this.moderation.checkImage(avatarToCheck);
       }
-      if (avatarToCheck) await this.moderation.checkImage(avatarToCheck);
     }
     const data = await this.prisma.user.update({
       where: { id: uid },
@@ -338,6 +344,18 @@ export class AuthService {
       },
       select: ACCOUNT_SELECT,
     });
+    if (asyncImageCheck && needImageCheck) {
+      const profileImages = [...photosToCheck, ...(avatarToCheck ? [avatarToCheck] : [])];
+      void Promise.resolve(
+        this.moderation.submitMediaChecksForBiz?.({
+          bizType: 'user_profile',
+          bizId: uid,
+          openid: profileOpenid,
+          mediaUrls: profileImages,
+          type: 'image',
+        }),
+      ).catch(() => undefined);
+    }
     // 一次性任务「完善个人资料」：头像+性别+生日+介绍齐全发 +50（幂等，失败仅告警不阻断保存）
     if (this.points) {
       await this.points.maybeAwardProfileComplete(uid).catch((e) => this.logger.warn(`points profile award failed: ${e instanceof Error ? e.message : String(e)}`));

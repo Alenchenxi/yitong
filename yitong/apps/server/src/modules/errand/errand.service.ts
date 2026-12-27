@@ -324,6 +324,8 @@ export class ErrandService {
     }
 
     // 内容安全：所有用户输入文本/图片必须过审；文本 msgSecCheck v2 必传真实 openid（AGENTS §8）
+    // P25-04：开关开启时图片改走先发后审（订单创建后异步提交），关闭时保持同步 checkImage
+    const asyncImageCheck = this.moderation.isImageAsyncEnabled?.() === true;
     const openid = await this.getUserOpenid(userId);
     const texts = [
       remark,
@@ -333,8 +335,11 @@ export class ErrandService {
     for (const text of texts) {
       await this.moderation.checkText(text, openid);
     }
-    for (const image of privateInfo?.images ?? []) {
-      await this.moderation.checkImage(image);
+    const orderImages = (privateInfo?.images ?? []).filter((url): url is string => !!url);
+    if (!asyncImageCheck) {
+      for (const image of orderImages) {
+        await this.moderation.checkImage(image);
+      }
     }
 
     const rules = await this.pricing.getRules();
@@ -382,6 +387,17 @@ export class ErrandService {
       summary,
       expiredHour,
     });
+    if (asyncImageCheck && orderImages.length > 0) {
+      void Promise.resolve(
+        this.moderation.submitMediaChecksForBiz?.({
+          bizType: 'errand_order',
+          bizId: order.id,
+          openid,
+          mediaUrls: orderImages,
+          type: 'image',
+        }),
+      ).catch(() => undefined);
+    }
 
     const payment = await this.payment.createErrandPaymentOrder({
       userId,
@@ -644,14 +660,27 @@ export class ErrandService {
     if (order.state !== ErrandState.WAITING_PICKUP) {
       throw new BizException(ERRAND_ERR.STATE_CONFLICT, '订单当前状态不可确认取货', HttpStatus.CONFLICT);
     }
-    // 取货凭证图片内容安全审核
-    await this.moderation.checkImage(image);
+    // 取货凭证图片内容安全审核（P25-04 开关开启先发后审）
+    const asyncImageCheck = this.moderation.isImageAsyncEnabled?.() === true;
+    if (!asyncImageCheck) await this.moderation.checkImage(image);
+    const openid = asyncImageCheck ? await this.getUserOpenid(userId) : undefined;
     const claimed = await this.prisma.errandOrder.updateMany({
       where: { id: orderId, runnerId: userId, state: ErrandState.WAITING_PICKUP },
       data: { state: ErrandState.DELIVERING, pickUpImage: image, pickUpTime: new Date() },
     });
     if (claimed.count !== 1) {
       throw new BizException(ERRAND_ERR.STATE_CONFLICT, '订单状态已变更，请刷新后重试', HttpStatus.CONFLICT);
+    }
+    if (asyncImageCheck && image) {
+      void Promise.resolve(
+        this.moderation.submitMediaChecksForBiz?.({
+          bizType: 'errand_order',
+          bizId: orderId,
+          openid,
+          mediaUrls: [image],
+          type: 'image',
+        }),
+      ).catch(() => undefined);
     }
     await this.notify({
       userId: order.authorId,
@@ -669,13 +698,26 @@ export class ErrandService {
     if (order.state !== ErrandState.DELIVERING) {
       throw new BizException(ERRAND_ERR.STATE_CONFLICT, '订单当前状态不可确认送达', HttpStatus.CONFLICT);
     }
-    await this.moderation.checkImage(image);
+    const asyncImageCheck = this.moderation.isImageAsyncEnabled?.() === true;
+    if (!asyncImageCheck) await this.moderation.checkImage(image);
+    const openid = asyncImageCheck ? await this.getUserOpenid(userId) : undefined;
     const claimed = await this.prisma.errandOrder.updateMany({
       where: { id: orderId, runnerId: userId, state: ErrandState.DELIVERING },
       data: { state: ErrandState.WAITING_CONFIRM, deliveryImage: image, deliveryTime: new Date() },
     });
     if (claimed.count !== 1) {
       throw new BizException(ERRAND_ERR.STATE_CONFLICT, '订单状态已变更，请刷新后重试', HttpStatus.CONFLICT);
+    }
+    if (asyncImageCheck && image) {
+      void Promise.resolve(
+        this.moderation.submitMediaChecksForBiz?.({
+          bizType: 'errand_order',
+          bizId: orderId,
+          openid,
+          mediaUrls: [image],
+          type: 'image',
+        }),
+      ).catch(() => undefined);
     }
     await this.notify({
       userId: order.authorId,
@@ -811,7 +853,8 @@ export class ErrandService {
     }
     const openid = await this.getUserOpenid(userId);
     await this.moderation.checkText(trimmed, openid);
-    if (image) await this.moderation.checkImage(image);
+    const asyncImageCheck = this.moderation.isImageAsyncEnabled?.() === true;
+    if (image && !asyncImageCheck) await this.moderation.checkImage(image);
     const claimed = await this.prisma.errandOrder.updateMany({
       where: {
         id: orderId,
@@ -828,6 +871,17 @@ export class ErrandService {
     });
     if (claimed.count !== 1) {
       throw new BizException(ERRAND_ERR.STATE_CONFLICT, '订单状态已变更，请刷新后重试', HttpStatus.CONFLICT);
+    }
+    if (asyncImageCheck && image) {
+      void Promise.resolve(
+        this.moderation.submitMediaChecksForBiz?.({
+          bizType: 'errand_order',
+          bizId: orderId,
+          openid,
+          mediaUrls: [image],
+          type: 'image',
+        }),
+      ).catch(() => undefined);
     }
     const counterpart = isAuthor ? order.runnerId : order.authorId;
     if (counterpart) {

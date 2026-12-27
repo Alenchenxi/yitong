@@ -364,10 +364,14 @@ export class PartyService {
     const addressDetail = dto.addressDetail?.trim() || null;
 
     // 内容安全（红线）：先取 openid 再 checkText/checkImage（含位置字段）
+    // P25-04：开关开启时图片改走先发后审（创建后异步提交），关闭时保持同步 checkImage
+    const asyncImageCheck = this.moderation.isImageAsyncEnabled?.() === true;
     await this.moderation.checkText(content, user.openid);
     if (locationName) await this.moderation.checkText(locationName, user.openid);
     if (addressDetail) await this.moderation.checkText(addressDetail, user.openid);
-    for (const url of images) await this.moderation.checkImage(url);
+    if (!asyncImageCheck) {
+      for (const url of images) await this.moderation.checkImage(url);
+    }
 
     const genderFree = !!dto.genderFree;
     const { male, female, total } = this.normalizeCounts({
@@ -442,6 +446,17 @@ export class PartyService {
         throw e;
       }
     }
+    if (asyncImageCheck && images.length > 0) {
+      void Promise.resolve(
+        this.moderation.submitMediaChecksForBiz?.({
+          bizType: 'party',
+          bizId: created.id,
+          openid: user.openid,
+          mediaUrls: images,
+          type: 'image',
+        }),
+      ).catch(() => undefined);
+    }
     return { id: created.id, cost, balance };
   }
 
@@ -467,11 +482,13 @@ export class PartyService {
       : party.addressDetail;
 
     // 内容安全：文本（含位置字段）始终校验，图片仅在本次提交时校验（先取 openid）
+    // P25-04：开关开启时本次提交的图片改走先发后审（更新后异步提交）
+    const asyncImageCheck = this.moderation.isImageAsyncEnabled?.() === true;
     const user = await this.prisma.user.findUnique({ where: { id: uid }, select: { openid: true } });
     await this.moderation.checkText(nextContent, user?.openid);
     if (nextLocationName) await this.moderation.checkText(nextLocationName, user?.openid);
     if (nextAddressDetail) await this.moderation.checkText(nextAddressDetail, user?.openid);
-    if (dto.images !== undefined) {
+    if (dto.images !== undefined && !asyncImageCheck) {
       for (const url of nextImages) await this.moderation.checkImage(url);
     }
 
@@ -555,6 +572,17 @@ export class PartyService {
         }).catch(() => undefined);
       }
       throw e;
+    }
+    if (asyncImageCheck && dto.images !== undefined && nextImages.length > 0) {
+      void Promise.resolve(
+        this.moderation.submitMediaChecksForBiz?.({
+          bizType: 'party',
+          bizId: id,
+          openid: user?.openid,
+          mediaUrls: nextImages,
+          type: 'image',
+        }),
+      ).catch(() => undefined);
     }
     return { id, cost: extra ? cfg.extraCost : 0, balance };
 
@@ -1016,8 +1044,10 @@ export class PartyService {
     }
 
     // 内容安全（红线）：正文/图片/回复引用快照落库前均先取 openid 再 checkText/checkImage
+    // P25-04：开关开启时评论图片改走先发后审（评论落库后异步提交）
+    const asyncImageCheck = this.moderation.isImageAsyncEnabled?.() === true;
     if (content) await this.moderation.checkText(content, user.openid);
-    if (image) await this.moderation.checkImage(image);
+    if (image && !asyncImageCheck) await this.moderation.checkImage(image);
     if (replyContent) await this.moderation.checkText(replyContent, user.openid);
 
     const row = await this.prisma.partyComment.create({
@@ -1035,6 +1065,17 @@ export class PartyService {
     });
     const vo = this.toCommentVo(row, party.hostId, uid);
     vo.replies = [];
+    if (asyncImageCheck && image) {
+      void Promise.resolve(
+        this.moderation.submitMediaChecksForBiz?.({
+          bizType: 'party_comment',
+          bizId: row.id,
+          openid: user.openid,
+          mediaUrls: [image],
+          type: 'image',
+        }),
+      ).catch(() => undefined);
+    }
 
     if (uid !== party.hostId) {
       await this.notifyOne(party.hostId, {

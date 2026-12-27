@@ -51,6 +51,8 @@ export const NotificationType = {
   JOB_REVIEW_FROM_MERCHANT: 'job_review_from_merchant', // P1-26 商家评价学生
   JOB_APPLY_REMINDER: 'job_apply_reminder', // M4-02 报名处理提醒（懒检查）
   POST_TAKEDOWN: 'post_takedown',
+  // P25-04 异步媒体审核 RISKY 自动处置通知（非帖子类内容被隐藏/移除）
+  MEDIA_TAKEDOWN: 'media_takedown',
   // P0-11 表白墙来源化消息
   POST_LIKE: 'post_like',
   POST_COMMENT: 'post_comment',
@@ -146,6 +148,7 @@ export const REALTIME_PUSH_TYPE_MAP: Readonly<Record<string, RealtimePushType>> 
   // 轻量站内通知类（无更细帧语义的账号/内容治理/关注事件）
   post_follow: 'notify',
   post_takedown: 'notify',
+  media_takedown: 'notify',
   user_banned: 'notify',
   user_muted: 'notify',
   report_result: 'notify',
@@ -571,6 +574,7 @@ export class NotificationService {
     system: [
       'post_follow',
       'post_takedown',
+      'media_takedown',
       'user_banned',
       'user_muted',
       'report_result',
