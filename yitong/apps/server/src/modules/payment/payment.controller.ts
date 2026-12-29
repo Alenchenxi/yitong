@@ -56,6 +56,10 @@ export class PaymentController {
       signature: this.headerString(req, 'wechatpay-signature'),
       serial: this.headerString(req, 'wechatpay-serial'),
     });
+    if (r.code === 'SUCCESS') {
+      res.status(HttpStatus.OK);
+      return '';
+    }
     setAckStatus(res, r.code);
     return r;
   }
@@ -71,6 +75,11 @@ export class PaymentController {
       signature: this.headerString(req, 'wechatpay-signature'),
       serial: this.headerString(req, 'wechatpay-serial'),
     });
+    // V3 文档：接收成功返回 200/204 且无需应答报文；失败 4xx/5xx + {code:'FAIL',message}
+    if (r.code === 'SUCCESS') {
+      res.status(HttpStatus.OK);
+      return '';
+    }
     setAckStatus(res, r.code);
     return r;
   }

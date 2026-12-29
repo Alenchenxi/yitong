@@ -310,11 +310,18 @@ export class WxPayService {
     const strict = process.env.NODE_ENV === 'production';
     const appid = dec.appid;
     const mchid = dec.mchid;
-    if (appid !== undefined || strict) {
-      if (typeof appid !== 'string' || appid !== this.appid) {
-        this.logger.warn(`微信${scene}回调 appid 不匹配：expected=${this.appid} actual=${String(appid)}`);
-        throw new BizException(90003, `微信${scene}回调 appid 不匹配`);
+    // 微信支付 V3 退款回调密文资源字段不含 appid（仅 mchid/out_trade_no/refund_* 等）；
+    // 仅支付回调在 production 强校验 appid，退款场景存在时才校验，避免误拒真实退款回调。
+    if (scene === '支付') {
+      if (appid !== undefined || strict) {
+        if (typeof appid !== 'string' || appid !== this.appid) {
+          this.logger.warn(`微信${scene}回调 appid 不匹配：expected=${this.appid} actual=${String(appid)}`);
+          throw new BizException(90003, `微信${scene}回调 appid 不匹配`);
+        }
       }
+    } else if (appid !== undefined && appid !== this.appid) {
+      this.logger.warn(`微信${scene}回调 appid 不匹配：expected=${this.appid} actual=${String(appid)}`);
+      throw new BizException(90003, `微信${scene}回调 appid 不匹配`);
     }
     if (mchid !== undefined || strict) {
       if (typeof mchid !== 'string' || mchid !== this.mchid) {

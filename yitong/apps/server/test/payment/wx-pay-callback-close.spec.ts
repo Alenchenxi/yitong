@@ -136,6 +136,26 @@ describe('WxPayService 回调校验 / V3 关单', () => {
     expect(dec.out_refund_no).toBe('order_a_R1');
   });
 
+  it('退款回调（production）：V3 退款资源不含 appid，凭 mchid 通过', () => {
+    const prev = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      const { svc, buildSignedBody } = makeService();
+      const ok = buildSignedBody({
+        mchid: MCHID,
+        out_trade_no: 'order_a',
+        out_refund_no: 'order_a_R1',
+        refund_id: '50300000001',
+        refund_status: 'SUCCESS',
+        amount: { total: 1000, refund: 1000, payer_total: 1000, payer_refund: 1000 },
+      });
+      const dec = svc.verifyAndParseRefundCallback(ok.headers, ok.body);
+      expect(dec.refund_status).toBe('SUCCESS');
+    } finally {
+      process.env.NODE_ENV = prev;
+    }
+  });
+
   it('回调头 Wechatpay-Serial 缺失或不匹配时拒绝 90003', () => {
     const { svc, buildSignedBody } = makeService();
     const payload = {
