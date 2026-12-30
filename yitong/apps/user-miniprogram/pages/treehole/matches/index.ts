@@ -8,6 +8,11 @@ import {
   requireAnonymousContentVisibility,
   unbindAnonymousContentVisibility,
 } from '../../../utils/anonymous-content';
+import {
+  bindSocialModulePageGuard,
+  requireSocialModuleVisibility,
+  unbindSocialModuleVisibility,
+} from '../../../utils/social-module';
 
 interface PageData {
   list: Array<MatchHistoryItem & { timeText: string }>;
@@ -46,18 +51,22 @@ Page({
     if (!app.requireAuth()) return;
     if (!await requireAnonymousContentVisibility()) return;
     bindAnonymousContentPageGuard(this);
+    if (!(await requireSocialModuleVisibility())) return;
+    bindSocialModulePageGuard(this);
     if (!hasAnonToken()) {
       try { await getAnonymousToken(); } catch { return; }
     }
     await this.reload();
   },
 
-  onShow() {
+  async onShow() {
+    if (!(await requireSocialModuleVisibility())) return;
     if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
   },
 
   onUnload() {
     unbindAnonymousContentVisibility(this);
+    unbindSocialModuleVisibility(this);
     this.themeUnsubscribe?.();
     this.themeUnsubscribe = null;
   },

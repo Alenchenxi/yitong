@@ -4,6 +4,11 @@ import {
   requireAnonymousContentVisibility,
   unbindAnonymousContentVisibility,
 } from '../../../utils/anonymous-content';
+import {
+  bindSocialModulePageGuard,
+  requireSocialModuleVisibility,
+  unbindSocialModuleVisibility,
+} from '../../../utils/social-module';
 import { getAnonymousToken, hasAnonToken } from '../../../services/treehole';
 import {
   abortBottleMatch,
@@ -130,6 +135,7 @@ Page({
   onLoad(options: { flow?: string; gender?: string; targetGroupId?: string }) {
     this.themeUnsubscribe = bindThemePage(this);
     bindAnonymousContentPageGuard(this);
+    bindSocialModulePageGuard(this);
     const genderRaw = options.gender ? decodeURIComponent(options.gender) : '';
     const targetRaw = options.targetGroupId ? decodeURIComponent(options.targetGroupId) : '';
     this.flowGenderValue = genderRaw === 'male' || genderRaw === 'female' ? genderRaw : '';
@@ -145,6 +151,7 @@ Page({
     this.clearTimers();
     void this.abortIfActive();
     unbindAnonymousContentVisibility(this);
+    unbindSocialModuleVisibility(this);
     this.themeUnsubscribe?.();
     this.themeUnsubscribe = null;
   },
@@ -167,6 +174,7 @@ Page({
 
   async onShow() {
     if (!(await requireAnonymousContentVisibility())) return;
+    if (!(await requireSocialModuleVisibility())) return;
     if (!hasAnonToken()) {
       try {
         await getAnonymousToken();

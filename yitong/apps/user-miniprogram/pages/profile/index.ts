@@ -8,6 +8,10 @@ import {
   unbindAnonymousContentVisibility,
 } from '../../utils/anonymous-content';
 import {
+  bindSocialModuleVisibility,
+  unbindSocialModuleVisibility,
+} from '../../utils/social-module';
+import {
   bindJobModuleVisibility,
   unbindJobModuleVisibility,
 } from '../../utils/job-module';
@@ -85,6 +89,7 @@ Page({
     switchingRole: '',              // 正在切换中的角色（loading 态）
     anonymousContentEnabled: false,
     jobModuleEnabled: false,
+    socialEnabled: false,
     pointsBalanceText: '--',
     statPostText: '0',
     statFollowingText: '0',
@@ -102,6 +107,9 @@ Page({
     bindJobModuleVisibility(this, (enabled) => {
       this.updateJobModuleVisibility(enabled);
     });
+    bindSocialModuleVisibility(this, (enabled) => {
+      this.setData({ socialEnabled: enabled });
+    });
   },
 
   onUnload() {
@@ -109,6 +117,7 @@ Page({
     this.themeUnsubscribe = null;
     unbindAnonymousContentVisibility(this);
     unbindJobModuleVisibility(this);
+    unbindSocialModuleVisibility(this);
   },
 
   updateAnonymousContentVisibility(enabled: boolean) {
@@ -136,6 +145,7 @@ Page({
     this.updateAnonymousContentVisibility(anonymousContentEnabled);
     const jobModuleEnabled = await app.getJobModuleVisibility();
     this.updateJobModuleVisibility(jobModuleEnabled);
+    this.setData({ socialEnabled: await app.getSocialModuleVisibility() });
     this.setData({
       user: u,
       avatarChar: u ? u.nickname.slice(0, 1) : '?',

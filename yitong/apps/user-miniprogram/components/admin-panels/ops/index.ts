@@ -445,6 +445,8 @@ Component({
     togglingAnonymousContent: false,
     jobModuleEnabled: false,
     togglingJobModule: false,
+    socialModuleEnabled: false,
+    togglingSocialModule: false,
     needReviewEnabled: false,
     togglingNeedReview: false,
     merchantReviewEnabled: true,
@@ -558,6 +560,7 @@ Component({
           || this.data.togglingNeedReview
           || this.data.togglingMerchantReview
           || this.data.togglingJobModule
+          || this.data.togglingSocialModule
           || this.data.togglingTutorSync
           || this.data.savingTutorSync || this.data.savingMpReleaseNotes
           || this.data.togglingFestivalTheme || this.data.savingFestivalForced
@@ -658,6 +661,7 @@ Component({
           const cfgList = await getAppSettings();
           const anonymousContent = cfgList.find((item) => item.key === 'content.anonymous_enabled');
           const jobModule = cfgList.find((item) => item.key === 'job.enabled');
+          const socialModule = cfgList.find((item) => item.key === 'social.enabled');
           const needReview = cfgList.find((item) => item.key === 'community.need_review');
           const merchantReview = cfgList.find((item) => item.key === 'merchant.need_review');
           const tutorSyncEnabled = cfgList.find((item) => item.key === 'tutor_sync.enabled');
@@ -696,6 +700,7 @@ Component({
           commit({
             anonymousContentEnabled: anonymousContent?.value === true,
             jobModuleEnabled: jobModule?.value === true,
+            socialModuleEnabled: socialModule?.value === true,
             needReviewEnabled: needReview?.value === true,
             merchantReviewEnabled: merchantReview?.value !== false,
             tutorSyncEnabled: tutorSyncEnabled?.value === true,
@@ -2128,6 +2133,7 @@ Component({
         || this.data.togglingNeedReview
         || this.data.togglingMerchantReview
         || this.data.togglingJobModule
+        || this.data.togglingSocialModule
         || this.data.togglingTutorSync
         || this.data.savingTutorSync || this.data.savingMpReleaseNotes
       ) return;
@@ -2144,6 +2150,34 @@ Component({
         this.setData({ togglingJobModule: false });
       }
     },
+    // 全局设置 - 交友模块开关（默认关闭；写 KV 并同步小程序全局状态，表白墙不受影响）
+    async toggleSocialModule(e: WechatMiniprogram.SwitchChange) {
+      if (
+        this.data.loading
+        || !this.data.appSettingsLoaded
+        || this.data.togglingAnonymousContent
+        || this.data.togglingNeedReview
+        || this.data.togglingMerchantReview
+        || this.data.togglingJobModule
+        || this.data.togglingSocialModule
+        || this.data.togglingTutorSync
+        || this.data.savingTutorSync || this.data.savingMpReleaseNotes
+        || this.data.togglingFestivalTheme || this.data.savingFestivalForced
+        || this.data.savingModerationWords || this.data.savingTrendPinned
+      ) return;
+      const previous = this.data.socialModuleEnabled;
+      const next = e.detail.value;
+      this.setData({ socialModuleEnabled: next, togglingSocialModule: true });
+      try {
+        await updateAppSetting('social.enabled', next);
+        getApp<AppInstance>().setSocialModuleVisibility(next);
+        wx.showToast({ title: next ? '交友模块已开启' : '交友模块已关闭', icon: 'success' });
+      } catch {
+        this.setData({ socialModuleEnabled: previous });
+      } finally {
+        this.setData({ togglingSocialModule: false });
+      }
+    },
     async toggleAnonymousContent(e: WechatMiniprogram.SwitchChange) {
       if (
         this.data.loading
@@ -2152,6 +2186,7 @@ Component({
         || this.data.togglingNeedReview
         || this.data.togglingMerchantReview
         || this.data.togglingJobModule
+        || this.data.togglingSocialModule
         || this.data.togglingTutorSync
         || this.data.savingTutorSync || this.data.savingMpReleaseNotes
       ) return;
@@ -2178,6 +2213,7 @@ Component({
         this.data.togglingNeedReview ||
         this.data.togglingMerchantReview ||
         this.data.togglingJobModule ||
+        this.data.togglingSocialModule ||
         this.data.togglingTutorSync ||
         this.data.savingTutorSync ||
         this.data.savingMpReleaseNotes
@@ -2204,6 +2240,7 @@ Component({
         this.data.togglingNeedReview ||
         this.data.togglingMerchantReview ||
         this.data.togglingJobModule ||
+        this.data.togglingSocialModule ||
         this.data.togglingTutorSync ||
         this.data.savingTutorSync ||
         this.data.savingMpReleaseNotes
@@ -2230,6 +2267,7 @@ Component({
         this.data.togglingNeedReview ||
         this.data.togglingMerchantReview ||
         this.data.togglingJobModule ||
+        this.data.togglingSocialModule ||
         this.data.togglingTutorSync ||
         this.data.savingTutorSync ||
         this.data.savingMpReleaseNotes
@@ -2255,6 +2293,7 @@ Component({
         this.data.togglingNeedReview ||
         this.data.togglingMerchantReview ||
         this.data.togglingJobModule ||
+        this.data.togglingSocialModule ||
         this.data.togglingTutorSync ||
         this.data.savingTutorSync ||
         this.data.savingMpReleaseNotes
@@ -2292,6 +2331,7 @@ Component({
         this.data.togglingNeedReview ||
         this.data.togglingMerchantReview ||
         this.data.togglingJobModule ||
+        this.data.togglingSocialModule ||
         this.data.togglingTutorSync ||
         this.data.savingTutorSync ||
         this.data.savingMpReleaseNotes
@@ -2332,6 +2372,7 @@ Component({
         || this.data.togglingNeedReview
         || this.data.togglingMerchantReview
         || this.data.togglingJobModule
+        || this.data.togglingSocialModule
         || this.data.togglingTutorSync
         || this.data.savingTutorSync
         || this.data.savingMpReleaseNotes
@@ -2391,6 +2432,7 @@ Component({
         || this.data.togglingNeedReview
         || this.data.togglingMerchantReview
         || this.data.togglingJobModule
+        || this.data.togglingSocialModule
         || this.data.togglingTutorSync
         || this.data.savingTutorSync
         || this.data.savingMpReleaseNotes

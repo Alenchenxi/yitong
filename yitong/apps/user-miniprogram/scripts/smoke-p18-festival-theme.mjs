@@ -694,6 +694,9 @@ function createAppRequire(store, writes) {
         fetchJobModuleVisibility: async () => false,
         persistJobModuleVisibility: () => {},
         readJobModuleVisibilityCache: () => false,
+        fetchSocialModuleVisibility: async () => false,
+        persistSocialModuleVisibility: () => {},
+        readSocialModuleVisibilityCache: () => false,
         fetchMpReleaseNotes: async () => [],
         persistMpReleaseNotes: () => {},
         readFestivalThemeConfigCache: () => {

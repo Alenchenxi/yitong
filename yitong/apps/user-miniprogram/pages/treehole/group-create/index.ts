@@ -7,6 +7,11 @@ import {
   requireAnonymousContentVisibility,
   unbindAnonymousContentVisibility,
 } from '../../../utils/anonymous-content';
+import {
+  bindSocialModulePageGuard,
+  requireSocialModuleVisibility,
+  unbindSocialModuleVisibility,
+} from '../../../utils/social-module';
 
 const PRESET_TAGS = ['情感', '学习', '游戏', '音乐', '电影', '运动', '美食', '秘密校园', '闲聊'];
 // P32 群头像预设改为图标素材（原 emoji 头像替换）
@@ -44,14 +49,18 @@ Page({
     if (!app.requireAuth()) return;
     if (!await requireAnonymousContentVisibility()) return;
     bindAnonymousContentPageGuard(this);
+    if (!(await requireSocialModuleVisibility())) return;
+    bindSocialModulePageGuard(this);
   },
 
-  onShow() {
+  async onShow() {
+    if (!(await requireSocialModuleVisibility())) return;
     if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
   },
 
   onUnload() {
     unbindAnonymousContentVisibility(this);
+    unbindSocialModuleVisibility(this);
     this.themeUnsubscribe?.();
     this.themeUnsubscribe = null;
   },

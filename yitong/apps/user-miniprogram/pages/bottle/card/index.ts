@@ -4,6 +4,11 @@ import {
   requireAnonymousContentVisibility,
   unbindAnonymousContentVisibility,
 } from '../../../utils/anonymous-content';
+import {
+  bindSocialModulePageGuard,
+  requireSocialModuleVisibility,
+  unbindSocialModuleVisibility,
+} from '../../../utils/social-module';
 import { getAnonymousToken, getAnonId, hasAnonToken } from '../../../services/treehole';
 import {
   genderText,
@@ -57,6 +62,7 @@ Page({
   onLoad(options: { anonId?: string }) {
     this.themeUnsubscribe = bindThemePage(this);
     bindAnonymousContentPageGuard(this);
+    bindSocialModulePageGuard(this);
     const target = options.anonId ? decodeURIComponent(options.anonId) : '';
     this.setData({
       targetAnonId: target,
@@ -66,12 +72,14 @@ Page({
 
   onUnload() {
     unbindAnonymousContentVisibility(this);
+    unbindSocialModuleVisibility(this);
     this.themeUnsubscribe?.();
     this.themeUnsubscribe = null;
   },
 
   async onShow() {
     if (!(await requireAnonymousContentVisibility())) return;
+    if (!(await requireSocialModuleVisibility())) return;
     if (!hasAnonToken()) {
       try {
         await getAnonymousToken();

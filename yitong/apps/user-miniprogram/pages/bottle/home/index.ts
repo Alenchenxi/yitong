@@ -7,6 +7,11 @@ import {
   unbindAnonymousContentVisibility,
 } from '../../../utils/anonymous-content';
 import {
+  bindSocialModulePageGuard,
+  requireSocialModuleVisibility,
+  unbindSocialModuleVisibility,
+} from '../../../utils/social-module';
+import {
   BOTTLE_CHANNELS,
   channelLabel,
   createBottle,
@@ -149,10 +154,12 @@ Page({
   onLoad() {
     this.themeUnsubscribe = bindThemePage(this);
     bindAnonymousContentPageGuard(this);
+    bindSocialModulePageGuard(this);
   },
 
   onUnload() {
     unbindAnonymousContentVisibility(this);
+    unbindSocialModuleVisibility(this);
     this.themeUnsubscribe?.();
     this.themeUnsubscribe = null;
     if (this.pickTimer) clearTimeout(this.pickTimer);
@@ -161,6 +168,7 @@ Page({
 
   async onShow() {
     if (!(await requireAnonymousContentVisibility())) return;
+    if (!(await requireSocialModuleVisibility())) return;
     if (!(await this.ensureAnonToken())) return;
     void this.loadUnread();
     void this.loadProfile();

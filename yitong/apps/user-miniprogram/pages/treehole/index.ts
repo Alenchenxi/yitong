@@ -16,6 +16,10 @@ import {
   bindAnonymousContentPageGuard,
   unbindAnonymousContentVisibility,
 } from '../../utils/anonymous-content';
+import {
+  bindSocialModuleVisibility,
+  unbindSocialModuleVisibility,
+} from '../../utils/social-module';
 
 type Tab = 'recommend' | 'latest' | 'mood' | 'nearby';
 
@@ -37,6 +41,7 @@ Page({
     selectedMood: '',
     singlePage: false, // 朋友圈单页模式（scene 1154）：展示兜底引导
     refreshing: false, // P29 scroll-view 下拉刷新受控态
+    socialEnabled: false, // 交友模块开关：控制匹配/群聊/私聊/漂流瓶/秋波/校园豆入口
   },
 
   themeUnsubscribe: null as (() => void) | null,
@@ -46,13 +51,30 @@ Page({
     this.themeUnsubscribe = bindThemePage(this);
     // 平台开关关闭时立即退出树洞（tab 页常驻，onLoad 绑一次；对齐详情页与 job/index 守卫）；
     // 单页模式禁跳转，绑定无意义且回放会触发无效 switchTab，跳过
-    if (!isSinglePageMode()) bindAnonymousContentPageGuard(this);
+    if (!isSinglePageMode()) {
+      bindAnonymousContentPageGuard(this);
+      bindSocialModuleVisibility(this, (enabled) => {
+        this.applySocialVisibility(enabled);
+      });
+    }
   },
 
   onUnload() {
     unbindAnonymousContentVisibility(this);
+    unbindSocialModuleVisibility(this);
     this.themeUnsubscribe?.();
     this.themeUnsubscribe = null;
+  },
+
+  applySocialVisibility(enabled: boolean) {
+    const leavingNearby = !enabled && this.data.activeTab === 'nearby';
+    if (this.data.socialEnabled !== enabled || leavingNearby) {
+      this.setData({
+        socialEnabled: enabled,
+        ...(leavingNearby ? { activeTab: 'recommend' as Tab } : {}),
+      });
+    }
+    if (leavingNearby) this.reload();
   },
 
   async onShow() {
@@ -82,9 +104,12 @@ Page({
         .catch(() => {});
     }
     if (this.data.moods.length === 0) this.loadMoods();
+    const socialEnabled = await app.getSocialModuleVisibility();
+    const leavingNearby = !socialEnabled && this.data.activeTab === 'nearby';
+    this.applySocialVisibility(socialEnabled);
     if (this.data.activeTab === 'nearby') {
       wx.nextTick(() => this.getNearbyComponent()?.refresh());
-    } else if (this.data.posts.length === 0) {
+    } else if (this.data.posts.length === 0 && !leavingNearby) {
       this.reload();
     }
   },

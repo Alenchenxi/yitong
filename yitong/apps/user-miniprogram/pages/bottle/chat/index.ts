@@ -5,6 +5,11 @@ import {
   unbindAnonymousContentVisibility,
 } from '../../../utils/anonymous-content';
 import {
+  bindSocialModulePageGuard,
+  requireSocialModuleVisibility,
+  unbindSocialModuleVisibility,
+} from '../../../utils/social-module';
+import {
   blockAnon,
   getAnonymousToken,
   hasAnonToken,
@@ -103,6 +108,7 @@ Page({
   onLoad(options: { peerAnonId?: string; bottleId?: string; nickname?: string }) {
     this.themeUnsubscribe = bindThemePage(this);
     bindAnonymousContentPageGuard(this);
+    bindSocialModulePageGuard(this);
     this.setData({
       peerAnonId: options.peerAnonId ? decodeURIComponent(options.peerAnonId) : '',
       bottleId: options.bottleId ? decodeURIComponent(options.bottleId) : '',
@@ -112,6 +118,7 @@ Page({
 
   async onShow() {
     if (!(await requireAnonymousContentVisibility())) return;
+    if (!(await requireSocialModuleVisibility())) return;
     if (!hasAnonToken()) {
       try {
         await getAnonymousToken();
@@ -129,6 +136,7 @@ Page({
 
   onUnload() {
     unbindAnonymousContentVisibility(this);
+    unbindSocialModuleVisibility(this);
     this.themeUnsubscribe?.();
     this.themeUnsubscribe = null;
     this.imUnsubscribe?.();

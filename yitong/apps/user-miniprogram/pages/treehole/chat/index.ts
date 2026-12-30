@@ -29,6 +29,11 @@ import {
   requireAnonymousContentVisibility,
   unbindAnonymousContentVisibility,
 } from '../../../utils/anonymous-content';
+import {
+  bindSocialModulePageGuard,
+  requireSocialModuleVisibility,
+  unbindSocialModuleVisibility,
+} from '../../../utils/social-module';
 
 // P8 私聊握手动作（duoduo TYPE=3 系统消息：content=`ACTION|||<anonId>`，APPLY / PASS_APPLY，无 REJECT）。
 // REJECT 仅保留用于历史旧消息文案渲染兼容，不再生成/提供按钮。
@@ -230,6 +235,8 @@ Page({
     });
     if (!await requireAnonymousContentVisibility()) return;
     bindAnonymousContentPageGuard(this);
+    if (!(await requireSocialModuleVisibility())) return;
+    bindSocialModulePageGuard(this);
     void this.loadMyAvatar();
     if (!hasAnonToken()) {
       try {
@@ -255,7 +262,8 @@ Page({
   },
 
   // DIRECT 直聊导航标题显示对方昵称（onLoad / onShow 都兜底刷新）+ P8/P24-06 皮肤与装饰同步
-  onShow() {
+  async onShow() {
+    if (!(await requireSocialModuleVisibility())) return;
     if (this.data.matched && this.data.matchKind === 'DIRECT') {
       this.applyDirectNavTitle();
     }
@@ -631,6 +639,7 @@ Page({
 
   onUnload() {
     unbindAnonymousContentVisibility(this);
+    unbindSocialModuleVisibility(this);
     this.clearCountdown();
     // P0-25 主题订阅解绑
     this.themeUnsubscribe?.();

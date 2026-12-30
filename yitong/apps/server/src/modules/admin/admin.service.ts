@@ -43,6 +43,7 @@ import {
   MP_RELEASE_NOTES_MAX_LENGTH,
   SEARCH_SUBSCRIBE_TEMPLATE_KEY,
   SEARCH_SUBSCRIBE_TEMPLATE_MAX_LENGTH,
+  SOCIAL_MODULE_ENABLED_KEY,
 } from '../app-config/app-config.service';
 import { isFestivalThemeKey } from '../app-config/festival-theme';
 import {
@@ -4217,6 +4218,7 @@ export class AdminService {
     'community.need_review',
     ANONYMOUS_CONTENT_ENABLED_KEY,
     JOB_MODULE_ENABLED_KEY,
+    SOCIAL_MODULE_ENABLED_KEY,
     MERCHANT_REVIEW_ENABLED_KEY,
     TUTOR_SYNC_ENABLED_KEY,
     TUTOR_SYNC_BATCH_SIZE_KEY,
@@ -4429,6 +4431,7 @@ export class AdminService {
       key === 'community.need_review'
       || key === ANONYMOUS_CONTENT_ENABLED_KEY
       || key === JOB_MODULE_ENABLED_KEY
+      || key === SOCIAL_MODULE_ENABLED_KEY
       || key === MERCHANT_REVIEW_ENABLED_KEY
       || key === TUTOR_SYNC_ENABLED_KEY
     ) {
@@ -4439,9 +4442,11 @@ export class AdminService {
             ? '匿名内容展示'
             : key === JOB_MODULE_ENABLED_KEY
               ? '兼职板块'
-              : key === MERCHANT_REVIEW_ENABLED_KEY
-                ? '商家入驻审核'
-                : '建圈审核';
+              : key === SOCIAL_MODULE_ENABLED_KEY
+                ? '交友模块'
+                : key === MERCHANT_REVIEW_ENABLED_KEY
+                  ? '商家入驻审核'
+                  : '建圈审核';
         throw new BizException(40003, `${label}配置必须为布尔值`, HttpStatus.BAD_REQUEST);
       }
       normalizedValue = value;

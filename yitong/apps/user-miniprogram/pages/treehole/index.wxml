@@ -23,35 +23,35 @@
         <image class="entry-icon ui-icon-lg" src="/assets/icons/ui-sparkles.png" mode="aspectFit" />
         <view class="entry-text">灵魂问卷</view>
       </view>
-      <view class="entry" bindtap="goMatch">
+      <view class="entry" wx:if="{{socialEnabled}}" bindtap="goMatch">
         <image class="entry-icon ui-icon-lg" src="/assets/icons/ui-dice.png" mode="aspectFit" />
         <view class="entry-text">随机匹配</view>
       </view>
-      <view class="entry" bindtap="goMatches">
+      <view class="entry" wx:if="{{socialEnabled}}" bindtap="goMatches">
         <image class="entry-icon ui-icon-lg" src="/assets/icons/ui-clipboard.png" mode="aspectFit" />
         <view class="entry-text">匹配历史</view>
       </view>
-      <view class="entry" bindtap="goGroups">
+      <view class="entry" wx:if="{{socialEnabled}}" bindtap="goGroups">
         <image class="entry-icon ui-icon-lg" src="/assets/icons/ui-users.png" mode="aspectFit" />
         <view class="entry-text">群聊广场</view>
       </view>
-      <view class="entry" bindtap="goChats">
+      <view class="entry" wx:if="{{socialEnabled}}" bindtap="goChats">
         <image class="entry-icon ui-icon-lg" src="/assets/icons/ui-comment.png" mode="aspectFit" />
         <view class="entry-text">私聊</view>
       </view>
-      <view class="entry" bindtap="goBottle">
+      <view class="entry" wx:if="{{socialEnabled}}" bindtap="goBottle">
         <image class="entry-icon ui-icon-lg" src="/assets/icons/ui-bottle.png" mode="aspectFit" />
         <view class="entry-text">漂流瓶</view>
       </view>
-      <view class="entry" bindtap="goBottleMatch">
+      <view class="entry" wx:if="{{socialEnabled}}" bindtap="goBottleMatch">
         <image class="entry-icon ui-icon-lg" src="/assets/icons/ui-compass.png" mode="aspectFit" />
         <view class="entry-text">匹配池</view>
       </view>
-      <view class="entry" bindtap="goQiubo">
+      <view class="entry" wx:if="{{socialEnabled}}" bindtap="goQiubo">
         <image class="entry-icon ui-icon-lg" src="/assets/icons/ui-heart-handshake.png" mode="aspectFit" />
         <view class="entry-text">秋波暗号</view>
       </view>
-      <view class="entry" bindtap="goBottleAccount">
+      <view class="entry" wx:if="{{socialEnabled}}" bindtap="goBottleAccount">
         <image class="entry-icon ui-icon-lg" src="/assets/icons/ui-coin.png" mode="aspectFit" />
         <view class="entry-text">校园豆</view>
       </view>
@@ -62,7 +62,7 @@
       <view class="main-tab {{activeTab === 'recommend' ? 'active' : ''}}" data-tab="recommend" bindtap="switchTab">推荐</view>
       <view class="main-tab {{activeTab === 'latest' ? 'active' : ''}}" data-tab="latest" bindtap="switchTab">最新</view>
       <view class="main-tab {{activeTab === 'mood' ? 'active' : ''}}" data-tab="mood" bindtap="switchTab">情绪</view>
-      <view class="main-tab {{activeTab === 'nearby' ? 'active' : ''}}" data-tab="nearby" bindtap="switchTab">附近的人</view>
+      <view class="main-tab {{activeTab === 'nearby' ? 'active' : ''}}" wx:if="{{socialEnabled}}" data-tab="nearby" bindtap="switchTab">附近的人</view>
     </view>
 
     <!-- 情绪分类筛选 -->

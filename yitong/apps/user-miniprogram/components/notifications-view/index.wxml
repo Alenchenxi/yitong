@@ -24,7 +24,7 @@
       </view>
       <text class="entry-name {{activeCategory === item.value ? 'entry-name-active' : ''}}">{{item.label}}</text>
     </view>
-    <view class="entry-item" wx:if="{{!isMerchant}}" catchtap="openChatIndex">
+    <view class="entry-item" wx:if="{{!isMerchant && socialEnabled}}" catchtap="openChatIndex">
       <view class="entry-icon entry-icon-chat">
         <text class="entry-icon-text">聊</text>
         <view class="entry-badge" wx:if="{{chatBadgeText}}">{{chatBadgeText}}</view>

@@ -6,6 +6,11 @@ import {
   requireAnonymousContentVisibility,
   unbindAnonymousContentVisibility,
 } from '../../../utils/anonymous-content';
+import {
+  bindSocialModulePageGuard,
+  requireSocialModuleVisibility,
+  unbindSocialModuleVisibility,
+} from '../../../utils/social-module';
 
 type GroupListItem = AnonGroupVo & { initial: string };
 
@@ -26,6 +31,7 @@ Page({
 
   onLoad() {
     this.themeUnsubscribe = bindThemePage(this);
+    bindSocialModulePageGuard(this);
   },
 
   async onShow() {
@@ -33,12 +39,14 @@ Page({
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
     if (!await requireAnonymousContentVisibility()) return;
+    if (!(await requireSocialModuleVisibility())) return;
     bindAnonymousContentPageGuard(this);
     await this.load();
   },
 
   onUnload() {
     unbindAnonymousContentVisibility(this);
+    unbindSocialModuleVisibility(this);
     this.themeUnsubscribe?.();
     this.themeUnsubscribe = null;
   },

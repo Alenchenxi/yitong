@@ -22,6 +22,11 @@ import {
   requireAnonymousContentVisibility,
   unbindAnonymousContentVisibility,
 } from '../../../utils/anonymous-content';
+import {
+  bindSocialModulePageGuard,
+  requireSocialModuleVisibility,
+  unbindSocialModuleVisibility,
+} from '../../../utils/social-module';
 
 const ROLE_TEXT: Record<string, string> = { OWNER: '群主', ADMIN: '管理员', MEMBER: '成员' };
 
@@ -130,6 +135,7 @@ Page({
 
   onLoad(options: { id?: string }) {
     this.themeUnsubscribe = bindThemePage(this);
+    bindSocialModulePageGuard(this);
     if (!options?.id) {
       wx.showToast({ title: '参数错误', icon: 'none' });
       return;
@@ -142,6 +148,7 @@ Page({
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
     if (!await requireAnonymousContentVisibility()) return;
+    if (!(await requireSocialModuleVisibility())) return;
     bindAnonymousContentPageGuard(this);
     if (this.groupId) {
       this.setData({ myAnonId: getAnonId() });
@@ -218,6 +225,7 @@ Page({
 
   onUnload() {
     unbindAnonymousContentVisibility(this);
+    unbindSocialModuleVisibility(this);
     this.themeUnsubscribe?.();
     this.themeUnsubscribe = null;
     leaveRoom(`group:${this.groupId}`);

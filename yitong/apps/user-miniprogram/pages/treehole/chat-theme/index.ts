@@ -16,6 +16,11 @@ import {
 } from '../../../utils/chat-theme';
 import { bindThemePage, themePageInitData, isVipUser } from '../../../stores/theme';
 import { getMemberCosmetics, saveMemberCosmetics } from '../../../services/member';
+import {
+  bindSocialModulePageGuard,
+  requireSocialModuleVisibility,
+  unbindSocialModuleVisibility,
+} from '../../../utils/social-module';
 
 // 预览图离屏画布尺寸（与详情大图 500×1082 同比例，输出 2 倍图）
 const PREVIEW_CANVAS_WIDTH = 250;
@@ -101,13 +106,15 @@ Page({
 
   onLoad() {
     this.themeUnsubscribe = bindThemePage(this);
+    bindSocialModulePageGuard(this);
     const app = getApp<AppInstance>();
     const state = app.getThemeState();
     this.setData({ theme: state.theme, themeColorName: state.themeColorName });
     void this.loadCosmetics();
   },
 
-  onShow() {
+  async onShow() {
+    if (!(await requireSocialModuleVisibility())) return;
     if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     const app = getApp<AppInstance>();
     const state = app.getThemeState();
@@ -116,6 +123,7 @@ Page({
   },
 
   onUnload() {
+    unbindSocialModuleVisibility(this);
     this.themeUnsubscribe?.();
     this.themeUnsubscribe = null;
   },

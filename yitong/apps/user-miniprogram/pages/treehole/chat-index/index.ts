@@ -14,6 +14,11 @@ import {
   requireAnonymousContentVisibility,
   unbindAnonymousContentVisibility,
 } from '../../../utils/anonymous-content';
+import {
+  bindSocialModulePageGuard,
+  requireSocialModuleVisibility,
+  unbindSocialModuleVisibility,
+} from '../../../utils/social-module';
 
 const SYNC_FAILED_TEXT = '同步失败，请稍后重试';
 
@@ -51,6 +56,8 @@ Page({
     });
     if (!await requireAnonymousContentVisibility()) return;
     bindAnonymousContentPageGuard(this);
+    if (!(await requireSocialModuleVisibility())) return;
+    bindSocialModulePageGuard(this);
     if (!hasAnonToken()) {
       try {
         await getAnonymousToken();
@@ -62,7 +69,8 @@ Page({
     await this.loadSessions();
   },
 
-  onShow() {
+  async onShow() {
+    if (!(await requireSocialModuleVisibility())) return;
     const app = getApp<AppInstance>();
     const state = app.getThemeState();
     this.setData({ theme: state.theme, themeColorName: state.themeColorName });
@@ -73,6 +81,7 @@ Page({
 
   onUnload() {
     unbindAnonymousContentVisibility(this);
+    unbindSocialModuleVisibility(this);
     this.themeUnsubscribe?.();
     this.themeUnsubscribe = null;
   },

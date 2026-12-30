@@ -17,6 +17,10 @@ import {
   requireAnonymousContentVisibility,
   unbindAnonymousContentVisibility,
 } from '../../../utils/anonymous-content';
+import {
+  bindSocialModuleVisibility,
+  unbindSocialModuleVisibility,
+} from '../../../utils/social-module';
 
 type AuthorView = AnonAuthorVo & { displayTags: string[] };
 type AuthorPostView = AnonPostVo & { timeText: string };
@@ -35,12 +39,16 @@ Page({
     followLoading: false,
     loadFailed: false,
     refreshing: false, // P29 scroll-view 下拉刷新受控态
+    socialEnabled: false, // 交友模块开关：控制作者页聊天按钮
   },
 
   themeUnsubscribe: null as (() => void) | null,
 
   async onLoad(query: { anonId?: string }) {
     this.themeUnsubscribe = bindThemePage(this);
+    bindSocialModuleVisibility(this, (enabled) => {
+      this.setData({ socialEnabled: enabled });
+    });
     let anonId = '';
     try {
       anonId = decodeURIComponent(query.anonId ?? '').trim();
@@ -86,6 +94,7 @@ Page({
 
   onUnload() {
     unbindAnonymousContentVisibility(this);
+    unbindSocialModuleVisibility(this);
     this.themeUnsubscribe?.();
     this.themeUnsubscribe = null;
   },
@@ -157,6 +166,10 @@ Page({
   // chat/passed → 进入会话；pending → 已发申请（apply 意图），提示对方回复即同意、不跳转；
   // 服务端业务错误（30005 屏蔽等）由 anonRequest 统一 toast 服务端文案，此处不再覆盖。
   async startChat() {
+    if (!(await getApp<AppInstance>().getSocialModuleVisibility())) {
+      wx.showToast({ title: '交友模块暂未开启', icon: 'none' });
+      return;
+    }
     if (this.data.chatting || this.data.author?.isSelf) return;
     this.setData({ chatting: true });
     wx.showLoading({ title: '正在进入聊天...', mask: true });

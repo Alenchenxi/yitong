@@ -5,6 +5,11 @@ import {
   unbindAnonymousContentVisibility,
 } from '../../../utils/anonymous-content';
 import {
+  bindSocialModulePageGuard,
+  requireSocialModuleVisibility,
+  unbindSocialModuleVisibility,
+} from '../../../utils/social-module';
+import {
   genderText,
   getMyQiuboCode,
   getQiuboConfig,
@@ -76,16 +81,19 @@ Page({
   onLoad() {
     this.themeUnsubscribe = bindThemePage(this);
     bindAnonymousContentPageGuard(this);
+    bindSocialModulePageGuard(this);
   },
 
   onUnload() {
     unbindAnonymousContentVisibility(this);
+    unbindSocialModuleVisibility(this);
     this.themeUnsubscribe?.();
     this.themeUnsubscribe = null;
   },
 
   async onShow() {
     if (!(await requireAnonymousContentVisibility())) return;
+    if (!(await requireSocialModuleVisibility())) return;
     await this.loadAll();
   },
 

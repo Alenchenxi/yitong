@@ -2,6 +2,10 @@
 // 会员状态/到期日/权益展示/档位选择/立即开通/支付/购买记录；平台主题 token，无新增图片。
 import type { AppInstance } from '../../../app';
 import { bindThemePage, themePageInitData } from '../../../stores/theme';
+import {
+  bindSocialModuleVisibility,
+  unbindSocialModuleVisibility,
+} from '../../../utils/social-module';
 import { formatTime, updateCachedUser } from '../../../utils/auth';
 import {
   createMemberOrder,
@@ -152,12 +156,16 @@ Page({
     faqList: [] as MemberFaqView[],
     faqAllExpanded: false,
     benefitsDetailVisible: false,
+    socialEnabled: false,
   },
 
   themeUnsubscribe: null as (() => void) | null,
 
   onLoad() {
     this.themeUnsubscribe = bindThemePage(this);
+    bindSocialModuleVisibility(this, (enabled) => {
+      this.setData({ socialEnabled: enabled });
+    });
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
     const state = app.getThemeState();
@@ -175,12 +183,13 @@ Page({
     });
   },
 
-  onShow() {
+  async onShow() {
     if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     const app = getApp<AppInstance>();
     if (!app.requireAuth()) return;
     const state = app.getThemeState();
     this.setData({ theme: state.theme, themeColorName: state.themeColorName });
+    this.setData({ socialEnabled: await app.getSocialModuleVisibility() });
     // P28：每次 onShow 都重新拉取会员档位/状态，管理端改价后前台实时生效（不缓存价格）
     void this.loadAll();
   },
@@ -188,6 +197,7 @@ Page({
   onUnload() {
     this.themeUnsubscribe?.();
     this.themeUnsubscribe = null;
+    unbindSocialModuleVisibility(this);
   },
 
   async loadAll() {

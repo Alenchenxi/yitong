@@ -5,6 +5,11 @@ import {
   unbindAnonymousContentVisibility,
 } from '../../../../utils/anonymous-content';
 import {
+  bindSocialModulePageGuard,
+  requireSocialModuleVisibility,
+  unbindSocialModuleVisibility,
+} from '../../../../utils/social-module';
+import {
   applaudQiubo,
   searchQiubo,
   type QiuboSearchItem,
@@ -63,16 +68,19 @@ Page({
   onLoad() {
     this.themeUnsubscribe = bindThemePage(this);
     bindAnonymousContentPageGuard(this);
+    bindSocialModulePageGuard(this);
   },
 
   onUnload() {
     unbindAnonymousContentVisibility(this);
+    unbindSocialModuleVisibility(this);
     this.themeUnsubscribe?.();
     this.themeUnsubscribe = null;
   },
 
   async onShow() {
     await requireAnonymousContentVisibility();
+    if (!(await requireSocialModuleVisibility())) return;
   },
 
   onKeywordInput(e: WechatMiniprogram.Input) {

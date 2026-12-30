@@ -17,6 +17,11 @@ import {
   requireAnonymousContentVisibility,
   unbindAnonymousContentVisibility,
 } from '../../../utils/anonymous-content';
+import {
+  bindSocialModulePageGuard,
+  requireSocialModuleVisibility,
+  unbindSocialModuleVisibility,
+} from '../../../utils/social-module';
 
 interface MethodOption {
   name: string;
@@ -55,6 +60,8 @@ Page({
     this.setData({ themeColorName: app.getThemeState().themeColorName });
     if (!await requireAnonymousContentVisibility()) return;
     bindAnonymousContentPageGuard(this);
+    if (!(await requireSocialModuleVisibility())) return;
+    bindSocialModulePageGuard(this);
     if (!hasAnonToken()) {
       try {
         await getAnonymousToken();
@@ -65,7 +72,8 @@ Page({
     await this.reload();
   },
 
-  onShow() {
+  async onShow() {
+    if (!(await requireSocialModuleVisibility())) return;
     if (!this.themeUnsubscribe) this.themeUnsubscribe = bindThemePage(this);
     const app = getApp<AppInstance>();
     const state = app.getThemeState();
@@ -74,6 +82,7 @@ Page({
 
   onUnload() {
     unbindAnonymousContentVisibility(this);
+    unbindSocialModuleVisibility(this);
     this.themeUnsubscribe?.();
     this.themeUnsubscribe = null;
   },

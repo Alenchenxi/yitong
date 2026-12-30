@@ -21,7 +21,11 @@ import {
   bindAnonymousContentVisibility,
   unbindAnonymousContentVisibility,
 } from '../../utils/anonymous-content';
-import { setNotificationUnreadTotal, refreshChatUnreadTotal } from './unread-store';
+import {
+  bindSocialModuleVisibility,
+  unbindSocialModuleVisibility,
+} from '../../utils/social-module';
+import { setNotificationUnreadTotal, setChatUnreadTotal, refreshChatUnreadTotal } from './unread-store';
 import {
   isTrackMarkedRead,
   markTrackRead,
@@ -253,6 +257,7 @@ Component({
     isMerchant: false,
     isDark: false,
     anonymousContentEnabled: false,
+    socialEnabled: false,
     readAllEnabled: false,
     emptyText: LIST_EMPTY_TEXT,
     pendingReportId: '',
@@ -291,9 +296,14 @@ Component({
           this.applyInteractView(interactNotifications, trackedPosts);
         }
       });
+      bindSocialModuleVisibility(this, (enabled) => {
+        this.setData({ socialEnabled: enabled });
+        if (!enabled) this.applyChatUnread(0);
+      });
     },
     detached() {
       unbindAnonymousContentVisibility(this);
+      unbindSocialModuleVisibility(this);
     },
   },
 
@@ -303,25 +313,36 @@ Component({
       const app = getApp<AppInstance>();
       if (!app.requireAuth()) return;
       const anonymousContentEnabled = await app.getAnonymousContentVisibility();
+      const socialEnabled = await app.getSocialModuleVisibility();
       const role = app.globalData.currentRole;
       const themeState = app.getThemeState();
       this.setData({
         isMerchant: role === 'MERCHANT',
         anonymousContentEnabled,
+        socialEnabled,
         isDark: themeState.theme === 'dark',
       });
       // M4-02 报名处理提醒（懒检查）：商家进消息页先检查，超时未联系 PENDING 报名产生站内提醒
       if (role === 'MERCHANT') {
         try { await checkApplyReminder(); } catch { /* 不影响列表加载 */ }
       }
-      await Promise.all([this.load(), this.loadUnreadCounts(), this.loadChatUnread()]);
+      await Promise.all([
+        this.load(),
+        this.loadUnreadCounts(),
+        socialEnabled ? this.loadChatUnread() : Promise.resolve(),
+      ]);
+      if (!socialEnabled) this.applyChatUnread(0);
     },
 
     // P21-06 私聊未读汇总：仅有 anonToken 时才请求 /treehole/chats（无 token 不新建身份）
     async loadChatUnread() {
+      if (!this.data.socialEnabled) {
+        this.applyChatUnread(0);
+        return;
+      }
       try {
         const count = await refreshChatUnreadTotal();
-        this.applyChatUnread(count);
+        this.applyChatUnread(this.data.socialEnabled ? count : 0);
       } catch {
         /* 静默失败不影响消息列表 */
       }
@@ -329,6 +350,7 @@ Component({
 
     applyChatUnread(count: number) {
       const safe = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
+      setChatUnreadTotal(safe);
       this.setData({ chatUnread: safe, chatBadgeText: formatBadge(safe) });
     },
 
@@ -653,8 +675,12 @@ Component({
         // P9 预留攒局消息跳转（P10 攒局详情页接入）
         wx.navigateTo({ url: `/pages/party/detail/index?id=${targetId}` });
       } else if (targetType === 'drift-bottle') {
-        // P25-W2 漂流瓶：匿名内容关闭时不跳转；bottle_match=对端 anonId → 名片，其余=瓶子 id → 详情
+        // P25-W2 漂流瓶：匿名内容/交友模块关闭时不跳转；bottle_match=对端 anonId → 名片，其余=瓶子 id → 详情
         if (!this.data.anonymousContentEnabled) return;
+        if (!this.data.socialEnabled) {
+          wx.showToast({ title: '交友模块已关闭', icon: 'none' });
+          return;
+        }
         if (notificationType === 'bottle_match') {
           wx.navigateTo({ url: `/pages/bottle/card/index?anonId=${encodeURIComponent(targetId)}` });
         } else {
@@ -663,10 +689,18 @@ Component({
       } else if (targetType === 'bottle-chat') {
         // P25-W2 瓶聊/掉马解冻通知：targetId=对端 anonId → 瓶聊会话
         if (!this.data.anonymousContentEnabled) return;
+        if (!this.data.socialEnabled) {
+          wx.showToast({ title: '交友模块已关闭', icon: 'none' });
+          return;
+        }
         wx.navigateTo({ url: `/pages/bottle/chat/index?peerAnonId=${encodeURIComponent(targetId)}` });
       } else if (targetType === 'qiubo') {
         // P25-W2 秋波暗号收到通知：进入「收到的秋波」列表
         if (!this.data.anonymousContentEnabled) return;
+        if (!this.data.socialEnabled) {
+          wx.showToast({ title: '交友模块已关闭', icon: 'none' });
+          return;
+        }
         wx.navigateTo({ url: '/pages/bottle/qiubo/received/index' });
       } else if (targetType === 'errand_order' || targetType === 'errand') {
         // P31 跑腿订单通知（errand.service targetType=errand_order；媒体审核 targetType=errand）→ 订单详情
@@ -679,12 +713,17 @@ Component({
         wx.navigateTo({ url: '/pages/account-security/index' });
       } else if (targetType === 'chat') {
         // P31 聊天消息审核撤回通知 → 私信会话列表
+        if (!this.data.socialEnabled) {
+          wx.showToast({ title: '交友模块已关闭', icon: 'none' });
+          return;
+        }
         wx.navigateTo({ url: '/pages/treehole/chat-index/index' });
       }
     },
 
     // P18-4 非商家静态私聊入口（无角标）
     openChatIndex() {
+      if (!this.data.socialEnabled) return;
       wx.navigateTo({ url: '/pages/treehole/chat-index/index' });
     },
 

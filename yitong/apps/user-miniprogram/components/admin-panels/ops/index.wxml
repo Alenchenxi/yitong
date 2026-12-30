@@ -634,7 +634,7 @@
         <text class="adm-item-sub">控制用户端秘密校园模块、秘密校园内容和表白墙匿名发布入口</text>
       </view>
       <view class="adm-item-actions">
-        <switch checked="{{anonymousContentEnabled}}" color="{{themeColor}}" disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes}}" bindchange="toggleAnonymousContent" />
+        <switch checked="{{anonymousContentEnabled}}" color="{{themeColor}}" disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingSocialModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes}}" bindchange="toggleAnonymousContent" />
       </view>
     </view>
     <view class="adm-item">
@@ -643,7 +643,16 @@
         <text class="adm-item-sub">控制用户端兼职 tab、岗位内容与简历入口（商家发岗不受影响）</text>
       </view>
       <view class="adm-item-actions">
-        <switch checked="{{jobModuleEnabled}}" color="{{themeColor}}" disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes}}" bindchange="toggleJobModule" />
+        <switch checked="{{jobModuleEnabled}}" color="{{themeColor}}" disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingSocialModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes}}" bindchange="toggleJobModule" />
+      </view>
+    </view>
+    <view class="adm-item">
+      <view class="adm-item-main">
+        <text class="adm-item-title">交友模块</text>
+        <text class="adm-item-sub">控制私聊、群聊、漂流瓶、秋波等交友功能（表白墙不受影响）；默认关闭</text>
+      </view>
+      <view class="adm-item-actions">
+        <switch checked="{{socialModuleEnabled}}" color="{{themeColor}}" disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingSocialModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes || togglingFestivalTheme || savingFestivalForced || savingModerationWords || savingTrendPinned}}" bindchange="toggleSocialModule" />
       </view>
     </view>
     <view class="adm-item">
@@ -652,7 +661,7 @@
         <text class="adm-item-sub">开启后，用户创建的圈子需审核通过才可使用</text>
       </view>
       <view class="adm-item-actions">
-        <switch checked="{{needReviewEnabled}}" color="{{themeColor}}" disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes}}" bindchange="toggleNeedReview" />
+        <switch checked="{{needReviewEnabled}}" color="{{themeColor}}" disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingSocialModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes}}" bindchange="toggleNeedReview" />
       </view>
     </view>
     <view class="adm-item">
@@ -661,7 +670,7 @@
         <text class="adm-item-sub">开启后首次和二次注册需审核；关闭后提交即通过</text>
       </view>
       <view class="adm-item-actions">
-        <switch checked="{{merchantReviewEnabled}}" color="{{themeColor}}" disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes}}" bindchange="toggleMerchantReview" />
+        <switch checked="{{merchantReviewEnabled}}" color="{{themeColor}}" disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingSocialModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes}}" bindchange="toggleMerchantReview" />
       </view>
     </view>
     <view class="adm-section-title">节日主题</view>
@@ -671,7 +680,7 @@
         <text class="adm-item-sub">开启后用户端在节日期间自动应用节日主题；关闭后不应用任何节日覆盖</text>
       </view>
       <view class="adm-item-actions">
-        <switch checked="{{festivalThemeEnabled}}" color="{{themeColor}}" disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes || togglingFestivalTheme || savingFestivalForced}}" bindchange="toggleFestivalTheme" />
+        <switch checked="{{festivalThemeEnabled}}" color="{{themeColor}}" disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingSocialModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes || togglingFestivalTheme || savingFestivalForced}}" bindchange="toggleFestivalTheme" />
       </view>
     </view>
     <view class="adm-form">
@@ -679,7 +688,7 @@
         <text class="adm-item-title">强制指定节日</text>
         <text class="adm-item-sub">选择后用户端强制应用该节日主题，不会在节后自动恢复，需改回「跟随日期自动」</text>
       </view>
-      <picker mode="selector" range="{{festivalForcedOptions}}" range-key="name" value="{{festivalForcedIndex}}" disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes || togglingFestivalTheme || savingFestivalForced}}" bindchange="onFestivalForcedChange">
+      <picker mode="selector" range="{{festivalForcedOptions}}" range-key="name" value="{{festivalForcedIndex}}" disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingSocialModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes || togglingFestivalTheme || savingFestivalForced}}" bindchange="onFestivalForcedChange">
         <view class="adm-input">强制指定节日：{{festivalForcedLabel}} ›</view>
       </picker>
     </view>
@@ -690,7 +699,7 @@
         <text class="adm-item-sub">每 5 分钟执行，需服务器总开关同时开启</text>
       </view>
       <view class="adm-item-actions">
-        <switch checked="{{tutorSyncEnabled}}" color="{{themeColor}}" disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes}}" bindchange="toggleTutorSync" />
+        <switch checked="{{tutorSyncEnabled}}" color="{{themeColor}}" disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingSocialModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes}}" bindchange="toggleTutorSync" />
       </view>
     </view>
     <view class="adm-form">
@@ -699,14 +708,14 @@
           <text class="adm-item-title">每批同步数量</text>
           <text class="adm-item-sub">每批 1-200 条，默认 100 条；全量总数不限</text>
         </view>
-        <input class="adm-input adm-sync-limit" type="number" maxlength="3" value="{{tutorSyncBatchSize}}" disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes}}" bindinput="onTutorSyncBatchSizeInput" />
+        <input class="adm-input adm-sync-limit" type="number" maxlength="3" value="{{tutorSyncBatchSize}}" disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingSocialModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes}}" bindinput="onTutorSyncBatchSizeInput" />
       </view>
-      <button class="yt-btn-primary" loading="{{savingTutorSync}}" disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes}}" bindtap="saveTutorSyncSettings">保存批次大小</button>
+      <button class="yt-btn-primary" loading="{{savingTutorSync}}" disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingSocialModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes}}" bindtap="saveTutorSyncSettings">保存批次大小</button>
     </view>
     <view class="adm-section-title">小程序版本更新</view>
     <view class="adm-form">
-      <textarea class="adm-textarea" placeholder="版本更新说明（发版时填写，最多 300 字；留空则更新弹窗显示通用文案）" value="{{mpReleaseNotes}}" maxlength="300" auto-height disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes}}" bindinput="onMpReleaseNotesInput" />
-      <button class="yt-btn-primary" loading="{{savingMpReleaseNotes}}" disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes}}" bindtap="saveMpReleaseNotes">保存更新说明</button>
+      <textarea class="adm-textarea" placeholder="版本更新说明（发版时填写，最多 300 字；留空则更新弹窗显示通用文案）" value="{{mpReleaseNotes}}" maxlength="300" auto-height disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingSocialModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes}}" bindinput="onMpReleaseNotesInput" />
+      <button class="yt-btn-primary" loading="{{savingMpReleaseNotes}}" disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingSocialModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes}}" bindtap="saveMpReleaseNotes">保存更新说明</button>
     </view>
     <view class="adm-section-title">内容安全词库</view>
     <view class="adm-form">
@@ -714,13 +723,13 @@
         <text class="adm-item-title">屏蔽词</text>
         <text class="adm-item-sub">每行一个（也支持逗号/分号/顿号分隔），最多 500 个、每个最多 50 字；发帖/评论命中即拦截</text>
       </view>
-      <textarea class="adm-textarea" placeholder="每行一个屏蔽词，例如：代考、加微信" value="{{blockedWords}}" maxlength="20000" auto-height disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes || togglingFestivalTheme || savingFestivalForced || savingModerationWords}}" bindinput="onBlockedWordsInput" />
+      <textarea class="adm-textarea" placeholder="每行一个屏蔽词，例如：代考、加微信" value="{{blockedWords}}" maxlength="20000" auto-height disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingSocialModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes || togglingFestivalTheme || savingFestivalForced || savingModerationWords}}" bindinput="onBlockedWordsInput" />
       <view class="adm-item-main">
         <text class="adm-item-title">白名单词</text>
         <text class="adm-item-sub">每行一个（可留空）；命中白名单的词不再触发本地屏蔽词拦截，仍受微信内容安全检测</text>
       </view>
-      <textarea class="adm-textarea" placeholder="每行一个白名单词（可留空）" value="{{allowedWords}}" maxlength="20000" auto-height disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes || togglingFestivalTheme || savingFestivalForced || savingModerationWords}}" bindinput="onAllowedWordsInput" />
-      <button class="yt-btn-primary" loading="{{savingModerationWords}}" disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes || togglingFestivalTheme || savingFestivalForced || savingModerationWords}}" bindtap="saveModerationWords">保存词库</button>
+      <textarea class="adm-textarea" placeholder="每行一个白名单词（可留空）" value="{{allowedWords}}" maxlength="20000" auto-height disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingSocialModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes || togglingFestivalTheme || savingFestivalForced || savingModerationWords}}" bindinput="onAllowedWordsInput" />
+      <button class="yt-btn-primary" loading="{{savingModerationWords}}" disabled="{{loading || !appSettingsLoaded || togglingAnonymousContent || togglingNeedReview || togglingMerchantReview || togglingJobModule || togglingSocialModule || togglingTutorSync || savingTutorSync || savingMpReleaseNotes || togglingFestivalTheme || savingFestivalForced || savingModerationWords}}" bindtap="saveModerationWords">保存词库</button>
     </view>
     <view class="adm-section-title">趋势榜单置顶</view>
     <view class="adm-form">

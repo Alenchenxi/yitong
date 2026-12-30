@@ -73,9 +73,15 @@ export function refreshChatUnreadTotal(): Promise<number> {
     setChatUnreadTotal(0);
     return Promise.resolve(0);
   }
+  // 交友模块关闭时不统计私聊未读（消息 tab 角标不包含已隐藏的私聊）
+  if (app.globalData.socialModuleEnabled !== true) {
+    setChatUnreadTotal(0);
+    return Promise.resolve(0);
+  }
   const promise = fetchAnonChatUnreadTotal()
     .then((count) => {
-      setChatUnreadTotal(count);
+      // 在途请求返回时复查开关：关闭后旧结果不得把私聊未读写回角标
+      setChatUnreadTotal(app.globalData.socialModuleEnabled === true ? count : 0);
       return chatUnreadTotal;
     })
     .catch(() => chatUnreadTotal)
