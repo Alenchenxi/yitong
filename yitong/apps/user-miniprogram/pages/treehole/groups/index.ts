@@ -5,6 +5,11 @@ import {
   requireAnonymousContentVisibility,
   unbindAnonymousContentVisibility,
 } from '../../../utils/anonymous-content';
+import {
+  bindSocialModulePageGuard,
+  requireSocialModuleVisibility,
+  unbindSocialModuleVisibility,
+} from '../../../utils/social-module';
 
 type SortTab = 'recommend' | 'latest' | 'hot';
 
@@ -21,12 +26,15 @@ Page({
     if (!app.requireAuth()) return;
     if (!await requireAnonymousContentVisibility()) return;
     bindAnonymousContentPageGuard(this);
+    if (!await requireSocialModuleVisibility()) return;
+    bindSocialModulePageGuard(this);
     if (this.data.groups.length === 0) await this.load();
     await this.loadMy();
   },
 
   onUnload() {
     unbindAnonymousContentVisibility(this);
+    unbindSocialModuleVisibility(this);
   },
 
   async load() {

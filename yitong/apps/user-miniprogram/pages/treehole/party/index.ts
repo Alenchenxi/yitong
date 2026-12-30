@@ -6,6 +6,11 @@ import {
   requireAnonymousContentVisibility,
   unbindAnonymousContentVisibility,
 } from '../../../utils/anonymous-content';
+import {
+  bindSocialModulePageGuard,
+  requireSocialModuleVisibility,
+  unbindSocialModuleVisibility,
+} from '../../../utils/social-module';
 
 interface Msg { fromId: string; content: string; mine: boolean }
 
@@ -22,6 +27,8 @@ Page({
     if (!app.requireAuth()) return;
     if (!await requireAnonymousContentVisibility()) return;
     bindAnonymousContentPageGuard(this);
+    if (!await requireSocialModuleVisibility()) return;
+    bindSocialModulePageGuard(this);
     if (!hasAnonToken()) {
       try { await getAnonymousToken(); } catch { return; }
     }
@@ -30,6 +37,7 @@ Page({
 
   onUnload() {
     unbindAnonymousContentVisibility(this);
+    unbindSocialModuleVisibility(this);
   },
 
   async enter() {

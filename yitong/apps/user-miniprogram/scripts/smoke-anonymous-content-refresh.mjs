@@ -98,6 +98,9 @@ const sandbox = {
         readJobModuleVisibilityCache: () => false,
         persistJobModuleVisibility: () => {},
         fetchJobModuleVisibility: async () => false,
+        readSocialModuleVisibilityCache: () => false,
+        persistSocialModuleVisibility: () => {},
+        fetchSocialModuleVisibility: async () => false,
       };
     }
     if (id === './services/admin') {

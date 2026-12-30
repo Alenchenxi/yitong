@@ -16,6 +16,9 @@ import {
   fetchJobModuleVisibility,
   persistJobModuleVisibility,
   readJobModuleVisibilityCache,
+  fetchSocialModuleVisibility,
+  persistSocialModuleVisibility,
+  readSocialModuleVisibilityCache,
   fetchMpReleaseNotes,
   persistMpReleaseNotes,
 } from './services/app-config';
@@ -35,6 +38,7 @@ const apiBase = FORCE_PRODUCTION
     : PROD_API_BASE;
 const cachedAnonymousContentEnabled = readAnonymousContentVisibilityCache();
 const cachedJobModuleEnabled = readJobModuleVisibilityCache();
+const cachedSocialModuleEnabled = readSocialModuleVisibilityCache();
 const ANONYMOUS_CONTENT_RETRY_DELAYS_MS = [250, 750] as const;
 const ADMIN_ACCESS_STORAGE_KEY = 'yitong_admin_access';
 const ROLE_SELECT_PATH = '/pages/role-select/index';
@@ -68,6 +72,18 @@ async function fetchJobModuleVisibilityWithRetry(): Promise<boolean> {
   }
 }
 
+async function fetchSocialModuleVisibilityWithRetry(): Promise<boolean> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await fetchSocialModuleVisibility();
+    } catch (error) {
+      const retryDelay = ANONYMOUS_CONTENT_RETRY_DELAYS_MS[attempt];
+      if (retryDelay === undefined) throw error;
+      await delay(retryDelay);
+    }
+  }
+}
+
 App({
   globalData: {
     token: '',
@@ -78,6 +94,7 @@ App({
     loginReady: false,
     anonymousContentEnabled: cachedAnonymousContentEnabled,
     jobModuleEnabled: cachedJobModuleEnabled,
+    socialModuleEnabled: cachedSocialModuleEnabled,
     adminAccess: cachedAdminAccess || null,
     anonToken: '', // CR-001 树洞匿名 token
     anonId: '',    // CR-001 当前 anonId
@@ -109,6 +126,7 @@ App({
   onShow(options) {
     void this.refreshAnonymousContentVisibility();
     void this.refreshJobModuleVisibility();
+    void this.refreshSocialModuleVisibility();
     void this.refreshMpReleaseNotes();
     if (this.globalData.currentRole === 'admin' && this.globalData.token) {
       void this.refreshAdminAccess();
@@ -322,6 +340,59 @@ App({
     };
   },
 
+  // 用户端交友模块开关：与匿名内容/兼职开关同一套「启动/回前台同步 + storage 缓存 + fail closed」通道
+  setSocialModuleVisibility(enabled: boolean) {
+    this._socialModuleRefreshVersion += 1;
+    this.applySocialModuleVisibility(enabled);
+  },
+
+  applySocialModuleVisibility(enabled: boolean) {
+    this.globalData.socialModuleEnabled = enabled;
+    persistSocialModuleVisibility(enabled);
+    for (const listener of this._socialModuleListeners) listener(enabled);
+  },
+
+  applySocialModuleRefresh(refreshVersion: number, enabled: boolean) {
+    if (refreshVersion !== this._socialModuleRefreshVersion) {
+      return this.globalData.socialModuleEnabled;
+    }
+    this.applySocialModuleVisibility(enabled);
+    return enabled;
+  },
+
+  refreshSocialModuleVisibility(): Promise<boolean> {
+    if (this._socialModuleRefreshPromise) {
+      return this._socialModuleRefreshPromise;
+    }
+
+    const refreshVersion = this._socialModuleRefreshVersion + 1;
+    this._socialModuleRefreshVersion = refreshVersion;
+    const refreshPromise = fetchSocialModuleVisibilityWithRetry()
+      .then((enabled) => this.applySocialModuleRefresh(refreshVersion, enabled))
+      .catch(() => this.applySocialModuleRefresh(refreshVersion, false))
+      .finally(() => {
+        if (this._socialModuleRefreshPromise === refreshPromise) {
+          this._socialModuleRefreshPromise = null;
+        }
+      });
+    this._socialModuleRefreshPromise = refreshPromise;
+    return refreshPromise;
+  },
+
+  getSocialModuleVisibility(): Promise<boolean> {
+    return this._socialModuleRefreshPromise
+      ?? Promise.resolve(this.globalData.socialModuleEnabled);
+  },
+
+  subscribeSocialModuleVisibility(listener: (enabled: boolean) => void) {
+    this._socialModuleListeners.push(listener);
+    listener(this.globalData.socialModuleEnabled);
+    return () => {
+      this._socialModuleListeners = this._socialModuleListeners
+        .filter((candidate) => candidate !== listener);
+    };
+  },
+
   refreshAdminAccess(): Promise<AdminAccessVo | null> {
     if (this._adminAccessRefreshPromise) return this._adminAccessRefreshPromise;
     const promise = getAdminAccess()
@@ -382,6 +453,9 @@ App({
   _jobModuleRefreshPromise: null as Promise<boolean> | null,
   _jobModuleRefreshVersion: 0,
   _jobModuleListeners: [] as Array<(enabled: boolean) => void>,
+  _socialModuleRefreshPromise: null as Promise<boolean> | null,
+  _socialModuleRefreshVersion: 0,
+  _socialModuleListeners: [] as Array<(enabled: boolean) => void>,
   _adminAccessRefreshPromise: null as Promise<AdminAccessVo | null> | null,
   _autoLoginPromise: null as Promise<boolean> | null,
   _authEpoch: 0,
@@ -401,6 +475,7 @@ export type AppInstance = WechatMiniprogram.App.Instance<{
     loginReady: boolean;
     anonymousContentEnabled: boolean;
     jobModuleEnabled: boolean;
+    socialModuleEnabled: boolean;
     adminAccess: AdminAccessVo | null;
     activityArrivalsShown: boolean; // 活动上新弹窗：每次冷启动最多展示一次
     pendingReferralCode: string;
@@ -419,5 +494,9 @@ export type AppInstance = WechatMiniprogram.App.Instance<{
   refreshJobModuleVisibility: () => Promise<boolean>;
   getJobModuleVisibility: () => Promise<boolean>;
   subscribeJobModuleVisibility: (listener: (enabled: boolean) => void) => () => void;
+  setSocialModuleVisibility: (enabled: boolean) => void;
+  refreshSocialModuleVisibility: () => Promise<boolean>;
+  getSocialModuleVisibility: () => Promise<boolean>;
+  subscribeSocialModuleVisibility: (listener: (enabled: boolean) => void) => () => void;
   refreshAdminAccess: () => Promise<AdminAccessVo | null>;
 }>;

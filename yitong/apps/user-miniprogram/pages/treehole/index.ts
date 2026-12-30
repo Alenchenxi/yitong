@@ -14,6 +14,10 @@ import {
   bindAnonymousContentPageGuard,
   unbindAnonymousContentVisibility,
 } from '../../utils/anonymous-content';
+import {
+  bindSocialModuleVisibility,
+  unbindSocialModuleVisibility,
+} from '../../utils/social-module';
 
 type Tab = 'recommend' | 'latest' | 'mood' | 'nearby';
 
@@ -33,16 +37,26 @@ Page({
     moods: [] as string[], // E3 从标签库动态拉取（getAnonTags.mood）
     selectedMood: '',
     singlePage: false, // 朋友圈单页模式（scene 1154）：展示兜底引导
+    socialEnabled: false, // 交友模块开关（默认关闭，fail-closed）
   },
 
   onLoad() {
     // 平台开关关闭时立即退出树洞（tab 页常驻，onLoad 绑一次；对齐详情页与 job/index 守卫）；
     // 单页模式禁跳转，绑定无意义且回放会触发无效 switchTab，跳过
     if (!isSinglePageMode()) bindAnonymousContentPageGuard(this);
+    bindSocialModuleVisibility(this, (enabled) => {
+      const leaveNearby = !enabled && this.data.activeTab === 'nearby';
+      this.setData({
+        socialEnabled: enabled,
+        ...(leaveNearby ? { activeTab: 'recommend' as Tab } : {}),
+      });
+      if (leaveNearby) this.reload();
+    });
   },
 
   onUnload() {
     unbindAnonymousContentVisibility(this);
+    unbindSocialModuleVisibility(this);
   },
 
   async onShow() {
@@ -58,6 +72,14 @@ Page({
       wx.switchTab({ url: '/pages/square/index' });
       return;
     }
+    const socialEnabled = await app.getSocialModuleVisibility();
+    const leaveNearby = !socialEnabled && this.data.activeTab === 'nearby';
+    if (socialEnabled !== this.data.socialEnabled || leaveNearby) {
+      this.setData({
+        socialEnabled,
+        ...(leaveNearby ? { activeTab: 'recommend' as Tab } : {}),
+      });
+    }
     if (!hasAnonToken()) {
       try {
         const r = await getAnonymousToken();
@@ -71,7 +93,9 @@ Page({
         .catch(() => {});
     }
     if (this.data.moods.length === 0) this.loadMoods();
-    if (this.data.activeTab === 'nearby') {
+    if (leaveNearby) {
+      this.reload();
+    } else if (this.data.activeTab === 'nearby') {
       wx.nextTick(() => this.getNearbyComponent()?.refresh());
     } else if (this.data.posts.length === 0) {
       this.reload();
@@ -144,6 +168,7 @@ Page({
   switchTab(e: WechatMiniprogram.TouchEvent) {
     if (this.data.singlePage) return; // 单页模式禁跳转，避免无效请求与误导 toast
     const tab = (e.currentTarget.dataset.tab as Tab) ?? 'recommend';
+    if (tab === 'nearby' && !this.data.socialEnabled) return;
     if (tab === this.data.activeTab) return;
     this.setData({ activeTab: tab });
     if (tab !== 'nearby') this.reload();

@@ -16,6 +16,10 @@ import {
   requireAnonymousContentVisibility,
   unbindAnonymousContentVisibility,
 } from '../../../utils/anonymous-content';
+import {
+  bindSocialModuleVisibility,
+  unbindSocialModuleVisibility,
+} from '../../../utils/social-module';
 
 type AuthorView = AnonAuthorVo & { displayTags: string[] };
 type AuthorPostView = AnonPostVo & { timeText: string };
@@ -32,9 +36,13 @@ Page({
     chatting: false,
     followLoading: false,
     loadFailed: false,
+    socialEnabled: false,
   },
 
   async onLoad(query: { anonId?: string }) {
+    bindSocialModuleVisibility(this, (enabled) => {
+      this.setData({ socialEnabled: enabled });
+    });
     let anonId = '';
     try {
       anonId = decodeURIComponent(query.anonId ?? '').trim();
@@ -50,6 +58,8 @@ Page({
     if (!app.requireAuth()) return;
     if (!await requireAnonymousContentVisibility()) return;
     bindAnonymousContentPageGuard(this);
+    const socialEnabled = await app.getSocialModuleVisibility();
+    if (socialEnabled !== this.data.socialEnabled) this.setData({ socialEnabled });
     if (!this.data.anonId) {
       this.setData({ loading: false, loadFailed: true });
       return;
@@ -75,6 +85,7 @@ Page({
 
   onUnload() {
     unbindAnonymousContentVisibility(this);
+    unbindSocialModuleVisibility(this);
   },
 
   async loadMore() {
@@ -133,6 +144,12 @@ Page({
   },
 
   async startChat() {
+    const socialEnabled = await getApp<AppInstance>().getSocialModuleVisibility();
+    if (!socialEnabled) {
+      this.setData({ socialEnabled: false });
+      wx.showToast({ title: '交友模块已关闭', icon: 'none' });
+      return;
+    }
     if (this.data.chatting || this.data.author?.isSelf) return;
     this.setData({ chatting: true });
     wx.showLoading({ title: '正在进入聊天...', mask: true });

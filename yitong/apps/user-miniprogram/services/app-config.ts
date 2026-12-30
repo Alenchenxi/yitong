@@ -2,6 +2,7 @@ import { request } from './request';
 
 const ANONYMOUS_CONTENT_CACHE_KEY = 'yitong_anonymous_content_enabled';
 const JOB_MODULE_CACHE_KEY = 'yitong_job_module_enabled';
+const SOCIAL_MODULE_CACHE_KEY = 'yitong_social_module_enabled';
 
 interface AnonymousContentVisibilityResponse {
   anonymousContentEnabled: boolean;
@@ -9,6 +10,10 @@ interface AnonymousContentVisibilityResponse {
 
 interface JobModuleVisibilityResponse {
   jobEnabled: boolean;
+}
+
+interface SocialModuleVisibilityResponse {
+  socialEnabled: boolean;
 }
 
 export function readAnonymousContentVisibilityCache(): boolean {
@@ -43,6 +48,23 @@ export function fetchJobModuleVisibility(): Promise<boolean> {
     header: { 'Cache-Control': 'no-cache' },
     silent: true,
   }).then((response) => response.jobEnabled === true);
+}
+
+export function readSocialModuleVisibilityCache(): boolean {
+  return wx.getStorageSync(SOCIAL_MODULE_CACHE_KEY) === true;
+}
+
+export function persistSocialModuleVisibility(enabled: boolean): void {
+  wx.setStorageSync(SOCIAL_MODULE_CACHE_KEY, enabled);
+}
+
+export function fetchSocialModuleVisibility(): Promise<boolean> {
+  return request<SocialModuleVisibilityResponse>({
+    url: '/app-config/social',
+    data: { cacheBust: Date.now() },
+    header: { 'Cache-Control': 'no-cache' },
+    silent: true,
+  }).then((response) => response.socialEnabled === true);
 }
 
 // P2-79 小程序版本更新说明：管理端发版时填写，更新弹窗展示（空串=通用文案）

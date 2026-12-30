@@ -19,6 +19,12 @@ export class AppConfigController {
     return ok(await this.appConfig.getJobModuleVisibility());
   }
 
+  @Get('social')
+  @Public()
+  async getSocialModuleVisibility() {
+    return ok(await this.appConfig.getSocialModuleVisibility());
+  }
+
   // P2-79 小程序版本更新说明（用户端更新弹窗展示；@Public 无需登录）
   @Get('mp-release-notes')
   @Public()

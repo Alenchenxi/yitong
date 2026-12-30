@@ -6,6 +6,11 @@ import {
   requireAnonymousContentVisibility,
   unbindAnonymousContentVisibility,
 } from '../../../utils/anonymous-content';
+import {
+  bindSocialModulePageGuard,
+  requireSocialModuleVisibility,
+  unbindSocialModuleVisibility,
+} from '../../../utils/social-module';
 
 const PRESET_TAGS = ['情感', '学习', '游戏', '音乐', '电影', '运动', '美食', '树洞', '闲聊'];
 const PRESET_EMOJIS = ['🌙', '⭐', '🌸', '🍀', '🌊', '☁️', '🔥', '🎵', '📚', '🎮'];
@@ -29,10 +34,13 @@ Page({
     if (!app.requireAuth()) return;
     if (!await requireAnonymousContentVisibility()) return;
     bindAnonymousContentPageGuard(this);
+    if (!await requireSocialModuleVisibility()) return;
+    bindSocialModulePageGuard(this);
   },
 
   onUnload() {
     unbindAnonymousContentVisibility(this);
+    unbindSocialModuleVisibility(this);
   },
 
   onInput(e: WechatMiniprogram.Input) {

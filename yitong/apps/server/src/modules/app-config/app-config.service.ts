@@ -3,6 +3,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 
 export const ANONYMOUS_CONTENT_ENABLED_KEY = 'content.anonymous_enabled';
 export const JOB_MODULE_ENABLED_KEY = 'job.enabled';
+export const SOCIAL_MODULE_ENABLED_KEY = 'social.enabled';
 export const MERCHANT_REVIEW_ENABLED_KEY = 'merchant.need_review';
 export const MP_RELEASE_NOTES_KEY = 'mp.release_notes';
 export const MP_RELEASE_NOTES_MAX_LENGTH = 300;
@@ -13,6 +14,10 @@ export interface AnonymousContentVisibility {
 
 export interface JobModuleVisibility {
   jobEnabled: boolean;
+}
+
+export interface SocialModuleVisibility {
+  socialEnabled: boolean;
 }
 
 export interface MpReleaseNotes {
@@ -43,6 +48,19 @@ export class AppConfigService {
     });
 
     return { jobEnabled: config?.value === true };
+  }
+
+  /**
+   * 用户端交友模块开关（随机匹配/私聊/群聊等）：与兼职板块开关同策略，缺省关闭
+   * （缺行、非布尔、false 均视为关闭；config?.value === true 才开启），由管理端显式开启。
+   */
+  async getSocialModuleVisibility(): Promise<SocialModuleVisibility> {
+    const config = await this.prisma.appConfig.findUnique({
+      where: { key: SOCIAL_MODULE_ENABLED_KEY },
+      select: { value: true },
+    });
+
+    return { socialEnabled: config?.value === true };
   }
 
   /**

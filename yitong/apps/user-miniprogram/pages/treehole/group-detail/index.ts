@@ -21,6 +21,11 @@ import {
   requireAnonymousContentVisibility,
   unbindAnonymousContentVisibility,
 } from '../../../utils/anonymous-content';
+import {
+  bindSocialModulePageGuard,
+  requireSocialModuleVisibility,
+  unbindSocialModuleVisibility,
+} from '../../../utils/social-module';
 
 const ROLE_TEXT: Record<string, string> = { OWNER: '群主', ADMIN: '管理员', MEMBER: '成员' };
 
@@ -130,6 +135,8 @@ Page({
     if (!app.requireAuth()) return;
     if (!await requireAnonymousContentVisibility()) return;
     bindAnonymousContentPageGuard(this);
+    if (!await requireSocialModuleVisibility()) return;
+    bindSocialModulePageGuard(this);
     if (this.groupId) {
       this.setData({ myAnonId: getAnonId() });
       await this.load();
@@ -205,6 +212,7 @@ Page({
 
   onUnload() {
     unbindAnonymousContentVisibility(this);
+    unbindSocialModuleVisibility(this);
     leaveRoom(`group:${this.groupId}`);
     if (this.mutedTimer) {
       clearTimeout(this.mutedTimer);

@@ -62,7 +62,7 @@
 
     <view class="empty-posts" wx:elif="{{!loadingMore}}">TA 还没有发布动态</view>
 
-    <button class="chat-fab" bindtap="startChat" disabled="{{author.isSelf || chatting}}">
+    <button wx:if="{{socialEnabled}}" class="chat-fab" bindtap="startChat" disabled="{{author.isSelf || chatting}}">
       {{author.isSelf ? '这是你的匿名主页' : (chatting ? '正在进入聊天...' : '聊天')}}
     </button>
   </block>
