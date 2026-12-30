@@ -27,13 +27,13 @@ export class CreateJobPostDto {
 
   @IsString()
   @MinLength(1)
-  @MaxLength(2000)
+  @MaxLength(20000)
   description!: string;
 
   // P0-19 任职要求（可空，与工作内容分开）
   @IsOptional()
   @IsString()
-  @MaxLength(2000)
+  @MaxLength(20000)
   requirements?: string;
 
   @IsString()
@@ -142,12 +142,12 @@ export class UpdateJobPostDto {
   @IsOptional()
   @IsString()
   @MinLength(1)
-  @MaxLength(2000)
+  @MaxLength(20000)
   description?: string;
 
   @IsOptional()
   @IsString()
-  @MaxLength(2000)
+  @MaxLength(20000)
   requirements?: string;
 
   @IsOptional()
@@ -459,12 +459,12 @@ export class BatchImportJobPostItem {
 
   @IsString()
   @MinLength(1)
-  @MaxLength(2000)
+  @MaxLength(20000)
   description!: string;
 
   @IsOptional()
   @IsString()
-  @MaxLength(2000)
+  @MaxLength(20000)
   requirements?: string;
 
   // 薪资文本需含数字，服务端提取第一段数字作 salaryAmount（薪资范围筛选用）

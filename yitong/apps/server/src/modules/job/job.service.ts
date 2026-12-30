@@ -331,6 +331,7 @@ export class JobService {
     await Promise.all([
       this.moderation.checkText(dto.title, openid),
       this.moderation.checkText(dto.description, openid),
+      ...(dto.requirements?.trim() ? [this.moderation.checkText(dto.requirements, openid)] : []),
       this.moderation.checkText(dto.salary, openid),
       this.moderation.checkText(dto.location, openid),
       ...(customCategory ? [this.moderation.checkText(customCategory, openid)] : []),
@@ -572,6 +573,9 @@ export class JobService {
     await Promise.all([
       this.moderation.checkText(item.title, merchantUser?.openid),
       this.moderation.checkText(item.description, merchantUser?.openid),
+      ...(item.requirements?.trim()
+        ? [this.moderation.checkText(item.requirements, merchantUser?.openid)]
+        : []),
       this.moderation.checkText(item.salary, merchantUser?.openid),
       this.moderation.checkText(item.location, merchantUser?.openid),
       ...(customCategory ? [this.moderation.checkText(customCategory, merchantUser?.openid)] : []),
@@ -669,7 +673,14 @@ export class JobService {
     }
 
     // 内容安全审核（仅校验有改动的文本字段）
-    const texts = [dto.title, dto.description, dto.salary, dto.location, customCategory]
+    const texts = [
+      dto.title,
+      dto.description,
+      dto.requirements,
+      dto.salary,
+      dto.location,
+      customCategory,
+    ]
       .filter((t): t is string => !!t?.trim())
       .map((t) => t.trim());
     await Promise.all(texts.map((t) => this.moderation.checkText(t, openid)));
