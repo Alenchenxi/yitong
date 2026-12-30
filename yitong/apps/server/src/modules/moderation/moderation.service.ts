@@ -23,11 +23,6 @@ const IMG_MAX_BYTES = 1_000_000;
 const IMG_JPEG_QUALITY = 80;
 const IMG_JPEG_QUALITY_FALLBACK = 60;
 
-// 文本内容安全分片：微信 msgSecCheck 单次内容上限 2000 字，超长文本按码点切分并保留重叠，
-// 避免整段超长描述一次送检被拒或漏检。
-const TEXT_CHUNK_SIZE = 2000;
-const TEXT_CHUNK_OVERLAP = 100;
-
 // 内容安全：封装微信 msgSecCheck（文本）/ imgSecCheck（图片）。
 // 命中违规抛 BizException(90002)，由全局 AllExceptionsFilter 统一返回。
 // 设计：文本 v2 仅 'risky' 判违规并拦截；'review'（需人工复审）只记录不拦截，留给后续 moderation 队列。
@@ -51,35 +46,6 @@ export class ModerationService {
       return;
     }
     const token = await this.wxToken.getAccessToken();
-    // 超长文本按 2000 字/片（相邻片重叠 100 字、按 Unicode 码点切分不拆 emoji 代理对）串行送检；
-    // ≤2000 字保持单次请求不变。
-    for (const chunk of this.splitTextChunks(content)) {
-      await this.checkTextChunk(chunk, openid, token);
-    }
-  }
-
-  // 按 Unicode 码点切分超长文本：每片 ≤2000 码点，相邻片重叠 100 码点；
-  // Array.from 以码点为切分单位，不会把 emoji 等代理对拆成半个字符。
-  private splitTextChunks(content: string): string[] {
-    const codePoints = Array.from(content);
-    if (codePoints.length <= TEXT_CHUNK_SIZE) return [content];
-    const chunks: string[] = [];
-    let start = 0;
-    while (start < codePoints.length) {
-      const end = Math.min(start + TEXT_CHUNK_SIZE, codePoints.length);
-      chunks.push(codePoints.slice(start, end).join(''));
-      if (end >= codePoints.length) break;
-      start = end - TEXT_CHUNK_OVERLAP;
-    }
-    return chunks;
-  }
-
-  // 单次微信 msgSecCheck 请求（单片文本）。
-  private async checkTextChunk(
-    content: string,
-    openid: string | undefined,
-    token: string,
-  ): Promise<void> {
     const url = `https://api.weixin.qq.com/wxa/msg_sec_check?access_token=${token}`;
     let res: Response;
     try {

@@ -55,7 +55,7 @@
       bindinput="onFieldInput"
       data-field="description"
       placeholder="工作内容、要求等"
-      maxlength="20000"
+      maxlength="2000"
     />
     <view class="textarea-actions">
       <view class="btn-refresh" bindtap="onRefreshDescription">换一个</view>
@@ -123,7 +123,7 @@
         bindinput="onFieldInput"
         data-field="requirements"
         placeholder="例如:18-25岁,大学生优先,包工作餐"
-        maxlength="20000"
+        maxlength="2000"
       />
     </view>
     <view class="field">
