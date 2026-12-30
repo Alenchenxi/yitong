@@ -98,7 +98,23 @@ class Ai extends Common {
 		$agent = $this->request->param('agent', '0', '');
 		$agent_phone = $this->request->param('agent_phone', '', '');
 		$wx_id = $this->request->param('wx_id', '', '');
-		
+		// grade_id 为空时，按 category（分类）名称兜底匹配年级入库
+		if (($grade_id === '' || $grade_id === null) && $category_id !== '' && $category_id !== null) {
+			$category_name = db('category')->where('category_id', $category_id)->value('name');
+			if ($category_name) {
+				$grade_info = db('grade')->where('name', $category_name)->find();
+				if (!$grade_info) {
+					$grade_info = db('grade')->where('name', 'like', '%' . $category_name . '%')->order('grade_id asc')->find();
+				}
+				if ($grade_info) {
+					$grade_id = $grade_info['grade_id'];
+				}
+			}
+		}
+		if ($grade_id === '') {
+			$grade_id = null;
+		}
+
 		$ins['mid'] = $member_info['mid'];
 		$ins['name'] = $name;
 		$ins['mail'] = '';
