@@ -68,9 +68,17 @@ class Ai extends Common {
         if (strpos($subject_name, '全科') !== false) {
             $subject_name = '全科';
         }
-        $subject_info = db('subject')->where('name', $subject_name)->where('grade_id', $grade_id)->find();
+        // 优先按「科目名 + 年级」匹配；grade_id 为空时不拼年级条件（空串会被 MySQL 当成 0 匹配到脏数据），再退化为只按科目名匹配
+        $subject_query = db('subject')->where('name', $subject_name);
+        if ($grade_id !== '' && $grade_id !== null) {
+            $subject_query->where('grade_id', $grade_id);
+        }
+        $subject_info = $subject_query->find();
         if(!$subject_info){
-            $subject_info = db('subject')->where('grade_id', $grade_id)->find();
+            $subject_info = db('subject')->where('name', $subject_name)->find();
+        }
+        if(!$subject_info){
+            return json(['status' => 400, 'msg' => '科目不存在：' . $subject_name]);
         }
 		$subject_id = $subject_info['subject_id'];
 		$price = $this->request->param('price', '', '');
@@ -329,9 +337,19 @@ class Ai extends Common {
 					$grade_info = db('grade')->where('grade_id', $li['grade_id'])->find();
 
 					$subject_name = $li['subject_name'] ?: '全科';
-					$subject_info = db('subject')->where('name', $subject_name)->where('grade_id', $li['grade_id'])->find();
+					// 优先按「科目名 + 年级」匹配；grade_id 为空时不拼年级条件（空串会被 MySQL 当成 0 匹配到脏数据），再退化为只按科目名匹配
+					$subject_query = db('subject')->where('name', $subject_name);
+					$subject_grade_id = $li['grade_id'] ?? '';
+					if ($subject_grade_id !== '' && $subject_grade_id !== null) {
+						$subject_query->where('grade_id', $subject_grade_id);
+					}
+					$subject_info = $subject_query->find();
         			if(!$subject_info){
-						$subject_info = db('subject')->where('grade_id', $li['grade_id'])->find();
+						$subject_info = db('subject')->where('name', $subject_name)->find();
+					}
+					if(!$subject_info){
+						db()->rollback();
+						return json(['status' => 400, 'msg' => '科目不存在：' . $subject_name]);
 					}
 
 					$ts_ins['category_id'] = $li['category_id'];
