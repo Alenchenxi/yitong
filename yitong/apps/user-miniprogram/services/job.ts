@@ -628,6 +628,7 @@ export function getJobTemplate(params: {
   salaryType?: 'fixed' | 'range';
   salaryAmount?: number;
   seed?: number;
+  silent?: boolean;
 }) {
   const q: string[] = [`key=${encodeURIComponent(params.key)}`];
   if (params.customCategory) q.push(`customCategory=${encodeURIComponent(params.customCategory)}`);
@@ -636,7 +637,7 @@ export function getJobTemplate(params: {
   if (params.salaryType) q.push(`salaryType=${params.salaryType}`);
   if (params.salaryAmount !== undefined) q.push(`salaryAmount=${params.salaryAmount}`);
   if (params.seed !== undefined) q.push(`seed=${params.seed}`);
-  return request<JobTemplateVo>({ url: `/job-posts/template?${q.join('&')}` });
+  return request<JobTemplateVo>({ url: `/job-posts/template?${q.join('&')}`, silent: params.silent });
 }
 
 // P2-79 去百度地图:区域筛选 facets(有岗城市聚合 + 可选城市区县列表,不依赖定位)

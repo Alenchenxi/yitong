@@ -149,6 +149,7 @@ Page({
         location: form.location,
         headcount: Number(form.headcount) || 1,
         seed,
+        silent: true,
       });
       this.setData({
         'form.title': data.title,
@@ -164,8 +165,10 @@ Page({
         attractivenessLabel: data.attractiveness.label,
         seed: data.nextSeed,
       });
-    } catch {
-      wx.showToast({ title: '智能生成失败', icon: 'none' });
+    } catch (err) {
+      const msg = (err as { message?: string })?.message?.trim();
+      const reason = !msg || msg === 'network error' ? '网络异常，请重试' : msg;
+      wx.showToast({ title: `智能生成失败：${reason}`, icon: 'none' });
     }
   },
 
