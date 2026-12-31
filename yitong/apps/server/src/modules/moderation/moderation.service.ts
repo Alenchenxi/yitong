@@ -16,6 +16,12 @@ interface ImgSecCheckResp {
   errmsg?: string;
 }
 
+// 微信侧 token 失效类错误码：invalid credential / invalid access_token / access_token expired
+const TOKEN_ERROR_CODES: ReadonlySet<number> = new Set([40001, 40014, 42001]);
+
+// 单次微信接口调用的结果：拿到响应体，或遇到请求/HTTP/JSON 层不可用原因
+type WxApiResult<T> = { data: T } | { reason: string };
+
 // img_sec_check 官方限制：图片 ≤1MB、像素 ≤750x1334，仅 png/jpeg
 const IMG_MAX_WIDTH = 750;
 const IMG_MAX_HEIGHT = 1334;
@@ -27,6 +33,7 @@ const IMG_JPEG_QUALITY_FALLBACK = 60;
 // 命中违规抛 BizException(90002)，由全局 AllExceptionsFilter 统一返回。
 // 设计：文本 v2 仅 'risky' 判违规并拦截；'review'（需人工复审）只记录不拦截，留给后续 moderation 队列。
 // 图片 v1：errcode 0=通过、87014=违规；其余视为不可用。
+// token 失效（40001/40014/42001）：清缓存换新 token 后最多重试 1 次，新 token 未变则跳过重试。
 // 不可用口径（请求失败 / 非 200 / 响应非 JSON / errcode 业务错误 / 缺审核结论）：
 // 生产 fail-closed 抛 90003，非生产 fail-open 仅告警——未拿到明确审核结论不默认放行。
 @Injectable()
@@ -45,35 +52,37 @@ export class ModerationService {
       this.logger.warn('moderation: WX credentials not set; skip text check (dev mock)');
       return;
     }
-    const token = await this.wxToken.getAccessToken();
-    const url = `https://api.weixin.qq.com/wxa/msg_sec_check?access_token=${token}`;
-    let res: Response;
-    try {
-      res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        // scene=4 社交日志（论坛/动态），符合表白墙/树洞场景
-        body: JSON.stringify({ version: 2, scene: 4, openid: openid ?? '', content }),
-        signal: AbortSignal.timeout(10_000),
-      });
-    } catch {
-      // 接口故障/响应异常时：生产 fail-closed（90003 稍后重试），非生产 fail-open + 告警。
-      this.handleCheckUnavailable('msgSecCheck request failed');
+    const result = await this.callWithTokenRetry<SecCheckResp>(async (token) => {
+      const url = `https://api.weixin.qq.com/wxa/msg_sec_check?access_token=${token}`;
+      let res: Response;
+      try {
+        res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          // scene=4 社交日志（论坛/动态），符合表白墙/树洞场景
+          body: JSON.stringify({ version: 2, scene: 4, openid: openid ?? '', content }),
+          signal: AbortSignal.timeout(10_000),
+        });
+      } catch {
+        // 接口故障/响应异常时：生产 fail-closed（90003 稍后重试），非生产 fail-open + 告警。
+        return { reason: 'msgSecCheck request failed' };
+      }
+      if (!res.ok) {
+        return { reason: `msgSecCheck HTTP ${res.status}` };
+      }
+      try {
+        return { data: (await res.json()) as SecCheckResp };
+      } catch {
+        return { reason: 'msgSecCheck invalid JSON response' };
+      }
+    });
+    if ('reason' in result) {
+      this.handleCheckUnavailable(result.reason);
       return;
     }
-    if (!res.ok) {
-      this.handleCheckUnavailable(`msgSecCheck HTTP ${res.status}`);
-      return;
-    }
-    let data: SecCheckResp;
-    try {
-      data = (await res.json()) as SecCheckResp;
-    } catch {
-      this.handleCheckUnavailable('msgSecCheck invalid JSON response');
-      return;
-    }
+    const data = result.data;
     if (data.errcode !== undefined && data.errcode !== 0) {
-      // HTTP 200 但微信返回业务错误（如 40001 token 失效），不得当作审核通过
+      // HTTP 200 但微信返回业务错误（如 token 失效且重试后仍失败），不得当作审核通过
       this.handleCheckUnavailable(
         `msgSecCheck errcode ${data.errcode} (${data.errmsg ?? 'no errmsg'})`,
       );
@@ -105,8 +114,6 @@ export class ModerationService {
       this.logger.warn('moderation: WX credentials not set; skip image check (dev mock)');
       return;
     }
-    const token = await this.wxToken.getAccessToken();
-    const url = `https://api.weixin.qq.com/wxa/img_sec_check?access_token=${token}`;
     let bytes: Buffer;
     try {
       bytes = await this.fetchNormalizedImage(imageUrl);
@@ -118,29 +125,34 @@ export class ModerationService {
       );
       return;
     }
-    let res: Response;
-    try {
-      res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/octet-stream' },
-        body: bytes,
-        signal: AbortSignal.timeout(10_000),
-      });
-    } catch {
-      this.handleCheckUnavailable('imgSecCheck request failed');
+    // 重试复用已下载/规范化的 bytes，不重新下载图片
+    const result = await this.callWithTokenRetry<ImgSecCheckResp>(async (token) => {
+      const url = `https://api.weixin.qq.com/wxa/img_sec_check?access_token=${token}`;
+      let res: Response;
+      try {
+        res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/octet-stream' },
+          body: bytes,
+          signal: AbortSignal.timeout(10_000),
+        });
+      } catch {
+        return { reason: 'imgSecCheck request failed' };
+      }
+      if (!res.ok) {
+        return { reason: `imgSecCheck HTTP ${res.status}` };
+      }
+      try {
+        return { data: (await res.json()) as ImgSecCheckResp };
+      } catch {
+        return { reason: 'imgSecCheck invalid JSON response' };
+      }
+    });
+    if ('reason' in result) {
+      this.handleCheckUnavailable(result.reason);
       return;
     }
-    if (!res.ok) {
-      this.handleCheckUnavailable(`imgSecCheck HTTP ${res.status}`);
-      return;
-    }
-    let data: ImgSecCheckResp;
-    try {
-      data = (await res.json()) as ImgSecCheckResp;
-    } catch {
-      this.handleCheckUnavailable('imgSecCheck invalid JSON response');
-      return;
-    }
+    const data = result.data;
     if (data.errcode === 87014) {
       throw new BizException(90002, '图片包含违规内容，请更换后重试');
     }
@@ -151,6 +163,36 @@ export class ModerationService {
       );
       return;
     }
+  }
+
+  // 以当前 token 调用微信接口；遇 token 失效类 errcode 时清缓存换新 token 后最多重试 1 次。
+  // 新 token 与旧 token 相同（无法换到新凭证）则跳过重试，原结果交调用方按不可用处理。
+  private async callWithTokenRetry<T extends { errcode?: number }>(
+    call: (token: string) => Promise<WxApiResult<T>>,
+  ): Promise<WxApiResult<T>> {
+    const token = await this.wxToken.getAccessToken();
+    const first = await call(token);
+    if ('reason' in first || !this.isTokenError(first.data.errcode)) return first;
+
+    this.wxToken.invalidateAccessToken(token);
+    let nextToken: string;
+    try {
+      nextToken = await this.wxToken.getAccessToken();
+    } catch (e) {
+      // 刷新失败不抛错：返回原响应，由调用方走不可用口径（非生产 fail-open）
+      this.logger.error(
+        `refresh access_token failed: ${e instanceof Error ? e.message : String(e)}`,
+      );
+      return first;
+    }
+    if (nextToken === token) return first;
+
+    // 只重试 1 次；重试仍失败（含再次 token 错误）原样返回，由调用方走不可用口径
+    return call(nextToken);
+  }
+
+  private isTokenError(errcode?: number): boolean {
+    return errcode !== undefined && TOKEN_ERROR_CODES.has(errcode);
   }
 
   // 下载图片并规范化到 img_sec_check 限制内：像素超限先 scaleToFit；格式/体积不满足时 JPEG 重编码。

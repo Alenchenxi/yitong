@@ -10,11 +10,27 @@ import Jimp from 'jimp';
 
 type SecCheckJson = Record<string, unknown>;
 
-function buildService(): ModerationService {
-  const wxToken = {
+interface TokenStub {
+  isMock: () => boolean;
+  getAccessToken: jest.Mock;
+  invalidateAccessToken: jest.Mock;
+}
+
+// 默认 getAccessToken 恒返回同一 token（invalidate 后换不到新 token → 跳过重试）
+function makeTokenStub(tokens: string[] = ['test-access-token']): TokenStub {
+  let idx = 0;
+  return {
     isMock: () => false,
-    getAccessToken: async () => 'test-access-token',
+    getAccessToken: jest.fn(async () => tokens[Math.min(idx++, tokens.length - 1)] ?? 'test-access-token'),
+    invalidateAccessToken: jest.fn(),
   };
+}
+
+function buildService(tokens?: string[]): ModerationService {
+  return new ModerationService(makeTokenStub(tokens) as never);
+}
+
+function buildServiceWithStub(wxToken: TokenStub): ModerationService {
   return new ModerationService(wxToken as never);
 }
 
@@ -258,6 +274,206 @@ describe('ModerationService fail-closed 加固', () => {
       fetchMock.mockRejectedValueOnce(new Error('network down'));
       (globalThis as { fetch: unknown }).fetch = fetchMock;
       await expectBizCode(buildService().checkImage('https://cos.example/x.jpg'), 90003);
+    });
+  });
+
+  describe('token 失效重试（40001 / 40014 / 42001）', () => {
+    it('checkText 遇 40001 清缓存换新 token 后重试成功', async () => {
+      process.env.NODE_ENV = 'production';
+      const stub = makeTokenStub(['t1', 't2']);
+      const fetchMock = mockFetchSequence([
+        jsonApiResponse({ errcode: 40001, errmsg: 'invalid credential' }),
+        jsonApiResponse({ errcode: 0, result: { suggest: 'pass', label: 100 } }),
+      ]);
+      await expect(buildServiceWithStub(stub).checkText('正常内容', 'openid_1')).resolves.toBeUndefined();
+      expect(stub.getAccessToken).toHaveBeenCalledTimes(2);
+      expect(stub.invalidateAccessToken).toHaveBeenCalledTimes(1);
+      expect(stub.invalidateAccessToken).toHaveBeenCalledWith('t1');
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(String((fetchMock.mock.calls[1] as [string])[0])).toContain('access_token=t2');
+    });
+
+    it.each([40001, 40014, 42001])('checkText 遇 %i 均触发换 token 重试', async (errcode) => {
+      process.env.NODE_ENV = 'production';
+      const stub = makeTokenStub(['t1', 't2']);
+      mockFetchSequence([
+        jsonApiResponse({ errcode, errmsg: 'token error' }),
+        jsonApiResponse({ errcode: 0, result: { suggest: 'pass' } }),
+      ]);
+      await expect(buildServiceWithStub(stub).checkText('内容', 'openid_1')).resolves.toBeUndefined();
+      expect(stub.invalidateAccessToken).toHaveBeenCalledWith('t1');
+      expect(stub.getAccessToken).toHaveBeenCalledTimes(2);
+    });
+
+    it('checkText 重试仍 40001：生产抛 90003 且只重试一次', async () => {
+      process.env.NODE_ENV = 'production';
+      const stub = makeTokenStub(['t1', 't2', 't3']);
+      const fetchMock = mockFetchSequence([
+        jsonApiResponse({ errcode: 40001, errmsg: 'invalid credential' }),
+        jsonApiResponse({ errcode: 40001, errmsg: 'invalid credential' }),
+      ]);
+      await expectBizCode(buildServiceWithStub(stub).checkText('内容', 'openid_1'), 90003);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(stub.getAccessToken).toHaveBeenCalledTimes(2);
+    });
+
+    it('checkText 重试仍 40001：非生产 fail-open 且只重试一次', async () => {
+      process.env.NODE_ENV = 'test';
+      const stub = makeTokenStub(['t1', 't2', 't3']);
+      const fetchMock = mockFetchSequence([
+        jsonApiResponse({ errcode: 40001, errmsg: 'invalid credential' }),
+        jsonApiResponse({ errcode: 40001, errmsg: 'invalid credential' }),
+      ]);
+      await expect(buildServiceWithStub(stub).checkText('内容', 'openid_1')).resolves.toBeUndefined();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(stub.getAccessToken).toHaveBeenCalledTimes(2);
+    });
+
+    it('checkText 换到的新 token 与旧 token 相同时跳过重试，按不可用处理', async () => {
+      process.env.NODE_ENV = 'production';
+      const stub = makeTokenStub(['t1']);
+      const fetchMock = mockFetchSequence([
+        jsonApiResponse({ errcode: 40001, errmsg: 'invalid credential' }),
+      ]);
+      await expectBizCode(buildServiceWithStub(stub).checkText('内容', 'openid_1'), 90003);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(stub.invalidateAccessToken).toHaveBeenCalledWith('t1');
+    });
+
+    it('checkText 刷新 token 抛 90003：生产抛 90003（不可用文案）且不重试', async () => {
+      process.env.NODE_ENV = 'production';
+      const stub = makeTokenStub(['t1']);
+      stub.getAccessToken
+        .mockResolvedValueOnce('t1')
+        .mockRejectedValueOnce(new BizException(90003, '微信 access_token 获取失败'));
+      const fetchMock = mockFetchSequence([
+        jsonApiResponse({ errcode: 40001, errmsg: 'invalid credential' }),
+      ]);
+      const err = await captureBiz(
+        buildServiceWithStub(stub).checkText('内容', 'openid_1'),
+      );
+      expect(err?.bizCode).toBe(90003);
+      expect(err?.message).toBe('内容安全服务不可用，请稍后重试');
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(stub.invalidateAccessToken).toHaveBeenCalledWith('t1');
+      expect(stub.getAccessToken).toHaveBeenCalledTimes(2);
+    });
+
+    it('checkText 刷新 token 抛 90003：非生产 fail-open 放行且不重试', async () => {
+      process.env.NODE_ENV = 'test';
+      const stub = makeTokenStub(['t1']);
+      stub.getAccessToken
+        .mockResolvedValueOnce('t1')
+        .mockRejectedValueOnce(new BizException(90003, '微信 access_token 获取失败'));
+      const fetchMock = mockFetchSequence([
+        jsonApiResponse({ errcode: 40001, errmsg: 'invalid credential' }),
+      ]);
+      await expect(
+        buildServiceWithStub(stub).checkText('内容', 'openid_1'),
+      ).resolves.toBeUndefined();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(stub.getAccessToken).toHaveBeenCalledTimes(2);
+    });
+
+    it('checkText 非 token 类 errcode（45009）不重试', async () => {
+      process.env.NODE_ENV = 'production';
+      const stub = makeTokenStub(['t1', 't2']);
+      const fetchMock = mockFetchSequence([
+        jsonApiResponse({ errcode: 45009, errmsg: 'reach max api daily quota limit' }),
+      ]);
+      await expectBizCode(buildServiceWithStub(stub).checkText('内容', 'openid_1'), 90003);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(stub.invalidateAccessToken).not.toHaveBeenCalled();
+      expect(stub.getAccessToken).toHaveBeenCalledTimes(1);
+    });
+
+    it('checkText 重试后遇非 token 业务错误：生产抛 90003', async () => {
+      process.env.NODE_ENV = 'production';
+      const stub = makeTokenStub(['t1', 't2']);
+      mockFetchSequence([
+        jsonApiResponse({ errcode: 40001, errmsg: 'invalid credential' }),
+        jsonApiResponse({ errcode: 45009, errmsg: 'quota limit' }),
+      ]);
+      await expectBizCode(buildServiceWithStub(stub).checkText('内容', 'openid_1'), 90003);
+    });
+
+    it('checkImage 遇 40001 清缓存重试成功，且复用图片字节不重新下载', async () => {
+      process.env.NODE_ENV = 'production';
+      const jpeg = await tinyJpeg();
+      const stub = makeTokenStub(['t1', 't2']);
+      const fetchMock = mockFetchSequence([
+        imageDownloadResponse(jpeg),
+        jsonApiResponse({ errcode: 40001, errmsg: 'invalid credential' }),
+        jsonApiResponse({ errcode: 0, errmsg: 'ok' }),
+      ]);
+      await expect(
+        buildServiceWithStub(stub).checkImage('https://cos.example/x.jpg'),
+      ).resolves.toBeUndefined();
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      // 图片仅下载一次
+      const urls = fetchMock.mock.calls.map((c) => String(c[0]));
+      expect(urls.filter((u) => u === 'https://cos.example/x.jpg')).toHaveLength(1);
+      expect(urls[1]).toContain('/wxa/img_sec_check');
+      expect(urls[2]).toContain('access_token=t2');
+      // 重试复用同一份图片字节，不重新编码/下载
+      const firstBody = (fetchMock.mock.calls[1] as [string, RequestInit])[1]?.body;
+      const retryBody = (fetchMock.mock.calls[2] as [string, RequestInit])[1]?.body;
+      expect(retryBody).toBe(firstBody);
+      expect(stub.invalidateAccessToken).toHaveBeenCalledWith('t1');
+      expect(stub.getAccessToken).toHaveBeenCalledTimes(2);
+    });
+
+    it('checkImage 刷新 token 抛 90003：生产抛 90003 且不重试', async () => {
+      process.env.NODE_ENV = 'production';
+      const jpeg = await tinyJpeg();
+      const stub = makeTokenStub(['t1']);
+      stub.getAccessToken
+        .mockResolvedValueOnce('t1')
+        .mockRejectedValueOnce(new BizException(90003, '微信 access_token 获取失败'));
+      const fetchMock = mockFetchSequence([
+        imageDownloadResponse(jpeg),
+        jsonApiResponse({ errcode: 40001, errmsg: 'invalid credential' }),
+      ]);
+      const err = await captureBiz(
+        buildServiceWithStub(stub).checkImage('https://cos.example/x.jpg'),
+      );
+      expect(err?.bizCode).toBe(90003);
+      expect(err?.message).toBe('内容安全服务不可用，请稍后重试');
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(stub.getAccessToken).toHaveBeenCalledTimes(2);
+    });
+
+    it('checkImage 重试仍 40001：生产抛 90003 且只重试一次', async () => {
+      process.env.NODE_ENV = 'production';
+      const jpeg = await tinyJpeg();
+      const stub = makeTokenStub(['t1', 't2', 't3']);
+      const fetchMock = mockFetchSequence([
+        imageDownloadResponse(jpeg),
+        jsonApiResponse({ errcode: 40001, errmsg: 'invalid credential' }),
+        jsonApiResponse({ errcode: 40001, errmsg: 'invalid credential' }),
+      ]);
+      await expectBizCode(
+        buildServiceWithStub(stub).checkImage('https://cos.example/x.jpg'),
+        90003,
+      );
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      expect(stub.getAccessToken).toHaveBeenCalledTimes(2);
+    });
+
+    it('checkImage 非 token 错误（87014）不重试，直接抛 90002', async () => {
+      process.env.NODE_ENV = 'production';
+      const jpeg = await tinyJpeg();
+      const stub = makeTokenStub(['t1', 't2']);
+      const fetchMock = mockFetchSequence([
+        imageDownloadResponse(jpeg),
+        jsonApiResponse({ errcode: 87014, errmsg: 'risky content' }),
+      ]);
+      await expectBizCode(
+        buildServiceWithStub(stub).checkImage('https://cos.example/x.jpg'),
+        90002,
+      );
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(stub.invalidateAccessToken).not.toHaveBeenCalled();
     });
   });
 });
