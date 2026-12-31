@@ -35,6 +35,12 @@ const IMG_MAX_BYTES = 1_000_000;
 const IMG_JPEG_QUALITY = 80;
 const IMG_JPEG_QUALITY_FALLBACK = 60;
 
+// 微信 access_token 失效类 errcode：40001 无效凭证 / 40014 不合法 access_token / 42001 access_token 超时
+const TOKEN_ERROR_CODES: ReadonlySet<number> = new Set([40001, 40014, 42001]);
+
+// 单次微信内容安全请求的结果：ok=false 表示传输层不可用（网络/HTTP/非 JSON），由调用方走 handleCheckUnavailable
+type WxApiResult<T> = { ok: true; data: T } | { ok: false; reason: string };
+
 // 内容安全：封装微信 msgSecCheck（文本）/ imgSecCheck（图片）。
 // 命中违规抛 BizException(90002)，由全局 AllExceptionsFilter 统一返回。
 // 设计：文本 v2 仅 'risky' 判违规并拦截；'review'（需人工复审）只记录不拦截，留给后续 moderation 队列。
@@ -94,36 +100,30 @@ export class ModerationService {
       return { traceId: null };
     }
     const token = await this.wxToken.getAccessToken();
-    const url = `https://api.weixin.qq.com/wxa/media_check_async?access_token=${token}`;
-    let res: Response;
-    try {
-      res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          media_url: mediaUrl,
-          media_type: mediaType === 'voice' ? 1 : 2,
-          version: 2,
-          scene: 4,
-          openid,
+    // 重试复用同一 body 字符串
+    const body = JSON.stringify({
+      media_url: mediaUrl,
+      media_type: mediaType === 'voice' ? 1 : 2,
+      version: 2,
+      scene: 4,
+      openid,
+    });
+    const result = await this.requestWithTokenRetry<MediaCheckSubmitResp>({
+      label: 'mediaCheckAsync',
+      token,
+      send: (t) =>
+        fetch(`https://api.weixin.qq.com/wxa/media_check_async?access_token=${t}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body,
+          signal: AbortSignal.timeout(10_000),
         }),
-        signal: AbortSignal.timeout(10_000),
-      });
-    } catch {
-      this.handleCheckUnavailable('mediaCheckAsync request failed');
+    });
+    if (!result.ok) {
+      this.handleCheckUnavailable(result.reason);
       return { traceId: null };
     }
-    if (!res.ok) {
-      this.handleCheckUnavailable(`mediaCheckAsync HTTP ${res.status}`);
-      return { traceId: null };
-    }
-    let data: MediaCheckSubmitResp;
-    try {
-      data = (await res.json()) as MediaCheckSubmitResp;
-    } catch {
-      this.handleCheckUnavailable('mediaCheckAsync invalid JSON response');
-      return { traceId: null };
-    }
+    const data = result.data;
     if (data.errcode !== undefined && data.errcode !== 0) {
       this.handleCheckUnavailable(
         `mediaCheckAsync errcode ${data.errcode} (${data.errmsg ?? 'no errmsg'})`,
@@ -281,34 +281,27 @@ export class ModerationService {
       return;
     }
     const token = await this.wxToken.getAccessToken();
-    const url = `https://api.weixin.qq.com/wxa/msg_sec_check?access_token=${token}`;
-    let res: Response;
-    try {
-      res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        // scene=4 社交日志（论坛/动态），符合表白墙/树洞场景
-        body: JSON.stringify({ version: 2, scene: 4, openid: openid ?? '', content }),
-        signal: AbortSignal.timeout(10_000),
-      });
-    } catch {
+    // scene=4 社交日志（论坛/动态），符合表白墙/树洞场景
+    const body = JSON.stringify({ version: 2, scene: 4, openid: openid ?? '', content });
+    const result = await this.requestWithTokenRetry<SecCheckResp>({
+      label: 'msgSecCheck',
+      token,
+      send: (t) =>
+        fetch(`https://api.weixin.qq.com/wxa/msg_sec_check?access_token=${t}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body,
+          signal: AbortSignal.timeout(10_000),
+        }),
+    });
+    if (!result.ok) {
       // 接口故障/响应异常时：生产 fail-closed（90003 稍后重试），非生产 fail-open + 告警。
-      this.handleCheckUnavailable('msgSecCheck request failed');
+      this.handleCheckUnavailable(result.reason);
       return;
     }
-    if (!res.ok) {
-      this.handleCheckUnavailable(`msgSecCheck HTTP ${res.status}`);
-      return;
-    }
-    let data: SecCheckResp;
-    try {
-      data = (await res.json()) as SecCheckResp;
-    } catch {
-      this.handleCheckUnavailable('msgSecCheck invalid JSON response');
-      return;
-    }
+    const data = result.data;
     if (data.errcode !== undefined && data.errcode !== 0) {
-      // HTTP 200 但微信返回业务错误（如 40001 token 失效），不得当作审核通过
+      // HTTP 200 但微信返回业务错误（含重试后仍 40001 token 失效），不得当作审核通过
       this.handleCheckUnavailable(
         `msgSecCheck errcode ${data.errcode} (${data.errmsg ?? 'no errmsg'})`,
       );
@@ -390,7 +383,6 @@ export class ModerationService {
       return;
     }
     const token = await this.wxToken.getAccessToken();
-    const url = `https://api.weixin.qq.com/wxa/img_sec_check?access_token=${token}`;
     let bytes: Buffer;
     try {
       bytes = await this.fetchNormalizedImage(imageUrl);
@@ -402,29 +394,23 @@ export class ModerationService {
       );
       return;
     }
-    let res: Response;
-    try {
-      res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/octet-stream' },
-        body: bytes,
-        signal: AbortSignal.timeout(10_000),
-      });
-    } catch {
-      this.handleCheckUnavailable('imgSecCheck request failed');
+    // token 失效重试时复用已下载/规范化的 bytes，不重新下载图片
+    const result = await this.requestWithTokenRetry<ImgSecCheckResp>({
+      label: 'imgSecCheck',
+      token,
+      send: (t) =>
+        fetch(`https://api.weixin.qq.com/wxa/img_sec_check?access_token=${t}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/octet-stream' },
+          body: bytes,
+          signal: AbortSignal.timeout(10_000),
+        }),
+    });
+    if (!result.ok) {
+      this.handleCheckUnavailable(result.reason);
       return;
     }
-    if (!res.ok) {
-      this.handleCheckUnavailable(`imgSecCheck HTTP ${res.status}`);
-      return;
-    }
-    let data: ImgSecCheckResp;
-    try {
-      data = (await res.json()) as ImgSecCheckResp;
-    } catch {
-      this.handleCheckUnavailable('imgSecCheck invalid JSON response');
-      return;
-    }
+    const data = result.data;
     if (data.errcode === 87014) {
       throw new BizException(90002, '图片包含违规内容，请更换后重试');
     }
@@ -480,6 +466,73 @@ export class ModerationService {
   // 视频封面已由 checkImage 覆盖；完整视频帧审核留 P3-06 内容安全覆盖矩阵补全。
   checkVideoStub(videoUrl: string): void {
     this.logger.warn(`video moderation stub (fail-open): ${videoUrl}; 完整视频审核待 P3-06 接入`);
+  }
+
+  // 发送微信内容安全请求：遇 token 类 errcode 时清缓存刷新 token 并重试 1 次（仅 1 次）。
+  // - 非 token 类 errcode / 成功响应：原样返回 data，由调用方按各自口径处理（不重试）
+  // - 刷新后 token 未变 / 刷新失败：不重试，返回原响应由调用方按不可用处理
+  // - 网络失败 / HTTP 非 200 / 响应非 JSON：ok=false 立即返回，不重试
+  private async requestWithTokenRetry<T extends { errcode?: number }>(input: {
+    label: string;
+    token: string;
+    send: (token: string) => Promise<Response>;
+  }): Promise<WxApiResult<T>> {
+    let token = input.token;
+    let canRetry = true;
+    for (;;) {
+      let res: Response;
+      try {
+        res = await input.send(token);
+      } catch {
+        return { ok: false, reason: `${input.label} request failed` };
+      }
+      if (!res.ok) {
+        return { ok: false, reason: `${input.label} HTTP ${res.status}` };
+      }
+      let data: T;
+      try {
+        data = (await res.json()) as T;
+      } catch {
+        return { ok: false, reason: `${input.label} invalid JSON response` };
+      }
+      if (
+        canRetry &&
+        data.errcode !== undefined &&
+        TOKEN_ERROR_CODES.has(data.errcode)
+      ) {
+        canRetry = false;
+        const fresh = await this.refreshTokenForRetry(token, input.label, data.errcode);
+        if (fresh) {
+          token = fresh;
+          continue;
+        }
+      }
+      return { ok: true, data };
+    }
+  }
+
+  // token 类错误后清缓存并重新取 token；拿不到新 token 或新 token 与旧 token 相同返回 null（不重试）
+  private async refreshTokenForRetry(
+    staleToken: string,
+    label: string,
+    errcode: number,
+  ): Promise<string | null> {
+    this.logger.warn(`${label} errcode ${errcode}; refresh access_token and retry once`);
+    this.wxToken.invalidateAccessToken(staleToken);
+    let fresh: string;
+    try {
+      fresh = await this.wxToken.getAccessToken();
+    } catch (e) {
+      this.logger.error(
+        `${label} refresh access_token failed: ${e instanceof Error ? e.message : String(e)}`,
+      );
+      return null;
+    }
+    if (!fresh || fresh === staleToken) {
+      this.logger.warn(`${label} access_token unchanged after refresh; skip retry`);
+      return null;
+    }
+    return fresh;
   }
 
   private handleCheckUnavailable(reason: string): void {

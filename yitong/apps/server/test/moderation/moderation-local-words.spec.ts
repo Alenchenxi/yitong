@@ -16,6 +16,7 @@ function buildService(options: {
   const wxToken = {
     isMock: () => options.mock === true,
     getAccessToken: async () => 'test-access-token',
+    invalidateAccessToken: jest.fn(),
   };
   const getModerationWordLists = jest.fn(async () => {
     if (options.loadError) throw options.loadError;
@@ -152,7 +153,11 @@ describe('ModerationService 本地词库', () => {
 
   it('未注入 AppConfig 时保持原有行为', async () => {
     process.env.NODE_ENV = 'test';
-    const wxToken = { isMock: () => true, getAccessToken: async () => 't' };
+    const wxToken = {
+      isMock: () => true,
+      getAccessToken: async () => 't',
+      invalidateAccessToken: jest.fn(),
+    };
     const service = new ModerationService(wxToken as never);
     await expect(service.checkText('任意内容', 'openid_1')).resolves.toBeUndefined();
   });

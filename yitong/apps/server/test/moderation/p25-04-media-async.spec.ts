@@ -102,6 +102,7 @@ function buildModeration(prisma?: Record<string, unknown>) {
   const wxToken = {
     isMock: () => false,
     getAccessToken: async () => 'test-access-token',
+    invalidateAccessToken: jest.fn(),
   };
   const appConfig = {
     getModerationWordLists: async () => ({ blockedWords: [], allowedWords: [] }),

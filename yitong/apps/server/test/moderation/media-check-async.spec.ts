@@ -110,6 +110,7 @@ function buildModeration(overrides: { mock?: boolean; prisma?: Record<string, un
   const wxToken = {
     isMock: () => overrides.mock === true,
     getAccessToken: async () => 'test-access-token',
+    invalidateAccessToken: jest.fn(),
   };
   const appConfig = {
     getModerationWordLists: async () => ({ blockedWords: [], allowedWords: [] }),

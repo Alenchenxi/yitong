@@ -14,6 +14,7 @@ function buildService(): ModerationService {
   const wxToken = {
     isMock: () => false,
     getAccessToken: async () => 'test-access-token',
+    invalidateAccessToken: jest.fn(),
   };
   const appConfig = {
     getModerationWordLists: async () => ({ blockedWords: [], allowedWords: [] }),
